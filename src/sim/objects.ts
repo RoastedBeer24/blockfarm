@@ -1,7 +1,7 @@
 // 물건: 들고 던지기, 구르고 부딪히기, 부서지고 돌아오기. World에 붙는 함수들이다 (world.ts가 모은다).
 import { calm, canLift, flightTime, impact, NATURE, pass, THROW, throwFar } from "./matter";
 import { pushOut } from "./shape";
-import { LEAVE } from "./stuff";
+import { FALL, LEAVE } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { type Body, dirOf, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import type { World } from "./world";
@@ -59,7 +59,9 @@ export const objects = {
     if (b.kind === "grass" || b.fix) b.gone < 1e8 ? this.busy.add(b) : this.busy.delete(b);
     for (const q of b.shape ?? []) q.off = true;
     if (b.fix) {
-      if (!b.fix.stump || how !== "ash") for (const q of b.fix.blocks) q.off = true;
+      // 밑동이 남는 것은 그 높이까지만 막는다
+      const stays = b.fix.stump && (how === "ash" || how === "felled");
+      for (const q of b.fix.blocks) stays ? how === "felled" && b.mat === "tree" && ((q.full ??= q.hi), (q.hi = Math.min(q.hi, b.y + FALL.stump))) : (q.off = true);
       if (b.fix.thicket) b.fix.thicket.off = true;
     }
     if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it, b.x, b.z, b.y);
@@ -318,7 +320,7 @@ export const objects = {
   restore(this: World, b: Body): void {
     for (const q of b.shape ?? []) q.off = false;
     if (b.fix) {
-      for (const q of b.fix.blocks) q.off = false;
+      for (const q of b.fix.blocks) (q.off = false), (q.hi = q.full ?? q.hi);
       if (b.fix.thicket) b.fix.thicket.off = false;
     }
     Object.assign(b, { gone: 0, left: b.hp, vx: 0, vy: 0, vz: 0, state: calm(), fuel: b.fix?.fuel ?? b.fire, lying: false, h: b.kind === "fixture" ? b.h : KINDS[b.kind].h });

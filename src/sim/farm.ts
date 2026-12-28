@@ -16,7 +16,7 @@ export const farm = {
     const old = this.plotAt(x, z), cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
     if (old) return old.gone > 0;
     if (!this.tillable(cx, cz) || this.plots.length >= MAX_PLOTS) return false;
-    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if (b.gone <= 0 && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
+    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !isCrop(b.fix.name))) && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
     return !this.puddles.some((q) => q.spring && Math.hypot(q.x - cx, q.z - cz) < q.spring + 0.6);
   },
   till(this: World, x: number, z: number): void {
@@ -123,6 +123,7 @@ export const farm = {
     for (const q of this.zones) q.t = 1;
     this.puddles = this.puddles.filter((q) => q.spring);
     for (const q of this.puddles) (q.burn = q.ice = 0), (q.r = q.spring!);
+    for (const f of this.falls) this.logs(f);
     this.falls = [];
     for (const p of this.players) {
       if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
@@ -168,7 +169,7 @@ export const farm = {
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;
     this.rooted().forEach((b, i) => {
       const [gone, until, left] = q.fixed[i] ?? [0, 0];
-      if (gone) this.lose(b, "harvest"), (b.until = until);
+      if (gone) this.lose(b, b.fix!.stump ? "felled" : "harvest"), (b.until = until);
       else if (left) b.left = left;
     });
     for (const b of this.plots) this.lose(b, "harvest");

@@ -6,6 +6,8 @@ import type { Job } from "./jobs";
 import type { Liquid } from "./stuff";
 import { type Blow, type Hurt, type Weapon } from "./weapons";
 
+/** 손에 든 것: 물건, 물뿌리개, 빈손. null이면 연장(tool)을 들고 있다. */
+export type Grip = Item | "can" | "bare" | null;
 /** 한 번 계산하는 시간. */
 export const TICK = 1 / 60;
 export const RULES = {
@@ -45,7 +47,7 @@ export interface Input {
   /** 그 밖의 상호작용. */
   deed: Deed | null;
   /** 손에 들고 있는 물건 (심을 씨앗이나 넣을 땔감을 고를 때 쓴다). 물뿌리개는 can. */
-  item: Item | "can" | null;
+  item: Grip;
   /** 고른 대상의 열쇠 (offers의 key). 없으면 가장 가까운 것. */
   mark: string | null;
   /** 마우스로 가리킨 땅. 일구고, 심고, 물을 뿌릴 자리다. */
@@ -104,9 +106,9 @@ export interface Player {
   chore: { target: number; back: number } | null;
   /** 하고 있는 일. 끝나거나 끊기면 비운다 (jobs.ts). */
   job: Job | null;
-  later: { deed: Deed | null; item: Item | "can" | null; mark: string | null; at: [number, number] | null; swap: number; t: number };
+  later: { deed: Deed | null; item: Grip; mark: string | null; at: [number, number] | null; swap: number; t: number };
   /** 지금 손에 들고 있는 물건과, 들려고 고른 대상. */
-  grip: Item | "can" | null; mark: string | null;
+  grip: Grip; mark: string | null;
 }
 export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "spark" | "frost";
 interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
@@ -209,7 +211,7 @@ export type Happening =
   | { type: "shatter"; target: number }
   | { type: "ate"; who: number; item: Item; amount: number }
   | { type: "felled"; target: number; x: number; y: number; z: number; dx: number; dz: number }
-  | { type: "timber"; x: number; z: number; dx: number; dz: number }
+  | { type: "timber" | "logs"; x: number; z: number; dx: number; dz: number }
   | { type: "pour"; who: number; liquid: Liquid; x: number; z: number; x1: number; z1: number }
   | { type: "drip"; x: number; y: number; z: number; liquid: Liquid }
   | { type: "flare"; x: number; z: number; r: number }

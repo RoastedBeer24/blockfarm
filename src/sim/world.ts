@@ -4,7 +4,7 @@ import { calm, type Matter, throwFar, warm } from "./matter";
 import { type Block, Walls } from "./shape";
 import { type Bag, emptyBag } from "./items";
 import { JOBS, timing } from "./jobs";
-import { CAN, DAY, FLAME_EDGE, type Liquid } from "./stuff";
+import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
 import { type Body, dirOf, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
 import { LONGSWORD, TOOLS } from "./weapons";
@@ -45,7 +45,7 @@ export class World {
   wells = 0;
   /** 물을 긷는 곳. */
   springs: { x: number; z: number; r: number }[] = [];
-  falls: { x: number; z: number; dx: number; dz: number; t: number; by: number }[] = [];
+  falls: { x: number; z: number; dx: number; dz: number; t: number; by: number; lying: boolean }[] = [];
   /** 방금 타고 있던 자리. 슬라임이 피한다. */
   flames: { x: number; z: number; r: number }[] = [];
   /** 한 칸보다 큰 붙박이 (집). 칸으로 찾지 않고 늘 본다. */
@@ -133,7 +133,7 @@ export class World {
     for (const b of this.solid) b.foe && b.gone <= 0 && this.mind(b, b.foe), this.drift(b);
     for (const q of this.zones) this.stock(q);
     this.scoop();
-    for (const f of this.falls) if ((f.t -= TICK) <= 0) this.timber(f);
+    for (const f of this.falls) if ((f.t -= TICK) <= 0) f.lying ? this.logs(f) : (this.timber(f), (f.lying = true), (f.t = FALL.lie));
     this.falls = this.falls.filter((f) => f.t > 0);
     this.part();
     for (const b of this.busy) this.age(b);

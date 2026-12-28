@@ -100,6 +100,11 @@ export class BagView {
       $("#buy").append(b);
     }
   }
+  /** 그림이 바뀌었으니 다시 그린다. */
+  refresh(): void {
+    this.last = "";
+    for (const b of $("#buy").children) b.innerHTML = `${icon((b as HTMLElement).dataset.k as Icon)}${ITEM[(b as HTMLElement).dataset.k as Item].cost}`;
+  }
   private letGo(): void {
     this.drag?.el.remove();
     (this.drag = null), (this.held = this.over = -1), (this.last = "");

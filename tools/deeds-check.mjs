@@ -42,10 +42,11 @@ const out = await p.evaluate(async () => {
     }
   };
   /** 그 일이 실제로 일어났는가. */
+  const gear = (d) => ({ wield: { chop: 1, mine: 2, clear: 3 }[d] ?? 0, item: d === "water" || d === "fill" ? "can" : null });
   const deed = (d, n = 90) => {
     let hit = false;
     w.flowing = false;
-    step(n, (i) => ((hit ||= w.events.some((e) => e.type === "work" && e.deed === d)), { deed: i === 0 ? d : null }));
+    step(n, (i) => ((hit ||= w.events.some((e) => e.type === "work" && e.deed === d)), { ...gear(d), deed: i === 0 ? d : null }));
     return hit;
   };
   const kinds = [...new Set(w.bodies.filter((q) => !["grass", "fixture", "slime"].includes(q.kind)).map((q) => q.kind))], one = (k) => w.bodies.find((q) => q.kind === k && q.gone <= 0);
@@ -90,7 +91,7 @@ const out = await p.evaluate(async () => {
   for (const k of Object.keys(me.bag)) test(`먹기 ${k}`, () => { reset(); for (const q in me.bag) me.bag[q] = q === k ? 2 : 0; me.health = 40; step(70, (i) => ({ eat: i === 0 ? k : null })); });
   for (const [d, n] of [["chop", "tree-0"], ["shake", "tree-1"], ["mine", "rock"], ["clear", "bush"], ["chop", "sign"]]) test(`${n} ${d}`, () => {
     const q = beside(fix(n), 0.3);
-    step(d === "shake" ? 60 : 420, (i) => ({ deed: i === 0 ? d : null }));
+    step(d === "shake" ? 60 : 420, (i) => ({ ...gear(d), deed: i === 0 ? d : null }));
     return d === "shake" ? w.loot.some((l) => l.kind === "apple") || me.bag.apple > 5 : q.gone > 0;
   });
   for (const n of ["carrot", "tomato"]) test(`물 주기 ${n}`, () => { const q = beside(fix(n), 0.1); (q.grown = 0.5), (q.moist = false), (me.can = 5); return deed("water") && q.moist; });

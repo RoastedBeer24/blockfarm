@@ -30,7 +30,7 @@ export const body: ModelDef = { name: "body", bones, boxes: b.boxes, anims, dens
 // ---- 얼굴: 앞면을 한 픽셀씩 적는다 (22 x 20). 화면의 왼쪽이 모델의 오른쪽(+X)이다.
 // 눈 하나를 5 x 6으로 적으면 반대쪽은 뒤집어 찍는다. 반짝임(H, h)은 두 눈 모두 같은 쪽에 온다.
 // K 속눈썹, D 짙은 홍채, C 홍채, c 밝은 홍채, P 눈동자, w 흰자, l 아래 속눈썹, b 눈썹, r 볼, m 입
-interface Eyes { open: string[]; blink: string[]; smile: string[]; brow: string[]; mouth: string[] }
+interface Eyes { /** 얼굴에 더 얹는 점: 주근깨, 흉터. [글자, x, y] */ marks?: [string, number, number][]; open: string[]; blink: string[]; smile: string[]; brow: string[]; mouth: string[] }
 const NO = ".....";
 const SMILE = [NO, NO, ".KKK.", "K...K", NO, NO];
 const FACES: Record<string, Eyes> = {
@@ -53,7 +53,22 @@ const FACES: Record<string, Eyes> = {
     smile: SMILE, brow: [NO, "bbb.."], mouth: ["....", ".mm."],
   },
 };
+Object.assign(FACES, {
+  // 차분한 눈: 작고 곧다
+  calm: { open: [NO, "KKKK.", "wDPDw", "wCCCw", NO, NO], blink: [NO, NO, NO, "KKKKK", NO, NO], smile: SMILE, brow: ["bbb..", NO], mouth: ["....", "mmmm"] },
+  // 짙은 눈썹: 굳세다
+  bold: { open: [NO, "KKKKK", "wDPDK", "wCPCw", NO, NO], blink: [NO, NO, NO, "KKKKK", NO, NO], smile: SMILE, brow: ["bbbb.", ".bbbb"], mouth: ["mmmm", "...."] },
+  // 긴 속눈썹
+  lash: { open: ["K.K..", ".KKKK", "wDPDK", "wCPCw", ".CCC.", NO], blink: [NO, NO, NO, "KKKKK", "K.K..", NO], smile: SMILE, brow: ["..bbb", NO], mouth: [".mm.", ".rr."] },
+  // 실눈: 늘 웃는 듯하다
+  slit: { open: [NO, NO, ".KKK.", "KCCCK", NO, NO], blink: [NO, NO, NO, "KKKKK", NO, NO], smile: SMILE, brow: ["..bb.", ".b..."], mouth: ["m..m", ".mm."] },
+  // 주근깨
+  freckle: { open: [NO, ".KKK.", "wDPDw", "wCPCw", ".CCC.", NO], blink: [NO, NO, NO, "K...K", ".KKK.", NO], smile: SMILE, brow: [NO, ".bbb."], mouth: ["m..m", ".mm."], marks: [["f", 4, 16], ["f", 6, 15], ["f", 7, 17], ["f", 17, 16], ["f", 15, 15], ["f", 14, 17]] },
+  // 흉터: 한쪽 눈을 가로지른 옛 상처
+  scar: { open: ["K....", ".KKKK", "wDPDK", "wCPCw", NO, NO], blink: [NO, NO, "K....", ".KKKK", NO, NO], smile: SMILE, brow: ["bbbb.", NO], mouth: ["....", "mmm."], marks: [["s", 17, 5], ["s", 17, 6], ["s", 16, 7], ["s", 16, 14], ["s", 15, 15], ["s", 15, 16]] },
+} satisfies Record<string, Eyes>);
 const COLOR: Record<string, RGBA> = {
+  f: D.skin[0], s: hex("#c0605e"),
   K: INK, D: D.eye[0], C: D.eye[2], c: D.eye[3], P: hex("#1d1730"), w: hex("#efe6e8"), l: D.skin[1], b: D.hair[1],
   r: hex("#ffb6ae"), m: hex("#b0525e"), H: hex("#f4f6ff"),
 };
@@ -67,8 +82,12 @@ function draw(e: Eyes, mode: "open" | "blink" | "smile"): string[] {
     put(["rr"], flip ? 18 : 2, 15, false);
   }
   // 반짝임은 한 픽셀만
-  if (mode === "open" && e !== FACES.sleepy) for (const x of [4, 13]) g[e === FACES.sharp ? 11 : 10][x + 1] = "H";
+  if (mode === "open" && e !== FACES.sleepy && e !== FACES.slit) for (const x of [4, 13]) {
+    const row = [10, 11, 12].find((y) => "DC".includes(g[y][x + 1]));
+    if (row) g[row][x + 1] = "H";
+  }
   put(mode === "smile" ? ["mmmm", "mrrm", ".mm."] : e.mouth, 9, 16, false);
+  for (const [c, x, y] of e.marks ?? []) g[y][x] = c;
   return g.map((r) => r.join(""));
 }
 export const faces: ModelDef[] = Object.entries(FACES).map(([name, e]) => {

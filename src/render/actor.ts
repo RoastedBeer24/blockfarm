@@ -1,6 +1,7 @@
 // 부품을 모아 한 몸으로 세운다. 부품마다 따로 뽑은 모델을 공용 뼈대에 붙이고, 텍스처를 한 장으로 모아 염색한 뒤
 // 뼈대 있는 메시 하나로 합친다. 옷을 아무리 겹쳐 입어도 몸과 외곽선, 두 번만 그린다 (휴대폰에서 넷이 함께 하기 위해서다).
 
+import { FALL } from "../sim/stuff";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { type Channel, dye } from "../art/dye";
@@ -279,19 +280,21 @@ const bend = (vertexShader: string): string =>
  * 셰이더 조각: 탄 자국. aBurn은 [그을린 정도, 사라진 정도], aLeaf는 타서 사라지는 부분(잎)인가.
  * 그을리면 검어지고, 사라질 때는 픽셀 칸마다 차례로 뚫리며 가장자리가 벌겋게 빛난다.
  */
+const CUT_AT = FALL.stump.toFixed(3);
 const charred = (mat: THREE.Material, plain = false): THREE.Material => {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {
     base.call(mat, sh, r);
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec2 aBurn;\nattribute float aLeaf;\nvarying vec3 vCell;\nvarying vec2 vChar;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCell = position - normal * 0.012 + floor(instanceMatrix[3].xyz * 7.0);\nvChar = vec2(aBurn.x, aBurn.y < 0.0 ? step(1.5, aLeaf) : aBurn.y * min(aLeaf, 1.0));");
+      .replace("#include <common>", "#include <common>\nattribute vec2 aBurn;\nattribute float aLeaf;\nvarying vec3 vCell;\nvarying vec2 vChar;\nvarying float vCut;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat cut = step(aBurn.y, -1.5);\nvCut = cut * step(" + CUT_AT + ", position.y);\nif (cut > 0.5) transformed.y = min(transformed.y, " + CUT_AT + ");\nvCell = position - normal * 0.012 + floor(instanceMatrix[3].xyz * 7.0);\nvChar = vec2(aBurn.x, aBurn.y < -1.5 ? step(0.5, aLeaf) : aBurn.y < 0.0 ? step(1.5, aLeaf) : aBurn.y * min(aLeaf, 1.0));");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vCell;\nvarying vec2 vChar;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCell;\nvarying vec2 vChar;\nvarying float vCut;")
       .replace("#include <map_fragment>", `#include <map_fragment>
         float ash = fract(sin(dot(floor(vCell * 12.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
         if (ash < vChar.y) discard;
-        ${plain ? "" : `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.04, 0.045), clamp(vChar.x * 1.35 - ash * 0.4, 0.0, 0.93));
+        ${plain ? "" : `if (vCut > 0.999) diffuseColor.rgb = mix(vec3(0.72, 0.47, 0.27), vec3(0.9, 0.68, 0.42), step(0.5, fract(max(abs(vCell.x - floor(vCell.x + 0.5)), abs(vCell.z - floor(vCell.z + 0.5))) * 12.0)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.04, 0.045), clamp(vChar.x * 1.35 - ash * 0.4, 0.0, 0.93));
         if (vChar.y > 0.0 && vChar.y < 0.99 && ash < vChar.y + 0.13) diffuseColor.rgb = vec3(1.0, 0.36, 0.06), totalEmissiveRadiance += vec3(0.9, 0.22, 0.02);`}`);
   };
   mat.customProgramCacheKey = () => key + " char" + plain;
@@ -320,6 +323,7 @@ export class Stand extends THREE.Group {
     if (on) this.meshes[0].customDepthMaterial = this.depth!;
     else delete this.meshes[0].customDepthMaterial;
   }
+  /** gone: 0..1은 타서 사라진 정도, -1은 열매만, -2는 밑동만 남기고 벤 것. */
   char(i: number, char: number, gone: number): void {
     const b = this.burn;
     if (!b || (Math.abs(b.getX(i) - char) < 0.004 && Math.abs(b.getY(i) - gone) < 0.004)) return;

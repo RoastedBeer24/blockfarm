@@ -1,6 +1,6 @@
 // 싸움: 휘두르기, 밀치기, 베어 넘기기, 다치기. World에 붙는 함수들이다 (world.ts가 모은다).
 import { HOT_EDGE, NATURE, shoveFar } from "./matter";
-import { FLAME_EDGE, LIQUIDS } from "./stuff";
+import { FALL, FLAME_EDGE, LIQUIDS } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { type Act, type Body, dirOf, type Input, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
 import { type Blow, CRIT, TOOLS } from "./weapons";
@@ -112,7 +112,12 @@ export const combat = {
   fell(this: World, b: Body, dx: number, dz: number, by: number): void {
     this.lose(b, "felled");
     this.events.push({ type: "felled", target: b.id, x: b.x, y: b.y, z: b.z, dx, dz });
-    this.falls.push({ x: b.x, z: b.z, dx, dz, t: 0.95, by });
+    this.falls.push({ x: b.x, z: b.z, dx, dz, t: FALL.down, by, lying: false });
+  },
+  /** 누워 있던 나무가 널빤지로 나뉜다. */
+  logs(this: World, f: { x: number; z: number; dx: number; dz: number }): void {
+    this.events.push({ type: "logs", x: f.x, z: f.z, dx: f.dx, dz: f.dz });
+    for (let k = 0; k < 4; k++) this.drop("plank", f.x + f.dx * (0.9 + k * 0.6), f.z + f.dz * (0.9 + k * 0.6));
   },
   timber(this: World, f: { x: number; z: number; dx: number; dz: number; by: number }): void {
     const hit = (x: number, z: number, r: number) => {
@@ -123,7 +128,6 @@ export const combat = {
     this.noise(f.x, f.z);
     for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? this.lose(b, "cut") : this.damage(b, 40);
     for (const p of this.players) if (p.y < 1.2 && hit(p.x, p.z, 0.2)) this.wound(p, 25, f.x, f.z);
-    for (let k = 0; k < 4; k++) this.drop("plank", f.x + f.dx * (0.8 + k * 0.7), f.z + f.dz * (0.8 + k * 0.7));
   },
   /** 날 끝이 지나는 곧은 길에 코어가 있는가. 퍼져 있을 때는 코어가 커져 맞히기 쉽다. */
   pierced(this: World, p: Player, m: Blow, b: Body): boolean {

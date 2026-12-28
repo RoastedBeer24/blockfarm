@@ -31,6 +31,7 @@ const strand = (o: { lift?: number; ring?: boolean; tip?: boolean } = {}): Paint
   return pick(D.hair, v);
 };
 
+const mat3 = (r: typeof D.accent): Paint => (t) => pick(r, on(t).n === 1 ? 0.75 : on(t).low < 0.5 ? 0.25 : 0.5);
 type Side = "F" | "B" | "R" | "L";
 interface Clump { at: number; w: number; top: number; tip: number; tilt?: number; out?: number; thick?: number; lift?: number; ring?: boolean; bone?: string; taper?: number }
 /** 가닥 하나: 넓은 몸통에 좁은 끝을 잇는다. at은 면을 따라간 자리(앞뒤는 x, 옆은 z), tilt는 끝이 쏠리는 각도, out은 머리에서 뜬 정도. */
@@ -148,5 +149,124 @@ export const hairs: ModelDef[] = [
       clump(h, "B", { bone: "hairEnd", at: at - tilt * 0.16, w: w * 0.92, top: -3, tip, tilt, out, ring: false });
     }
     spike(h, "hairTop", [[0.4, N + 12, 0.4], [0.6, N + 13.4, -0.8], [-0.6, N + 13.8, -2]], 0.8);
+  }),
+  // 포니테일: 뒤로 빗어 높이 묶었다
+  make("pony", (h) => {
+    base(h, 4.6, 2);
+    for (const [at, tip, tilt, out] of [[4.6, 4.2, 4, 0], [2.4, 5.8, 9, 0.35], [-0.2, 5.4, -7, 0.55], [-2.6, 5.8, -10, 0.3], [-4.6, 4.2, -4, 0]]) clump(h, "F", { at, w: 2.6, top: 10.7, tip, tilt, out });
+    both(h, { at: -3.8, w: 2, top: 10.2, tip: 0.6, tilt: 3, out: 0.15 });
+    both(h, { at: -1.4, w: 2.8, top: 10.2, tip: 4.4, tilt: -22, out: 0.2 });
+    both(h, { at: 1.4, w: 3, top: 10.2, tip: 3.8, tilt: -20, out: 0.3 });
+    both(h, { at: 4, w: 2.6, top: 10, tip: 3, tilt: -10, out: 0.05 });
+    for (const [at, tilt] of [[-4.2, 16], [-1.6, 6], [1.6, -6], [4.2, -16]]) clump(h, "B", { at, w: 3, top: 10, tip: 2.6, tilt, out: Math.abs(at) < 3 ? 0.3 : 0 });
+    h.add("hairBack", [-1.5, N + 7.6, 5.2], [1.5, N + 9.8, 7.6], mat3(D.accent));
+    h.add("hairBack", [-2.2, N + 4.4, 6.2], [2.2, N + 9.6, 9.2], strand({ ring: true }), [-14, 0, 0], [0, N + 9, 6.6]);
+    h.add("hairBack", [-2.6, N - 1, 6], [2.6, N + 5, 9.2], strand(), [-5, 0, 0], [0, N + 5, 7]);
+    h.add("hairEnd", [-2.1, N - 6, 6.4], [2.1, N - 0.4, 9], strand());
+    h.add("hairEnd", [-1.2, N - 8.6, 6.9], [1.4, N - 5.4, 8.6], strand({ tip: true }));
+    h.add("hairEnd", [1.6, N - 4.4, 6.8], [3, N + 0.4, 8.4], strand({ lift: 0.1, tip: true }), [0, 0, 6]);
+  }),
+  // 땋은 머리: 등 가운데로 한 갈래
+  make("braid", (h) => {
+    base(h, 4, 1);
+    for (const [at, tip, tilt, out] of [[4.6, 3.6, 5, 0], [2.6, 5, 13, 0.35], [0.4, 6.4, 18, 0.55], [-1.6, 6.4, -18, 0.55], [-3.4, 5, -13, 0.3], [-4.8, 3.6, -5, 0]]) clump(h, "F", { at, w: 2.5, top: 10.7, tip, tilt, out });
+    both(h, { at: -3.8, w: 2.2, top: 10.2, tip: -0.6, tilt: 2, out: 0.15 });
+    both(h, { at: -1.2, w: 2.8, top: 10.2, tip: 2.6, tilt: -10, out: 0.35 });
+    both(h, { at: 1.6, w: 3, top: 10.2, tip: 1.8, tilt: -12, out: 0.3 });
+    both(h, { at: 4.2, w: 2.6, top: 10, tip: 1, tilt: -8, out: 0.05 });
+    for (const [at, tilt] of [[-4.2, 14], [-1.6, 7], [1.6, -7], [4.2, -14]]) clump(h, "B", { at, w: 3, top: 10, tip: 0.6, tilt, out: Math.abs(at) < 3 ? 0.3 : 0 });
+    // 땋은 매듭: 좌우로 번갈아 기운 덩이가 갈수록 작아진다
+    for (let i = 0; i < 7; i++) {
+      const y = N + 2.6 - i * 2.1, w = 2.3 - i * 0.17, bone = i < 3 ? "hairBack" : "hairEnd", s = i % 2 ? 1 : -1;
+      h.add(bone, [-w + s * 0.3, y - 1.5, 4.9 + (i % 2) * 0.14], [w + s * 0.3, y + 1.1, 7.5 + (i % 2) * 0.14], strand({ lift: i % 2 ? 0.08 : -0.06, ring: i === 1 }), [0, 0, s * 16]);
+    }
+    h.add("hairEnd", [-1.1, N - 13, 5.2], [1.1, N - 11.8, 7.2], mat3(D.accent));
+    h.add("hairEnd", [-0.9, N - 15, 5.4], [0.9, N - 12.8, 7], strand({ tip: true }));
+  }),
+  // 물결 긴 머리: 아래로 갈수록 부풀며 굽이친다
+  make("wave", (h) => {
+    base(h, 3, -0.5);
+    for (const [at, tip, tilt, out] of [[4.6, 2.8, 8, 0], [2.7, 5.2, 18, 0.35], [-0.6, 6.2, -14, 0.6], [-3, 4.8, -16, 0.35], [-4.7, 2.8, -8, 0]]) clump(h, "F", { at, w: 2.8, top: 10.7, tip, tilt, out });
+    both(h, { at: -3.6, w: 2.8, top: 10.2, tip: 1.4, tilt: 8, out: 0.3, taper: 0.9 });
+    both(h, { at: -3.4, w: 2.6, top: 2.8, tip: -5, tilt: -10, out: 0.7, ring: false });
+    both(h, { at: -0.8, w: 3, top: 10.2, tip: 0.4, tilt: -8, out: 0.5, taper: 0.9 });
+    both(h, { at: 1.8, w: 3.2, top: 10.2, tip: -0.6, tilt: 8, out: 0.35, taper: 0.9 });
+    both(h, { at: 4.2, w: 2.8, top: 10, tip: -1, tilt: -6, out: 0.15, taper: 0.9 });
+    for (const [at, out] of [[-4.2, 0], [0, 0.4], [4.2, 0]]) clump(h, "B", { at, w: 4.2, top: 10, tip: 0, out });
+    h.add("hairBack", [-6.1, N - 3.6, 3.5], [6.1, N + 4, 5.6], strand({ lift: -0.1 }));
+    h.add("hairEnd", [-6.4, N - 7.6, 3.6], [6.4, N - 3, 5.7], strand({ lift: -0.15 }));
+    [-5, -2.9, -0.9, 1.1, 3, 5].forEach((at, i) => {
+      const s = i % 2 ? 1 : -1;
+      clump(h, "B", { bone: "hairBack", at, w: 2.7, top: 6, tip: -2.6, tilt: s * 9, out: 0.7 + (i % 3) * 0.17, ring: false, taper: 0.95 });
+      clump(h, "B", { bone: "hairEnd", at: at + s * 0.7, w: 2.9, top: -2, tip: -9.4 - (i % 3) * 0.8, tilt: s * -11, out: 0.8 + (i % 3) * 0.17, ring: false, taper: 0.75 });
+    });
+  }),
+  // 곱슬: 크고 작은 덩이가 뭉게뭉게 얹혔다
+  make("curly", (h) => {
+    base(h, 4.6, 1.6);
+    const curl = (bone: string, x: number, y: number, z: number, r: number, i: number) => h.add(bone, [x - r, N + y - r, z - r], [x + r, N + y + r, z + r], strand({ ring: false, lift: (i % 3) * 0.09 - 0.06 }), [0, i * 37, 0]);
+    [[4.9, 7, 1.5], [3, 8.6, 1.75], [0.6, 9, 1.8], [-1.9, 8.7, 1.75], [-4.3, 7.8, 1.7]].forEach(([x, y, r], i) => curl("head", x, y, -5.2, r, i));
+    for (const s of [-1, 1]) [[-3.4, 7.6, 1.9], [-3.2, 4.4, 1.6], [-0.4, 8.2, 2], [0, 4.8, 2], [2.6, 7, 2.1], [2.8, 3.2, 1.9], [4.4, 1.2, 1.6]].forEach(([z, y, r], i) => curl("head", s * 6, y, z, r, i + 3));
+    [[-4.4, 7.6, 2.1], [-1.6, 8.2, 2.1], [1.4, 7.8, 2.2], [4.3, 7.4, 2], [-3.2, 4.2, 2.1], [0, 4.4, 2.2], [3.2, 4, 2.1], [-4.4, 1.2, 1.8], [-1.6, 0.8, 1.9], [1.5, 1, 1.9], [4.3, 1.2, 1.7]].forEach(([x, y, r], i) => curl("head", x, y, 5.2, r, i));
+    [[-3.6, 11.2, -2.6, 2.1], [0.2, 11.7, -3, 2.2], [3.6, 11.2, -2.2, 2], [-4, 11.3, 1.4, 2.2], [0, 12.3, 0.8, 2.4], [3.9, 11.4, 1.8, 2.1], [-1.8, 11.4, 4, 2.1], [2.2, 11.3, 4.2, 2]].forEach(([x, y, z, r], i) => curl("hairTop", x, y, z, r, i));
+  }),
+  // 삐죽머리: 위로 뻗은 뾰족한 가닥
+  make("spiky", (h) => {
+    base(h, 5.4, 2.6);
+    for (const [at, tip, tilt, out] of [[4.6, 4.6, 14, 0], [2.4, 6, 22, 0.4], [-0.2, 5.2, 6, 0.6], [-2.6, 6, -20, 0.4], [-4.6, 4.6, -14, 0]]) clump(h, "F", { at, w: 2.7, top: 10.7, tip, tilt, out, taper: 0.45 });
+    both(h, { at: -3.4, w: 2.4, top: 10.2, tip: 3, tilt: -6, taper: 0.45 });
+    both(h, { at: -0.8, w: 2.8, top: 10.2, tip: 4.2, tilt: -20, out: 0.35, taper: 0.45 });
+    both(h, { at: 2, w: 3, top: 10.2, tip: 3, tilt: -26, out: 0.4, taper: 0.45 });
+    both(h, { at: 4.2, w: 2.6, top: 9.8, tip: 1.8, tilt: -20, taper: 0.45 });
+    for (const [at, tip, tilt, out] of [[-4.2, 1, -20, 0.1], [-1.8, 0.2, -10, 0.5], [0.8, 1, 8, 0.3], [3.8, 0.4, 20, 0.1]]) clump(h, "B", { at, w: 3, top: 10, tip, tilt, out, taper: 0.45 });
+    // 위로 뻗은 가닥: 밑은 넓고 끝은 가늘다. 앞에서 뒤로 갈수록 눕는다
+    for (const [x, z, dx, y, dz, w] of [[0.6, -3.4, -1, 14.6, -5.6, 3.4], [-3.4, -2.2, -6.4, 14.2, -3.8, 3.2], [3.6, -2, 6.8, 14.4, -2.8, 3.2], [0, 0.4, 1.2, 15.8, 0.2, 3.8], [-3.8, 2, -8, 13.4, 3.4, 3.2], [3.8, 2.4, 7.8, 13.6, 4.2, 3.2], [-1.4, 3.8, -2.6, 14.2, 8, 3.4], [2, 3.8, 4, 13.8, 8, 3.2]])
+      [0, 1, 2].forEach((k) => {
+        const at = (u: number): V3 => [x + (dx - x) * u, N + 10.2 + (y - 10.2) * (u * 1.25 - 0.25 * u * u), z + (dz - z) * u];
+        h.bar("hairTop", at(k / 3), at((k + 1) / 3 + 0.05), w * [1, 0.7, 0.38][k], w * [0.9, 0.62, 0.34][k], strand({ lift: 0.05 * k, ring: false }));
+      });
+  }),
+  // 올림머리: 양쪽 위로 둥글게 말아 올렸다
+  make("bun", (h) => {
+    base(h, 4.4, 1.8);
+    for (const [at, tip, out] of [[4.4, 5, 0], [2.2, 5.6, 0.3], [0, 5.3, 0.5], [-2.2, 5.6, 0.3], [-4.4, 5, 0]]) clump(h, "F", { at, w: 2.5, top: 10.7, tip, tilt: at * 1.4, out, taper: 0.85 });
+    both(h, { at: -3.9, w: 2, top: 10.2, tip: -0.8, tilt: 2, out: 0.2 });
+    both(h, { at: -1.4, w: 2.8, top: 10.2, tip: 4, tilt: -10, out: 0.25 });
+    both(h, { at: 1.4, w: 3, top: 10.2, tip: 3.4, tilt: -6, out: 0.3 });
+    both(h, { at: 4, w: 2.6, top: 10, tip: 2.4, out: 0.05 });
+    for (const [at, tilt] of [[-4.2, 8], [-1.6, 3], [1.6, -3], [4.2, -8]]) clump(h, "B", { at, w: 3, top: 10, tip: 1.8, tilt, out: Math.abs(at) < 3 ? 0.3 : 0 });
+    // 말아 올린 덩이: 머리에 붙여 앉히고, 돌려 겹친 블록 셋으로 둥글린다
+    h.pair("hairTop", [2.4, N + 10.6, 1], [6, N + 11.9, 4.6], mat3(D.accent), [0, 20, 0]);
+    h.pair("hairTop", [2.3, N + 11.6, 0.9], [6.1, N + 14.2, 4.7], strand({ ring: false }), [0, 12, 0]);
+    h.pair("hairTop", [2.7, N + 11.5, 0.5], [5.7, N + 13.7, 5.1], strand({ ring: false, lift: 0.1 }), [0, 50, 0]);
+    h.pair("hairTop", [2.9, N + 14, 1.5], [5.5, N + 14.9, 4.1], strand({ lift: 0.05 }), [0, 30, 0]);
+  }),
+  // 짧게 친 머리
+  make("crop", (h) => {
+    h.add("head", [-5.75, N + 5.4, -4.4], [5.75, N + 10.4, 4.95], strand({ ring: true }));
+    h.add("head", [-5.55, N + 3, 1.6], [5.55, N + 5.8, 5], strand({ lift: -0.22 }));
+    h.add("hairCrown", [-5.3, N + 9.6, -5], [5.3, N + 11.4, 5], strand());
+    h.add("hairCrown", [-4.2, N + 11, -4], [4.2, N + 12.2, 4.2], strand({ lift: 0.05 }));
+    for (const [at, tip, tilt] of [[4.4, 7.4, 6], [2.2, 8, 10], [0, 7.6, 4], [-2.2, 8, -8], [-4.4, 7.4, -6]]) clump(h, "F", { at, w: 2.5, top: 10.9, tip, tilt, out: Math.abs(at) < 3 ? 0.25 : 0, taper: 0.8 });
+    both(h, { at: -3.6, w: 1.8, top: 9.6, tip: 3.6, taper: 0.8 });
+    both(h, { at: -1, w: 2.8, top: 9.8, tip: 6, tilt: -8, out: 0.15, taper: 0.8, thick: 0.9 });
+    both(h, { at: 1.8, w: 2.8, top: 9.8, tip: 5, tilt: -8, out: 0.1, taper: 0.8, thick: 0.9 });
+    for (const [at, tip, tilt] of [[-4.2, 3.8, -5], [-1.5, 3, -2], [1.4, 3.4, 3], [4.2, 3.8, 5]]) clump(h, "B", { at, w: 2.9, top: 9.8, tip, tilt, out: Math.abs(at) < 3 ? 0.25 : 0.05, taper: 0.8, thick: 1 });
+    for (const [x, z] of [[-2.6, -3.4], [0.4, -4], [3, -3.2]]) spike(h, "hairTop", [[x, N + 11.6, z + 1], [x + 0.6, N + 13, z - 0.8]], 1.6);
+  }),
+  // 옆가르마: 한쪽으로 크게 넘겨 턱까지 내려온다
+  make("part", (h) => {
+    base(h, 3.8, 0.8);
+    clump(h, "F", { at: 4.7, w: 2.4, top: 10.7, tip: 3.2, tilt: 6 });
+    clump(h, "F", { at: 3, w: 2.2, top: 10.8, tip: 6.4, tilt: 20, out: 0.3 });
+    clump(h, "F", { at: 0.6, w: 3, top: 11, tip: 6.2, tilt: -28, out: 0.65 });
+    clump(h, "F", { at: -1.6, w: 3, top: 10.8, tip: 4.6, tilt: -24, out: 0.45 });
+    clump(h, "F", { at: -4, w: 3, top: 10.7, tip: 1.8, tilt: -8, out: 0.2 });
+    both(h, { at: -3.6, w: 2.6, top: 10.2, tip: -0.2, tilt: 2, out: 0.25 });
+    both(h, { at: -1, w: 3, top: 10.2, tip: 0.4, tilt: -3, out: 0.45 });
+    both(h, { at: 1.8, w: 3, top: 10.2, tip: 0, tilt: -4, out: 0.3 });
+    both(h, { at: 4.2, w: 2.7, top: 10, tip: 0.2, tilt: -4, out: 0.1 });
+    for (const [at, tip, out] of [[-4.4, 0, 0], [-1.6, -0.6, 0.35], [1.4, -0.4, 0.5], [4.4, 0, 0]]) clump(h, "B", { at, w: 3.2, top: 10, tip, tilt: at * 0.8, out });
+    spike(h, "hairTop", [[2.4, N + 11.8, -1], [0.2, N + 13.2, -2.6], [-2.8, N + 12.8, -3.6]], 1.8);
   }),
 ];

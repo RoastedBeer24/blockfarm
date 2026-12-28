@@ -1,6 +1,6 @@
 // 일: 앞의 것을 알아보고, 도구로 일하고, 거두고 심고, 먹고 판다. World에 붙는 함수들이다 (world.ts가 모은다).
 import { type Bag, FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./items";
-import { type Job, JOBS, supply } from "./jobs";
+import { fits, isItem, type Job, JOBS, supply } from "./jobs";
 import { canLift } from "./matter";
 import { CAN, type Liquid, POOL, POUR } from "./stuff";
 import { type Body, type Deed, dirOf, type Found, type Input, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
@@ -23,6 +23,7 @@ export const work = {
     let mark = p.later.mark;
     p.later.deed = null;
     if (held !== !!d.held) return false;
+    if (!fits(p, deed)) return false;
     if (at && !mark && deed === "water") {
       // 물뿌리개는 어디에나 뿌린다
       const [x, z] = this.reachable(p, at), q = this.vesselAt(x, z);
@@ -137,11 +138,11 @@ export const work = {
       return d > reach ? Infinity : Math.max(0, d) + (l > 0.05 ? 1 - (dx * fx + dz * fz) / l : 0) * 0.45;
     };
     const put = (v: number, target: Body | null, list: (Offer | false | null | undefined)[], place: Place | null = null, pool: Puddle | null = null) => {
-      const l = list.filter(Boolean) as Offer[], spot = place ?? pool ?? target;
+      const l = (list.filter(Boolean) as Offer[]).filter((q) => fits(p, q.deed)), spot = place ?? pool ?? target;
       if (v < Infinity && l.length) found.push({ key: place ? `p${place.x},${place.z}` : target ? `b${target.id}` : "pool", v, target, place, spot: spot && { x: spot.x, z: spot.z, r: spot.r }, list: l });
     };
     const o = (deed: Deed, target: Body | null, ok = true, note = ""): Offer => ({ deed, ok, target, note });
-    const wood = FUELS.filter((k) => p.bag[k] > 0), food = RAW.find((k) => p.bag[k] > 0), grip = p.grip, seed = !!grip && grip !== "can" && !!ITEM[grip].seed && p.bag[grip] > 0, can = grip === "can";
+    const wood = FUELS.filter((k) => p.bag[k] > 0), food = RAW.find((k) => p.bag[k] > 0), grip = p.grip, seed = isItem(grip) && !!ITEM[grip].seed && p.bag[grip] > 0, can = grip === "can";
     for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
       if (b.by || b.kind === "grass" || b.foe || Math.abs(b.y - p.y) > 1.1) continue;
       const name = nameOf(b);

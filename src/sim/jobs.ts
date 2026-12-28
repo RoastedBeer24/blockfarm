@@ -3,7 +3,7 @@
 import { soak } from "./matter";
 import { CROPS, type Crop, type Item, ITEM, RAW, FUELS } from "./items";
 import { CAN, FLAME_EDGE } from "./stuff";
-import { type Body, type Deed, nameOf, type Player } from "./types";
+import { type Body, type Deed, type Grip, nameOf, type Player } from "./types";
 import type { World } from "./world";
 
 export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 쓰는 물건. */ item?: Item; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
@@ -16,6 +16,8 @@ export interface JobDef {
   tool?: number;
   /** 끝날 때까지 그 연장을 휘두른다. */
   chore?: number;
+  /** 이것을 들고 있을 때만 할 수 있다: 연장의 차례(TOOLS), 물뿌리개, 날이 있는 연장 아무것이나. */
+  needs?: number | "can" | "blade";
   /** 대상에 불이 있어야 한다. 하는 가운데 꺼지면 그친다. */
   fire?: boolean;
   /** 이 가운데 하나를 골라 쓴다. 화면은 고르는 창을 띄운다. */
@@ -26,14 +28,14 @@ export interface JobDef {
 }
 export const HOE = 4;
 export const JOBS: Record<Deed, JobDef> = {
-  look: { name: "살피기" }, lift: { name: "들기" }, shove: { name: "밀치기" }, heat: { name: "날 달구기" },
-  chop: { name: "베기", chore: 1 }, mine: { name: "캐기", chore: 2 }, clear: { name: "베어 내기", chore: 3 },
+  look: { name: "살피기" }, lift: { name: "들기" }, shove: { name: "밀치기" }, heat: { name: "날 달구기", needs: "blade" },
+  chop: { name: "베기", chore: 1, needs: 1 }, mine: { name: "캐기", chore: 2, needs: 2 }, clear: { name: "베어 내기", chore: 3, needs: 3 },
   harvest: { name: "거두기", near: 0.62, run: (w, p, b) => w.gather(p, b!) },
   plant: { name: "심기", clip: "sow", time: 0.9, at: 0.5, near: 0.62, run: (w, p, b, j) => w.sow(p, b!, j.item!) },
-  water: { name: "물 주기", clip: "water", time: 0.75, at: 0.35, near: 0.72, run: (w, p, _b, j) => w.sprinkle(p, j.x, j.z) },
+  water: { name: "물 주기", needs: "can", clip: "water", time: 0.75, at: 0.35, near: 0.72, run: (w, p, _b, j) => w.sprinkle(p, j.x, j.z) },
   till: { name: "일구기", clip: "hoe", time: 0.72, at: 0.34, tool: HOE, run: (w, _p, _b, j) => w.till(j.x, j.z) },
   shake: { name: "흔들기", clip: "shove", time: 0.5, at: 0.19, near: 0.85, run: (w, p, b) => w.shake(b!, -Math.sin(p.yaw), -Math.cos(p.yaw), p.y) },
-  fill: { name: "물뿌리개 채우기", clip: "dip", time: 1.05, at: 0.5, near: 1, run: (_w, p) => void (p.can = CAN) },
+  fill: { name: "물뿌리개 채우기", needs: "can", clip: "dip", time: 1.05, at: 0.5, near: 1, run: (_w, p) => void (p.can = CAN) },
   draw: { name: "뜨기", clip: "scoop", time: 1.25, at: 0.62, near: 1.02, held: true, run: (w, p) => w.scoopUp(p) },
   wash: { name: "씻기", clip: "wash", time: 1.2, at: 0.45, near: 1, run: (w, p) => {
     if (soak(p.state, 6)) w.events.push({ type: "change", what: "player", id: p.id, change: "out" });
@@ -41,7 +43,7 @@ export const JOBS: Record<Deed, JobDef> = {
   } },
   cook: { name: "굽기", clip: "cook", time: 1.9, at: 1.6, near: 0.95, fire: true, uses: RAW, run: (_w, p, _b, j) => p.bag[j.item!] > 0 && (p.bag[j.item!]--, p.bag.roast++) },
   stoke: { name: "땔감 넣기", clip: "toss", time: 0.7, at: 0.34, near: 0.95, uses: FUELS, run: (w, p, b, j) => w.stoke(p, b!, j.item!) },
-  coat: { name: "날에 기름 바르기", clip: "coat", time: 1.05, at: 0.7, run: (w, p) => {
+  coat: { name: "날에 기름 바르기", needs: "blade", clip: "coat", time: 1.05, at: 0.7, run: (w, p) => {
     p.blade.wet = 0;
     if (p.blade.hot > 0) (p.blade.hot = 0), (p.blade.burn = FLAME_EDGE.keep), w.events.push({ type: "change", what: "blade", id: p.id, change: "ignite" });
     else p.blade.oil = 40;
@@ -62,11 +64,17 @@ export function timing(w: World, j: Job): { clip: string; time: number; at: numb
   if (j.deed === "harvest") return CROPS[nameOf(w.bodies[j.target]) as Crop];
   return { clip: d.clip!, time: d.time!, at: d.at! };
 }
+export const isItem = (g: Grip): g is Item => !!g && g !== "can" && g !== "bare";
+/** 그 일에 맞는 것을 들고 있는가. */
+export function fits(p: Player, deed: Deed): boolean {
+  const n = JOBS[deed].needs;
+  return n === undefined || (n === "can" ? p.grip === "can" : p.grip === null && (n === "blade" || p.tool === n));
+}
 /** 그 일에 쓸 물건을 가방에서 고른다. want는 손에 들고 있는 것. */
-export function supply(p: Player, deed: Deed, want: Item | "can" | null): Item | undefined {
+export function supply(p: Player, deed: Deed, want: Grip): Item | undefined {
   // 씨앗은 손에 든 것만 심는다
-  if (deed === "plant") return want && want !== "can" && ITEM[want].seed && p.bag[want] > 0 ? want : undefined;
+  if (deed === "plant") return isItem(want) && ITEM[want].seed && p.bag[want] > 0 ? want : undefined;
   const from = JOBS[deed].uses;
-  if (!from || want === "can") return undefined;
-  return want && from.includes(want) && p.bag[want] > 0 ? want : from.find((k) => p.bag[k] > 0);
+  if (!from) return undefined;
+  return isItem(want) && from.includes(want) && p.bag[want] > 0 ? want : from.find((k) => p.bag[k] > 0);
 }

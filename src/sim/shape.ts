@@ -1,5 +1,5 @@
 // 위에서 본 모양의 충돌 계산. 모양은 모델의 블록에서 나온다 (src/render/place.ts).
-export interface Block { p: [number, number][]; lo: number; hi: number; /** 부서지거나 타서 없어졌다. */ off?: boolean }
+export interface Block { p: [number, number][]; lo: number; hi: number; /** 밑동만 남기 전의 높이. */ full?: number; /** 부서지거나 타서 없어졌다. */ off?: boolean }
 
 /** 반지름 r인 동그라미가 볼록한 모양에 파고들었으면 밀어낼 만큼을 준다. */
 export function pushOut(x: number, z: number, r: number, p: [number, number][]): [number, number] | null {

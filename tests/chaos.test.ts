@@ -29,7 +29,7 @@ it("아무 순서로 해도 사람이 순간이동하지 않고, 하던 일이 �
       if (n % 40 === 0) (mx = dice(3) - 1), (mz = dice(3) - 1);
       const i: Partial<Input> = { mx, mz, run: dice(4) === 0 };
       if (dice(45) === 0) i.deed = DEEDS[dice(DEEDS.length)];
-      i.item = (["can", "seedCarrot", "seedTomato", null] as const)[dice(4)];
+      i.item = (["can", "seedCarrot", "seedTomato", null, null, "bare"] as const)[dice(6)];
       if (dice(2) === 0) i.at = [p.x + (dice(40) - 20) / 10, p.z + (dice(40) - 20) / 10];
       if (dice(3) === 0) i.mark = w.targets(p).at(-1)?.key ?? null;
       if (i.deed && i.deed !== "sleep") mx = mz = i.mx = i.mz = 0;

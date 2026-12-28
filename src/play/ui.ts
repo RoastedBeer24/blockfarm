@@ -163,8 +163,14 @@ const DRAW: Record<Icon, (p: Painter) => void> = {
   mouse: (p) => (p.ellipse(0, 1, 6.6, 9, WHITE), p.rect(-0.6, -8, 1.4, 7, STEEL2), p.rect(-1.6, -6, 3.4, 4, GOLD)),
   shirt: (p) => (p.poly([[-4, -8], [4, -8], [10, -3], [7, 2], [5, 0], [5, 9], [-5, 9], [-5, 0], [-7, 2], [-10, -3]], c("#5d7fc0")), p.poly([[-3, -8], [3, -8], [0, -3]], SKIN), p.rect(-5, 4, 10, 2, WOOD2)),
 };
+/** 3D 모델에서 찍은 것이 있는 이름. 매끈하게, 조금 크게 보인다. */
+const shot = new Set<string>();
+/** 모델에서 찍은 그림으로 바꿔 건다. 물건과 연장이 여기에 든다. */
+export function usePhotos(list: Record<string, string>): void {
+  for (const [k, v] of Object.entries(list)) shot.add(k), document.documentElement.style.setProperty(`--i-${k}`, `url(${v})`);
+}
 /** 아이콘 하나의 글월. 크기는 1배(24)나 2배(48). */
-export const icon = (n: Icon, k: 1 | 2 = 1): string => `<i class="ic${k === 2 ? " big" : ""}" style="background-image:var(--i-${n})"></i>`;
+export const icon = (n: Icon, k: 1 | 2 = 1): string => `<i class="ic${k === 2 ? " big" : ""}${shot.has(n) ? " photo" : ""}" style="background-image:var(--i-${n})"></i>`;
 
 /** 둥근 단추: 나무 테에 양피지. */
 const coin = (d: number, on: boolean) => paint(d, d, d / 2, d / 2, (p) => p.shade(-d / 2, -d / 2, d / 2, d / 2, (x, y) => {

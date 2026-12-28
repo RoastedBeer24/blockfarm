@@ -397,7 +397,7 @@ describe("현실성", () => {
     w.dawn("sleep");
     expect(c.grown).toBe(0);
     Object.assign(p, { x: 15, z: 15, yaw: E });
-    run(w, 1, (n) => ({ deed: n === 0 ? "water" : null }));
+    run(w, 1, (n) => ({ deed: n === 0 ? "water" : null, item: "can" }));
     expect(c.moist).toBe(true);
     w.dawn("sleep");
     expect(c.grown).toBeCloseTo(1 / 3);
@@ -465,7 +465,7 @@ describe("하루", () => {
     run(a, 1.2, (n) => ({ deed: n === 0 ? "plant" : null, item: "seedTomato" }));
     expect(a.plots[0].fix!.name).toBe("tomato");
     expect(p.bag.seedTomato).toBe(0);
-    run(a, 1, (n) => ({ deed: n === 0 ? "water" : null }));
+    run(a, 1, (n) => ({ deed: n === 0 ? "water" : null, item: "can" }));
     a.dawn("sleep");
     expect(a.plots[0].grown).toBeCloseTo(0.2);
     const b = farm(), q = b.join(1, 15, 15);
@@ -523,9 +523,8 @@ describe("하루", () => {
     for (const kind of ["rock", "boulder"]) {
       const w = farm(), p = w.join(1, 15.5, 15.5), b = kind === "rock" ? w.addFixture(16.6, 15.5, 0, 0.4, 0.7, "stone", 90, { name: "rock", blocks: [] }) : w.add("boulder", 16.6, 15.5);
       p.stamina = 8;
-      run(w, 25, (n) => ({ deed: n === 0 ? "mine" : null }));
+      run(w, 25, (n) => ({ wield: 2, deed: n === 1 ? "mine" : null }));
       expect(b.gone).toBeGreaterThan(0);
-      expect(p.tool).toBe(0);
     }
   });
   it("겹쳐 있을 때 고른 것에 한다", () => {
@@ -635,19 +634,30 @@ describe("하루", () => {
     expect(b.fill!.kg).toBe(8);
     expect(Math.hypot(p.x - 25, p.z - 25)).toBeLessThan(1.6);
   });
-  it("나무에 상호작용하면 도끼를 꺼내 벨 때까지 찍고, 들고 있던 것으로 돌아간다", () => {
-    const w = farm(), p = w.join(1, 15, 15), t = w.addFixture(16, 15, 0, 0.3, 3, "tree", 150, { name: "tree-0", blocks: [{ ...box(15.7, 14.7, 0.6, 0.6, 3) }] });
+  it("베기와 캐기와 물 주기는 알맞은 연장을 들고 있을 때만 나온다", () => {
+    const w = farm(), p = w.join(1, 15, 15), block = { ...box(15.7, 14.7, 0.6, 0.6, 3) }, t = w.addFixture(16, 15, 0, 0.3, 3, "tree", 150, { name: "tree-0", blocks: [block], stump: true });
     p.yaw = E;
-    expect(w.offers(p).list.map((o) => o.deed)).toEqual(["chop", "shake", "look"]);
+    const can = () => w.offers(p).list.map((o) => o.deed);
+    expect(can()).toEqual(["shake", "look"]);
     run(w, 1, (n) => ({ deed: n === 0 ? "chop" : null }));
-    expect(p.weapon.tool).toBe("axe");
-    run(w, 7);
+    expect(p.chore).toBe(null);
+    run(w, 0.1, () => ({ wield: 1 }));
+    expect(can()).toEqual(["chop", "shake", "look"]);
+    run(w, 0.1, () => ({ item: "bare" }));
+    expect(can()).toEqual(["shake", "look"]);
+    const e = run(w, 9, (n) => ({ wield: 1, deed: n === 0 ? "chop" : null })), at = (k: string) => e.findIndex((q) => q.type === k);
     expect(t.gone).toBeGreaterThan(0);
-    expect(p.weapon.tool).toBeUndefined();
+    // 넘어가고, 땅에 닿고, 널빤지로 나뉘는 차례. 밑동은 남아 막는다
+    expect(at("felled")).toBeLessThan(at("timber"));
+    expect(at("timber")).toBeLessThan(at("logs"));
+    expect(block.hi).toBe(0.6);
+    expect((block as Block).off).toBeFalsy();
+    w.restore(t);
+    expect(block.hi).toBe(3);
     const r = w.addFixture(16, 15.6, 0, 0.35, 0.6, "stone", 90, { name: "rock", blocks: [] });
-    run(w, 1, (n) => ({ deed: n === 0 ? "mine" : null }));
+    run(w, 1, (n) => ({ wield: 2, deed: n === 1 ? "mine" : null }));
     // 움직이면 그만둔다
-    run(w, 0.8, () => ({ mx: -1 }));
+    run(w, 0.8, () => ({ mx: -1, wield: 2 }));
     expect(p.chore).toBe(null);
     expect(r.gone).toBe(0);
   });

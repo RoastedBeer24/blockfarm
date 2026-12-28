@@ -35,6 +35,8 @@ export const BURN: Record<string, { last: number; tough?: number }> = {
 export const DAMP = 2;
 /** 기름 바른 검에 불을 붙이면 더해지는 화염 피해의 몫과, 타는 시간. */
 export const FLAME_EDGE = { share: 0.7, keep: 14 };
+/** 나무가 넘어가 땅에 닿을 때까지와, 누워 있다가 널빤지로 나뉠 때까지(초). 남는 밑동의 높이(칸). */
+export const FALL = { down: 1.35, lie: 0.9, stump: 0.6 };
 /** 수정이 터지는 넓이와 다시 차는 시간. */
 export const GEM = { spark: { r: 1.7, cool: 5 }, frost: { r: 2, cool: 7 } };
 

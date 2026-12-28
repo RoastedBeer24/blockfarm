@@ -20,6 +20,7 @@ node tools/play-shot.mjs open      # 정해진 입력으로 돌리며 찍는다 
 ```
 npm run model -- hair   # 이름에 hair가 들어간 모델을 Blockbench로 뽑는다 (빼면 전부, 30초쯤)
 npm run shot -- hero    # 장면을 찍는다 (records/shots). SHOT_SCALE=2면 선명하게
+node tools/flicker.mjs hat extra   # 깜빡임. 이름을 주면 그 묶음만 (preset top hair scene wear extra hat)
 node tools/check.mjs    # 빌드한 시안의 단추를 모두 눌러 오류를 본다
 npm run build           # 타입 검사와 빌드
 ```
@@ -37,9 +38,11 @@ npm run build           # 타입 검사와 빌드
 
 ### 더하는 법: 표에 한 줄
 계산은 갈래별 파일로 나뉘고 `world.ts`가 모은다: `combat`(싸움), `elements`(불, 물, 번개, 얼음), `farm`(밭과 하루), `objects`(물건), `slime`, `work`(일). 종류는 표가 정하고, 코드에 이름을 적지 않는다.
-- **물건**: `items.ts`의 `ITEM`에 한 줄 (이름, 값, 먹기, 굽기, 땔감, 씨앗, 주문 값). 그림은 `ui.ts`의 `DRAW`에, 모델은 `loot-이름`. 씨앗은 모델이 없어도 된다.
+- **물건**: `items.ts`의 `ITEM`에 한 줄 (이름, 값, 먹기, 굽기, 땔감, 씨앗, 주문 값)과 `loot-이름` 모델 하나. 바닥에 떨어진 것, 손에 든 것, 아이콘이 모두 이 모델에서 나온다 (`render/icons.ts`가 켤 때 찍는다). 찍는 각도를 바꾸려면 `main.ts`의 `PHOTOS`. 물건이 아닌 표시(밀치기, 설정)는 `ui.ts`의 `DRAW`에 pixelfx로 그린다.
 - **작물**: `items.ts`의 `CROPS`에 한 줄 (자라는 날, 다시 열리는 날, 거두는 동작과 때, 크기)과 `ITEM`에 작물과 씨앗. 작물 모델 하나면 싹에서 다 자란 모습까지 저절로 그린다 (`render/plants.ts`).
 - **일**: `jobs.ts`의 `JOBS`에 한 줄 (이름, 동작, 시간, 결과가 나는 때, 다가설 거리, 결과). 언제 할 수 있는지는 `work.ts`의 `offers`. 동작은 `human/rig.ts`. 상태는 `p.job` 하나에만 둔다. 소리와 이펙트는 `main.ts`의 `jobDone`.
+- **연장이 있어야 하는 일**: `JOBS`의 `needs`. 그것을 들고 있을 때만 고르는 판과 안내에 나온다. 저절로 꺼내 쓰지 않는다.
+- **타는 빠르기**: `stuff.ts`의 `BURN`에 이름마다 붙기까지의 배수와 다 타는 시간.
 - **고르는 일**: 재료를 골라야 하는 일은 `JOBS`에 `uses`(쓸 수 있는 물건)를 적는다. 그러면 창이 저절로 뜬다. 무엇이 되는지는 `station.ts`의 `RESULT`에 한 줄.
 - **외형**: `looks.ts`의 `SLOTS`(부품)와 `COLORS`(색). 꾸미는 창에 저절로 나온다.
 - **조작과 설정**: `options.ts`의 `ACTIONS`에 한 줄이면 키 바꾸는 창에 나온다. 화면에 키 이름을 쓸 때는 글자로 적지 말고 `keyOf`를 쓴다.
@@ -59,6 +62,9 @@ npm run build           # 타입 검사와 빌드
 - 메인 화면, 멈춤, 저장, 꾸미기, 설정, 조작은 `menu.ts`. 놀이와는 `Host`로만 이야기한다. 창이 떠 있으면 `paused()`가 참이고 키를 받지 않는다.
 - 새 세상은 `main.ts`의 `build()`가 만든다. 화면에 새로 남기는 것이 생기면 여기서 걷어 낸다.
 - 시험 도구는 `__play.begin()`으로 메인 화면을 건너뛴다.
+- 저장은 세 칸과 자동 칸(1분마다, 창을 닫을 때)이다. 자동 저장은 손으로 저장한 칸을 건드리지 않는다.
+- 도넛 판은 거의 비치게 두고, 가리킨 조각만 진하게 한다.
+- 쓰러지는 나무는 `render/felling.ts`. 때는 `stuff.ts`의 `FALL`이 정하고 계산과 화면이 함께 쓴다.
 - 도넛 판은 대상 둘레에 두르고 가운데를 비운다. 대상을 가리면 밀려날 자리가 보이지 않는다.
 - 밀려날 자리(`World.foresee`)는 실제 움직임의 셈을 그림자에게 시켜 본다. 따로 식을 두지 않는다.
 
@@ -102,7 +108,7 @@ npm run build           # 타입 검사와 빌드
 ## 캐릭터의 구조
 
 - 뼈대와 동작은 `src/art/model/human/rig.ts` 하나뿐이다. 모든 부품이 이것을 함께 쓴다. **뼈는 늘리기만 하고 옮기지 않는다.**
-- 부품은 칸마다 하나: 얼굴(`body.ts`), 머리(`hair.ts`), 윗옷, 아래옷, 신발, 모자, 도구(`wear.ts`).
+- 부품은 칸마다 하나: 얼굴(`body.ts`), 머리(`hair.ts`), 윗옷, 아래옷, 신발, 모자, 장신구, 도구(`wear.ts`). 정수리를 덮는 모자는 `looks.ts`의 `COVER`에도 적는다.
 - 부품을 더하려면 해당 파일에 적고 `npm run model`로 뽑은 뒤 `src/looks.ts`의 목록에 한 줄 넣는다.
 - 색은 `src/art/dye.ts`의 채널(피부, 머리, 눈, 윗옷, 단, 아래옷, 신발, 장식)로 칠한다. `D.top`처럼 채널의 색띠를 쓰면 염색되고, `from("#...")`로 만든 색은 고정된다.
 - 게임은 입은 부품을 뼈대 있는 메시 하나로 합친다 (`src/render/actor.ts`). 몇 겹을 입어도 몸과 외곽선 두 번만 그린다.
