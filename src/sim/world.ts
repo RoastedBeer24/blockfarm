@@ -3,7 +3,7 @@
 import { calm, canLift, chill, type Change, flightTime, HOT_EDGE, impact, type Matter, NATURE, pass, shoveFar, smear, soak, type State, THROW, throwFar, warm } from "./matter";
 import { type Block, Walls } from "./shape";
 import { type Blow, CRIT, type Hurt, LONGSWORD, TOOLS, type Weapon } from "./weapons";
-import { type Bag, emptyBag, FLAME_EDGE, FOOD, FUEL, GEM, type Item, ITEMS, LEAVE, type Liquid, LIQUIDS, POOL, POUR, RAW } from "./stuff";
+import { BACK, type Bag, emptyBag, FLAME_EDGE, FOOD, FUEL, GEM, type Item, ITEMS, LEAVE, type Liquid, LIQUIDS, POOL, POUR, RAW } from "./stuff";
 
 /** 한 번 계산하는 시간. */
 export const TICK = 1 / 60;
@@ -57,7 +57,7 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, pour: false, eat: false, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "shove" | "lift" | "heat" | "look" | "harvest" | "plant" | "mend" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat";
+export type Deed = "shove" | "lift" | "heat" | "look" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
 export type Act = "work" | "none" | "blow" | "roll" | "shove" | "throw" | "heat" | "hurt";
 
@@ -87,7 +87,7 @@ export interface Player {
   /** 잠깐 기억해 둔 상호작용과 연장 바꾸기. */
   later: { deed: Deed | null; swap: number; t: number };
 }
-export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "campfire" | "spark" | "frost";
+export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "spark" | "frost";
 interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
   /** 처음부터 타고 있으며, 꺼져도 사라지지 않는다. 땔감은 이만큼(초)이다. */
   fire?: number;
@@ -111,6 +111,7 @@ export const KINDS: Record<Kind, Make> = {
   pail: { r: 0.22, h: 0.42, mass: 2, mat: "wood", hp: 12, cap: 8 },
   jar: { r: 0.24, h: 0.55, mass: 5, mat: "clay", hp: 4, cap: 3 },
   boulder: { r: 0.42, h: 0.7, mass: 60, mat: "stone", hp: 400 },
+  crate: { r: 0.46, h: 0.72, mass: 16, mat: "wood", hp: 34 },
   torch: { r: 0.12, h: 0.7, mass: 1.5, mat: "wood", hp: 40, fire: 300 },
   campfire: { r: 0.42, h: 0.35, mass: 90, mat: "wood", hp: Infinity, fixed: true, fire: 600 },
   spark: { r: 0.32, h: 0.95, mass: 200, mat: "stone", hp: Infinity, fixed: true, gem: "spark" },
@@ -130,6 +131,8 @@ export interface Body extends Make {
   foe?: Foe;
   /** 담긴 것과 그 무게(kg). leak은 흘러넘친 만큼. */
   fill?: { liquid: Liquid; kg: number; leak: number };
+  /** 붙박이가 아닌데 모양대로 벽이 되는 것 (허수아비). */
+  shape?: Block[];
   /** 누워서 구르는가, 구르는 쪽. */
   lying?: boolean; face?: number;
   /** 남은 땔감. 다 타면 0이고, 더 넣어야 다시 붙는다. */
@@ -583,7 +586,11 @@ export class World {
       else this.kick(b, ux, uz, Math.sqrt(2 * RULES.drag * Math.min(1.2, (m.push * 9) / b.mass)), p.id);
       if (b.foe) this.stagger(b, crit ? 0.7 : m.stun ?? (m.kind === "blunt" ? 0.35 : 0), p);
       if (b.state.ice && m.kind === "blunt") this.shatter(b);
-      if (hot && this.feed(b, flaming ? 0.9 : 0.4)) continue;
+      if (hot) {
+        // 불붙은 날은 닿는 대로 불을 옮긴다. 달군 날은 두 번쯤 지져야 붙고, 그 자리는 한동안 뜨겁다
+        if (flaming ? (this.kindle(b), false) : this.feed(b, 0.7)) continue;
+        b.state.fed = 1.5;
+      }
       if (fire && b.foe?.soak === "water") b.foe.full = Math.max(0, b.foe.full - 0.2);
       if (b.mat === "tree" && b.left <= amount + fire) this.fell(b, fx, fz, p.id);
       else this.damage(b, amount + fire);
@@ -690,7 +697,7 @@ export class World {
       this.damage(o, wet || o.foe.soak === "water" ? 26 : 12);
       if (o.gone <= 0) this.stagger(o, wet || o.foe.soak === "water" ? 2 : 1, null);
       this.events.push({ type: "scorch", target: o.id, amount: wet || o.foe?.soak === "water" ? 26 : 12 });
-    } else if (o.mat === "straw" || o.mat === "wood") this.feed(o, 0.5);
+    } else if (!wet && (o.mat === "straw" || o.mat === "wood")) this.feed(o, 0.8), (o.state.fed = 2);
     if (o.fill?.liquid === "oil" && o.fill.kg > 1) this.blast(o);
   }
   /** 냉기: 둘레를 얼린다. 물은 얼음판이 된다. */
@@ -767,7 +774,7 @@ export class World {
     (b.vx = (dx / l) * v), (b.vz = (dz / l) * v), (b.thrower = who), (b.fly = 0.25);
   }
   private damage(b: Body, n: number): void {
-    if ((b.left -= n) <= 0) b.foe ? this.slay(b) : this.lose(b, "broke");
+    if ((b.left -= n) <= 0) b.foe ? this.slay(b) : b.state.burn <= 0 ? this.lose(b, "broke") : b.fill?.liquid === "oil" && b.fill.kg > 1 ? this.blast(b) : this.lose(b, "ash");
   }
   /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */
   private wound(p: Player, n: number, x: number, z: number): void {
@@ -790,11 +797,11 @@ export class World {
     if (b.gone > 0) return;
     const leave = LEAVE[nameOf(b)];
     if (how === "cut" || how === "broke" || how === "ash") this.events.push({ type: how, target: b.id, x: b.x, y: b.y, z: b.z });
-    // 야생의 것만 저절로 자란다. 나머지는 고치거나 다시 심을 때까지 없다
-    b.gone = b.kind === "grass" ? RULES.grow : leave?.wild ?? 1e9;
+    // 심는 것은 다시 심을 때까지 없다. 나머지는 때가 되면 돌아온다
+    b.gone = b.foe || leave?.sown ? 1e9 : b.kind === "grass" ? RULES.grow : leave?.wild ?? BACK;
     b.state = calm();
-    if (b.gone < 1e8) this.busy.add(b);
-    else this.busy.delete(b);
+    if (b.kind === "grass" || b.fix) b.gone < 1e8 ? this.busy.add(b) : this.busy.delete(b);
+    for (const q of b.shape ?? []) q.off = true;
     if (b.fix) {
       if (!b.fix.stump || how !== "ash") for (const q of b.fix.blocks) q.off = true;
       if (b.fix.thicket) b.fix.thicket.off = true;
@@ -866,7 +873,7 @@ export class World {
     const every = (b: Body) => {
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) - b.r, turn = d > 0.05 ? 1 - (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1) : 0, v = d + turn * 0.5;
       if (b.gone > 0) {
-        if (LEAVE[nameOf(b)]?.mend && !b.foe && b.gone > 1e8 && v < a) (a = v), (site = b);
+        if (LEAVE[nameOf(b)]?.sown && v < a) (a = v), (site = b);
         return;
       }
       if (b.by || b.kind === "grass") return;
@@ -877,11 +884,10 @@ export class World {
     for (const b of this.around(p.x, p.z, 2)) every(b);
     const hearth = this.solid.find((b) => b.kind === "campfire" && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 1.4) ?? null;
     const well = this.springs.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1);
-    const heavy = !!near && !canLift(p.strength, near.mass), t = site as Body | null, need = t && Object.entries(LEAVE[nameOf(t)].mend!), short = need?.filter(([k, n]) => p.bag[k as Item] < n!);
+    const heavy = !!near && !canLift(p.strength, near.mass), t = site as Body | null;
     const food = RAW.find((k) => p.bag[k] > 0), cook = hearth && hearth.state.burn > 0 && food;
     const left: Offer = near && !heavy ? { deed: "lift", ok: true, target: near, note: "" } : crop ? { deed: "harvest", ok: true, target: crop, note: "" } : cook ? { deed: "cook", ok: true, target: hearth, note: ITEMS[food!] } : hearth && wood.length ? { deed: "stoke", ok: true, target: hearth, note: ITEMS[wood[0]] } : { deed: "lift", ok: false, target: near, note: heavy ? "너무 무겁다" : "들 것이 없다" };
-    const planted = !!t?.fix && !!LEAVE[nameOf(t)].mend!.seed;
-    let right: Offer = t ? { deed: planted ? "plant" : "mend", ok: !short!.length, target: t, note: need!.map(([k, n]) => `${ITEMS[k as Item]} ${n}개`).join(", ") } : fire && !p.weapon.tool ? { deed: "heat", ok: true, target: fire, note: "" } : well ? { deed: "wash", ok: true, target: null, note: "" } : { deed: "heat", ok: false, target: null, note: p.weapon.tool ? "검이 아니다" : "불이 없다" };
+    let right: Offer = t ? { deed: "plant", ok: p.bag.seed > 0, target: t, note: `${ITEMS.seed} 1개` } : fire && !p.weapon.tool ? { deed: "heat", ok: true, target: fire, note: "" } : well ? { deed: "wash", ok: true, target: null, note: "" } : { deed: "heat", ok: false, target: null, note: p.weapon.tool ? "검이 아니다" : "불이 없다" };
     const slick = !p.weapon.tool && this.puddles.some((q) => q.liquid === "oil" && !(q.burn! > 0) && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.4);
     if (slick && !t && !fire) right = { deed: "coat", ok: true, target: null, note: "" };
     // 왼쪽 자리를 다른 일이 쓰면 땔감은 위로 간다
@@ -941,11 +947,11 @@ export class World {
       p.bag[k]--;
       if (b!.state.burn > 0) b!.state.burn = Math.min(900, b!.state.burn + FUEL[k]!);
       else b!.fuel = Math.min(900, (b!.fuel ?? 0) + FUEL[k]!);
-    } else if (deed === "mend" || deed === "plant") {
+    } else if (deed === "plant") {
       if (this.crowd(b!, b!.x, b!.z, b!.y)) return this.events.push({ type: "full", who: p.id }), false;
-      for (const [k, n] of Object.entries(LEAVE[nameOf(b!)].mend!)) p.bag[k as Item] -= n!;
+      p.bag.seed--;
       this.restore(b!);
-      if (deed === "plant") (b!.grown = 0.15), this.busy.add(b!);
+      (b!.grown = 0.15), this.busy.add(b!);
       this.clear(p);
       [p.x, p.z] = this.fit(p, p.x, p.z);
     } else return false;
@@ -1043,7 +1049,7 @@ export class World {
     const ground = this.under(b.x, b.z, b.y, b), v = Math.hypot(b.vx, b.vz);
     if (b.y > ground + 1e-4 || b.vy > 0) b.vy -= RULES.jump.gravity * TICK;
     else if (v > 0) {
-      const drag = b.lying ? RULES.roll2 : (b.foe?.soak === "oil" && b.foe.full > 0.3) || this.slippery(b.x, b.z) ? 3 : RULES.drag, k = Math.max(0, v - drag * TICK) / v;
+      const drag = b.lying && b.rolls ? RULES.roll2 : (b.foe?.soak === "oil" && b.foe.full > 0.3) || this.slippery(b.x, b.z) ? 3 : RULES.drag, k = Math.max(0, v - drag * TICK) / v;
       if (b.lying && v > 0.6) b.face = yawOf(b.vx, b.vz);
       (b.vx *= k), (b.vz *= k);
     }
@@ -1068,6 +1074,9 @@ export class World {
       [b.x, b.z] = this.walls.settle(o.x - ux * r, o.z - uz * r, b.r, b.y, b.h);
       if (into <= 0) continue;
       // 덮치던 슬라임이 서로 부딪히면 튕기기만 한다
+      // 불타는 것이 날아와 부딪히면 불똥이 옮는다
+      if (b.state.burn > 0 && into > 1.2) this.feed(o, 1.3);
+      if (o.gone > 0) continue;
       const m = o.fixed ? 1 : o.mass / (o.mass + b.mass), n = impact(Math.hypot(into, b.vy * 0.5), b.mass);
       (b.vx -= ux * into * m * 1.3), (b.vz -= uz * into * m * 1.3);
       if (o.fixed) (o.wx += ux * into * Math.min(1.4, b.mass / 16)), (o.wz += uz * into * Math.min(1.4, b.mass / 16));
@@ -1108,6 +1117,7 @@ export class World {
       b.vy = v2 > 4 && b.mass < 40 ? v2 * 0.22 : 0;
       if (v2 > 0) (b.vx *= 0.75), (b.vz *= 0.75);
       if (v2 > 3 && b.fill?.kg && !b.rolls) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid), this.fillTo(b, 0);
+      if (v2 > 2 && (b.kind === "torch" || b.kind === "pail") && !b.lying) (b.lying = true), (b.h = b.r * 2), (b.face = yawOf(b.vx, b.vz)), (b.vx *= 0.35), (b.vz *= 0.35), (b.vy = 0);
       if (v2 > 3 && b.rolls) this.topple(b, b.vx / (v || 1), b.vz / (v || 1)), (b.vx *= 0.6), (b.vz *= 0.6);
       if (v2 > 1.5) this.crash(b, v2);
     }
@@ -1146,17 +1156,21 @@ export class World {
   }
   private back(b: Body): void {
     if (b.gone > 1e8 || (b.gone -= TICK) > 0) return;
-    // 누가 그 자리에 서 있으면 기다린다
+    // 놓인 물건은 처음 자리로 돌아온다. 누가 그 자리에 서 있으면 기다린다
+    if (!b.fix && b.kind !== "grass") (b.x = b.homeX), (b.y = b.homeY), (b.z = b.homeZ);
     if (b.kind !== "grass" && (this.players.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < b.r + 0.7) || this.crowd(b, b.x, b.z, b.y))) return void (b.gone = 0.5);
     this.restore(b);
   }
-  /** 다시 세운다: 저절로 자라거나, 고치거나, 심었을 때. */
+  /** 다시 세운다: 돌아오거나 심었을 때. */
   private restore(b: Body): void {
+    for (const q of b.shape ?? []) q.off = false;
     if (b.fix) {
       for (const q of b.fix.blocks) q.off = false;
       if (b.fix.thicket) b.fix.thicket.off = false;
     }
     Object.assign(b, { gone: 0, left: b.hp, vx: 0, vy: 0, vz: 0, state: calm(), fuel: b.fix?.fuel ?? b.fire, lying: false, h: b.kind === "fixture" ? b.h : KINDS[b.kind].h });
+    if (b.fire) b.state.burn = b.fire;
+    if (b.cap && (b.kind === "water" || b.kind === "oil")) this.fillTo(b, b.cap, b.kind);
     this.busy.delete(b);
     this.events.push({ type: "grow", target: b.id, x: b.x, y: b.y, z: b.z });
   }
@@ -1174,13 +1188,13 @@ export class World {
         const got = Math.round(b.ache);
         b.ache = 0;
         this.events.push({ type: "scorch", target: b.id, amount: got });
-        // 붙박이는 부서지지 않고 재가 된다
-        b.fix && b.left <= got ? this.lose(b, "ash") : this.damage(b, got);
+        // 불에 타 무너진 것은 널빤지가 아니라 재가 된다
+        !b.foe && b.left <= got ? this.lose(b, "ash") : this.damage(b, got);
         if (b.gone > 0) return;
       }
     }
     if (b.grown !== undefined && b.grown < 1) b.grown = Math.min(1, b.grown + (TICK / RULES.crop) * (b.state.wet > 0 ? 2.5 : 1));
-    if (pass(b.state, TICK) === "out") n.ash || b.fix ? this.lose(b, "ash") : b.kind === "torch" ? this.lose(b, "ash") : (b.fuel = b.fire ? 0 : b.fuel), b.gone <= 0 && b.state.burn <= 0 && was && this.events.push({ type: "change", what: "body", id: b.id, change: "out" });
+    if (pass(b.state, TICK) === "out") n.ash || b.fix || (!b.fire && !b.foe) || b.kind === "torch" ? this.lose(b, "ash") : (b.fuel = b.fire ? 0 : b.fuel), b.gone <= 0 && b.state.burn <= 0 && was && this.events.push({ type: "change", what: "body", id: b.id, change: "out" });
     if ((b.kind === "grass" || b.fix) && b.gone <= 0 && !b.state.burn && !b.state.wet && !b.state.heat && !b.state.oil && !b.state.ice && (b.grown ?? 1) >= 1) this.busy.delete(b);
   }
   private feel(p: Player): void {
@@ -1207,14 +1221,15 @@ export class World {
     if (b.fuel === 0) return false;
     if (b.gem) return false;
     if (b.foe?.soak === "water") b.foe.full = Math.max(0, b.foe.full - t * 0.25);
-    const c = warm(b.state, b.mat, t / (b.fix?.tough ?? 1));
+    // 물이 든 통은 속이 식혀 주어 더디게 붙는다
+    const c = warm(b.state, b.mat, t / (b.fix?.tough ?? (b.fill?.liquid === "water" && b.fill.kg > b.cap! * 0.3 ? 2 : 1)));
     if (c === "ignite" && b.fuel) b.state.burn = b.fuel;
     if (b.kind === "grass" || b.fix) this.busy.add(b);
     if (c) this.events.push({ type: "change", what: "body", id: b.id, change: c });
     return b.gone > 0;
   }
   private kindle(b: Body): void {
-    this.feed(b, (NATURE[b.mat].ignite ?? 0) * (b.fix?.tough ?? 1) + 1e-6);
+    this.feed(b, (NATURE[b.mat].ignite ?? 0) * (b.fix?.tough ?? 2) + 1e-6);
   }
   private blazing(): number {
     let n = 0;
@@ -1224,7 +1239,7 @@ export class World {
   private spread(dt: number): void {
     const fires: { x: number; y: number; z: number; r: number; far: number; me: unknown; k: number; low?: boolean }[] = [];
     // 들고 있는 불은 손 높이에 떠 있다. 발밑의 풀에는 닿지 않는다
-    const lit = (b: Body) => fires.push({ x: b.x, y: b.y + (b.by ? 0.5 : 0), z: b.z, r: b.r + (b.fix?.wide ?? 0), far: b.kind === "grass" || b.mat === "leaf" ? 0.5 : 0.45, me: b, k: b.fix ? 0.85 : b.kind === "grass" ? 0.45 : 1, low: !b.by });
+    const lit = (b: Body) => fires.push({ x: b.x, y: b.y + (b.by ? 0.5 : 0), z: b.z, r: b.r + (b.fix?.wide ?? 0), far: b.kind === "grass" || b.mat === "leaf" ? 0.5 : 0.45, me: b, k: b.fix ? 0.85 : b.kind === "grass" ? 0.6 : 1, low: !b.by });
     for (const b of this.solid) if (b.gone <= 0 && b.state.burn > 0) lit(b);
     for (const b of this.busy) if (b.state.burn > 0) lit(b);
     for (const p of this.players) if (p.state.burn > 0) fires.push({ x: p.x, y: p.y, z: p.z, r: 0.25, far: 0.2, me: p, k: 0.8, low: true });
@@ -1233,19 +1248,24 @@ export class World {
     const heat = (gap: number, reach: number) => (gap >= reach ? 0 : gap <= 0 ? 1 : 1 - (0.7 * gap) / reach);
     for (const f of fires) {
       const me = f.me as Body, t = dt * f.k;
-      for (const b of this.solid) if (b !== me && b.gone <= 0 && Math.abs(b.y - f.y) < 1) {
-        const k = heat(Math.hypot(b.x - f.x, b.z - f.z) - b.r - f.r, 0.32);
+      for (const b of this.solid) if (b !== me && b.gone <= 0 && f.y < b.y + b.h + 0.75 && b.y < f.y + (f.r > 1 ? 2 : 1.1)) {
+        const k = heat(Math.hypot(b.x - f.x, b.z - f.z) - b.r - f.r, 0.36);
         if (k) this.feed(b, t * k);
       }
       for (const b of this.around(f.x, f.z, f.r > 1 ? 3 : 2)) {
-        if (b === me || b.gone > 0 || f.y > b.y + b.h + 0.35 || b.y > f.y + 1.6 || (b.kind === "grass" && !f.low)) continue;
+        if (b === me || b.gone > 0 || f.y > b.y + b.h + (b.kind === "grass" ? 0.35 : 0.75) || b.y > f.y + 1.6 || (b.kind === "grass" && !f.low)) continue;
         const k = heat(Math.hypot(b.x - f.x, b.z - f.z) - b.r - f.r, f.far);
         if (k) this.feed(b, (b.kind === "grass" ? dt : t) * k);
       }
       for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y < 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05) this.flare(q);
       for (const q of this.puddles) if (q.ice! > 0 && f.low && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.2) q.ice! -= dt * 5;
       for (const p of this.players) {
-        // 제가 든 불에는 데지 않는다
+        // 횃불은 들고 다니라고 만든 것이다. 다른 불타는 것을 들고 있으면 옮는다
+        if (me.by === p.id && me.kind !== "torch") {
+          const c = warm(p.state, "flesh", dt * 0.35);
+          if (c) this.events.push({ type: "change", what: "player", id: p.id, change: c });
+          continue;
+        }
         if (f.me === p || me.by === p.id || safe(p) || p.y > f.y + 0.6 || f.y > p.y + 1.2) continue;
         const k = heat(Math.hypot(p.x - f.x, p.z - f.z) - (me.fix ? me.r : f.r), 0.26), c = k ? warm(p.state, "flesh", dt * k) : null;
         if (c) this.events.push({ type: "change", what: "player", id: p.id, change: c });

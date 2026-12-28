@@ -94,7 +94,6 @@ const DRAW = {
   pick: (p) => (p.beam(-8, 9, 4, -5, 3, WOOD), p.beam(-4, -9, 4, -6, 3.4, STEEL2), p.beam(4, -6, 9, 4, 3.4, STEEL), p.circle(4, -6, 2.2, STEEL2)),
   harvest: (p) => (p.poly([[-3, -2], [5, -2], [2, 10], [0, 10]], c("#f28a3c")), p.beam(1, -2, -4, -9, 2.6, LEAF), p.beam(1, -2, 1, -10, 2.6, LEAF), p.beam(1, -2, 7, -8, 2.6, LEAF)),
   plant: (p) => (p.rect(-8, 6, 16, 4, WOOD2), p.beam(0, 6, 0, -2, 2.4, LEAF), p.ellipse(-4, -4, 4, 2.6, LEAF), p.ellipse(4, -6, 4, 2.6, c("#a7dc55"))),
-  mend: (p) => (p.beam(-7, 9, 2, -1, 3, WOOD), p.rect(-3, -9, 12, 7, STEEL2), p.rect(-3, -9, 12, 2, STEEL)),
   stoke: (p) => (p.beam(-9, 8, 8, 4, 3.6, WOOD), p.beam(-8, 4, 9, 8, 3.6, WOOD2), p.circle(0, -2, 4.6, c("#f5792a")), p.tri(0, -11, 4, -2, -4, -2, c("#f5792a")), p.circle(0, -1, 2.4, c("#ffe27a"))),
   wash: (p) => (drop(p, c("#4f9fcd"), c("#d8f4ff")), p.circle(-8, -5, 1.8, SKY), p.circle(8, -4, 1.8, SKY)),
   draw: (p) => (p.poly([[-8, -1], [8, -1], [6, 10], [-6, 10]], WOOD), p.rect(-8, -2, 16, 3, SKY), arc(p, 0, -2, 7, 1.8, Math.PI, Math.PI * 2, STEEL2)),

@@ -139,6 +139,8 @@ export class Farm {
       ruin: [[23, 0, 11, -0.35]],
     };
     const put = async (name: string, spots: Spot[]) => Promise.all(spots.map((q) => thing(name, q)));
+    // 상자를 움직이는 물건으로 쓰면 붙박이로는 놓지 않는다
+    if (extra.crate) delete set.crate;
     // extra는 자리만 잡아 둔다. 움직이는 것이라 그리기는 부른 쪽이 한다
     this.things = (await Promise.all(Object.entries({ ...set, ...extra }).map(([n, q]) => put(n, q)))).flat();
 

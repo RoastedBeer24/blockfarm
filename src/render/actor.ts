@@ -210,6 +210,10 @@ export class Actor {
   bone(name: string): THREE.Bone | undefined {
     return this.bones.get(name);
   }
+  /** 그을린 정도 (0..1). */
+  soot(k: number): void {
+    this.skin?.color.setRGB(1 - k * 0.86, 1 - k * 0.89, 1 - k * 0.87);
+  }
   /** 맞아서 번쩍인다. 흰빛이 형체를 가리지 않게 약하게. */
   flash(k: number): void {
     this.glow = k;

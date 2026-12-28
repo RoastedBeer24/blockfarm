@@ -7,7 +7,7 @@ import { makeStage } from "../render/stage";
 import { FOOD, type Item, ITEMS, LEAVE, LIQUIDS, POOL, POUR } from "../sim/stuff";
 import { ABOUT, NATURE, throwFar } from "../sim/matter";
 import { type Block, pushOut } from "../sim/shape";
-import { type Body, type Deed, type Foe, type Input, type Kind, RULES, TICK, World, yawOf } from "../sim/world";
+import { type Body, type Deed, type Foe, type Input, type Kind, KINDS, RULES, TICK, World, yawOf } from "../sim/world";
 import { Flames, Fx } from "./fx";
 import { Controls, type Grip } from "./input";
 import { Sound } from "./sound";
@@ -33,6 +33,7 @@ const YARD: Record<Exclude<Kind, "grass" | "fixture" | "slime">, [number, number
   boulder: [[29.6, 22, 0.5], [30.6, 17.6, 1.4]],
   torch: [[27.3, 20, 0], [29.6, 19, 0]],
   campfire: [[28.4, 17.8, 0]],
+  crate: [[10.1, 11.9, 0.3], [11.2, 17.6, -0.2], [24.9, 19.7, 0.5]],
   spark: [[24.9, 21.9, 0.4], [33.2, 30.8, 1]],
   frost: [[21, 22, 0.8], [30.4, 28.2, 2]],
 };
@@ -127,12 +128,12 @@ function nameOf(b: Body): string {
   if (b.fill) return b.kind === "pail" ? `${b.fill.kg > 0.5 ? LIQUIDS[b.fill.liquid].name + " 든 " : "빈 "}양동이` : b.fill.kg > 0.5 ? `${LIQUIDS[b.fill.liquid].name}통` : "빈 통";
   return b.fix ? FIXED[b.fix.name].name : NAMES[b.kind];
 }
-const DEEDS: Record<Deed, string> = { shove: "밀치기", lift: "들기", heat: "검 달구기", look: "살피기", harvest: "거두기", plant: "심기", mend: "고치기", stoke: "땔감 넣기", wash: "물 끼얹기", draw: "뜨기", cook: "굽기", coat: "검에 기름 바르기", eat: "먹기" };
+const DEEDS: Record<Deed, string> = { shove: "밀치기", lift: "들기", heat: "검 달구기", look: "살피기", harvest: "거두기", plant: "심기", stoke: "땔감 넣기", wash: "물 끼얹기", draw: "뜨기", cook: "굽기", coat: "검에 기름 바르기", eat: "먹기" };
 const SIDES = [[0, -1], [-1, 0], [1, 0], [0, 1]];
 function options(w: World): Option[] {
   return w.offers(w.players[0]).map((o, i) => {
     const b = o.target, what = b ? nameOf(b) : "";
-    const note = o.deed === "lift" ? (b ? `${what} ${kg(b.mass)}${o.ok ? "" : " 너무 무겁다"}` : o.note) : o.deed === "mend" || o.deed === "plant" ? `${what}: ${o.note}` : o.deed === "harvest" || o.deed === "look" ? what : o.note;
+    const note = o.deed === "lift" ? (b ? `${what} ${kg(b.mass)}${o.ok ? "" : " 너무 무겁다"}` : o.note) : o.deed === "plant" ? `${what}: ${o.note}` : o.deed === "harvest" || o.deed === "look" ? what : o.note;
     return { deed: o.deed, name: DEEDS[o.deed], note, ok: o.ok, target: b, x: SIDES[i][0], y: SIDES[i][1] };
   });
 }
@@ -196,7 +197,7 @@ function read(w: World): Input {
     else if (tapped(done)) w.canDraw(p) ? (out.deed = "draw") : (out.grab = true);
   } else if (done) {
     const o = options(w), pick = chosen(o, done) ?? (tapped(done) ? usual(o) : null);
-    if (pick && !pick.ok) say(pick.deed === "mend" || pick.deed === "plant" ? `${pick.note}가 있어야 한다` : pick.note || "할 수 없다");
+    if (pick && !pick.ok) say(pick.deed === "plant" ? `${pick.note}가 있어야 한다` : pick.note || "할 수 없다");
     else if (pick?.deed === "shove") {
       out.shove = true;
       // 고르느라 움직인 만큼은 겨눈 것으로 치지 않는다
@@ -271,7 +272,7 @@ $("#mute").onclick = () => {
   voice();
 };
 
-const NAMES: Record<Kind, string> = { fixture: "", slime: "초록 슬라임", dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", campfire: "모닥불", spark: "번개 수정", frost: "서리 수정" };
+const NAMES: Record<Kind, string> = { fixture: "", slime: "초록 슬라임", dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", campfire: "모닥불", crate: "상자", spark: "번개 수정", frost: "서리 수정" };
 // 불가와 샘에는 풀이 나지 않게 자리를 넓게 잡는다
 const clear = [{ name: "사람", ...START, r: 0.6, h: 1.8 }, ...[...YARD.campfire, ...YARD.torch].map(([x, z], i) => ({ name: "불가", x, z, r: i < YARD.campfire.length ? 1.25 : 0.8, h: 0.9 })), ...SPRINGS.map((q) => ({ name: "샘", x: q.x, z: q.z, r: q.r, h: 0.9 }))];
 // 기름통은 물통과 같은 모델이다
@@ -289,6 +290,8 @@ const ready = Promise.all([farm.fill(clear, extra), dress(), ...props.map((d) =>
   w.join(1, START.x, START.z);
   for (const k of Object.keys(YARD) as (keyof typeof YARD)[]) for (const [x, z] of YARD[k]) w.add(k, x, z);
   for (const g of farm.wild) w.add("grass", g.spot[0], g.spot[2], g.spot[1]);
+  // 허수아비가 타 없어지면 막던 모양도 없어진다
+  farm.things.filter((t) => t.name === "dummy").forEach((t, i) => (w.bodies.filter((b) => b.kind === "dummy")[i].shape = solid.get(t)));
   // 붙박이도 재질의 규칙을 따른다. 굵기는 땅에 닿는 모양에서 잰다
   for (const { thing: t } of farm.fixed) {
     const f = FIXED[t.name], low = t.name.startsWith("tree") ? solid.get(t)! : t.solids, xs = low.flatMap((q) => q.p.map((v) => v[0])), zs = low.flatMap((q) => q.p.map((v) => v[1]));
@@ -515,8 +518,8 @@ function offer(w: World): void {
   put($("#chips"), chips);
 }
 
-const rolled: number[] = [], QX = new THREE.Quaternion(), AX = new THREE.Vector3(1, 0, 0), QZ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
-let puff = 0, crack = 0, rustle = 0, pain = 0, wade = 0;
+const sooty: number[] = [], rolled: number[] = [], QX = new THREE.Quaternion(), AX = new THREE.Vector3(1, 0, 0), QZ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+let omen = 0, puff = 0, crack = 0, rustle = 0, pain = 0, wade = 0;
 /** 슬라임의 몸: 용수철처럼 눌리고 늘어난다. 부피는 그대로다. */
 function jelly(dt: number, w: World, burning: { x: number; y: number; z: number; s: number }[], marks: Parameters<Fx["aim"]>[0]): void {
   const foes = w.bodies.filter((b) => b.foe && b.gone <= 0);
@@ -670,11 +673,12 @@ function draw(dt: number, k: number): void {
       d.stand.position.set(b.by ? x : b.x, b.by ? y + 1.92 : b.y, b.by ? z : b.z);
       // 날아가는 동안은 돈다
       const spin = !b.lying && !b.fixed && !b.by && b.y > 0.3 && Math.hypot(b.vx, b.vz) > 1;
-      d.actor.group.position.y = b.lying ? -0.475 : 0;
+      const long = KINDS[b.kind].h / 2, thick = b.rolls ? 0.36 : b.r;
+      d.actor.group.position.y = b.lying ? -long : 0;
       if (b.lying) {
         // 누운 통은 제 축으로 구른다
-        d.stand.position.y += 0.36;
-        rolled[i] = (rolled[i] ?? 0) - (Math.hypot(b.vx, b.vz) * dt) / 0.36;
+        d.stand.position.y += thick;
+        rolled[i] = (rolled[i] ?? 0) - (Math.hypot(b.vx, b.vz) * dt) / thick;
         d.stand.quaternion.setFromEuler(new THREE.Euler(0, b.face ?? 0, 0)).multiply(QX.setFromAxisAngle(AX, rolled[i])).multiply(QZ);
       } else if (spin) d.stand.rotation.set(d.stand.rotation.x + b.vz * dt * 1.6, 0, d.stand.rotation.z - b.vx * dt * 1.6);
       else if (b.kind === "dummy") d.stand.rotation.set(b.tz * 0.5 + jolt, 0, -b.tx * 0.5 + jolt);
@@ -684,6 +688,9 @@ function draw(dt: number, k: number): void {
       }
     }
     d.actor.update(dt);
+    const total = b.fire ? 0 : Math.min(NATURE[b.mat].burn ?? 1, b.hp < 1e6 ? (b.hp / (NATURE[b.mat].hurt || 1)) : 99);
+    sooty[i] = b.state.burn > 0 && total ? Math.max(sooty[i] ?? 0, Math.min(1, b.hp < 1e6 ? 1 - b.left / b.hp : 1 - b.state.burn / total)) : Math.max(0, (sooty[i] ?? 0) - dt / 20);
+    d.actor.soot(sooty[i]);
     const s = d.stand.position, bowl = bowls.get(i);
     if (bowl) {
       bowl.update(dt);
@@ -694,8 +701,16 @@ function draw(dt: number, k: number): void {
       if (bowl.slosh(dt, s.x, s.z) && k > 0.25) fx.drip(s.x, s.y + (b.kind === "pail" ? 0.4 : 1), s.z, 2, 0.8, 0.8, b.fill!.liquid === "oil");
     }
     if (b.kind === "campfire") b.state.burn > 0 && burning.push({ x: s.x, y: 0.12, z: s.z, s: 0.95 }, { x: s.x + 0.16, y: 0.1, z: s.z + 0.14, s: 0.6 });
-    else if (b.kind === "torch") b.state.burn > 0 && burning.push({ x: s.x, y: s.y + 0.52, z: s.z, s: 0.46 });
-    else if (b.state.burn > 0) burning.push({ x: s.x + 0.1, y: s.y + b.h * 0.3, z: s.z + b.r, s: 0.6 }, { x: s.x - 0.18, y: s.y + b.h * 0.55, z: s.z + b.r * 0.5, s: 0.5 }, { x: s.x + 0.05, y: s.y + b.h * 0.85, z: s.z, s: 0.42 });
+    else if (b.kind === "torch") {
+      // 불꽃은 구르거나 날 때도 횃불 끝에 붙어 있다
+      const tip = hand.set(0, 0.52 - (b.lying ? KINDS.torch.h / 2 : 0), 0).applyQuaternion(d.stand.quaternion);
+      if (b.state.burn > 0) burning.push({ x: s.x + tip.x, y: s.y + tip.y - 0.04, z: s.z + tip.z, s: 0.46 });
+    }
+    else if (b.state.burn > 0) {
+      // 겉을 타고 오른다. 카메라 쪽 면과 꼭대기에 두어 속에 묻히지 않게 한다. 번질수록 커진다
+      const big = 0.5 + 0.45 * (sooty[i] ?? 0), high = b.lying ? 0.7 : Math.min(b.h, 1.5);
+      for (const [a, h, k] of [[-0.9, 0.15, 1], [0, 0.35, 0.9], [0.9, 0.2, 1], [0.3, 0.95, 1.15], [2.6, 0.7, 0.8]]) burning.push({ x: s.x + Math.sin(YAW + a) * b.r * 1.08, y: s.y + high * h, z: s.z + Math.cos(YAW + a) * b.r * 1.08, s: big * k * Math.min(1, b.r / 0.3) });
+    }
   });
   if (p.blade.burn > 0 && !me.sheathed) {
     me.group.updateMatrixWorld(true);
@@ -722,6 +737,15 @@ function draw(dt: number, k: number): void {
   fx.aim(marks, path);
   wellWater.update(dt);
   for (const q of w.puddles) if ((q.burn ?? 0) > 0) for (let k = 0, n = Math.min(12, 3 + Math.round(q.r * 5)); k < n; k++) burning.push({ x: q.x + Math.cos(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), y: 0.03, z: q.z + Math.sin(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), s: 0.55 + (k % 3) * 0.14 });
+  // 불이 붙기 전에 먼저 김과 연기가 오른다
+  if ((omen -= dt) < 0) {
+    omen = 0.22;
+    for (const b of w.bodies) {
+      const need = NATURE[b.mat].ignite;
+      if (b.gone > 0 || b.kind === "grass" || !need || b.state.burn > 0 || b.state.heat < need * 0.25 * (b.fix?.tough ?? 1) || Math.hypot(b.x - x, b.z - z) > 12) continue;
+      fx.smoke(b.x + b.r * 0.4, b.y + Math.min(b.h, 1.4) * 0.7, b.z + b.r * 0.4, 0.3);
+    }
+  }
   flames.update(dt, camera, burning);
   // 가까운 큰불 둘이 둘레를 밝힌다
   const near = burning.filter((f) => f.s > 0.45).sort((a, b) => Math.hypot(a.x - x, a.z - z) / a.s - Math.hypot(b.x - x, b.z - z) / b.s), one = near[0], two = near.find((f) => Math.hypot(f.x - one.x, f.z - one.z) > 2.5);

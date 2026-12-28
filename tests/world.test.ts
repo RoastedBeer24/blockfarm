@@ -354,17 +354,17 @@ describe("현실성", () => {
     expect(b.fill!.kg).toBe(0);
     expect(e.some((q) => q.type === "splash")).toBe(true);
   });
-  it("부순 상자는 널빤지를 남기고, 저절로 돌아오지 않고, 널빤지로 고친다", () => {
-    const w = make(), p = w.join(1, 15, 15), b = w.addFixture(16, 15, 0, 0.35, 0.6, "wood", 10, { name: "crate", blocks: [] });
-    run(w, 2.5, (n) => ({ use: n === 0, aim: E }));
-    expect(b.gone).toBeGreaterThan(0);
-    run(w, 100);
-    expect(b.gone).toBeGreaterThan(0);
-    p.bag.plank = 2;
-    p.yaw = E;
-    run(w, 1, (n) => ({ deed: n === 0 ? "mend" : null }));
-    expect(b.gone).toBe(0);
-    expect(p.bag.plank).toBeLessThan(2);
+  it("부순 상자는 널빤지를, 탄 상자는 숯을 남긴다", () => {
+    const left = (hot: boolean) => {
+      const w = make(), p = w.join(1, 3, 3), b = w.add("crate", 15, 15);
+      hot ? (b.state.burn = 9) : (b.left = 1);
+      if (!hot) Object.assign(p, { x: 14, z: 15, yaw: E });
+      run(w, 11, (n) => ({ use: !hot && n === 0, aim: E }));
+      return [...w.loot.map((l) => l.kind), ...Object.entries(p.bag).flatMap(([k, n]) => (k === "seed" ? [] : Array(n).fill(k)))];
+    };
+    expect(left(false)).toContain("plank");
+    expect(left(true)).toContain("coal");
+    expect(left(true)).not.toContain("plank");
   });
   it("나무는 도끼로만 쓰러지고, 널빤지를 남기고, 쓰러지며 깔아뭉갠다", () => {
     const w = make(), p = w.join(1, 15, 15), t = w.addFixture(16, 15, 0, 0.3, 3, "tree", 150, { name: "tree-0", blocks: [], stump: true }), c = w.addFixture(18, 15, 0, 0.35, 0.6, "wood", 30, { name: "crate", blocks: [] });
@@ -387,16 +387,13 @@ describe("현실성", () => {
     run(w, RULES.crop);
     expect(c.grown).toBe(1);
   });
-  it("집도 타고, 고칠 수 있다", () => {
-    const w = make(), p = w.join(1, 15, 15), h = w.addFixture(18, 15, 0, 2, 3, "wood", 400, { name: "house", blocks: [], stump: true, tough: 3, fuel: 30 });
-    const t = w.add("torch", 15.9, 15);
+  it("집도 탄다", () => {
+    const w = make();
+    w.join(1, 5, 5);
+    const h = w.addFixture(18, 15, 0, 2, 3, "wood", 600, { name: "house", blocks: [], stump: true, tough: 3, fuel: 30 });
+    w.add("torch", 15.9, 15);
     run(w, 60);
-    Object.assign(t, { x: 3, z: 3 });
     expect(h.gone).toBeGreaterThan(0);
-    p.bag.plank = 8;
-    p.yaw = E;
-    run(w, 1, (n) => ({ deed: n === 0 ? "mend" : null }));
-    expect(h.gone).toBe(0);
   });
   it("던진 것에 맞으면 사람도 다친다", () => {
     const w = make(), p = w.join(1, 15, 15), b = w.add("boulder", 13.4, 15);
@@ -485,7 +482,7 @@ describe("번개와 얼음과 폭발", () => {
     a.state.burn = 9;
     const e = run(w, 5);
     expect(e.filter((q) => q.type === "boom")).toHaveLength(2);
-    expect(a.gone + c.gone).toBeGreaterThan(1e8);
+    expect(Math.min(a.gone, c.gone)).toBeGreaterThan(0);
     expect(p.health).toBeLessThan(80);
   });
   it("기름을 바른 검은 불가에서 타오른다", () => {

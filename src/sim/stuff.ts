@@ -1,4 +1,4 @@
-// 담기는 것, 남는 것, 고치는 데 드는 것의 표. 새 액체나 물건은 여기에 줄을 더한다.
+// 담기는 것과 남는 것의 표. 새 액체나 물건은 여기에 줄을 더한다.
 import type { Guard } from "./weapons";
 
 export type Item = "gel" | "core" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast";
@@ -11,25 +11,27 @@ export const emptyBag = (): Bag => Object.fromEntries(Object.keys(ITEMS).map((k)
 interface Leave {
   /** 부서졌을 때와 다 탔을 때 남는 것. */
   broke?: Item[]; ash?: Item[];
-  /** 고치는 데 드는 것. 없으면 고칠 수 없다. */
-  mend?: Partial<Bag>;
-  /** 저절로 다시 자라는 야생의 것 (초). */
+  /** 씨앗으로 다시 심는다. */
+  sown?: boolean;
+  /** 돌아오는 데 걸리는 시간 (초). 적지 않으면 BACK이다. 심는 것은 저절로 돌아오지 않는다. */
   wild?: number;
   /** 거두면 얻는 것. */
   crop?: Item;
 }
+/** 부서지거나 탄 물건이 제자리에 돌아오는 시간. 시험판이라 짧다. */
+export const BACK = 120;
 const TREE: Leave = { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"], wild: 90 };
 /** 이름(붙박이의 모델 이름이나 물건의 종류)마다 남는 것. */
 export const LEAVE: Record<string, Leave> = {
   "tree-0": TREE, "tree-1": TREE, "tree-blossom": TREE, bush: { wild: 45 },
-  house: { ash: ["coal", "coal", "coal"], mend: { plank: 8 } },
-  fence: { broke: ["plank"], ash: ["coal"], mend: { plank: 1 } }, post: { broke: ["plank"], ash: ["coal"], mend: { plank: 1 } },
-  crate: { broke: ["plank", "plank"], ash: ["coal"], mend: { plank: 2 } }, sign: { broke: ["plank"], ash: ["coal"], mend: { plank: 1 } },
-  scarecrow: { broke: ["plank", "straw"], ash: ["coal"], mend: { plank: 1, straw: 1 } },
+  house: { ash: ["coal", "coal", "coal"] },
+  fence: { broke: ["plank"], ash: ["coal"] }, post: { broke: ["plank"], ash: ["coal"] },
+  crate: { broke: ["plank", "plank"], ash: ["coal"] }, sign: { broke: ["plank"], ash: ["coal"] },
+  scarecrow: { broke: ["plank", "straw"], ash: ["coal"] },
   rock: { broke: ["stone", "stone", "stone"] }, boulder: { broke: ["stone", "stone"] },
-  sunflower: { crop: "sunflower", mend: { seed: 1 } }, tomato: { crop: "tomato", mend: { seed: 1 } }, carrot: { crop: "carrot", mend: { seed: 1 } }, cabbage: { crop: "cabbage", mend: { seed: 1 } }, sprout: { mend: { seed: 1 } },
-  barrel: { broke: ["plank", "plank"], ash: ["coal"], mend: { plank: 2 } }, water: { broke: ["plank", "plank"], ash: ["coal"], mend: { plank: 2 } }, oil: { broke: ["plank", "plank"], ash: ["coal"], mend: { plank: 2 } },
-  pail: { broke: ["plank"], ash: ["coal"], mend: { plank: 1 } }, jar: { broke: ["shard", "shard"], mend: { shard: 2 } }, torch: { ash: ["coal"], mend: { plank: 1, straw: 1 } },
+  sunflower: { crop: "sunflower", sown: true }, tomato: { crop: "tomato", sown: true }, carrot: { crop: "carrot", sown: true }, cabbage: { crop: "cabbage", sown: true }, sprout: { sown: true },
+barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", "plank"], ash: ["coal"] }, oil: { broke: ["plank", "plank"], ash: ["coal"] },
+  pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { ash: ["coal"] },
 };
 /** 땔감으로 넣으면 더 타는 시간. */
 export const FUEL: Partial<Bag> = { straw: 20, plank: 70, coal: 140 };

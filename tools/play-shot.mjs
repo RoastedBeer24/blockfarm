@@ -34,6 +34,8 @@ const RUNS = [
   { name: "dash", at: OPEN, aim: CAM, keys: { skill0: [0] }, shots: [6, 13, 17, 21, 28, 40], near: true },
   { name: "spin", at: OPEN, aim: CAM, keys: { skill1: [0] }, shots: [10, 18, 23, 28, 34, 44], near: true },
   { name: "pommel", at: OPEN, aim: CAM, keys: { skill2: [0] }, shots: [5, 10, 13, 17, 23, 30], near: true },
+  { name: "torch", at: [26.7, 19.9], yaw: E, keys: { grab: [2] }, go: [[20, 25.2, 19]], face: Math.PI / 2 + 2.2, shots: [30, 70, 130, 260, 420], near: true, dist: 11 },
+  { name: "toss", at: [26.7, 19.9], yaw: E, keys: { grab: [2], use: [30] }, aim: 0.9, tipfar: 1.8, shots: [50, 60, 130, 260], near: true, dist: 11 },
   { name: "zap", at: [33.1, 29.7], aim: Math.PI, foe: [30.6, 30.4, "stun"], keys: { use: [2] }, shots: [22, 25, 29, 40], near: true, dist: 12 },
   { name: "freeze", at: [30.4, 27.2], aim: Math.PI, foe: [31.2, 29.2, "stun"], keys: { use: [2] }, shots: [24, 40], near: true, dist: 12 },
   { name: "boom", at: [30.4, 19.4], ignite: "oil", keys: {}, shots: [80, 100, 106, 130], near: true, dist: 12 },
@@ -99,6 +101,8 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         const on = !r.walk || (n >= r.walk[0] && n < r.walk[1]), i = { mx: on ? r.move?.[0] ?? 0 : 0, mz: on ? r.move?.[1] ?? 0 : 0, run: false, aim: r.aim ?? null, far: null };
         i.pour = !!r.tip;
         if (r.tip) i.far = r.tip;
+        if (r.tipfar) i.far = r.tipfar;
+        if (r.face && n > 20) i.face = r.face;
         i.swap = r.keys.swap?.includes(n) ? 1 : 0;
         for (const k of ["use", "roll", "jump", "shove", "grab"]) i[k] = !!r.keys[k]?.includes(n);
         i.skill = [0, 1, 2].find((k) => r.keys[`skill${k}`]?.includes(n)) ?? -1;
