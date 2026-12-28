@@ -4,22 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>blockfarm 시험판</title>
-<meta name="claude:search" content="블록형 판타지 생활 RPG의 첫 시험판. 농장을 걷고 달리고 뛰고 구르며, 롱소드로 훈련용 허수아비를 때리고 풀을 벤다. 통과 항아리를 들어 던지고, 불에 검을 달군다. 키보드와 마우스, 터치로 한다.">
+<meta name="claude:search" content="블록형 판타지 생활 RPG의 첫 시험판. 농장을 걷고 달리고 뛰고 구르며, 롱소드로 훈련용 허수아비를 때리고 풀을 벤다. 통과 항아리를 겨누어 던지고, 불에 검을 달구고, 초록 슬라임의 코어를 찌른다. 키보드와 마우스, 터치로 한다.">
 </head>
 <body>
 <canvas id="view"></canvas>
+<div id="pain"></div>
 <div id="nums"></div>
-<div id="bars"><div class="bar" id="health"><i></i></div><div class="bar" id="stamina"><i></i></div></div>
+<div id="bars"><div class="bar" id="health"><i></i><span class="ic" style="background-image:var(--i-heart)"></span></div><div class="bar" id="stamina"><i></i><span class="ic" style="background-image:var(--i-bolt)"></span></div></div>
 <div id="menu"><button id="look"></button><button id="mute">소리 켬</button></div>
 <div id="chips"></div>
 <div id="say"></div>
+<div id="foes"></div>
 <div id="offer" hidden></div>
 <div id="help">
-  <span class="pc"><b>WASD</b> 이동</span><span class="pc"><b>Shift</b> 누르면 달리기, 톡 치면 구르기</span><span class="pc"><b>Space</b> 점프</span><span class="pc"><b>왼쪽 클릭</b> 공격</span><span class="pc"><b>오른쪽 클릭</b> 밀치기</span><span class="pc"><b>F</b> 들기</span><span class="pc"><b>E</b> 달구기</span>
-  <span class="hand">왼쪽을 끌어 이동, <b>끝까지 밀면</b> 달리기</span>
+  <span class="pc"><b>WASD</b> 이동</span><span class="pc"><b>Shift</b> 누르면 달리기, 톡 치면 구르기</span><span class="pc"><b>Space</b> 점프</span><span class="pc"><b>왼쪽 클릭</b> 공격</span><span class="pc"><b>오른쪽 클릭</b>(또는 E) 누른 채 끌어 밀치기, 들기, 던지기</span><span class="pc"><b>1 2 3</b> 스킬</span>
+  <span class="hand">왼쪽을 끌어 이동, <b>끝까지 밀면</b> 달리기. <b>행동</b>은 누른 채 끌어 고른다</span>
 </div>
 <div id="stick" hidden><i></i></div>
-<div id="pad"><button id="roll">구르기</button><button id="use">공격</button><button id="jump">점프</button><button id="shove">밀치기</button><button id="grab" hidden>들기</button><button id="heat" hidden>달구기</button></div>
+<div id="skills"><button><b>1</b><span></span></button><button><b>2</b><span></span></button><button><b>3</b><span></span></button></div>
+<div id="pad"><button id="roll"></button><button id="use"></button><button id="jump"></button><button id="act"></button></div>
+<div id="ring" hidden><i></i></div>
 <div id="wait">불러오는 중</div>
 <script type="module" src="/src/play/main.ts"></script>
 </body>

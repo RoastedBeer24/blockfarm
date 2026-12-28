@@ -204,6 +204,9 @@ export class Actor {
     const b = this.bones.get(name);
     return b ? b.localToWorld(off) : off;
   }
+  bone(name: string): THREE.Bone | undefined {
+    return this.bones.get(name);
+  }
   /** 맞아서 번쩍인다. 흰빛이 형체를 가리지 않게 약하게. */
   flash(k: number): void {
     this.glow = k;
@@ -254,21 +257,86 @@ const bend = (vertexShader: string): string =>
     stand.y -= lean * tall * 0.3;
     vec4 mvPosition = modelViewMatrix * stand;
     gl_Position = projectionMatrix * mvPosition;`);
+/**
+ * 셰이더 조각: 탄 자국. aBurn은 [그을린 정도, 사라진 정도], aLeaf는 타서 사라지는 부분(잎)인가.
+ * 그을리면 검어지고, 사라질 때는 픽셀 칸마다 차례로 뚫리며 가장자리가 벌겋게 빛난다.
+ */
+const charred = (mat: THREE.Material, plain = false): THREE.Material => {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => {
+    base.call(mat, sh, r);
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec2 aBurn;\nattribute float aLeaf;\nvarying vec3 vCell;\nvarying vec2 vChar;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCell = position - normal * 0.012 + floor(instanceMatrix[3].xyz * 7.0);\nvChar = vec2(aBurn.x, aBurn.y * aLeaf);");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCell;\nvarying vec2 vChar;")
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        float ash = fract(sin(dot(floor(vCell * 12.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        if (ash < vChar.y) discard;
+        ${plain ? "" : `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.04, 0.045), clamp(vChar.x * 1.35 - ash * 0.4, 0.0, 0.93));
+        if (vChar.y > 0.0 && vChar.y < 0.99 && ash < vChar.y + 0.13) diffuseColor.rgb = vec3(1.0, 0.36, 0.06), totalEmissiveRadiance += vec3(0.9, 0.22, 0.02);`}`);
+  };
+  mat.customProgramCacheKey = () => key + " char" + plain;
+  return mat;
+};
+/** 흩어 놓은 물건 한 벌. 탄 자국과 자리를 하나씩 바꿀 수 있다. */
+export class Stand extends THREE.Group {
+  meshes: THREE.InstancedMesh[] = [];
+  private burn: THREE.InstancedBufferAttribute | null = null;
+  private plain: THREE.Material[] = [];
+  private burnt: THREE.Material[] = [];
+  private depth: THREE.Material | null = null;
+  /** 탈 수 있게 한다. low는 타도 남는 밑동의 높이 (없으면 전부 사라진다). */
+  flammable(leaf: Float32Array[], burnt: THREE.Material[]): void {
+    this.burn = new THREE.InstancedBufferAttribute(new Float32Array(this.meshes[0].count * 2), 2);
+    this.burn.setUsage(THREE.DynamicDrawUsage);
+    this.meshes.forEach((m, i) => (m.geometry.setAttribute("aBurn", this.burn!), m.geometry.setAttribute("aLeaf", new THREE.BufferAttribute(leaf[i], 1))));
+    this.plain = this.meshes.map((m) => m.material as THREE.Material);
+    this.burnt = burnt;
+    this.depth = charred(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), true);
+    this.swap(true);
+  }
+  /** 불탄 것이 있을 때만 구멍 뚫리는 재질을 쓴다. 평소에는 가벼운 재질이다. */
+  private swap(on: boolean): void {
+    this.meshes.forEach((m, i) => (m.material = on ? this.burnt[i] : this.plain[i]));
+    if (on) this.meshes[0].customDepthMaterial = this.depth!;
+    else delete this.meshes[0].customDepthMaterial;
+  }
+  char(i: number, char: number, gone: number): void {
+    const b = this.burn;
+    if (!b || (Math.abs(b.getX(i) - char) < 0.004 && Math.abs(b.getY(i) - gone) < 0.004)) return;
+    b.setXY(i, char, gone);
+    b.needsUpdate = true;
+    this.settle();
+  }
+  /** 처음 한 번 그린 뒤에 부른다 (그때 탄 재질을 미리 준비해 두어, 불이 붙는 순간 끊기지 않는다). */
+  settle(): void {
+    if (this.burn) this.swap(this.burn.array.some((v) => v > 0.004));
+  }
+  place(i: number, m: THREE.Matrix4): void {
+    for (const q of this.meshes) q.setMatrixAt(i, m), (q.instanceMatrix.needsUpdate = true);
+  }
+}
 /** 움직이지 않는 물건: 여러 개를 한꺼번에 그린다. at은 [x, y, z, 도는 각도, 크기]. */
-export async function scatter(name: string, at: [number, number, number, number, number?][], line = true, soft = false): Promise<THREE.Group> {
-  const m = await part(name), g = new THREE.Group(), id = nextId();
-  const a: THREE.BufferGeometry[] = [], b: THREE.BufferGeometry[] = [];
+export async function scatter(name: string, at: [number, number, number, number, number?][], line = true, soft = false, burn: null | { stump: number } = null): Promise<Stand> {
+  const m = await part(name), g = new Stand(), id = nextId();
+  const a: THREE.BufferGeometry[] = [], b: THREE.BufferGeometry[] = [], leaf: number[] = [];
   m.scene.updateMatrixWorld(true);
   m.scene.traverse((o) => {
     const q = o as THREE.Mesh;
     if (q.isMesh) (a.push(q.geometry.clone().applyMatrix4(q.matrixWorld)), b.push(m.hulls.get(q.geometry)!.clone().applyMatrix4(q.matrixWorld)));
+    if (q.isMesh) {
+      const at = a.at(-1)!;
+      at.computeBoundingBox();
+      for (let i = 0; i < at.attributes.position.count; i++) leaf.push(at.boundingBox!.min.y >= (burn?.stump || -9) ? 1 : 0);
+    }
   });
   const map = pixelTexture(pixelsOf(m.image));
   const body = new THREE.InstancedMesh(mergeGeometries(a), toon({ map, ...bodyStencil(id) }, 0.25), at.length);
   body.castShadow = body.receiveShadow = true;
   body.renderOrder = 1;
   const all: THREE.InstancedMesh[] = [body];
-  const flexible = (mat: THREE.Material) => {
+  const flexible = (mat: THREE.Material): void => {
     const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
     mat.onBeforeCompile = (sh, r) => {
       base.call(mat, sh, r);
@@ -284,6 +352,13 @@ export async function scatter(name: string, at: [number, number, number, number,
     if (soft) flexible(hull.material);
     all.push(hull);
   }
+  if (burn) {
+    const hot = [charred(toon({ map, ...bodyStencil(id) }, 0.25)), charred(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), true)].slice(0, all.length);
+    if (soft) hot.forEach(flexible);
+    g.meshes = all;
+    g.flammable(all.map(() => new Float32Array(leaf)), hot);
+  }
+  g.meshes = all;
   const o = new THREE.Object3D();
   at.forEach(([x, y, z, r, s], i) => {
     o.position.set(x, y, z);

@@ -1,5 +1,5 @@
 // 위에서 본 모양의 충돌 계산. 모양은 모델의 블록에서 나온다 (src/render/place.ts).
-export interface Block { p: [number, number][]; lo: number; hi: number }
+export interface Block { p: [number, number][]; lo: number; hi: number; /** 부서지거나 타서 없어졌다. */ off?: boolean }
 
 /** 반지름 r인 동그라미가 볼록한 모양에 파고들었으면 밀어낼 만큼을 준다. */
 export function pushOut(x: number, z: number, r: number, p: [number, number][]): [number, number] | null {
@@ -52,7 +52,7 @@ export class Walls {
       const push = (q: [number, number] | null) => {
         if (q && Math.hypot(...q) > 1e-5) (x += q[0]), (z += q[1]), (moved = true);
       };
-      for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (b.hi > y + STEP && b.lo < y + tall) push(pushOut(x, z, b.hi > y + neck ? wide : r, b.p));
+      for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (!b.off && b.hi > y + STEP && b.lo < y + tall) push(pushOut(x, z, b.hi > y + neck ? wide : r, b.p));
       if (y < RISE - STEP)
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
           const a = Math.floor(x) + i, b = Math.floor(z) + j;
@@ -67,13 +67,13 @@ export class Walls {
   /** 머리 위에서 처음 닿는 것의 높이. */
   roof(x: number, z: number, r: number, y: number): number {
     let low = Infinity;
-    for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (b.lo >= y && b.lo < low && over(x, z, r, b.p)) low = b.lo;
+    for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (!b.off && b.lo >= y && b.lo < low && over(x, z, r, b.p)) low = b.lo;
     return low;
   }
   /** 발밑에서 디딜 수 있는 가장 높은 곳. */
   floor(x: number, z: number, y: number): number {
     let top = this.high(x, z) && y >= RISE - STEP ? RISE : 0;
-    for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (b.hi > top && b.hi <= y + STEP && over(x, z, 0.14, b.p)) top = b.hi;
+    for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (!b.off && b.hi > top && b.hi <= y + STEP && over(x, z, 0.14, b.p)) top = b.hi;
     return top;
   }
 }

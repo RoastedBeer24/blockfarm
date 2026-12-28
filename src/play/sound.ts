@@ -55,6 +55,36 @@ export class Sound {
     this.air(0.1, 2600, 700, 0.55, 0.8);
     if (thrust) this.air(0.09, 5200, 2400, 0.3, 3, 0.01);
   }
+  /** 젤리: 물컹한 소리. 낮고 짧게 휜다. */
+  jelly(k = 1): void {
+    this.tone(0.14, 150 * k, 330 * k, 0.3);
+    this.air(0.12, 500 * k, 1500 * k, 0.3, 2.4);
+  }
+  splat(): void {
+    this.tone(0.24, 190, 46, 0.8);
+    this.air(0.24, 1300, 260, 0.6, 0.8);
+  }
+  /** 저항에 막힌 소리와, 코어가 깨지는 맑은 소리. */
+  dull(): void {
+    this.tone(0.1, 120, 74, 0.5);
+    this.air(0.08, 700, 380, 0.3, 1.4);
+  }
+  crit(): void {
+    this.tone(0.42, 1320, 1290, 0.24, "triangle");
+    this.tone(0.3, 1980, 1940, 0.13);
+    this.air(0.12, 6400, 3400, 0.4, 2.6);
+    this.tone(0.16, 200, 50, 0.8);
+  }
+  hurt(): void {
+    this.tone(0.18, 240, 90, 0.55, "triangle");
+    this.air(0.12, 1300, 420, 0.4, 0.9);
+  }
+  got(k: number): void {
+    this.tone(0.12, 620 + k * 240, 930 + k * 240, 0.2, "triangle");
+  }
+  drip(): void {
+    this.tone(0.07, 900, 1500, 0.1);
+  }
   cut(): void {
     this.air(0.12, 3200, 1800, 0.22, 1.6);
   }

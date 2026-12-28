@@ -27,6 +27,13 @@ npm run build           # 타입 검사와 빌드
 - Blockbench는 처음 한 번 소스에서 빌드한다 (`.cache/blockbench`, 저장소에 올리지 않는다).
 - 도구의 뿌리는 `RoastedBeer24/alles`의 브랜치 `claude/relaxed-goodall-6jwdj6`에서 가져왔다.
 
+### 붙박이와 불
+- 탈 수 있는 붙박이는 `src/render/farm.ts`의 `FIXED`에 재질과 튼튼함을 적으면 된다. 막는 모양은 모델에서 저절로 나온다.
+- 그을림과 사라짐은 `Stand.char(번호, 그을림, 사라짐)`. 탄 것이 있을 때만 무거운 재질로 바뀐다.
+
+### 화면 틀과 아이콘
+- `src/play/ui.ts`의 `DRAW`에 24칸 그림을 더하면 `icon("이름")`으로 쓴다. 1배(24)나 2배(48)로만 보인다.
+
 ## 깜빡임
 
 `node tools/flicker.mjs` (먼저 빌드한다. 40초쯤)가 옷차림과 동작, 장면마다 잰다. "겹침"은 같은 깊이에서 다투는 픽셀, "떨림"은 가만히 서 있는데 바뀌었다 되돌아온 픽셀이다. 가장 심한 장면은 `records/flicker/`에 남는다.

@@ -43,15 +43,23 @@ const leaves = (h: Hand, n: number, y: number, len: number, up: number, r = C.le
   }
 };
 
+/** 여덟 모의 테. 바깥 반지름 r, 안쪽 반지름 q. */
+const ring = (h: Hand, r: number, q: number, lo: number, hi: number, p: Paint) => {
+  for (let i = 0; i < 8; i++) h.add("root", [-r * 0.415, lo, q], [r * 0.415, hi, r], p, [0, i * 45, 0], [0, 0, 0]);
+};
 /** 통: 배가 부른 널과 쇠테. 물통은 뚜껑이 없어 물이 보인다. */
 const barrel = (h: Hand, wet: boolean) => {
   const stave = wood(wet ? from("#8f7a63") : C.wood, 0.02), hoop = mat(C.iron, { lift: 0.1 });
-  for (const [r, lo, hi, p] of [[4.9, 0, 3.4, stave], [5.6, 3.2, 11.8, stave], [4.9, 11.6, 15, stave], [5.3, 1.4, 2.6, hoop], [6, 5, 6, hoop], [6, 9, 10, hoop], [5.3, 12.4, 13.6, hoop]] as [number, number, number, Paint][]) {
+  // 물통의 위쪽은 속을 비워 둔다. 물은 게임이 그 안에 출렁이게 그린다 (src/play/water.ts)
+  for (const [r, lo, hi, p] of [[4.9, 0, 3.4, stave], [5.6, 3.2, 11.8, stave], [5.3, 1.4, 2.6, hoop], [6, 5, 6, hoop], [6, 9, 10, hoop], ...(wet ? [] : [[4.9, 11.6, 15, stave], [5.3, 12.4, 13.6, hoop]])] as [number, number, number, Paint][]) {
     h.add("root", [-r, lo, -r * 0.62], [r, hi, r * 0.62], p);
     h.add("root", [-r * 0.62, lo, -r], [r * 0.62, hi, r], p);
     h.add("root", [-r * 0.86, lo + 0.1, -r * 0.86], [r * 0.86, hi - 0.1, r * 0.86], p);
   }
-  h.add("root", [-3.6, 14.4, -3.6], [3.6, 15.2, 3.6], (t) => (t.ny < 0.5 ? C.wood[1] : wet ? from("#3f8fc0")[Math.abs(t.x + t.z) < 1 ? 4 : Math.abs(t.x - t.z + 3) < 0.6 ? 3 : 2] : wood(C.pale)(t)));
+  if (!wet) return h.add("root", [-3.6, 14.4, -3.6], [3.6, 15.2, 3.6], (t) => (t.ny < 0.5 ? C.wood[1] : wood(C.pale)(t)));
+  ring(h, 5.1, 4, 11.6, 15.6, stave);
+  ring(h, 5.5, 4.9, 12.6, 13.8, hoop);
+  h.add("root", [-3.9, 11.7, -3.9], [3.9, 12, 3.9], flat(from("#2d6f9e")[1]), [0, 22.5, 0]);
 };
 
 export const things: ModelDef[] = [
@@ -243,15 +251,27 @@ export const things: ModelDef[] = [
   // 지붕 얹은 돌우물
   make("well", (h) => {
     for (const a of [0, 45, 90, 135]) h.add("root", [-9, 0, -3.8], [9, 9, 3.8], rock, [0, a, 0], [0, 0, 0]);
-    h.add("root", [-6, 8.2, -6], [6, 9.4, 6], (t) => (Math.max(Math.abs(t.x), Math.abs(t.z)) > 5 ? C.stone[1] : from("#3f8fc0")[Math.abs(t.x + t.z) < 1 ? 3 : 2]));
+    ring(h, 9.4, 6.8, 8.6, 11.4, rock);
+    h.add("root", [-6, 8.8, -6], [6, 9.1, 6], flat(from("#2d6f9e")[0]), [0, 22.5, 0]);
     h.pair("root", [7.2, 0, -1], [9.2, 27, 1], wood(C.wood));
     h.add("root", [-9, 20, -0.8], [9, 21.6, 0.8], wood(C.pale));
-    h.add("root", [-0.3, 13, -0.3], [0.3, 20.4, 0.3], flat(C.straw[1]));
-    h.add("root", [-2, 9.8, -2], [2, 13.4, 2], (t) => (Math.abs(on(t).low - 2.4) < 0.4 ? C.iron[2] : wood(C.pale)(t)));
+    h.add("root", [-0.3, 15, -0.3], [0.3, 20.4, 0.3], flat(C.straw[1]));
+    h.add("root", [-2, 11.6, -2], [2, 15.2, 2], (t) => (Math.abs(on(t).low - 2.4) < 0.4 ? C.iron[2] : wood(C.pale)(t)));
     const slab: Paint = (t) => pick(C.roof, (t.ny > 0 ? 0.55 : 0.2) - (Math.floor(on(t).v / 2.4) % 2 ? 0.15 : 0) - (Math.floor(on(t).u / 3 + Math.floor(on(t).v / 2.4) * 0.5) % 3 === 0 ? 0.2 : 0));
     h.add("root", [-11, 28, -0.6], [11, 29.6, 10.6], slab, [34, 0, 0], [0, 29.6, 0]);
     h.add("root", [-11, 28, -10.6], [11, 29.6, 0.6], slab, [-34, 0, 0], [0, 29.6, 0]);
     h.add("root", [-11.6, 28.8, -1.2], [11.6, 30.8, 1.2], wood(C.wood));
+  }),
+  // 슬라임이 남기는 것: 젤리 조각과 코어
+  make("loot-gel", (h) => {
+    const g = from("#4fcf78");
+    h.add("root", [-2.6, 0, -2.2], [2.6, 3, 2.2], mat(g));
+    h.add("root", [-2.1, 0.1, -2.7], [2.1, 2.9, 2.7], mat(g));
+    h.add("root", [-1.6, 2.8, -1.5], [1.4, 4, 1.5], mat(g, { lift: 0.2 }));
+  }),
+  make("loot-core", (h) => {
+    const g = from("#d6f04e");
+    for (const [r, lo, hi] of [[0.8, 0, 1], [1.7, 0.9, 4], [1, 3.9, 5.2]]) h.add("root", [-r, lo, -r], [r, hi, r], mat(g, { lift: 0.15 }), [0, 30, 0]);
   }),
   // 이끼 낀 유적: 부러진 기둥과 떠 있는 수정. 던전 지역의 들머리에 세운다
   make("ruin", (h) => {

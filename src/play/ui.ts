@@ -1,0 +1,135 @@
+// 화면 틀과 아이콘 (임시판). 모두 pixelfx의 화가로 그려 그림 주소로 굳힌다. 아이콘은 24칸 네모이고 1배나 2배로만 보인다.
+import { hex, noise2, type Painter } from "pixelfx";
+import { outline, paint, type Pix } from "../art/pix";
+
+const INK = "#43304a", c = (s: string) => hex(s);
+const url = (p: Pix): string => {
+  const v = document.createElement("canvas");
+  (v.width = p.w), (v.height = p.h);
+  v.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), 0, 0);
+  return `url(${v.toDataURL()})`;
+};
+const STEEL = c("#dfe8f2"), STEEL2 = c("#9fb0c8"), WHITE = c("#ffffff"), GOLD = c("#f4c24a"), RED = c("#d9485a"), WOOD = c("#a9744c"), WOOD2 = c("#7a4a34"), PALE = c("#d9ab74"), SKIN = c("#ffd9b8"), SKIN2 = c("#e8aa84"), SKY = c("#8fd0ec"), LEAF = c("#6fbf4f");
+
+/** 검: 자루 끝(x, y)에서 각도 a로 길이 l만큼. */
+const sword = (p: Painter, x: number, y: number, a: number, l: number, blade = STEEL, side = STEEL2) => {
+  const u = Math.cos(a), v = Math.sin(a), at = (d: number, s = 0): [number, number] => [x + u * d - v * s, y + v * d + u * s];
+  p.beam(...at(5), ...at(l), 4, side);
+  p.beam(...at(5, -0.8), ...at(l - 1, -0.8), 2, blade);
+  p.beam(...at(0), ...at(5), 2.4, WOOD2);
+  p.beam(...at(5, -4), ...at(5, 4), 2.4, GOLD);
+  p.circle(...at(0), 1.7, RED);
+};
+const flame = (p: Painter, a: string, b: string, d: string) => {
+  for (const [k, col] of [[1, a], [0.68, b], [0.36, d]] as const) p.shade(-11, -11, 11, 11, (x, y) => {
+    const h = (9.5 - y) / (19 * k);
+    if (h < 0 || h > 1) return 0;
+    const w = 8.2 * k * Math.sin(Math.min(1, h * 1.15 + 0.24) * Math.PI) ** 0.8 * (1 - h * 0.25), s = Math.sin(h * 5 + 0.6) * 2.2 * h * k;
+    return Math.abs(x - s) < w ? c(col) : 0;
+  });
+};
+const box = (p: Painter, x: number, y: number, r: number) => {
+  p.rect(x - r, y - r, r * 2, r * 2, WOOD);
+  p.rect(x - r, y - r, r * 2, 2, PALE);
+  p.rect(x - r, y + r - 2, r * 2, 2, WOOD2);
+  p.rect(x - 1, y - r, 2, r * 2, WOOD2);
+};
+const arrow = (p: Painter, x: number, y: number, dx: number, dy: number, s: number, col: number) => {
+  p.beam(x - dx * s, y - dy * s, x, y, 3, col);
+  p.tri(x + dx * s, y + dy * s, x - dy * s, y + dx * s, x + dy * s, y - dx * s, col);
+};
+/** 호: 가운데(x, y), 반지름 r, 두께 w. */
+const arc = (p: Painter, x: number, y: number, r: number, w: number, from: number, to: number, col: number) => {
+  for (let a = from; a <= to; a += 0.06) p.circle(x + Math.cos(a) * r, y + Math.sin(a) * r, w / 2, col);
+};
+const curl = (p: Painter, r: number, from: number, to: number, w: number, col: number) => {
+  arc(p, 0, 0, r, w, from, to, col);
+  const x = Math.cos(to) * r, y = Math.sin(to) * r, tx = -Math.sin(to), ty = Math.cos(to), nx = Math.cos(to), ny = Math.sin(to);
+  p.tri(x + tx * 6, y + ty * 6, x + nx * 4.6, y + ny * 4.6, x - nx * 4.6, y - ny * 4.6, col);
+};
+const drop = (p: Painter, col: number, light: number) => {
+  p.circle(0, 3.5, 6.4, col);
+  p.tri(0, -10, 5.6, 1, -5.6, 1, col);
+  p.circle(-2, 4.6, 1.8, light);
+};
+const horn = (p: Painter) => (p.rect(-9, -3, 4, 6, STEEL2), p.poly([[-5, -3], [1, -8], [1, 8], [-5, 3]], STEEL));
+
+const DRAW = {
+  sword: (p) => sword(p, -8, 8, -Math.PI / 4, 23),
+  hot: (p) => sword(p, -8, 8, -Math.PI / 4, 23, c("#ffe27a"), c("#f5792a")),
+  roll: (p) => curl(p, 7, -2.4, 2.1, 3.4, LEAF),
+  jump: (p) => (arrow(p, 0, -3, 0, -1, 6, SKY), p.rect(-8, 7, 16, 3, LEAF)),
+  shove: (p) => {
+    p.rect(-9, -2, 5, 9, RED);
+    p.rect(-4, -4, 7, 11, SKIN);
+    for (const [y, l] of [[-7, 5], [-4, 7], [-1, 7], [2, 6]]) p.rect(2, y, l - 1, 2.4, SKIN);
+    p.rect(-4, 5, 7, 2, SKIN2);
+    p.beam(-3, -4, 0, -9, 2.6, SKIN);
+    for (const y of [-6, 0, 6]) p.line(9, y, 10.5, y, WHITE);
+  },
+  lift: (p) => (box(p, 0, 5, 5), arrow(p, 0, -5, 0, -1, 4.4, GOLD)),
+  put: (p) => (box(p, 0, 5, 5), arrow(p, 0, -6, 0, 1, 4, GOLD)),
+  throw: (p) => {
+    box(p, 5, -4, 4.4);
+    for (let i = 0; i < 4; i++) p.circle(-9 + i * 3.2, 8 - i * 3.1 + i * i * 0.1, 1.4, GOLD);
+  },
+  heat: (p) => flame(p, "#cf4326", "#ffb23e", "#fff1a8"),
+  burn: (p) => flame(p, "#b52f3a", "#f5792a", "#ffd84a"),
+  look: (p) => (p.beam(3, 3, 9, 9, 3.6, WOOD2), p.circle(-2, -2, 7, GOLD), p.circle(-2, -2, 4.8, SKY), p.line(-5, -3, -3, -5, WHITE)),
+  dash: (p) => {
+    sword(p, -4, 1, -0.02, 15);
+    for (const [y, a] of [[-6, -9], [7, -7], [-2, -11]]) p.rect(a, y, 6, 1.6, SKY);
+  },
+  spin: (p) => (curl(p, 8.4, -3.5, 0.9, 2.6, SKY), sword(p, -4, 4, -Math.PI / 4, 13)),
+  pommel: (p) => {
+    p.beam(-9, 9, -2, 2, 3.4, STEEL2);
+    p.beam(-5, -1, 1, 5, 2.6, GOLD);
+    p.beam(-2, 2, 3, -3, 2.8, WOOD2);
+    p.circle(4, -4, 2.8, RED);
+    for (let i = 0; i < 5; i++) { const a = -0.8 + (i - 2) * 0.72; p.beam(4 + Math.cos(a) * 4.4, -4 + Math.sin(a) * 4.4, 4 + Math.cos(a) * 6.4, -4 + Math.sin(a) * 6.4, 1.6, GOLD); }
+  },
+  gel: (p) => (p.ellipse(0, 3, 9, 6.5, c("#2fae66")), p.ellipse(-1, 0.6, 6.8, 5.8, c("#58e08a")), p.line(-4, -2, 0, -3, WHITE)),
+  core: (p) => (p.poly([[0, -10], [6, -2], [4, 7], [0, 10], [-4, 7], [-6, -2]], c("#b9d234")), p.poly([[0, -10], [1, 1], [-1, 9], [-4, 7], [-6, -2]], c("#eef98a"))),
+  wet: (p) => drop(p, c("#4f9fcd"), c("#d8f4ff")),
+  heart: (p) => (p.circle(-4, -3, 5, RED), p.circle(4, -3, 5, RED), p.tri(-8.6, -1, 8.6, -1, 0, 9.5, RED), p.circle(-4.5, -4, 1.6, c("#ffb9b4"))),
+  bolt: (p) => (p.poly([[2, -10], [-7, 2], [-1, 2], [-3, 10], [7, -3], [1, -3]], c("#a7dc55")), p.line(1, -8, -4, 0, c("#eaffb0"))),
+  sound: (p) => (horn(p), arc(p, 1, 0, 5, 2, -0.9, 0.9, GOLD), arc(p, 1, 0, 9, 2, -0.8, 0.8, GOLD)),
+  quiet: (p) => (horn(p), p.beam(4, -4, 10, 4, 2, RED), p.beam(10, -4, 4, 4, 2, RED)),
+  shirt: (p) => (p.poly([[-4, -8], [4, -8], [10, -3], [7, 2], [5, 0], [5, 9], [-5, 9], [-5, 0], [-7, 2], [-10, -3]], c("#5d7fc0")), p.poly([[-3, -8], [3, -8], [0, -3]], SKIN), p.rect(-5, 4, 10, 2, WOOD2)),
+} satisfies Record<string, (p: Painter) => void>;
+export type Icon = keyof typeof DRAW;
+/** 아이콘 하나의 글월. 크기는 1배(24)나 2배(48). */
+export const icon = (n: Icon, k: 1 | 2 = 1): string => `<i class="ic${k === 2 ? " big" : ""}" style="background-image:var(--i-${n})"></i>`;
+
+/** 둥근 단추: 나무 테에 양피지. */
+const coin = (d: number, on: boolean) => paint(d, d, d / 2, d / 2, (p) => p.shade(-d / 2, -d / 2, d / 2, d / 2, (x, y) => {
+  const r = d / 2 - Math.hypot(x, y);
+  if (r < 0.3) return 0;
+  if (r < 1.4 || (r > 3.6 && r < 4.6)) return c(INK);
+  if (r < 3.7) return y < -x * 0.4 ? PALE : WOOD;
+  return on ? (r < 6.5 ? c("#e9a94e") : c("#ffd27a")) : y > 0 && r < 6.4 ? c("#e9d5ae") : noise2(x / 3, y / 3, 5) > 0.72 ? c("#f6e6c4") : c("#fff4d8");
+}));
+/** 네모 판 (가장자리 5칸을 늘리지 않는다). */
+const panel = (body: string, low: string, rim: number, rim2: number) => paint(16, 16, 0, 0, (p) => p.shade(0, 0, 16, 16, (x, y) => {
+  const u = Math.min(x, 15 - x), v = Math.min(y, 15 - y), e = Math.min(u, v);
+  if (u + v < 2) return 0;
+  if (e < 1 || u + v < 3) return c(INK);
+  if (e < 3) return u + v < 5 ? GOLD : y < 8 && v <= u ? rim : rim2;
+  return e < 4 ? c(low) : c(body);
+}));
+/** 막대의 속: 위는 밝고 아래는 어둡다. */
+const fill = (a: string, b: string, d: string) => paint(8, 8, 0, 0, (p) => p.shade(0, 0, 8, 8, (_x, y) => c(y < 2 ? a : y < 5 ? b : d)));
+
+/** 그림들을 화면 전체의 변수로 건다. */
+export function dressUi(): void {
+  const s = document.documentElement.style, set = (k: string, p: Pix) => s.setProperty(`--${k}`, url(p));
+  for (const [k, f] of Object.entries(DRAW)) set(`i-${k}`, outline(paint(24, 24, 12, 12, f), c(INK)));
+  for (const d of [28, 32, 40, 48]) set(`coin${d}`, coin(d, false)), set(`coin${d}on`, coin(d, true));
+  set("panel", panel("#fff4d8", "#ead6ae", PALE, WOOD));
+  set("panel-on", panel("#ffd98a", "#eeb458", GOLD, c("#c98a34")));
+  set("panel-no", panel("#d6cbd0", "#c0b4bc", c("#b4a7b0"), c("#97899a")));
+  set("trough", panel("#3a2a40", "#2c2032", PALE, WOOD));
+  set("fill-health", fill("#ffaca0", "#e65c64", "#b83a4c"));
+  set("fill-stamina", fill("#e6ffa0", "#a7dc55", "#6fae3c"));
+  set("fill-foe", fill("#b4ffc4", "#58e08a", "#2fae66"));
+}

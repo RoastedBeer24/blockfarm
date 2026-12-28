@@ -2,7 +2,7 @@
 // 새 재질이나 성질은 여기에 줄을 더한다. 물건마다 따로 짜지 않는다.
 import type { Guard } from "./weapons";
 
-export type Matter = "wood" | "grass" | "straw" | "clay" | "stone" | "iron" | "flesh";
+export type Matter = "wood" | "tree" | "leaf" | "grass" | "straw" | "clay" | "stone" | "iron" | "flesh" | "gel";
 export interface Nature {
   /** 불에 이만큼(초) 닿으면 불이 붙는다. 없으면 타지 않는다. */
   ignite?: number;
@@ -19,11 +19,16 @@ export interface Nature {
 }
 export const NATURE: Record<Matter, Nature> = {
   wood: { ignite: 1.1, burn: 9, hurt: 4, guard: { slash: 1, pierce: 0.6, blunt: 1.2, fire: 1.2 } },
+  // 살아 있는 나무는 속이 젖어 있어 더디게 붙지만, 한번 붙으면 오래 탄다
+  tree: { ignite: 1.9, burn: 13, hurt: 0, ash: true, guard: { slash: 0.3, pierce: 0.2, blunt: 0.4, fire: 1 } },
+  leaf: { ignite: 0.5, burn: 4.5, hurt: 0, ash: true, guard: { slash: 1, pierce: 0.6, blunt: 0.5, fire: 1 } },
   grass: { ignite: 0.2, burn: 2.2, hurt: 0, ash: true, guard: { slash: 1, pierce: 1, blunt: 1, fire: 1 } },
   straw: { ignite: 0.7, burn: 6, hurt: 5, guard: { slash: 1, pierce: 0.8, blunt: 0.6, fire: 1.3 } },
   clay: { guard: { slash: 0.7, pierce: 0.9, blunt: 2, fire: 0 } },
   stone: { guard: { slash: 0.05, pierce: 0.1, blunt: 0.4, fire: 0 } },
   iron: { glow: 1.5, keep: 20, guard: { slash: 0.1, pierce: 0.1, blunt: 0.5, fire: 0 } },
+  // 젤리는 물리 충격을 먹는다. 참격이 가장 안 듣고, 타격은 그나마 듣는다
+  gel: { ignite: 1.4, burn: 4, hurt: 4, guard: { slash: 0.2, pierce: 0.4, blunt: 0.75, fire: 1.1 } },
   flesh: { ignite: 0.45, burn: 4, hurt: 4, guard: { slash: 1, pierce: 1, blunt: 1, fire: 1 } },
 };
 /** 달궈진 날이 더하는 화염 피해의 몫. */
@@ -33,6 +38,9 @@ export const HOT_EDGE = 0.25;
 export const canLift = (strength: number, mass: number): boolean => mass <= strength * 4;
 export const throwFar = (strength: number, mass: number): number => Math.min(10, (strength * 4) / mass);
 export const shoveFar = (strength: number, mass: number): number => Math.min(4, (strength * 6) / mass);
+/** 던진 것이 나는 길. far칸 떨어진 자리에 닿으려면 옆으로 얼마나 빨리 던져야 하는가. */
+export const THROW = { up: 3.6, high: 1.5, gravity: 23.8 };
+export const flightTime = (THROW.up + Math.sqrt(THROW.up ** 2 + 2 * THROW.gravity * THROW.high)) / THROW.gravity;
 /** 부딪힌 빠르기와 무게로 타격 피해를 셈한다. 살살 닿으면 없다. */
 export const impact = (speed: number, mass: number): number => (speed < 2.6 ? 0 : Math.round(mass ** 0.6 * speed * 0.28));
 
@@ -79,3 +87,9 @@ export function pass(s: State, dt: number): Change {
   if (s.heat > 0) s.heat = Math.max(0, s.heat - dt * 0.4);
   return null;
 }
+
+/** 살피기에서 보여 줄 재질의 이름과 성질. */
+export const ABOUT: Record<Matter, string> = {
+  wood: "나무. 불에 탄다", tree: "살아 있는 나무. 오래 불을 대면 탄다", leaf: "잎. 쉽게 탄다", grass: "풀. 금세 탄다", straw: "짚. 쉽게 탄다", clay: "흙을 구운 것. 부딪히면 깨진다",
+  stone: "돌. 타지 않고 단단하다", iron: "쇠. 불에 대면 달궈진다", flesh: "살", gel: "젤리. 베고 찔러도 잘 듣지 않는다. 속의 코어가 약점이다",
+};

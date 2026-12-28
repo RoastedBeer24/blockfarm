@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { type Land, paintCliff, paintGround, TILE } from "../art/ground";
 import type { Pix } from "../art/pix";
-import { scatter } from "./actor";
+import type { Matter } from "../sim/matter";
+import { scatter, type Stand } from "./actor";
 import { pixelTexture } from "./models";
 import { clash, post, type Spot, thing, type Thing } from "./place";
 
@@ -27,6 +28,13 @@ const RISE = 1.5;
 export const SOFT: Record<string, { r: number; slow: number }> = {
   bush: { r: 0.62, slow: 0.4 }, tomato: { r: 0.36, slow: 0.55 }, sunflower: { r: 0.22, slow: 0.7 }, cabbage: { r: 0.4, slow: 0.6 }, carrot: { r: 0.26, slow: 0.75 }, sprout: { r: 0.1, slow: 0.95 },
 };
+/** 타거나 부서지는 붙박이: 재질과 튼튼함. 돌로 된 것과 집은 없다 (타지 않는다). */
+export const FIXED: Record<string, { mat: Matter; hp: number; name: string; safe?: boolean; stump?: number; wide?: number }> = {
+  "tree-0": { mat: "tree", hp: 200, name: "나무", stump: 0.7, wide: 0.75 }, "tree-1": { mat: "tree", hp: 200, name: "나무", stump: 0.7, wide: 0.75 }, "tree-blossom": { mat: "tree", hp: 200, name: "꽃나무", stump: 0.7, wide: 0.75 },
+  fence: { mat: "wood", hp: 30, name: "울타리" }, post: { mat: "wood", hp: 30, name: "말뚝" }, crate: { mat: "wood", hp: 34, name: "상자" }, sign: { mat: "wood", hp: 34, name: "팻말" },
+  scarecrow: { mat: "straw", hp: 24, name: "밭 허수아비" }, bush: { mat: "leaf", hp: 1, name: "덤불" },
+  sunflower: { mat: "leaf", hp: 1, name: "해바라기", safe: true }, tomato: { mat: "leaf", hp: 1, name: "토마토", safe: true }, cabbage: { mat: "leaf", hp: 1, name: "양배추", safe: true }, carrot: { mat: "leaf", hp: 1, name: "당근", safe: true }, sprout: { mat: "leaf", hp: 1, name: "새싹", safe: true },
+};
 const texture = (p: Pix, steps: number) => pixelTexture(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), steps);
 
 export class Farm {
@@ -35,6 +43,9 @@ export class Farm {
   things: Thing[] = [];
   /** 벨 수 있는 풀과 꽃. */
   wild: { spot: Spot; mesh: THREE.InstancedMesh; i: number }[] = [];
+
+  /** 타거나 부서지는 붙박이. */
+  fixed: { thing: Thing; stand: Stand; i: number }[] = [];
 
   constructor() {
     const pos: number[] = [], uv: number[] = [], side: number[] = [], suv: number[] = [];
@@ -146,11 +157,30 @@ export class Farm {
       this.things.push(t);
       wild[name].push(spot);
     }
-    this.group.add(...(await Promise.all([...Object.entries(set).map(([n, q]) => scatter(n, q, true, n in SOFT)), ...Object.entries(wild).map(async ([n, q]) => {
+    const made = this.things.slice();
+    this.group.add(...(await Promise.all([...Object.entries(set).map(async ([n, q]) => {
+      const g = await scatter(n, q, true, n in SOFT, n in FIXED ? { stump: FIXED[n].stump ?? 0 } : null);
+      if (n in FIXED) q.forEach((spot, i) => this.fixed.push({ thing: made.find((t) => t.spot === spot)!, stand: g, i }));
+      return g;
+    }), ...Object.entries(wild).map(async ([n, q]) => {
       const g = await scatter(n, q, false, true);
       q.forEach((spot, i) => this.wild.push({ spot, mesh: g.children[0] as THREE.InstancedMesh, i }));
       return g;
     })])));
+  }
+  /** 처음 한 번 그린 뒤에 부른다. */
+  settle(): void {
+    for (const f of this.fixed) if (f.i === 0) f.stand.settle();
+  }
+  /** 붙박이의 크기와 기울기 (흔들리거나 다시 자랄 때). */
+  pose(n: number, k: number, tx = 0, tz = 0): void {
+    const { thing: { spot }, stand, i } = this.fixed[n], o = new THREE.Object3D();
+    o.position.set(spot[0], spot[1], spot[2]);
+    o.rotation.set(tz, 0, -tx);
+    o.rotateY(spot[3]);
+    o.scale.setScalar((spot[4] ?? 1) * Math.max(0.0001, k));
+    o.updateMatrix();
+    stand.place(i, o.matrix);
   }
   /** 베거나 다시 자라게 한다. k는 자란 정도 (0..1). */
   grow(n: number, k: number): void {

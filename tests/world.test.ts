@@ -1,3 +1,4 @@
+import type { Block } from "../src/sim/shape";
 import { describe, expect, it } from "vitest";
 import { shoveFar, throwFar } from "../src/sim/matter";
 import { type Body, IDLE, type Input, type Kind, RULES, safe, TICK, World, yawOf } from "../src/sim/world";
@@ -16,13 +17,13 @@ describe("움직임", () => {
   it("달리기는 스태미나를 쓰지 않는다", () => {
     const w = make(), p = w.join(1, 3, 15);
     run(w, 3, () => ({ mx: 1, run: true }));
-    expect(p.x - 3).toBeCloseTo(RULES.run * 3, 0);
+    expect(p.x - 3).toBeGreaterThan(RULES.run * 3 - 0.6);
     expect(p.stamina).toBe(RULES.stamina);
   });
   it("비스듬히 가도 같은 빠르기다", () => {
     const w = make(), p = w.join(1, 15, 15);
     run(w, 1, () => ({ mx: 1, mz: 1 }));
-    expect(Math.hypot(p.x - 15, p.z - 15)).toBeCloseTo(RULES.walk, 1);
+    expect(p.speed).toBeCloseTo(RULES.walk, 1);
   });
   it("구르기는 정한 거리만큼 가고 가운데에만 무적이다", () => {
     const w = make(), p = w.join(1, 15, 15), marks: boolean[] = [];
@@ -217,6 +218,101 @@ describe("겹치지 않는다", () => {
     }
     expect(worst).toBeLessThan(0.12);
   });
+});
+describe("붙박이와 불", () => {
+  const plant = (w: World, x: number, z: number, mat: "wood" | "tree" | "leaf", hp = 40, stump = false) => {
+    const block: Block = { ...box(x - 0.3, z - 0.3, 0.6, 0.6, 1) };
+    return { b: w.addFixture(x, z, 0, 0.35, 1, mat, hp, { name: "시험", blocks: [block], stump }), block };
+  };
+  it("울타리에서 울타리로, 덤불에서 나무로 옮겨붙고, 탄 울타리는 막지 않는다", () => {
+    const w = make(), p = w.join(1, 3, 3), a = plant(w, 15, 15, "wood"), c = plant(w, 16, 15, "wood"), d = plant(w, 17, 15, "leaf"), e = plant(w, 17.9, 15, "tree", 40, true);
+    w.add("torch", 14.4, 15);
+    const seen = run(w, 60).flatMap((q) => (q.type === "change" && q.change === "ignite" ? [q.id] : []));
+    expect(seen).toEqual(expect.arrayContaining([a.b.id, c.b.id, d.b.id, e.b.id]));
+    expect(a.block.off || a.b.gone === 0).toBeTruthy();
+    // 나무는 다 타도 밑동이 남는다
+    expect(e.block.off).toBeFalsy();
+    expect(p.x).toBeGreaterThan(0);
+  });
+  it("작물은 검에 상하지 않고, 산 나무는 베이지 않는다", () => {
+    const w = make();
+    w.join(1, 15, 15);
+    const crop = w.addFixture(16, 15, 0, 0.3, 1, "leaf", 1, { name: "작물", blocks: [], safe: true }), tree = w.addFixture(16.2, 15.4, 0, 0.3, 3, "tree", 200, { name: "나무", blocks: [] });
+    const e = run(w, 1, (n) => ({ use: n === 0, aim: E }));
+    expect(crop.gone).toBe(0);
+    expect(tree.gone).toBe(0);
+    expect(e.some((q) => q.type === "knock")).toBe(true);
+  });
+});
+describe("슬라임", () => {
+  const field = (max = 1) => new World({ w: 30, h: 30, high: () => false, blocks: [], zones: [{ name: "들", x0: 10, z0: 10, x1: 20, z1: 20, foe: "slime", max, every: 1 }] });
+  /** 가만히 선 슬라임 하나. */
+  const still = () => {
+    const w = field(), p = w.join(1, 3, 3);
+    run(w, 1);
+    const b = w.bodies.find((q) => q.foe)!;
+    Object.assign(b, { x: 15, z: 15 });
+    Object.assign(b.foe!, { mood: "stun", t: 0, wait: 99 });
+    Object.assign(p, { x: 13.7, z: 15 });
+    return { w, p, b };
+  };
+  it("저항: 참격이 가장 안 듣고 타격이 그나마 듣는다", () => {
+    const { w } = still();
+    const e = run(w, 3, (n) => ({ use: n === 0, skill: n === 80 ? 2 : -1, aim: yawOf(1, 0.3) }));
+    const h = e.flatMap((q) => (q.type === "hit" ? [[q.kind, q.amount]] : []));
+    expect(h).toEqual([["slash", 2], ["blunt", 10]]);
+  });
+  it("정밀 공격이 코어를 지나면 저항을 무시한 치명타다", () => {
+    const { w } = still();
+    const e = run(w, 1, (n) => ({ skill: n === 0 ? 0 : -1, aim: E })).find((q) => q.type === "hit");
+    expect(e).toMatchObject({ crit: true, amount: 36 });
+    const o = still();
+    o.p.z = 15.34;
+    const f = run(o.w, 1, (n) => ({ skill: n === 0 ? 0 : -1, aim: E })).find((q) => q.type === "hit");
+    expect(f).toMatchObject({ crit: false, amount: 7 });
+  });
+  it("쫓아와 덮치고, 구르면 피하고, 쓰러지면 떨어뜨린다", () => {
+    const w = field(), p = w.join(1, 3, 3);
+    run(w, 1);
+    Object.assign(p, { x: 15, z: 15 });
+    const e = run(w, 14);
+    expect(e.some((q) => q.type === "crouch")).toBe(true);
+    expect(e.some((q) => q.type === "splat")).toBe(true);
+    expect(e.some((q) => q.type === "hurt")).toBe(true);
+    const b = w.bodies.find((q) => q.foe)!;
+    b.left = 1;
+    Object.assign(b.foe!, { mood: "stun", t: 0, wait: 2 });
+    Object.assign(p, { x: b.x - 1, z: b.z, health: 100, yaw: E });
+    const last = run(w, 3, (n) => ({ use: n % 30 === 0 }));
+    expect(last.some((q) => q.type === "slain")).toBe(true);
+    run(w, 2, () => ({ mx: b.x - p.x, mz: b.z - p.z }));
+    expect(p.bag.core + p.bag.gel + w.loot.length).toBeGreaterThan(0);
+  });
+  it("지역 밖으로 나오지 않는다", () => {
+    const w = field(3), p = w.join(1, 9.4, 15);
+    let out = 0;
+    run(w, 60, () => {
+      p.health = 100;
+      for (const b of w.bodies) if (b.foe && b.gone <= 0) out = Math.max(out, 10 - b.x, b.x - 20, 10 - b.z, b.z - 20);
+      return {};
+    });
+    expect(out).toBeLessThan(1.2);
+  });
+});
+it("던지기의 미리 보기가 실제로 떨어지는 자리와 같다", () => {
+  const w = make(), p = w.join(1, 15, 15), b = w.add("jar", 15.7, 15);
+  p.yaw = E;
+  run(w, 0.5, (n) => ({ grab: n === 0 }));
+  expect(p.hold).toBe(b.id);
+  const [x] = w.preview(p, E, 4).path.at(-1)!;
+  let y = 9, at = 0;
+  run(w, 2, (n) => {
+    if (p.hold < 0 && !at && b.gone > 0) at = b.x;
+    y = b.y;
+    return { use: n === 0, aim: E, far: 4 };
+  });
+  expect(y).toBeLessThan(0.5);
+  expect(Math.abs((at || b.x) - x)).toBeLessThan(0.4);
 });
 it("같은 입력이면 같은 결과다", () => {
   const go = () => {

@@ -23,15 +23,29 @@ const RUNS = [
   { name: "throw", at: [26.7, 21.3], aim: E, keys: { grab: [0], use: [40] }, shots: [3, 25, 45, 52, 60, 80], near: true, yaw: E - 0.6 },
   { name: "heat", at: [27.2, 18.4], aim: E, hold: { heat: [0, 110] }, keys: { use: [140] }, shots: [20, 60, 100, 130, 164, 175], near: true },
   { name: "burn", at: [27.2, 18.4], aim: E, hold: { heat: [0, 100] }, go: [[110, 24.4, 17.2]], keys: { use: [115, 145, 175, 220, 250] }, shots: [140, 170, 200, 260, 320, 420] },
+  // 붙박이에 불을 놓는다: 울타리와 작물, 덤불과 나무
+  { name: "fence", at: [17, 10], aim: E, fire: ["fence", "tomato"], keys: {}, shots: [60, 300, 560, 900], near: true, dist: 11 },
+  { name: "wood", at: [25.4, 12.9], aim: E, fire: ["bush", "tree-blossom"], keys: {}, shots: [90, 420, 640, 800], near: true, dist: 13 },
+  { name: "pool", at: [29.8, 17.2], aim: E, break: 3, walk: [90, 200], move: [0, -0.5], keys: {}, shots: [8, 14, 20, 40, 130, 200], near: true },
+  { name: "bowl", at: [29.7, 16.9], yaw: 0, keys: { grab: [2] }, walk: [30, 200], move: [-1, 0.3], shots: [1, 20, 60, 100, 130, 160], near: true, dist: 5 },
+  { name: "well", at: [5.2, 13.2], keys: {}, shots: [1, 40], near: true },
+  { name: "ring", at: [27.2, 18.4], aim: E, keys: {}, grip: [0, 70, 0], shots: [3], near: true, ui: true },
+  { name: "aim", at: [24.3, 18.3], yaw: E, keys: { grab: [0] }, grip: [10, 120, -40], shots: [30], ui: true },
+  { name: "dash", at: OPEN, aim: CAM, keys: { skill0: [0] }, shots: [6, 13, 17, 21, 28, 40], near: true },
+  { name: "spin", at: OPEN, aim: CAM, keys: { skill1: [0] }, shots: [10, 18, 23, 28, 34, 44], near: true },
+  { name: "pommel", at: OPEN, aim: CAM, keys: { skill2: [0] }, shots: [5, 10, 13, 17, 23, 30], near: true },
+  { name: "slime", at: [33, 29.4], foe: [34.6, 29.4], keys: {}, shots: [1, 30, 70, 85, 100, 115, 130, 160], near: true },
+  { name: "core", at: [33, 29.4], foe: [34.6, 29.4, "stun"], aim: E, keys: { use: [2], skill0: [70] }, shots: [1, 26, 30, 88, 92, 100, 120, 150], near: true },
   { name: "brush", at: [31.6, 21.9], move: [0, -1], keys: {}, shots: [4, 30, 60, 90, 120, 150], near: true },
   { name: "crop", at: [12, 13.5], move: [1, 0], keys: {}, shots: [10, 40, 70, 100, 130, 160], near: true },
   { name: "tree", at: [13.2, 7.4], move: [0, -1], keys: {}, shots: [30, 60] },
   { name: "wide", at: [24, 18], aim: E, keys: {}, shots: [2] },
   { name: "phone", at: [24.6, 18.2], aim: E, keys: { grab: [0] }, shots: [20], phone: [844, 390] },
+  { name: "ui", at: [27.2, 18.4], aim: E, keys: { use: [2] }, state: true, grip: [30, 70, 0], shots: [20, 34] },
   { name: "tall", at: [27.2, 18.4], aim: E, keys: {}, shots: [11], phone: [390, 844] },
 ];
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
-await Promise.all(RUNS.filter((r) => !only || r.name.includes(only)).map(async (r) => {
+await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name.startsWith(q))).map(async (r) => {
   const [width, height] = r.phone ?? (r.near ? [420, 400] : [1280, 720]);
   const p = await b.newPage({ viewport: { width, height }, hasTouch: !!r.phone, isMobile: !!r.phone });
   p.on("pageerror", (e) => console.log(r.name, "오류:", e.message));
@@ -45,16 +59,34 @@ await Promise.all(RUNS.filter((r) => !only || r.name.includes(only)).map(async (
       if (n === 0) {
         [me.x, me.z] = r.at;
         me.yaw = r.yaw ?? r.aim ?? me.yaw;
-        if (r.near) (g.dist = 7), document.querySelectorAll("#help, #menu, #bars, #offer").forEach((e) => (e.style.display = "none"));
+        const w0 = g.world.now;
+        if (r.foe) {
+          for (let k = 0; k < 90; k++) g.tick();
+          const f = w0.bodies.find((b) => b.foe);
+          for (const b of w0.bodies) if (b.foe && b !== f) b.gone = 1e9;
+          for (const q of w0.zones) q.t = 1e9;
+          Object.assign(f, { x: r.foe[0], z: r.foe[1], y: 0, vx: 0, vz: 0 });
+          Object.assign(f.foe, { mood: r.foe[2] ?? "idle", t: 0, wait: r.foe[2] ? 2.2 : 0.4, cool: 0 });
+          [me.x, me.z] = r.at;
+        }
+        for (const name of r.fire ?? []) w0.kindle(w0.bodies.filter((b) => b.fix?.name === name).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);
+        if (r.state) Object.assign(me, { bag: { gel: 3, core: 1 }, health: 62, stamina: 70 }), (me.state.wet = 5), (me.blade.hot = 9);
+        if (r.near) (g.dist = r.dist ?? 7), document.querySelectorAll(r.ui ? "#help, #menu" : "#help, #menu, #bars, #offer, #skills, #say").forEach((e) => (e.style.display = "none"));
         for (let k = 0; k < 40; k++) g.draw(0.05, 1);
       }
       for (; n < s; n++) {
         for (const [k, x, z] of r.go ?? []) if (k === n) (me.x = x), (me.z = z);
-        const i = { mx: r.move?.[0] ?? 0, mz: r.move?.[1] ?? 0, run: false, aim: r.aim ?? null, far: null };
+        if (r.break === n) Object.assign(w.bodies.find((b) => b.kind === "water"), { left: 0.1, ache: 9, state: { burn: 5, hot: 0, wet: 0, heat: 0 } });
+        if (r.grip?.[0] === n) g.controls.hold = { x: innerWidth / 2, y: innerHeight / 2, dx: r.grip[1], dy: r.grip[2], t: performance.now() - 900, touch: false, by: "" };
+        const on = !r.walk || (n >= r.walk[0] && n < r.walk[1]), i = { mx: on ? r.move?.[0] ?? 0 : 0, mz: on ? r.move?.[1] ?? 0 : 0, run: false, aim: r.aim ?? null, far: null };
         for (const k of ["use", "roll", "jump", "shove", "grab"]) i[k] = !!r.keys[k]?.includes(n);
+        i.skill = [0, 1, 2].find((k) => r.keys[`skill${k}`]?.includes(n)) ?? -1;
+        if (r.grip) delete i.aim, delete i.far;
         i.heat = !!r.hold && n >= r.hold.heat[0] && n < r.hold.heat[1];
         g.tick(i);
-        g.draw(1 / 60, 1);
+        // 찍을 때가 멀면 드문드문 그린다
+        if (s - n < 30) g.draw(1 / 60, 1);
+        else if (n % 10 === 0) g.draw(1 / 6, 1);
       }
     }, { r, n, s });
     n = s;
