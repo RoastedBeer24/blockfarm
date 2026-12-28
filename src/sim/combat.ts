@@ -37,7 +37,7 @@ export const combat = {
     if (p.stamina <= 0) (p.stamina = 0), (p.tired = RULES.tired), this.events.push({ type: "spent", who: p.id });
     return true;
   },
-  /** 겨눈 곳이 없을 때(터치): 보는 쪽 가까이에 있는 것에게 살짝 붙는다. */
+  /** 겨눈 곳이 없을 때: 보는 쪽 가까이에 있는 것에게 살짝 붙는다. */
   lean(this: World, p: Player, yaw: number, reach: number, light = false, core = false): number {
     let best = yaw, score = Infinity;
     for (const b of this.solid) {

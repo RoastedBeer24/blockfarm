@@ -234,7 +234,7 @@ export function dressUi(): void {
   for (const [k, f] of Object.entries(DRAW)) set(`i-${k}`, outline(paint(24, 24, 12, 12, f), c(INK)));
   set("slot", panel("#e9d3a8", "#c9ad7c", c("#8a5a3c"), c("#a9744c")));
   set("slot-on", panel("#fff0c0", "#ffd98a", c("#d9485a"), c("#e2604f")));
-  for (const d of [28, 32, 40, 48]) set(`coin${d}`, coin(d, false)), set(`coin${d}on`, coin(d, true));
+  for (const d of [28]) set(`coin${d}`, coin(d, false)), set(`coin${d}on`, coin(d, true));
   set("panel", panel("#fff4d8", "#ead6ae", PALE, WOOD));
   set("panel-on", panel("#ffd98a", "#eeb458", GOLD, c("#c98a34")));
   set("panel-no", panel("#d6cbd0", "#c0b4bc", c("#b4a7b0"), c("#97899a")));

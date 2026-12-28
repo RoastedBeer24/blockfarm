@@ -106,7 +106,7 @@ const out = await p.evaluate(async () => {
   for (const why of ["sleep", "late", "fell"]) test(`밤 ${why}`, () => { reset(); const d = w.day; why === "sleep" ? (reset(8, 9.8), step(50, (i) => ({ deed: i === 0 ? "sleep" : null }))) : why === "late" ? ((w.flowing = true), (w.clock = 1559.99), step(3), (w.flowing = false)) : ((me.health = 0.1), (me.state.burn = 4), step(20)); const ok = w.day === d + 1 && g.paused(); g.draw(0.1, 1); g.endNight(); return ok; });
   test("하루의 빛", () => { for (let c = 360; c < 1560; c += 45) (w.clock = c), g.draw(0.1, 1); w.clock = 600; });
   test("가방 열고 옮기기", () => { reset(); step(2); g.bag.show("bag"); g.draw(0.1, 1); const c = document.querySelectorAll("#grid .slot"); for (const i of [0, 14, 14, 0]) c[i].dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), g.draw(0.1, 1); g.bag.show(""); return g.bag.slots[0] === "sword"; });
-  test("툴바의 모든 것 쓰기", () => { for (let k = 0; k < 24; k++) { reset(fix("carrot").x + 0.6, fix("carrot").z); for (const q in me.bag) me.bag[q] = 3; me.health = 50; step(1); if (!g.bag.slots[k]) continue; const old = g.bag.at; [g.bag.slots[5], g.bag.slots[k]] = [g.bag.slots[k], g.bag.slots[5]]; g.bag.pick(5); g.controls.holdUse = true; for (let i = 0; i < 50; i++) g.tick(), i % 5 === 0 && g.draw(0.1, 1); g.controls.holdUse = false; [g.bag.slots[5], g.bag.slots[k]] = [g.bag.slots[k], g.bag.slots[5]]; g.bag.pick(old); } });
+  test("툴바의 모든 것 쓰기", () => { for (let k = 0; k < 24; k++) { reset(fix("carrot").x + 0.6, fix("carrot").z); for (const q in me.bag) me.bag[q] = 3; me.health = 50; step(1); if (!g.bag.slots[k]) continue; const old = g.bag.at; [g.bag.slots[5], g.bag.slots[k]] = [g.bag.slots[k], g.bag.slots[5]]; g.bag.pick(5); g.controls.holdUse = true; for (let i = 0; i < 50; i++) g.tick(), i % 5 === 0 && g.draw(0.1, 1); g.controls.keys.delete("Mouse0"); [g.bag.slots[5], g.bag.slots[k]] = [g.bag.slots[k], g.bag.slots[5]]; g.bag.pick(old); } });
   // ---- 물건마다
   for (const k of kinds) {
     test(`${k} 밀치기`, () => (beside(one(k)), step(60, (i) => ({ shove: i === 0, aim: Math.PI / 2 }))));
@@ -162,7 +162,7 @@ const out = await p.evaluate(async () => {
     for (const z of w.zones) z.t = 0;
   });
   // ---- 판과 안내: 손에 든 것과 자리마다
-  test("고르는 판", () => { for (const q of [one("campfire"), fix("carrot"), fix("tree-0"), oil(), water()]) { reset(q.x + 0.8, q.z); for (const [dx, dy] of [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]]) { g.controls.hold = { x: 160, y: 100, dx, dy, t: performance.now() - 900, touch: false, by: "" }; step(3); g.controls.release(performance.now()); step(50); } } });
+  test("고르는 판", () => { for (const q of [one("campfire"), fix("carrot"), fix("tree-0"), oil(), water()]) { reset(q.x + 0.8, q.z); for (const [dx, dy] of [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]]) { g.controls.hold = { x: 160, y: 100, dx, dy, t: performance.now() - 900, by: "" }; step(3); g.controls.release(performance.now()); step(50); } } });
   // ---- 섞어 하기: 하나씩은 멀쩡해도 순서가 섞이면 어긋날 수 있다
   test("불가의 창에서 고르기", () => {
     for (const [tab, k] of [["cook", "apple"], ["stoke", "coal"]]) {
@@ -259,7 +259,7 @@ const out = await p.evaluate(async () => {
       if (dice(240) === 0) g.controls.ready = dice(3);
       if (dice(200) === 0 && g.controls.ready >= 0) (g.controls.skill = g.controls.ready), (g.controls.ready = -1);
       (ox = me.x), (oz = me.z);
-      g.controls.holdUse = n % 200 > 150;
+      n % 200 > 150 ? g.controls.keys.add("Mouse0") : g.controls.keys.delete("Mouse0");
       g.tick({ mx, mz, ...(d ? { deed: d } : {}), ...(d === "place" ? { item: placed[dice(7)] } : {}), ...(dice(400) === 0 ? { craft: { make: g.shop.recipes[dice(10)].make, count: 2 } } : {}), grab: dice(200) === 0, roll: dice(260) === 0, jump: dice(260) === 0, shove: dice(260) === 0 });
       const far = Math.hypot(me.x - ox, me.z - oz);
       if (far > 0.45 && !g.paused()) throw new Error(`순간이동 ${far.toFixed(2)}칸 (${last}, ${me.act})`);
@@ -268,7 +268,7 @@ const out = await p.evaluate(async () => {
       const v = g.me.group.position;
       if (Number.isNaN(v.x + v.y + v.z)) throw new Error("그림의 자리가 없다");
     }
-    g.controls.holdUse = false;
+    g.controls.keys.delete("Mouse0");
   });
   return { bad, n: done.length, sec: (performance.now() - t0) / 1000 };
 });

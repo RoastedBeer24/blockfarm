@@ -70,7 +70,6 @@ const RUNS = [
   { name: "bag", at: [12.6, 9.7], yaw: 0, keys: {}, open: "bag", shots: [3], ui: true },
   { name: "ship", at: [12.6, 9.7], yaw: 0, keys: {}, open: "ship", shots: [3], ui: true },
   { name: "night", at: [8, 9.8], yaw: 0, keys: {}, dawn: true, shots: [45], ui: true },
-  { name: "pbag", at: [12.6, 9.7], yaw: 0, keys: {}, open: "bag", shots: [3], phone: [390, 844] },
   { name: "soakw", at: [33, 28.2], foe: [31.8, 30], keys: {}, shots: [1, 60, 200], near: true, dist: 10 },
   { name: "soako", at: [36.6, 30.6], foe: [34.8, 32], keys: {}, shots: [1, 60, 200], near: true, dist: 10 },
   { name: "flare", at: [36.6, 31.6], light: true, keys: {}, shots: [20, 80, 300], near: true, dist: 14 },
@@ -81,14 +80,12 @@ const RUNS = [
   { name: "crop", at: [12, 13.5], move: [1, 0], keys: {}, shots: [10, 40, 70, 100, 130, 160], near: true },
   { name: "tree", at: [13.2, 7.4], move: [0, -1], keys: {}, shots: [30, 60] },
   { name: "wide", at: [24, 18], aim: E, keys: {}, shots: [2] },
-  { name: "phone", at: [24.6, 18.2], aim: E, keys: { grab: [0] }, shots: [20], phone: [844, 390] },
   { name: "ui", at: [27.2, 18.4], aim: E, keys: { use: [2] }, state: true, grip: [30, 70, 0], shots: [20, 34] },
-  { name: "tall", at: [27.2, 18.4], aim: E, keys: {}, shots: [11], phone: [390, 844] },
 ];
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
 await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name.startsWith(q))).map(async (r) => {
-  const [width, height] = r.phone ?? (r.near ? [420, 400] : [1280, 720]);
-  const p = await b.newPage({ viewport: { width, height }, hasTouch: !!r.phone, isMobile: !!r.phone });
+  const [width, height] = r.near ? [420, 400] : [1280, 720];
+  const p = await b.newPage({ viewport: { width, height } });
   p.on("pageerror", (e) => console.log(r.name, "오류:", e.message));
   await p.goto(`http://localhost:${PORT}/play.html`);
   await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
@@ -134,7 +131,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         for (const [k, x, z] of r.go ?? []) if (k === n) (me.x = x), (me.z = z);
         if (r.burst?.[0] === n) w.burst(w.bodies.filter((b) => b.kind === r.burst[1]).at(-1));
         if (r.break === n) Object.assign(w.bodies.find((b) => b.kind === "water"), { left: 0.1, ache: 9, state: { burn: 5, hot: 0, wet: 0, heat: 0 } });
-        if (r.grip?.[0] === n) g.controls.hold = { x: innerWidth / 2, y: innerHeight / 2, dx: r.grip[1], dy: r.grip[2], t: performance.now() - 900, touch: false, by: "" };
+        if (r.grip?.[0] === n) g.controls.hold = { x: innerWidth / 2, y: innerHeight / 2, dx: r.grip[1], dy: r.grip[2], t: performance.now() - 900, by: "" };
         const on = !r.walk || (n >= r.walk[0] && n < r.walk[1]), i = { mx: on ? r.move?.[0] ?? 0 : 0, mz: on ? r.move?.[1] ?? 0 : 0, run: false, aim: r.aim ?? null, far: null };
         i.deed = r.deed && n === 0 ? r.deed : null;
         if (r.item) i.item = r.item, i.eat = r.eat && n === 0 ? r.item : null;

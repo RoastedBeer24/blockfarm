@@ -5,7 +5,7 @@
 ```
 npm run dev                        # 개발 서버. /play.html이 게임, /는 그림 시안 보기
 npm test                           # 계산 시험 (src/sim)
-node tools/play-check.mjs          # 빌드한 시험판을 키보드, 마우스, 터치로 눌러 본다. 겹침과 깜빡임도 잰다
+node tools/play-check.mjs          # 빌드한 시험판을 키보드와 마우스로 눌러 본다. 겹침과 깜빡임도 잰다
 node tools/play-shot.mjs open      # 정해진 입력으로 돌리며 찍는다 (records/play)
 ```
 
