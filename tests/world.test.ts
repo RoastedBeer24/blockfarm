@@ -513,6 +513,18 @@ describe("번개와 얼음과 폭발", () => {
     w.add("dummy", 16.2, 15);
     expect(hits(run(w, 1, (n) => ({ use: n === 0, aim: E })))[0]).toEqual(["slash", 10, 9]);
   });
+  it("달군 것은 그 연장뿐이고, 도끼도 달궈진다", () => {
+    const w = make(), p = w.join(1, 15, 15);
+    p.blade.hot = 20;
+    run(w, 0.5, (n) => ({ swap: n === 0 ? 1 : 0 }));
+    expect(p.weapon.tool).toBe("axe");
+    expect(p.blade.hot).toBe(0);
+    w.add("campfire", 13.6, 15);
+    run(w, 2, () => ({ heat: true }));
+    expect(p.blade.hot).toBeGreaterThan(15);
+    run(w, 0.5, (n) => ({ swap: n === 0 ? -1 : 0 }));
+    expect(p.blade.hot).toBeGreaterThan(15);
+  });
   it("항아리에 기름을 떠서 던지면 깨지며 쏟아진다", () => {
     const w = make(), p = w.join(1, 15, 15), b = w.add("jar", 15.6, 15);
     p.yaw = E;

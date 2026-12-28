@@ -131,7 +131,7 @@ function nameOf(b: Body): string {
   if (b.fill) return b.kind === "pail" ? `${b.fill.kg > 0.5 ? LIQUIDS[b.fill.liquid].name + " 든 " : "빈 "}양동이` : b.fill.kg > 0.5 ? `${LIQUIDS[b.fill.liquid].name}통` : "빈 통";
   return b.fix ? FIXED[b.fix.name].name : NAMES[b.kind];
 }
-const DEEDS: Record<Deed, string> = { shove: "밀치기", lift: "들기", heat: "검 달구기", look: "살피기", harvest: "거두기", plant: "심기", stoke: "땔감 넣기", wash: "물 끼얹기", draw: "뜨기", cook: "굽기", coat: "검에 기름 바르기", eat: "먹기" };
+const DEEDS: Record<Deed, string> = { shove: "밀치기", lift: "들기", heat: "날 달구기", look: "살피기", harvest: "거두기", plant: "심기", stoke: "땔감 넣기", wash: "물 끼얹기", draw: "뜨기", cook: "굽기", coat: "날에 기름 바르기", eat: "먹기" };
 const SIDES = [[0, -1], [-1, 0], [1, 0], [0, 1]];
 function options(w: World): Option[] {
   return w.offers(w.players[0]).map((o, i) => {
@@ -339,7 +339,8 @@ function tick(input?: Partial<Input>): void {
   w.tick(new Map([[1, { ...read(w), ...input }]]));
   const body = (id: number): Body => w.bodies[id];
   const gelOf = (id: number) => gels.find((g) => g.id === id);
-  for (const e of w.events) {
+  // 화면의 실수 하나로 게임이 멈추지 않게, 사건마다 따로 처리하고 오류는 적어만 둔다
+  for (const e of w.events) try {
     const fix = "target" in e && fixAt(e.target) >= 0 && fixAt(e.target) < farm.fixed.length ? fixAt(e.target) : -1;
     if (e.type === "felled") {
       const v = scarOf(fix);
@@ -390,7 +391,7 @@ function tick(input?: Partial<Input>): void {
     if (e.type === "timber") {
       sound.land(true), sound.smash(false), (shake = 0.12), (shakeX = 0.3), (shakeZ = 1);
       for (let k = 1; k < 4; k++) fx.dust(e.x + e.dx * k, e.z + e.dz * k), fx.leaves(e.x + e.dx * (k + 0.6), 0.4, e.z + e.dz * (k + 0.6), 9, LEAVES["tree-0"]);
-    } else if (e.type === "work") e.deed === "wash" || e.deed === "draw" ? (sound.splash(), fx.drip(p.x, p.y + 1.6, p.z, 14, 0.9)) : (sound.work(), fx.dust(body(e.target).x, body(e.target).z, 0));
+    } else if (e.type === "work") e.deed === "wash" || e.deed === "draw" ? (sound.splash(), fx.drip(p.x, p.y + 1.6, p.z, 14, 0.9)) : (sound.work(), e.deed === "coat" ? fx.drip(p.x, p.y + 0.7, p.z, 10, 0.7, 1, true) : fx.dust(body(e.target)?.x ?? p.x, body(e.target)?.z ?? p.z, 0));
     else if (e.type === "arc") fx.bolt(...e.path[0], ...e.path[1]), sound.zap(), fx.sparks(e.path[1][0], 0.5, e.path[1][1], 5), (shake = Math.max(shake, 0.05));
     else if (e.type === "frost") fx.frost(e.x, e.z, e.r), sound.frost();
     else if (e.type === "boom") fx.boom(e.x, e.z), sound.boom(), (shake = 0.22), (shakeX = 0.6), (shakeZ = 1);
@@ -473,7 +474,7 @@ function tick(input?: Partial<Input>): void {
       sound.splash();
     } else if (e.type === "change") {
       const at = e.what === "body" ? body(e.id) : p, y = at.y + (e.what === "blade" ? 0.6 : 0.2);
-      if (e.change === "ignite" && e.what === "blade") (stoke = false), sound.flare(), fx.sparks(p.x, p.y + 0.8, p.z, 16), say("검에 불이 붙었다");
+      if (e.change === "ignite" && e.what === "blade") (stoke = false), sound.flare(), fx.sparks(p.x, p.y + 0.8, p.z, 16), say("날에 불이 붙었다");
       else if (e.change === "ignite") {
         if (e.what === "player") say("몸에 불이 붙었다! 구르거나 물에 들어가면 꺼진다");
         if (e.what !== "body" || body(e.id).kind !== "grass" || e.id % 4 === 0) Math.hypot(at.x - p.x, at.z - p.z) < 12 && sound.ignite();
@@ -481,11 +482,13 @@ function tick(input?: Partial<Input>): void {
         if (e.what === "player") say("몸이 얼어붙었다");
         fx.ice(at.x, 0.5, at.z);
       } else if (e.change === "melt") fx.steam(at.x, y, at.z);
-      else if (e.change === "glow") (stoke = false), sound.glow(), fx.sparks(p.x, p.y + 0.7, p.z, 12), say("검이 달궈졌다");
+      else if (e.change === "glow") (stoke = false), sound.glow(), fx.sparks(p.x, p.y + 0.7, p.z, 12), say("날이 달궈졌다");
       else if (e.change === "hiss") sound.hiss(), fx.steam(at.x, y, at.z), fx.steam(at.x + 0.3, y + 0.2, at.z);
       else if (e.change === "out") e.what === "body" && body(e.id).kind === "grass" ? 0 : fx.smoke(at.x, y, at.z), sound.cut();
       else if (e.change === "dry") fx.steam(at.x, y, at.z);
     }
+  } catch (err) {
+    console.error(e.type, err);
   }
   if (p.act !== "blow") pending = null;
   if (pending && p.still <= 0 && (pending.t -= TICK) <= 0) pending.go(), (pending = null);
@@ -511,7 +514,7 @@ function offer(w: World): void {
   else if (held && w.canDraw(p)) html = `<b>${act}</b>${icon("draw")}톡 눌러 물 긷기`;
   else if (held && (held.fill?.kg ?? 0) > 0.5) html = `<b>${act}</b>${icon("pour")}누른 채 끌어 끼얹기${icon("put")}톡 눌러 놓기`;
   else if (held) html = `<b>${act}</b>${icon("throw")}누른 채 끌어 던지기${icon("put")}톡 눌러 놓기`;
-  else if (p.act === "heat") html = icon("heat") + (hot > 0 ? "검이 벌겋게 달아올랐다" : `달구는 중 ${Math.min(99, Math.round((p.blade.heat / 1.5) * 100))}%`);
+  else if (p.act === "heat") html = icon("heat") + (hot > 0 ? "날이 벌겋게 달아올랐다" : `달구는 중 ${Math.min(99, Math.round((p.blade.heat / 1.5) * 100))}%`);
   else if (best && best.deed !== "shove" && !p.air) html = `<b>${act}</b>${icon(best.deed)}${best.name}${best.note ? ` (${best.note})` : ""}`;
   put($("#offer"), html);
   $("#offer").hidden = !html || !ring.hidden;
@@ -855,7 +858,11 @@ void ready.then(() =>
     if (held) return;
     left += dt;
     while (left >= TICK) (left -= TICK), tick();
-    draw(dt, left / TICK);
+    try {
+      draw(dt, left / TICK);
+    } catch (err) {
+      console.error("그리기", err);
+    }
   }),
 );
 /** 시험 도구의 손잡이. */

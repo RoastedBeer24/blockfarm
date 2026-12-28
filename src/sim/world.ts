@@ -81,6 +81,8 @@ export interface Player {
   /** 헤치고 가는 정도: 1이면 막힘이 없고, 덤불 속에서는 작아진다. */
   brush: number;
   state: State; blade: State;
+  /** 연장마다 따로 뜨겁고 젖는다. blade는 지금 든 것이다. */
+  blades: State[];
   bag: Bag;
   /** 지금 든 연장의 차례. */
   tool: number; pouring: boolean;
@@ -253,8 +255,9 @@ export class World {
     const p: Player = {
       id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, strength: 10, still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
-      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), bag: { ...emptyBag(), seed: 3 }, tool: 0, pouring: false, later: { deed: null, swap: 0, t: 0 }, doing: "look", task: -1,
+      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), seed: 3 }, tool: 0, pouring: false, later: { deed: null, swap: 0, t: 0 }, doing: "look", task: -1,
     };
+    p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
     this.players.push(p);
     return p;
   }
@@ -358,7 +361,7 @@ export class World {
       held ? this.put(p, held) : this.pick(p);
     } else if (p.later.swap && loose && !held) {
       p.tool = (p.tool + p.later.swap + TOOLS.length) % TOOLS.length;
-      (p.weapon = TOOLS[p.tool]), (p.combo = 0);
+      (p.weapon = TOOLS[p.tool]), (p.combo = 0), (p.blade = p.blades[p.tool]);
       p.later.swap = 0;
       this.end(p);
       this.events.push({ type: "swap", who: p.id });
@@ -924,8 +927,8 @@ export class World {
     const heavy = !!near && !canLift(p.strength, near.mass), t = site as Body | null;
     const food = RAW.find((k) => p.bag[k] > 0), cook = hearth && hearth.state.burn > 0 && food;
     const left: Offer = near && !heavy ? { deed: "lift", ok: true, target: near, note: "" } : crop ? { deed: "harvest", ok: true, target: crop, note: "" } : cook ? { deed: "cook", ok: true, target: hearth, note: ITEMS[food!] } : hearth && wood.length ? { deed: "stoke", ok: true, target: hearth, note: ITEMS[wood[0]] } : { deed: "lift", ok: false, target: near, note: heavy ? "너무 무겁다" : "들 것이 없다" };
-    let right: Offer = t ? { deed: "plant", ok: p.bag.seed > 0, target: t, note: `${ITEMS.seed} 1개` } : fire && !p.weapon.tool ? { deed: "heat", ok: true, target: fire, note: "" } : well ? { deed: "wash", ok: true, target: null, note: "" } : { deed: "heat", ok: false, target: null, note: p.weapon.tool ? "검이 아니다" : "불이 없다" };
-    const slick = !p.weapon.tool && this.puddles.some((q) => q.liquid === "oil" && !(q.burn! > 0) && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.4);
+    let right: Offer = t ? { deed: "plant", ok: p.bag.seed > 0, target: t, note: `${ITEMS.seed} 1개` } : fire ? { deed: "heat", ok: true, target: fire, note: "" } : well ? { deed: "wash", ok: true, target: null, note: "" } : { deed: "heat", ok: false, target: null, note: "불이 없다" };
+    const slick = this.puddles.some((q) => q.liquid === "oil" && !(q.burn! > 0) && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.4);
     if (slick && !t && !fire) right = { deed: "coat", ok: true, target: null, note: "" };
     // 왼쪽 자리를 다른 일이 쓰면 땔감은 위로 간다
     const up: Offer = hearth && wood.length && left.deed !== "stoke" ? { deed: "stoke", ok: true, target: hearth, note: ITEMS[wood[0]] } : { deed: "shove", ok: true, target: null, note: "" };
@@ -1265,7 +1268,7 @@ export class World {
   }
   private feel(p: Player): void {
     const was = p.state.burn > 0;
-    pass(p.blade, p.act === "heat" ? 0 : TICK);
+    for (const b of p.blades) pass(b, b === p.blade && p.act === "heat" ? 0 : TICK);
     if (pass(p.state, TICK) === "out") this.events.push({ type: "change", what: "player", id: p.id, change: "out" });
     p.hurtT += TICK;
     if (was) {
@@ -1347,7 +1350,7 @@ export class World {
         if ((q.burn! -= dt) <= 0) q.spring ? (q.r = 0.3) : (q.t = 0);
       } else {
         this.drench(q.x, q.z, q.r, q.liquid);
-        if (q.spring && q.r < q.spring) q.r = Math.min(q.spring, q.r + dt * 0.04);
+        if (q.spring && q.r < q.spring) q.r = Math.min(q.spring, q.r + dt * 0.12);
       }
     }
     this.puddles = this.puddles.filter((q) => q.t > 0 && (q.spring || q.r > 0.12));

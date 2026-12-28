@@ -38,6 +38,8 @@ npm run build           # 타입 검사와 빌드
 - 새 작물: `LEAVE`에 `crop`과 `sown`, `HARVEST`에 동작과 때, `loot-이름` 모델을 더한다. 동작은 몸의 무게가 어디에 실리는지부터 정한다.
 - 새 물건이나 규칙을 더하면 `tests/burn.test.ts`와 `tests/water-weight.test.ts`의 표에 걸리는지 본다.
 
+- **올리기 전에 `node tools/deeds-check.mjs`를 돌린다.** 모든 동작을 진짜 화면에서 해 보고 오류를 찾는다.
+
 ### 화면 틀과 아이콘
 - `src/play/ui.ts`의 `DRAW`에 24칸 그림을 더하면 `icon("이름")`으로 쓴다. 1배(24)나 2배(48)로만 보인다.
 
