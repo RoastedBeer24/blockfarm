@@ -10,7 +10,7 @@ const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsaf
 p.on("pageerror", (e) => errs.push("페이지: " + e.message));
 p.on("console", (m) => m.type() === "error" && errs.push("기록: " + m.text().slice(0, 140)));
 await p.goto(`http://localhost:${PORT}/play.html`);
-await p.evaluate(() => window.__play.ready);
+await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
 const out = await p.evaluate(async () => {
   const g = window.__play, w = g.world.now, me = w.players[0], bad = [], done = [], t0 = performance.now();
   g.hold(true);
@@ -24,6 +24,7 @@ const out = await p.evaluate(async () => {
   };
   const reset = (x = 25.4, z = 24.6) => {
     w.equip(me, 0);
+    (me.job = me.chore = null), (g.controls.ready = -1), g.station.show(null), g.bag.show(""), g.endNight();
     if (me.hold >= 0) (w.bodies[me.hold].by = 0), (me.hold = -1);
     Object.assign(me, { x, z, y: 0, vy: 0, air: false, act: "none", t: 0, move: null, still: 0, health: 100, mercy: 0, stamina: 100, tired: 0, gx: 0, gz: 0, yaw: 0, tool: 0 });
     me.later.deed = null;
@@ -157,11 +158,47 @@ const out = await p.evaluate(async () => {
   // ---- 판과 안내: 손에 든 것과 자리마다
   test("고르는 판", () => { for (const q of [one("campfire"), fix("carrot"), fix("tree-0"), oil(), water()]) { reset(q.x + 0.8, q.z); for (const [dx, dy] of [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]]) { g.controls.hold = { x: 160, y: 100, dx, dy, t: performance.now() - 900, touch: false, by: "" }; step(3); g.controls.release(performance.now()); step(50); } } });
   // ---- 섞어 하기: 하나씩은 멀쩡해도 순서가 섞이면 어긋날 수 있다
+  test("불가의 창에서 고르기", () => {
+    for (const [tab, k] of [["cook", "apple"], ["stoke", "coal"]]) {
+      const f = beside(one("campfire")), was = me.bag[k];
+      g.station.show({ target: f, name: "모닥불", tab, tabs: ["cook", "stoke"], first: null }), g.draw(0.1, 1);
+      if (!g.paused()) return false;
+      document.querySelector(`#station [data-item="${k}"]`).click();
+      let hit = false;
+      for (let i = 0; i < 140; i++) g.tick(i ? { deed: null } : {}), (hit ||= w.events.some((e) => e.type === "work" && e.deed === tab)), i % 6 === 0 && g.draw(0.1, 1);
+      if (!hit || me.bag[k] !== was - 1) return false;
+    }
+  });
+  test("물뿌리개로 아무 데나 뿌리기", () => { reset(); const n = w.puddles.length; me.can = 5; step(60, (i) => ({ deed: i === 0 ? "water" : null, item: "can", at: [me.x + 1, me.z] })); return me.can === 4 && w.puddles.length === n + 1; });
+  test("횃불 들고 걷기", () => { const t = one("torch"); reset(); (me.hold = t.id), (t.by = 1); step(60, () => ({ mx: 1 })); step(10, (i) => ({ grab: i === 0 })); return me.hold < 0; });
+  test("메뉴와 꾸미기", () => {
+    reset();
+    const press = (a, sel = "") => document.querySelector(`#menu [data-act="${a}"]${sel}`).click(), draw = () => (g.draw(0.05, 1), g.draw(0.05, 1));
+    g.controls.onMenu(), draw();
+    for (const to of ["options", "keys", "save", "look"]) {
+      press("go", `[data-to="${to}"]`), draw();
+      if (to === "look") for (const q of ["part", "color", "preset", "dice"]) press(q), draw();
+      if (to === "options") for (const q of ["flag", "flag", "sharp"]) press(q), draw();
+      press("back"), draw();
+    }
+    g.controls.onMenu();
+    return !g.paused();
+  });
+  test("저장하고 불러와 이어 하기", () => {
+    reset(), (w.money = 1234), (w.clock = 700);
+    const n = w.plots.length;
+    g.host.save(1), g.host.load(1), g.draw(0.1, 1);
+    const q = g.world.now, ok = q !== w && q.money === 1234 && q.clock === 700 && q.plots.length === n;
+    for (let i = 0; i < 60; i++) g.tick({ mx: 1 }), i % 6 === 0 && g.draw(0.1, 1);
+    g.host.title(), g.draw(0.1, 1), g.begin(), g.draw(0.1, 1);
+    return ok;
+  });
   test("아무 순서로나 섞어 하기", () => {
+    const w = g.world.now, me = w.players[0];
     let r = 77;
     const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), todo = ["lift", "harvest", "plant", "stoke", "wash", "draw", "cook", "coat", "chop", "mine", "clear", "shake", "water", "fill", "ship", "read", "till", "sleep"], spots = [[5.4, 12.6], [27.2, 18.4], [14.5, 14.1], [8, 9.8], [24.4, 18.4], [36, 31], [12.6, 9.7], [21, 16]];
     let ox = me.x, oz = me.z, last = "", mx = 0, mz = 0;
-    reset();
+    w.flowing = false;
     for (let n = 0; n < 60 * 90; n++) {
       if (n % 240 === 0 && !me.job && me.act === "none") [me.x, me.z] = spots[dice(spots.length)], (me.health = 100);
       if (n % 50 === 0) (mx = dice(3) - 1), (mz = dice(3) - 1);
@@ -169,13 +206,15 @@ const out = await p.evaluate(async () => {
       if (dice(300) === 0) for (const k in me.bag) me.bag[k] = Math.max(2, me.bag[k]);
       const d = dice(30) === 0 ? todo[dice(todo.length)] : null;
       if (d) (last = d), (mx = mz = 0);
+      if (dice(240) === 0) g.controls.ready = dice(3);
+      if (dice(200) === 0 && g.controls.ready >= 0) (g.controls.skill = g.controls.ready), (g.controls.ready = -1);
       (ox = me.x), (oz = me.z);
       g.controls.holdUse = n % 200 > 150;
       g.tick({ mx, mz, ...(d ? { deed: d } : {}), grab: dice(200) === 0, roll: dice(260) === 0, jump: dice(260) === 0, shove: dice(260) === 0 });
       const far = Math.hypot(me.x - ox, me.z - oz);
       if (far > 0.45 && !g.paused()) throw new Error(`순간이동 ${far.toFixed(2)}칸 (${last}, ${me.act})`);
       if (n % 6 === 0) g.draw(0.1, 1);
-      if (g.paused()) g.endNight(), g.bag.show("");
+      if (g.paused()) g.endNight(), g.bag.show(""), g.station.show(null);
       const v = g.me.group.position;
       if (Number.isNaN(v.x + v.y + v.z)) throw new Error("그림의 자리가 없다");
     }

@@ -99,7 +99,8 @@ export const objects = {
     return best;
   },
   pick(this: World, p: Player): void {
-    const b = this.nearest(p);
+    // 골라 둔 것이 있으면 그것을 든다
+    const q = p.mark ? this.solid.find((o) => `b${o.id}` === p.mark) : undefined, b = q && q.gone <= 0 && !q.by && !q.fixed && !q.foe && Math.hypot(q.x - p.x, q.z - p.z) - q.r < 1 ? q : this.nearest(p);
     if (!b) return;
     this.pickUp(p, b);
   },

@@ -19,6 +19,7 @@ export const COLORS: { channel: Channel; name: string; items: string[] }[] = [
   { channel: "eye", name: "눈색", items: ["#3f9fd8", "#5bb36a", "#c98a2e", "#c9506e", "#8a62cc"] },
   { channel: "top", name: "윗옷", items: ["#4f8fd0", "#e58a5a", "#6fb58a", "#c85d74", "#5a5676", "#f0c75e"] },
   { channel: "bottom", name: "아래옷", items: ["#46507e", "#6d4f48", "#5d8a78", "#a84f5c", "#8c8aa6"] },
+  { channel: "shoe", name: "신발", items: ["#5a4b46", "#7a4a34", "#8c8aa6", "#5a4660", "#3f4a5c"] },
   { channel: "accent", name: "장식", items: ["#f4b63e", "#ee6f7e", "#58c0b4", "#9a7be0"] },
 ];
 export const PRESETS: { name: string; look: Look }[] = [

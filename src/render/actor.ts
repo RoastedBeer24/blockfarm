@@ -186,6 +186,7 @@ export class Actor {
     this.made = made;
     this.group.add(root);
     this.bones = bones;
+    this.under.clear();
     for (const n of hide) bones.get(n)?.scale.setScalar(1e-4);
     this.mixer = new THREE.AnimationMixer(root);
     this.actions.clear();
@@ -238,9 +239,19 @@ export class Actor {
     this.now = name;
   }
 
+  /** 동작 위에 덧대는 자세: 뼈의 이름과 각도(도). 횃불을 앞으로 내미는 팔처럼 무엇을 하든 그대로인 것. */
+  readonly over = new Map<string, [number, number, number]>();
+  private under = new Map<THREE.Bone, THREE.Quaternion>();
   update(dt: number): void {
     this.time.value += dt;
+    // 덧댄 것을 걷어 낸 뒤에 동작을 돌려야 그만둘 때 제자리로 돌아간다
+    for (const [b, q] of this.under) b.quaternion.copy(q);
+    this.under.clear();
     this.mixer?.update(dt);
+    for (const [n, [x, y, z]] of this.over) {
+      const b = this.bones.get(n);
+      if (b) this.under.set(b, b.quaternion.clone()), b.rotation.set(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD);
+    }
     if (this.glow > 0 && this.skin) this.skin.emissive.setScalar((this.glow = Math.max(0, this.glow - dt * 7)) * 0.2);
     if (this.ember) this.ember.opacity = this.hot * 0.92;
     if (this.ghost) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1);

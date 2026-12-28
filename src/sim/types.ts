@@ -44,8 +44,12 @@ export interface Input {
   high: boolean;
   /** 그 밖의 상호작용. */
   deed: Deed | null;
-  /** 손에 들고 있는 물건 (심을 씨앗이나 넣을 땔감을 고를 때 쓴다). */
-  item: Item | null;
+  /** 손에 들고 있는 물건 (심을 씨앗이나 넣을 땔감을 고를 때 쓴다). 물뿌리개는 can. */
+  item: Item | "can" | null;
+  /** 고른 대상의 열쇠 (offers의 key). 없으면 가장 가까운 것. */
+  mark: string | null;
+  /** 마우스로 가리킨 땅. 일구고, 심고, 물을 뿌릴 자리다. */
+  at: [number, number] | null;
   /** 담긴 것을 끼얹는다 (use와 함께). */
   pour: boolean;
   /** 가진 음식을 먹는다. 이름을 주면 그것을, true면 알아서 고른다. */
@@ -61,7 +65,7 @@ export interface Input {
   /** 겨눈 방향과 거리. 없으면 저절로 겨눈다. */
   aim: number | null; far: number | null;
 }
-export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
+export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
 export type Deed = "shove" | "lift" | "heat" | "look" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "sleep" | "ship" | "read";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
@@ -99,7 +103,9 @@ export interface Player {
   chore: { target: number; back: number } | null;
   /** 하고 있는 일. 끝나거나 끊기면 비운다 (jobs.ts). */
   job: Job | null;
-  later: { deed: Deed | null; item: Item | null; swap: number; t: number };
+  later: { deed: Deed | null; item: Item | "can" | null; mark: string | null; at: [number, number] | null; swap: number; t: number };
+  /** 지금 손에 들고 있는 물건과, 들려고 고른 대상. */
+  grip: Item | "can" | null; mark: string | null;
 }
 export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "spark" | "frost";
 interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
@@ -231,7 +237,14 @@ export const yawOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 export const turnTo = (a: number, b: number): number => ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
 export const fold = (x: number, z: number) => Math.floor(z) * 1000 + Math.floor(x);
 
-export interface Save { v: 2; day: number; money: number; can: number; bag: Bag; fixed: [number, number][]; plots: [number, number, string, number][] }
+/** 저장. fixed는 [없는가, 돌아올 날, 남은 튼튼함], plots는 [칸, 칸, 작물, 자란 정도, 젖었는가], props는 놓인 물건의 자리와 상태다. */
+export interface Save {
+  v: 2 | 3; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?][]; plots: [number, number, string, number, number?][];
+  clock?: number; who?: { x: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
+  props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
+}
+/** 앞에 있는 것 하나와 그것으로 할 수 있는 일. key는 골라 둘 때의 열쇠, spot은 표시할 자리. */
+export interface Found { key: string; v: number; target: Body | null; place: Place | null; spot: { x: number; z: number; r: number } | null; list: Offer[] }
 /** 번개가 지나간 자리. */
 export interface Spot { x: number; z: number; from: Spot | null }
 /** 지금 구르며 피하고 있는가. */

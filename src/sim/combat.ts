@@ -59,7 +59,11 @@ export const combat = {
       if (d > m.reach + b.r) continue;
       // 가까울수록 몸집만큼 각도가 넉넉하다
       if (d > b.r && Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > m.arc / 2 + Math.asin(Math.min(1, b.r / d))) continue;
-      if (b.fix?.safe) continue;
+      if (b.fix?.safe) {
+        // 작물은 날에 베이지 않지만, 뜨거운 날에는 불이 붙는다
+        if (hot) p.struck.push(b.id), this.kindle(b);
+        continue;
+      }
       p.struck.push(b.id);
       if (b.gem) {
         this.burst(b, p.id);
@@ -73,26 +77,21 @@ export const combat = {
         continue;
       }
       const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz, ux = nx * 0.6 + fx * 0.4, uz = nz * 0.6 + fz * 0.4;
-      const bite = p.weapon.tool === "axe" ? b.mat === "tree" || b.mat === "wood" : p.weapon.tool === "pick" ? b.mat === "stone" || b.mat === "clay" : false;
-      if (!bite && b.fix && (b.mat === "tree" || b.mat === "stone")) {
-        // 산 나무는 도끼로, 바위는 곡괭이로만 상한다. 다른 것은 튕긴다
-        p.still = Math.max(p.still, m.stop);
-        this.events.push({ type: "knock", target: b.id, x: b.x - nx * b.r, y: p.y, z: b.z - nz * b.r });
-        if (hot) this.feed(b, 0.5);
-        continue;
-      }
+      // 무엇으로든 상한다. 다만 알맞은 연장은 몇 배로 잘 듣는다
+      const bite = p.weapon.bite?.[b.mat] ?? 0;
       const g = this.guardOf(b), crit = !!m.precise && !!b.foe && this.pierced(p, m, b);
-      const amount = Math.max(1, Math.round(crit ? m.power * CRIT : bite ? m.power * 3 : m.power * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire) : 0;
+      const amount = Math.max(1, Math.round(crit ? m.power * CRIT : bite ? m.power * bite : m.power * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire) : 0;
       p.still = Math.max(p.still, crit ? m.stop + 0.07 : m.stop);
       b.still = crit ? m.stop + 0.07 : m.stop;
       this.events.push({ type: "hit", who: p.id, target: b.id, kind: m.kind, precise: !!m.precise, crit, weak: !crit && !bite && g[m.kind] < 0.5, amount, fire, x: b.x - nx * b.r, y: p.y, z: b.z - nz * b.r, dx: nx, dz: nz });
       if (b.fixed) (b.wx += ux * m.push * 7), (b.wz += uz * m.push * 7);
-      else this.kick(b, ux, uz, Math.sqrt(2 * RULES.drag * Math.min(1.2, (m.push * 9) / b.mass)), p.id);
+      // 이어서 캐는 것은 밀려나지 않게 눌러 둔다
+      else if (p.chore?.target !== b.id) this.kick(b, ux, uz, Math.sqrt(2 * RULES.drag * Math.min(1.2, (m.push * 9) / b.mass)), p.id);
       if (b.foe) this.stagger(b, crit ? 0.7 : m.stun ?? (m.kind === "blunt" ? 0.35 : 0), p);
       if (b.state.ice && m.kind === "blunt") this.shatter(b);
       if (hot) {
-        // 불붙은 날은 닿는 대로 불을 옮긴다. 달군 날은 두 번쯤 지져야 붙고, 그 자리는 한동안 뜨겁다
-        if (flaming ? (this.kindle(b), false) : this.feed(b, 0.7)) continue;
+        // 불붙은 날은 마른 나무라면 한 번에, 산 나무나 집이라면 몇 번 만에 불을 옮긴다. 달군 날은 두 번쯤 지져야 붙고, 그 자리는 한동안 뜨겁다
+        if (this.feed(b, flaming ? 1.45 : b.mat === "tree" ? 0.5 : 0.7)) continue;
         b.state.fed = 1.5;
       }
       if (fire && b.foe?.soak === "water") b.foe.full = Math.max(0, b.foe.full - 0.2);
@@ -133,12 +132,30 @@ export const combat = {
     const [fx, fz] = dirOf(p.yaw), along = x * fx + z * fz;
     return along > 0 && along < m.reach + 0.2 && Math.abs(x * fz - z * fx) < wide;
   },
+  /** 그쪽으로 밀치면 밀리는 것들. */
+  shoved(this: World, p: Player, yaw: number): Body[] {
+    const q = RULES.shove;
+    return this.solid.filter((b) => {
+      if (b.gone > 0 || b.by || b.kind === "campfire" || Math.abs(b.y - p.y) > 1) return false;
+      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
+      return d <= q.reach + b.r && (d <= b.r || Math.abs(turnTo(yaw, yawOf(dx, dz))) <= q.arc / 2 + Math.asin(Math.min(1, b.r / d)));
+    });
+  },
+  /** 밀치면 지나갈 길. 실제로 움직이는 셈을 그림자에게 시켜 보므로 벽과 다른 물건에 막히는 것까지 맞는다. */
+  foresee(this: World, p: Player, b: Body, yaw: number): [number, number, number][] {
+    if (b.fixed) return [];
+    const none = () => {}, twin = (o: Body): Body => ({ ...o, state: { ...o.state }, fill: o.fill && { ...o.fill } }), me = twin(b), w = Object.create(this) as World;
+    Object.assign(w, { events: [], players: [], solid: this.solid.filter((o) => o !== b && !o.by && Math.hypot(o.x - b.x, o.z - b.z) < 6).map(twin).concat(me) });
+    for (const k of ["slamInto", "trample", "crash", "damage", "burst", "spill", "feed", "noise", "age", "shatter", "stagger"] as const) (w as unknown as Record<string, unknown>)[k] = none;
+    const [fx, fz] = dirOf(yaw), path: [number, number, number][] = [[b.x, b.y, b.z]];
+    w.kick(me, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.strength, b.mass)), p.id);
+    for (let n = 0; n < 240 && (n < 2 || Math.hypot(me.vx, me.vz) > 0.05 || me.vy); n++) w.drift(me), n % 4 === 3 && path.push([me.x, me.y, me.z]);
+    return path.push([me.x, me.y, me.z]), path;
+  },
   push(this: World, p: Player): void {
     const q = RULES.shove, [fx, fz] = dirOf(p.yaw);
-    for (const b of this.solid) {
-      if (b.gone > 0 || b.by || b.kind === "campfire" || p.struck.includes(b.id) || Math.abs(b.y - p.y) > 1) continue;
-      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
-      if (d > q.reach + b.r || (d > b.r && Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > q.arc / 2 + Math.asin(Math.min(1, b.r / d)))) continue;
+    for (const b of this.shoved(p, p.yaw)) {
+      if (p.struck.includes(b.id)) continue;
       p.struck.push(b.id);
       if (b.gem) this.burst(b, p.id);
       p.still = b.still = 0.04;

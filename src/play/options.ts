@@ -1,0 +1,67 @@
+// 설정과 조작 키. 이 브라우저에 저장한다. 새 조작은 ACTIONS에, 새 설정은 Options에 한 줄 더한다.
+export type Action = "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "use" | "act" | "skill1" | "skill2" | "skill3" | "bag" | "eat" | `slot${number}`;
+export const ACTIONS: [Action, string, string[]][] = [
+  ["up", "위로", ["KeyW", "ArrowUp"]], ["down", "아래로", ["KeyS", "ArrowDown"]], ["left", "왼쪽으로", ["KeyA", "ArrowLeft"]], ["right", "오른쪽으로", ["KeyD", "ArrowRight"]],
+  ["run", "달리기 (톡 치면 구르기)", ["ShiftLeft", "ShiftRight"]], ["roll", "구르기", ["KeyC"]], ["jump", "점프", ["Space"]],
+  ["use", "손에 든 것 쓰기", ["Mouse0", "KeyJ"]], ["act", "상호작용", ["KeyF", "Mouse2"]],
+  ["skill1", "스킬 1", ["KeyQ"]], ["skill2", "스킬 2", ["KeyE"]], ["skill3", "스킬 3", ["KeyR"]],
+  ["bag", "가방", ["Tab", "KeyI"]], ["eat", "음식 먹기", ["KeyH"]],
+  ...["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal"].map((k, i) => [`slot${i + 1}`, `툴바 ${i + 1}번`, [k]] as [Action, string, string[]]),
+];
+export type Binds = Record<Action, string[]>;
+export const defaults = (): Binds => Object.fromEntries(ACTIONS.map(([a, , k]) => [a, [...k]])) as Binds;
+const NAMES: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", ShiftLeft: "Shift", ShiftRight: "오른쪽 Shift", ControlLeft: "Ctrl", ControlRight: "오른쪽 Ctrl", AltLeft: "Alt", AltRight: "오른쪽 Alt", Space: "Space", Tab: "Tab", Enter: "Enter", Backspace: "Backspace", Minus: "-", Equal: "=", Mouse0: "왼쪽 클릭", Mouse1: "가운데 클릭", Mouse2: "오른쪽 클릭", Mouse3: "마우스 4", Mouse4: "마우스 5", Backquote: "`", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
+export const keyName = (code?: string): string => (code ? NAMES[code] ?? code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "숫자판 ") : "");
+
+export interface Options { volume: number; shake: boolean; sharp: 1 | 1.5 | 2; shadow: boolean; help: boolean; bind: Binds }
+/** 막혀 있는 곳에서도 이번 동안은 이어지게, 저장이 안 되면 기억에만 둔다. */
+const memory = new Map<string, string>();
+export let kept = true;
+export const store = {
+  get(k: string): string | null {
+    try {
+      return localStorage.getItem(k) ?? memory.get(k) ?? null;
+    } catch {
+      kept = false;
+      return memory.get(k) ?? null;
+    }
+  },
+  set(k: string, v: string): void {
+    memory.set(k, v);
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      kept = false;
+    }
+  },
+  drop(k: string): void {
+    memory.delete(k);
+    try {
+      localStorage.removeItem(k);
+    } catch {
+      kept = false;
+    }
+  },
+};
+const KEEP = "blockfarm-options", read = (): Partial<Options> => {
+  try {
+    return JSON.parse(store.get(KEEP) ?? "{}");
+  } catch {
+    return {};
+  }
+};
+const was = read();
+export const options: Options = { volume: 0.7, shake: true, sharp: 2, shadow: true, help: true, ...was, bind: { ...defaults(), ...was.bind } };
+export const saveOptions = (): void => store.set(KEEP, JSON.stringify(options));
+/** 키를 건다. 다른 일에 걸려 있었으면 거기서 뺀다. 뺀 일의 이름을 준다. */
+export function rebind(action: Action, at: number, code: string): string | null {
+  let from: string | null = null;
+  for (const [a, name] of ACTIONS) if (options.bind[a].includes(code)) {
+    if (a !== action) from = name;
+    options.bind[a] = options.bind[a].filter((k) => k !== code);
+  }
+  const list = options.bind[action];
+  list[Math.min(at, list.length)] = code;
+  saveOptions();
+  return from;
+}

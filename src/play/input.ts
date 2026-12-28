@@ -1,5 +1,6 @@
 // 조작. 키보드와 마우스가 기준이고, 화면을 만지면 터치 조작이 나타난다.
-// 밀치기, 들기, 달구기, 던지기는 모두 상호작용 단추 하나다 (오른쪽 클릭, F, 터치의 둥근 단추). 누른 채 끌어 고른다.
+// 밀치기, 들기, 달구기, 던지기는 모두 상호작용 단추 하나다 (오른쪽 클릭, F, 터치의 둥근 단추. 키는 options.ts에서 바꾼다). 누른 채 끌어 고른다.
+import { type Action, options } from "./options";
 export type Press = "use" | "roll" | "jump";
 /** 상호작용 단추를 누르고 있는 동안: 누른 자리, 끌린 만큼(픽셀), 누른 시간(초). */
 export interface Grip { x: number; y: number; dx: number; dy: number; held: number; touch: boolean }
@@ -20,6 +21,13 @@ export class Controls {
   /** 터치에서 공격이나 스킬 단추를 끌어 정한 방향 (화면 기준). */
   private pull: { x: number; y: number } | null = null;
   private skill = -1;
+  /** 누르고 있는 스킬. 누르는 동안 닿는 자리를 보여 주고, 떼면 나간다. */
+  ready = -1;
+  /** 창이 떠 있으면 놀이의 키를 받지 않는다. */
+  idle: () => boolean = () => false;
+  onMenu: () => void = () => {};
+  /** 고르는 판이 떠 있을 때 휠: 대상을 바꾼다. */
+  onTurn: (by: number) => void = () => {};
   /** 툴바의 칸을 고른다: 번호나, 휠로 앞뒤. */
   onSlot: (at: number) => void = () => {};
   onWheel: (by: number) => void = () => {};
@@ -34,25 +42,14 @@ export class Controls {
     addEventListener("keydown", (e) => {
       if (e.repeat || (e.target as HTMLElement).tagName === "INPUT") return;
       this.onWake();
-      this.keys.add(e.code);
-      const act = ({ Space: "jump", KeyJ: "use" } as Record<string, Press>)[e.code];
-      if (act) this.once.add(act), e.preventDefault();
-      if (e.code === "KeyF") this.grab(this.mouse?.x ?? innerWidth / 2, this.mouse?.y ?? innerHeight / 2, false, e.code, e.timeStamp);
-      if (e.code === "KeyR") this.meal = true;
-      if (e.code === "KeyE" || e.code === "KeyI" || e.code === "Tab" || e.code === "Escape") e.preventDefault(), this.cancel(), this.onBag();
-      const at = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal"].indexOf(e.code);
-      if (at >= 0) this.onSlot(at);
-      const skill = ["KeyZ", "KeyX", "KeyC"].indexOf(e.code);
-      if (skill >= 0) this.skill = skill;
-      if (e.code.startsWith("Shift")) this.shift = performance.now();
+      if (e.code === "Escape") return e.preventDefault(), this.cancel(), this.onMenu();
+      if (options.bind.bag.includes(e.code)) return e.preventDefault(), this.cancel(), this.onBag();
+      if (this.idle()) return;
+      if (this.down(e.code, this.mouse?.x ?? innerWidth / 2, this.mouse?.y ?? innerHeight / 2, e.timeStamp)) e.preventDefault();
     });
-    addEventListener("keyup", (e) => {
-      if (e.code.startsWith("Shift") && performance.now() - this.shift < 190) this.once.add("roll");
-      if (this.hold?.by === e.code) this.release(e.timeStamp);
-      this.keys.delete(e.code);
-    });
-    addEventListener("blur", () => (this.keys.clear(), this.cancel(), (this.holdUse = this.holdJump = false)));
-    pad.addEventListener("wheel", (e) => Math.abs(e.deltaY) > 8 && this.onWheel(e.deltaY > 0 ? 1 : -1), { passive: true });
+    addEventListener("keyup", (e) => this.up(e.code, e.timeStamp));
+    addEventListener("blur", () => (this.keys.clear(), this.cancel(), (this.ready = -1), (this.holdUse = this.holdJump = false)));
+    pad.addEventListener("wheel", (e) => Math.abs(e.deltaY) > 8 && (this.hold && !this.hold.touch ? this.onTurn(e.deltaY > 0 ? 1 : -1) : this.onWheel(e.deltaY > 0 ? 1 : -1)), { passive: true });
     pad.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("pointermove", (e) => {
       if (e.pointerType === "mouse") {
@@ -68,20 +65,18 @@ export class Controls {
         return;
       }
       this.setTouch(true);
+      if (this.idle()) return;
       if (this.stick.id >= 0 || e.clientX > innerWidth * 0.55) return;
       this.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 };
       this.draw();
     });
     // 두 단추를 함께 누르면 pointerdown이 다시 오지 않으므로 마우스는 mousedown으로 본다
     pad.addEventListener("mousedown", (e) => {
-      if (this.touch) return;
-      if (e.button === 0) this.once.add("use"), (this.holdUse = true);
-      if (e.button === 2) this.grab(e.clientX, e.clientY, false, "mouse", e.timeStamp);
+      if (this.touch || this.idle()) return;
+      if (e.button === 1) e.preventDefault();
+      this.down(`Mouse${e.button}`, e.clientX, e.clientY, e.timeStamp);
     });
-    addEventListener("mouseup", (e) => {
-      if (e.button === 0) this.holdUse = false;
-      if (e.button === 2 && this.hold?.by === "mouse") this.release(e.timeStamp);
-    });
+    addEventListener("mouseup", (e) => this.up(`Mouse${e.button}`, e.timeStamp));
     const up = (e: PointerEvent) => {
       if (e.pointerId === this.stick.id) (this.stick.id = -1), (this.stick.x = this.stick.y = 0), this.draw();
     };
@@ -118,13 +113,34 @@ export class Controls {
     press(buttons.roll, { down: () => this.once.add("roll") });
     press(buttons.jump, { down: () => (this.once.add("jump"), (this.holdJump = true)), up: () => (this.holdJump = false) });
     // 스킬은 떼는 순간 나간다. 끌면 그 방향으로 쓴다
-    skills.forEach((el, i) => press(el, { move: (x, y) => this.touch && aim(x, y), up: (x, y) => (this.touch && aim(x, y), (this.skill = i)), lost: () => (this.pull = null) }));
+    skills.forEach((el, i) => press(el, { down: () => (this.ready = i), move: (x, y) => this.touch && aim(x, y), up: (x, y) => (this.touch && aim(x, y), this.ready === i && (this.skill = i), (this.ready = -1)), lost: () => ((this.ready = -1), (this.pull = null)) }));
     const box = () => {
       const r = buttons.act.getBoundingClientRect();
       return [r.left + r.width / 2, r.top + r.height / 2] as const;
     };
     press(buttons.act, { down: (t) => this.grab(...box(), true, "pad", t), move: (x, y) => this.hold && ((this.hold.dx = x), (this.hold.dy = y)), up: (_x, _y, t) => this.release(t), lost: () => this.cancel() });
     if (matchMedia("(pointer: coarse)").matches) this.setTouch(true);
+  }
+  /** 키나 마우스 단추를 눌렀다. 쓰는 키면 true. */
+  private down(code: string, x: number, y: number, t: number): boolean {
+    const on = (a: Action) => options.bind[a].includes(code);
+    if (!Object.values(options.bind).some((k) => k.includes(code))) return false;
+    this.keys.add(code);
+    if (on("use")) this.once.add("use");
+    if (on("jump")) this.once.add("jump");
+    if (on("roll")) this.once.add("roll");
+    if (on("act")) (this.ready = -1), this.grab(x, y, false, code, t);
+    if (on("eat")) this.meal = true;
+    if (on("run")) this.shift = performance.now();
+    for (let i = 0; i < 3; i++) if (on(`skill${i + 1}` as Action)) this.ready = i;
+    for (let i = 0; i < 12; i++) if (on(`slot${i + 1}`)) this.onSlot(i);
+    return true;
+  }
+  private up(code: string, t: number): void {
+    if (!this.keys.delete(code)) return;
+    if (options.bind.run.includes(code) && performance.now() - this.shift < 190) this.once.add("roll");
+    if (this.hold?.by === code) this.release(t);
+    if (this.ready >= 0 && options.bind[`skill${this.ready + 1}` as Action].includes(code)) (this.skill = this.ready), (this.ready = -1);
   }
   private grab(x: number, y: number, touch: boolean, by: string, t: number): void {
     if (!this.hold) this.hold = { x, y, dx: 0, dy: 0, t, touch, by };
@@ -137,6 +153,11 @@ export class Controls {
   /** 고르던 것을 그만둔다. */
   cancel(): void {
     this.hold = null;
+  }
+  /** 창이 열리면 누르던 것을 모두 놓는다. */
+  drop(): void {
+    this.keys.clear(), this.once.clear(), this.cancel();
+    (this.ready = this.skill = -1), (this.holdUse = this.holdJump = false), (this.pull = null), (this.let = null);
   }
   get grip(): Grip | null {
     const h = this.hold;
@@ -165,8 +186,8 @@ export class Controls {
   }
   /** 화면 기준의 방향 (오른쪽이 +x, 아래가 +y)과 단추. 누른 순간은 한 번만 준다. */
   read(): { x: number; y: number; run: boolean; high: boolean; skill: number; eat: boolean; pull: { x: number; y: number } | null } & Record<Press, boolean> {
-    const k = (...c: string[]) => c.some((q) => this.keys.has(q));
-    let x = +k("KeyD", "ArrowRight") - +k("KeyA", "ArrowLeft"), y = +k("KeyS", "ArrowDown") - +k("KeyW", "ArrowUp"), run = k("ShiftLeft", "ShiftRight") && performance.now() - this.shift > 110;
+    const k = (a: Action) => options.bind[a].some((q) => this.keys.has(q));
+    let x = +k("right") - +k("left"), y = +k("down") - +k("up"), run = k("run") && performance.now() - this.shift > 110;
     if (this.stick.id >= 0) {
       const l = Math.hypot(this.stick.x, this.stick.y);
       if (l > 8) {
@@ -176,7 +197,7 @@ export class Controls {
       }
     }
     // 누르고 있으면 연격이 이어진다
-    const o = this.once, out = { x, y, run, high: this.holdJump || k("Space"), skill: this.skill, eat: this.meal, pull: this.pull, use: o.has("use") || this.holdUse, roll: o.has("roll"), jump: o.has("jump") };
+    const o = this.once, out = { x, y, run, high: this.holdJump || k("jump"), skill: this.skill, eat: this.meal, pull: this.pull, use: o.has("use") || this.holdUse || k("use"), roll: o.has("roll"), jump: o.has("jump") };
     if (this.skill >= 0 && !this.holdUse) this.pull = null;
     this.skill = -1;
     this.meal = false;

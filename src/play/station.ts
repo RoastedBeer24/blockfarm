@@ -1,0 +1,40 @@
+// 일하는 자리의 창: 모닥불에 굽거나 땔감을 넣을 때처럼, 무엇을 쓸지 골라야 하는 일. 쓸 수 있는 것은 JOBS의 uses에서 온다.
+import { type Item, ITEM } from "../sim/items";
+import { JOBS } from "../sim/jobs";
+import type { Body, Deed, World } from "../sim/world";
+import { type Icon, icon } from "./ui";
+
+const $ = (s: string) => document.querySelector(s) as HTMLElement;
+/** 일마다 고른 것이 무엇이 되는지. 새 일을 더하면 여기에 한 줄 적는다. */
+const RESULT: Partial<Record<Deed, (k: Item) => string>> = {
+  cook: () => `${icon("roast")}<span>${ITEM.roast.name}<small>체력 +${ITEM.roast.food}, ${ITEM.roast.price}골드</small></span>`,
+  stoke: (k) => `${icon("flame")}<span>${ITEM[k].fuel}초 더 탄다</span>`,
+};
+export class Station {
+  at: { target: Body; name: string; tab: Deed; tabs: Deed[]; first: Item | null } | null = null;
+  onPick: (deed: Deed, item: Item, target: Body) => void = () => {};
+  private last = "";
+  constructor() {
+    $("#station").addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>("[data-tab], [data-item], [data-close]"), q = this.at;
+      if (e.target === $("#station") || b?.dataset.close !== undefined) return this.show(null);
+      if (!b || !q) return;
+      if (b.dataset.tab) (q.tab = b.dataset.tab as Deed), (this.last = "");
+      else this.show(null), this.onPick(q.tab, b.dataset.item as Item, q.target);
+    });
+  }
+  show(at: Station["at"]): void {
+    (this.at = at), (this.last = "");
+    $("#station").hidden = !at;
+  }
+  draw(w: World): void {
+    const q = this.at;
+    if (!q) return;
+    const p = w.players[0], lit = q.target.state.burn, have = JOBS[q.tab].uses!.filter((k) => p.bag[k] > 0).sort((a, b) => +(b === q.first) - +(a === q.first)), key = JSON.stringify([q.tab, q.tabs, have.map((k) => p.bag[k]), Math.ceil(lit)]);
+    if (key === this.last) return;
+    this.last = key;
+    $("#station .win").innerHTML = `<header><h2>${q.name}</h2><button data-close>닫기</button></header><p>${lit > 0 ? `${Math.ceil(lit)}초쯤 더 탄다` : `꺼져 있다. 땔감 ${Math.ceil(q.target.fuel ?? 0)}초치`}</p>`
+      + `<div class="tabs">${q.tabs.map((t) => `<button data-tab="${t}" class="${t === q.tab ? "on" : ""}">${icon(t as Icon)}${JOBS[t].name}</button>`).join("")}</div>`
+      + (have.length ? have.map((k) => `<button class="use" data-item="${k}">${icon(k as Icon)}<span>${ITEM[k].name}<small>${p.bag[k]}개 있다</small></span><i class="to">→</i>${RESULT[q.tab]?.(k) ?? ""}</button>`).join("") : `<p>${q.tab === "cook" ? "구울 것이 없다. 거둔 작물이나 사과를 가져온다" : "넣을 것이 없다. 널빤지, 숯, 짚이 땔감이 된다"}</p>`);
+  }
+}

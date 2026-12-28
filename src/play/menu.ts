@@ -1,0 +1,198 @@
+// 메인 화면과 멈춤 창: 시작, 저장과 불러오기, 꾸미기, 설정, 조작. 놀이와는 Host로만 이야기한다.
+import { COLORS, type Look, PRESETS, SLOTS } from "../looks";
+import { ACTIONS, type Action, defaults, keyName, kept, options, rebind, saveOptions } from "./options";
+import { copyLook, empty, erase, type Kept, latest, peek, SLOTS_N } from "./saves";
+import { type Icon, icon } from "./ui";
+
+export interface Host {
+  look: Look; name: string;
+  /** 지금 이어 하는 칸 (없으면 -1). */
+  slot: number;
+  save(i: number): void;
+  load(i: number): void;
+  start(i: number): void;
+  title(): void;
+  resume(): void;
+  /** 외형을 꾸미는 화면으로 바꾸거나 되돌린다. */
+  studio(on: boolean): void;
+  dress(): void;
+  apply(): void;
+}
+type Screen = "" | "title" | "pause" | "save" | "load" | "new" | "look" | "options" | "keys";
+const $ = (s: string) => document.querySelector(s) as HTMLElement;
+const safeText = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const button = (act: string, i: Icon, text: string, more = "") => `<button data-act="${act}" ${more}>${icon(i)}<span>${text}</span></button>`;
+const when = (t: number) => (t > 1e6 ? new Date(t).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "옛 판의 저장");
+
+export class Menu {
+  screen: Screen = "";
+  /** 되돌아갈 화면. */
+  private trail: Screen[] = [];
+  /** 새로 시작하는 중이면 그 칸. */
+  private fresh = -1;
+  /** 한 번 더 눌러야 하는 것. */
+  private sure = "";
+  private wait: { action: Action; at: number } | null = null;
+  private note = "";
+  private box = $("#menu .win");
+  constructor(private host: Host) {
+    this.box.addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-act]");
+      if (b && !b.disabled) this.act(b.dataset.act!, b.dataset);
+    });
+    this.box.addEventListener("input", (e) => {
+      const el = e.target as HTMLInputElement, k = el.dataset.set;
+      if (k === "volume") (options.volume = +el.value), saveOptions(), host.apply();
+      else if (k === "name") host.name = el.value.slice(0, 10);
+      else if (k === "color") (host.look.colors[el.dataset.channel as keyof Look["colors"]] = el.value), host.dress(), this.mark(el);
+    });
+    // 바꿀 키를 기다리는 동안은 다른 어떤 것보다 먼저 받는다
+    const take = (code: string, e: Event) => {
+      if (!this.wait) return;
+      e.preventDefault(), e.stopImmediatePropagation();
+      const { action, at } = this.wait;
+      this.wait = null;
+      if (code !== "Escape") {
+        const from = rebind(action, at, code);
+        this.note = from ? `${keyName(code)}: "${from}"에서 옮겨 왔다` : "";
+      }
+      host.apply(), this.draw();
+    };
+    addEventListener("keydown", (e) => take(e.code, e), true);
+    addEventListener("mousedown", (e) => take(`Mouse${e.button}`, e), true);
+    // 단추 위에서 누른 것이 이어서 그 단추까지 누르지 않게 한다
+    let swallow = 0;
+    addEventListener("pointerdown", (e) => this.wait && e.pointerType === "mouse" && (swallow = performance.now()), true);
+    addEventListener("click", (e) => performance.now() - swallow < 600 && (e.preventDefault(), e.stopImmediatePropagation(), (swallow = 0)), true);
+    addEventListener("contextmenu", (e) => this.screen && e.preventDefault());
+  }
+  get open(): boolean {
+    return !!this.screen;
+  }
+  /** 화면을 바꾼다. 앞 화면은 기억해 두었다가 돌아간다. */
+  go(to: Screen, keepTrail = true): void {
+    if (this.screen === "look") this.host.studio(false);
+    if (keepTrail && this.screen) this.trail.push(this.screen);
+    else if (!keepTrail) this.trail = [];
+    (this.screen = to), (this.sure = this.note = ""), (this.wait = null);
+    if (to === "look") this.host.studio(true);
+    $("#menu").hidden = !to;
+    $("#menu").className = to;
+    document.body.classList.toggle("titled", !!to && (to === "title" || this.trail[0] === "title"));
+    this.draw();
+    this.box.scrollTop = 0;
+  }
+  back(): void {
+    const to = this.trail.pop();
+    if (to) {
+      const rest = this.trail;
+      this.go(to, false);
+      this.trail = rest;
+      this.fresh = -1;
+      document.body.classList.toggle("titled", to === "title" || rest[0] === "title");
+    } else if (this.screen !== "title") this.go("", false), this.host.resume();
+  }
+  private act(a: string, d: DOMStringMap): void {
+    const h = this.host, i = +(d.i ?? -1);
+    /** 되돌릴 수 없는 것은 한 번 더 묻는다. */
+    const twice = (k: string) => (this.sure === k ? true : ((this.sure = k), this.draw(), false));
+    if (a === "resume") this.go("", false), h.resume();
+    else if (a === "continue") this.enter(() => h.load(latest()));
+    else if (a === "new") {
+      const free = empty();
+      if (free >= 0) this.begin(free);
+      else this.go("new");
+    } else if (a === "slot") {
+      if (this.screen === "load") this.enter(() => h.load(i));
+      else if (this.screen === "save") {
+        if (!peek(i) || i === h.slot || twice(`save${i}`)) h.save(i), (this.sure = ""), (this.note = `${i + 1}번 칸에 저장했다`), this.draw();
+      } else if (!peek(i) || twice(`new${i}`)) this.begin(i);
+    } else if (a === "erase") {
+      if (twice(`erase${i}`)) {
+        erase(i), (this.sure = "");
+        latest() < 0 && this.screen === "load" ? this.back() : this.draw();
+      }
+    } else if (a === "title") twice("title") && h.title();
+    else if (a === "back") this.back();
+    else if (a === "go") this.go(d.to as Screen);
+    else if (a === "begin") {
+      const slot = this.fresh;
+      this.enter(() => h.start(slot));
+    } else if (a === "part") {
+      const s = SLOTS.find((q) => q.slot === d.slot)!, at = s.items.findIndex(([k]) => k === h.look.parts[s.slot]);
+      h.look.parts[s.slot] = s.items[(at + +d.by! + s.items.length) % s.items.length][0];
+      h.dress(), this.draw();
+    } else if (a === "color") (h.look.colors[d.channel as keyof Look["colors"]] = d.hex!), h.dress(), this.draw();
+    else if (a === "preset") Object.assign(h.look, copyLook(PRESETS[i].look)), h.dress(), this.draw();
+    else if (a === "dice") {
+      const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)];
+      for (const s of SLOTS) if (s.slot !== "held") h.look.parts[s.slot] = any(s.items)[0];
+      for (const c of COLORS) h.look.colors[c.channel] = any(c.items);
+      h.dress(), this.draw();
+    } else if (a === "flag") {
+      const k = d.k as "shake" | "shadow" | "help";
+      (options[k] = !options[k]), saveOptions(), h.apply(), this.draw();
+    } else if (a === "sharp") (options.sharp = +d.v! as 1), saveOptions(), h.apply(), this.draw();
+    else if (a === "bind") (this.wait = { action: d.k as Action, at: +d.at! }), (this.note = ""), this.draw();
+    else if (a === "unbind") twice("unbind") && ((options.bind = defaults()), saveOptions(), h.apply(), (this.sure = ""), (this.note = "처음 조작으로 되돌렸다"), this.draw());
+  }
+  private begin(slot: number): void {
+    this.fresh = slot;
+    Object.assign(this.host.look, copyLook(PRESETS[0].look)), (this.host.name = "");
+    this.host.dress();
+    this.go("look");
+  }
+  private enter(f: () => void): void {
+    this.go("", false);
+    this.fresh = -1;
+    f();
+  }
+  private mark(el: HTMLInputElement): void {
+    const row = el.closest(".swatches")!;
+    for (const b of row.querySelectorAll("button")) b.classList.toggle("on", b.dataset.hex === el.value);
+    (el.parentElement as HTMLElement).classList.add("on");
+  }
+  private card(i: number, q: Kept | null): string {
+    const mode = this.screen, sure = this.sure === `${mode}${i}`;
+    if (!q) return `<div class="card"><button data-act="slot" data-i="${i}" ${mode === "load" ? "disabled" : ""}><b>${i + 1}</b><span>빈 칸</span></button></div>`;
+    return `<div class="card${i === this.host.slot ? " now" : ""}"><button data-act="slot" data-i="${i}"><b>${i + 1}</b><span>${sure ? "한 번 더 누르면 덮어쓴다" : `${safeText(q.name)}<small>봄 ${q.w.day}일, ${q.w.money}골드. ${when(q.at)}</small>`}</span></button><button data-act="erase" data-i="${i}" aria-label="${i + 1}번 칸 지우기">${this.sure === `erase${i}` ? "정말 지우기" : "지우기"}</button></div>`;
+  }
+  private draw(): void {
+    const s = this.screen, h = this.host, top = this.box.scrollTop, head = (t: string) => `<header><h2>${t}</h2>${button("back", "back", "뒤로")}</header>`;
+    const note = this.note ? `<p class="note">${this.note}</p>` : "";
+    const lost = kept ? "" : `<p class="note">이 브라우저에서는 저장이 막혀 있다. 창을 닫으면 사라진다</p>`;
+    let html = "";
+    if (s === "title") {
+      const last = latest(), q = last >= 0 ? peek(last) : null;
+      html = `<h1>blockfarm</h1><p class="sub">시험판</p><nav>${q ? button("continue", "play", `이어하기<small>${safeText(q.name)}, 봄 ${q.w.day}일</small>`) : ""}${button("new", "plant", "새로 시작")}${q ? button("go", "load", "불러오기", 'data-to="load"') : ""}${button("go", "gear", "설정", 'data-to="options"')}${button("go", "keys", "조작", 'data-to="keys"')}</nav>${lost}`;
+    } else if (s === "pause") {
+      html = `<h2>멈춤</h2><nav>${button("resume", "play", "계속하기")}${button("go", "save", "저장하기", 'data-to="save"')}${latest() >= 0 ? button("go", "load", "불러오기", 'data-to="load"') : ""}${button("go", "shirt", "꾸미기", 'data-to="look"')}${button("go", "gear", "설정", 'data-to="options"')}${button("go", "keys", "조작", 'data-to="keys"')}${button("title", "home", this.sure === "title" ? "저장하지 않은 것은 사라진다. 한 번 더 누르기" : "메인 화면으로")}</nav>`;
+    } else if (s === "save" || s === "load" || s === "new") {
+      html = head(s === "save" ? "저장하기" : s === "load" ? "불러오기" : "어느 칸에 시작할까") + Array.from({ length: SLOTS_N }, (_, i) => this.card(i, peek(i))).join("") + note + lost + (s === "save" ? `<p>잠자리에 들면 하던 칸에 저절로 저장된다</p>` : "");
+    } else if (s === "options") {
+      const flag = (k: "shake" | "shadow" | "help", t: string) => `<div class="row"><span>${t}</span><button data-act="flag" data-k="${k}" aria-pressed="${options[k]}">${options[k] ? "켬" : "끔"}</button></div>`;
+      html = head("설정") + `<label class="row"><span>소리 크기</span><input type="range" min="0" max="1" step="0.05" value="${options.volume}" data-set="volume"></label>`
+        + `<div class="row"><span>선명도</span><div class="pick">${([[1, "낮음"], [1.5, "보통"], [2, "높음"]] as const).map(([v, t]) => `<button data-act="sharp" data-v="${v}" class="${options.sharp === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`
+        + flag("shadow", "그림자") + flag("shake", "화면 흔들림") + flag("help", "조작 도움말") + `<p>끊기면 선명도와 그림자를 먼저 낮춘다</p>`;
+    } else if (s === "keys") {
+      const cell = (a: Action, at: number) => {
+        const on = this.wait?.action === a && this.wait.at === at;
+        return `<button data-act="bind" data-k="${a}" data-at="${at}" class="${on ? "on" : ""}">${on ? "누르기" : keyName(options.bind[a][at]) || "없음"}</button>`;
+      };
+      html = head("조작") + `<p>칸을 누르고 새 키나 마우스 단추를 누른다. Esc는 그만두기</p>${note}<div class="binds">${ACTIONS.map(([a, t]) => `<div class="row"><span>${t}</span>${cell(a, 0)}${cell(a, 1)}</div>`).join("")}</div>${button("unbind", "back", this.sure === "unbind" ? "한 번 더 누르면 되돌린다" : "처음대로")}`;
+    } else if (s === "look") {
+      const l = h.look;
+      html = `<header><h2>${this.fresh >= 0 ? "새 모험가" : "꾸미기"}</h2>${button("dice", "dice", "아무렇게나")}</header>`
+        + `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="이름 없음" data-set="name"></label>`
+        + `<div class="row"><span>차림</span><div class="pick">${PRESETS.map((p, i) => `<button data-act="preset" data-i="${i}">${p.name}</button>`).join("")}</div></div>`
+        + SLOTS.filter((q) => q.slot !== "held").map((q) => `<div class="row"><span>${q.name}</span><div class="turn"><button data-act="part" data-slot="${q.slot}" data-by="-1" aria-label="${q.name} 앞으로">◀</button><b>${q.items.find(([k]) => k === l.parts[q.slot])?.[1] ?? ""}</b><button data-act="part" data-slot="${q.slot}" data-by="1" aria-label="${q.name} 뒤로">▶</button></div></div>`).join("")
+        + COLORS.map((c) => {
+          const now = l.colors[c.channel], own = !c.items.includes(now), name = c.name + (SLOTS.some((q) => q.name === c.name) ? " 색" : "");
+          return `<div class="row"><span>${name}</span><div class="swatches">${c.items.map((x) => `<button data-act="color" data-channel="${c.channel}" data-hex="${x}" class="${x === now ? "on" : ""}" style="--c:${x}" aria-label="${name} ${x}"></button>`).join("")}<label class="own${own ? " on" : ""}" title="직접 고르기"><input type="color" value="${now}" data-set="color" data-channel="${c.channel}" aria-label="${name} 직접 고르기"></label></div></div>`;
+        }).join("")
+        + `<footer>${this.fresh >= 0 ? button("back", "back", "그만두기") + button("begin", "play", "시작한다") : button("back", "back", "다 됐다")}</footer>`;
+    }
+    this.box.innerHTML = html;
+    this.box.scrollTop = top;
+  }
+}

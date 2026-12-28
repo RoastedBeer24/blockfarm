@@ -315,7 +315,7 @@ export class Fx {
     return m;
   }
   /** 이번 장면에 그릴 자리 표시들과, 던질 때의 포물선. */
-  aim(spots: { x: number; y: number; z: number; r: number; kind: "good" | "halt" | "danger" }[], path: [number, number, number][]): void {
+  aim(spots: { x: number; y: number; z: number; r: number; kind: "good" | "halt" | "danger" }[], path: [number, number, number][], every = 3): void {
     while (this.marks.length < spots.length) {
       const m = this.flat(GOOD[0], 1);
       m.renderOrder = 6;
@@ -331,15 +331,56 @@ export class Fx {
       m.scale.setScalar(s.r * 2.13);
       m.rotation.z = performance.now() / 1600;
     });
-    const o = new THREE.Object3D(), n = Math.min(24, Math.floor(path.length / 3));
+    const o = new THREE.Object3D(), n = Math.min(24, Math.floor(path.length / every));
     for (let i = 0; i < n; i++) {
-      o.position.set(...path[i * 3 + 2]);
+      o.position.set(...path[i * every + every - 1]);
       o.scale.setScalar(0.05 + 0.035 * (i / n));
       o.updateMatrix();
       this.dots.setMatrixAt(i, o.matrix);
     }
     this.dots.count = n;
     this.dots.instanceMatrix.needsUpdate = true;
+  }
+  private area: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
+  private areaKey = "";
+  /** 스킬이 닿는 자리: 내딛는 길과 그 끝의 부채꼴. */
+  zone(s: { x: number; y: number; z: number; yaw: number; step: number; reach: number; arc: number } | null): void {
+    if (!this.area) {
+      this.area = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
+      (this.area.renderOrder = 6), (this.area.frustumCulled = false);
+      this.group.add(this.area);
+    }
+    const m = this.area;
+    m.visible = !!s;
+    if (!s) return;
+    const key = `${s.step},${s.reach},${s.arc}`;
+    if (key !== this.areaKey) {
+      this.areaKey = key;
+      const pos: number[] = [], col: number[] = [], RIM = [1, 0.62, 0.2, 0.95], BODY = [1, 0.83, 0.4, 0.34];
+      const quad = (q: [number, number][], k: number[]) => { for (const i of [0, 1, 2, 0, 2, 3]) pos.push(q[i][0], 0, q[i][1]), col.push(...k); };
+      const arc = Math.min(s.arc, Math.PI * 2), n = Math.max(6, Math.round(arc * 9)), t = 0.07, full = arc > 6.2;
+      const at = (r: number, a: number): [number, number] => [Math.sin(a) * r, -s.step - Math.cos(a) * r];
+      const lane = arc < 1, end = -s.step - s.reach;
+      if (lane) {
+        // 찌르기는 곧은 길이다. 끝이 뾰족하다
+        const h = 0.34;
+        quad([[-h, -0.3], [h, -0.3], [h, end + 0.4], [-h, end + 0.4]], BODY);
+        quad([[-h, end + 0.4], [h, end + 0.4], [0, end], [0, end]], BODY);
+        for (const d of [-1, 1]) quad([[h * d, -0.3], [(h + t) * d, -0.3], [(h + t) * d, end + 0.38], [h * d, end + 0.4]], RIM), quad([[h * d, end + 0.4], [(h + t) * d, end + 0.38], [0, end - t], [0, end]], RIM);
+      } else for (let i = 0; i < n; i++) {
+        const a = -arc / 2 + (arc * i) / n, b = -arc / 2 + (arc * (i + 1)) / n;
+        quad([at(0, a), at(s.reach - t, a), at(s.reach - t, b), at(0, b)], BODY);
+        quad([at(s.reach - t, a), at(s.reach, a), at(s.reach, b), at(s.reach - t, b)], RIM);
+      }
+      if (!full && !lane) for (const a of [-arc / 2, arc / 2]) {
+        const [x, z] = at(s.reach, a), d = Math.sign(a) * t, c = Math.cos(a), w = Math.sin(a);
+        quad([[0, -s.step], [x, z], [x + c * d, z + w * d], [c * d, -s.step + w * d]], RIM);
+      }
+      m.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      m.geometry.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+    }
+    m.position.set(s.x, s.y + 0.06, s.z);
+    m.rotation.y = s.yaw;
   }
   sparks(x: number, y: number, z: number, n: number): void {
     this.scatter(x, y, z, 0, 0, n, ["#ffe27a", "#ffb23e", "#f5792a"], 1.6, 0.6);

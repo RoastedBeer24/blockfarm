@@ -66,6 +66,21 @@ export const farm = {
     p.bag[seed]--;
     this.raise(b, crop, 0);
   },
+  /** 물뿌리개로 뿌린다: 그릇이면 담기고, 밭이면 젖고, 맨땅이면 작은 웅덩이가 생긴다. */
+  sprinkle(this: World, p: Player, x: number, z: number): void {
+    if (p.can <= 0) return;
+    p.can--;
+    const b = this.vesselAt(x, z);
+    if (b) return this.fillTo(b, Math.min(b.cap!, b.fill!.kg + 1.5), "water");
+    this.drench(x, z, 0.35, "water", p.id);
+    const plot = this.plotAt(x, z);
+    if (plot) plot.moist = true;
+    else this.spill(x, z, 0.5, "water");
+  },
+  /** 그 자리에 있는, 물을 더 담을 수 있는 그릇. */
+  vesselAt(this: World, x: number, z: number): Body | undefined {
+    return this.solid.find((b) => b.fill && b.gone <= 0 && !b.by && !b.lying && b.fill.kg < b.cap! - 0.2 && (b.fill.kg < 0.3 || b.fill.liquid === "water") && Math.hypot(b.x - x, b.z - z) < b.r + 0.15);
+  },
   /** 작물이 손에 들어온다. */
   gather(this: World, p: Player, b: Body): void {
     if (b.gone > 0 || (b.grown ?? 1) < 1) return;
@@ -121,28 +136,50 @@ export const farm = {
   },
   /** 저장할 것만 뽑는다. */
   save(this: World): Save {
-    const p = this.players[0], plots = new Set(this.plots);
+    const p = this.players[0], n3 = (v: number) => Math.round(v * 1000) / 1000;
     return {
-      v: 2, day: this.day, money: this.money, can: p.can, bag: { ...p.bag },
-      fixed: this.bodies.filter((b) => b.fix && !plots.has(b) && !isCrop(b.fix.name)).map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0]),
-      plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, Math.round((b.grown ?? 0) * 1000) / 1000]),
+      v: 3, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, clock: n3(this.clock), who: { x: n3(p.x), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
+      fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left]),
+      plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), b.moist ? 1 : 0]),
+      // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
+      props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying })),
     };
+  },
+  rooted(this: World): Body[] {
+    const plots = new Set(this.plots);
+    return this.bodies.filter((b) => b.fix && !plots.has(b) && !isCrop(b.fix.name));
+  },
+  loose(this: World): Body[] {
+    return this.bodies.filter((b) => !b.fix && !b.foe && b.kind !== "grass");
   },
   load(this: World, q: Save): void {
     const p = this.players[0], bag = q.bag as Partial<Bag>;
-    (this.day = q.day), (this.money = q.money), (p.can = q.can);
+    (this.day = q.day), (this.money = q.money), (p.can = q.can), (this.clock = q.clock ?? DAY.from);
+    (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered });
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;
-    const plots = new Set(this.plots);
-    this.bodies.filter((b) => b.fix && !plots.has(b) && !isCrop(b.fix.name)).forEach((b, i) => {
-      const [gone, until] = q.fixed[i] ?? [0, 0];
+    this.rooted().forEach((b, i) => {
+      const [gone, until, left] = q.fixed[i] ?? [0, 0];
       if (gone) this.lose(b, "harvest"), (b.until = until);
+      else if (left) b.left = left;
     });
     for (const b of this.plots) this.lose(b, "harvest");
     this.plots = [];
-    for (const [x, z, crop, grown] of q.plots) {
+    for (const [x, z, crop, grown, moist] of q.plots) {
       const b = this.addPlot(x + 0.5, z + 0.5);
       if (crop && isCrop(crop)) this.raise(b, crop, grown);
+      b.moist = !!moist;
     }
-    this.events = [];
+    const loose = this.loose();
+    if (q.props?.length === loose.length) loose.forEach((b, i) => {
+      const o = q.props![i];
+      if (b.fill) this.fillTo(b, 0);
+      if (o.gone) return this.lose(b, "harvest"), void (b.until = o.until);
+      Object.assign(b, { x: o.x, y: o.y, z: o.z, left: o.left ?? b.hp, fuel: o.fuel });
+      b.state.burn = o.burn;
+      if (o.lying) (b.lying = true), (b.h = b.rolls ? 0.72 : b.r * 2);
+      if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
+    });
+    if (q.who) Object.assign(p, q.who), this.clear(p);
+    (this.loot = []), (this.events = []);
   },
 };

@@ -50,6 +50,9 @@ const RUNS = [
   { name: "chop", at: [25.3, 14.7], yaw: E, keys: {}, deed: "chop", shots: [30, 200, 260], near: true, dist: 14 },
   { name: "water", at: [14.5, 14.1], yaw: Math.PI, keys: {}, can: true, deed: "water", shots: [20, 50], near: true, dist: 9 },
   ...[370, 600, 1080, 1170, 1290, 1500].map((clock) => ({ name: `sky-${clock}`, at: [10.4, 12.6], yaw: 0, keys: {}, clock, shots: [3], ui: true })),
+  { name: "bearer", at: OPEN, yaw: CAM, carry: "torch", keys: {}, shots: [3, 20], near: true, dist: 6 },
+  { name: "bearwalk", at: OPEN, yaw: E, carry: "torch", keys: {}, move: [0.7, 0.2], shots: [16, 30], near: true, dist: 6 },
+  { name: "cropfire", at: [14.5, 14.6], aim: Math.PI, blade: true, keys: { use: [4] }, shots: [30, 90], near: true, dist: 9 },
   { name: "scoop", at: [3.1, 12.3], yaw: E, carry: "pail", keys: {}, deed: "draw", shots: [2, 18, 32, 44, 58, 80], near: true, dist: 7 },
   { name: "scoop2", at: [32.6, 29.6], yaw: 2.2, carry: "pail", keys: {}, deed: "draw", shots: [2, 18, 32, 44, 58, 80], near: true, dist: 7 },
   { name: "plots", at: [16.5, 17.6], yaw: 0, keys: {}, grow: true, shots: [2], ui: true },
@@ -83,7 +86,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
   const p = await b.newPage({ viewport: { width, height }, hasTouch: !!r.phone, isMobile: !!r.phone });
   p.on("pageerror", (e) => console.log(r.name, "오류:", e.message));
   await p.goto(`http://localhost:${PORT}/play.html`);
-  await p.evaluate(() => window.__play.ready);
+  await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
   await p.evaluate(() => window.__play.hold(true));
   let n = 0;
   for (const s of r.shots) {
@@ -116,7 +119,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         if (r.grow) w0.plots.forEach((b, i) => (w0.raise(b, ["carrot", "tomato", "cabbage", "sunflower"][Math.floor(b.z) % 4], (Math.floor(b.x) - 11) / 6), (b.moist = Math.floor(b.x) % 3 === 0)));
         if (r.empty) me.can = 0;
         if (r.pick !== undefined) g.bag.pick(r.pick);
-        if (r.carry) { const q = w0.bodies.filter((b) => b.kind === r.carry).at(-1); (me.hold = q.id), (q.by = 1), (q.fill.kg = 0); }
+        if (r.carry) { const q = w0.bodies.filter((b) => b.kind === r.carry).at(-1); (me.hold = q.id), (q.by = 1), q.fill && (q.fill.kg = 0); }
         if (r.item) me.bag[r.item] = 3, me.health = 50;
         if (r.near) (g.dist = r.dist ?? 7), document.querySelectorAll(r.ui ? "#help" : "#help, #bars, #offer, #skills, #say, #toolbar, #clock, #focus, #bagbtn, #chips").forEach((e) => (e.style.display = "none"));
         for (let k = 0; k < 40; k++) g.draw(0.05, 1);

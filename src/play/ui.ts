@@ -62,7 +62,7 @@ const packet = (p: Painter, hue: string) => {
   p.rect(-1, -5, 2, 3, LEAF);
   for (const [x, y] of [[-4, 8], [0, 9], [4, 8]]) p.circle(x, y, 1, WOOD2);
 };
-export type Icon = "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "shirt";
+export type Icon = "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
 const DRAW: Record<Icon, (p: Painter) => void> = {
   sword: (p) => sword(p, -8, 8, -Math.PI / 4, 23),
   hot: (p) => sword(p, -8, 8, -Math.PI / 4, 23, c("#ffe27a"), c("#f5792a")),
@@ -151,6 +151,16 @@ const DRAW: Record<Icon, (p: Painter) => void> = {
   bolt: (p) => (p.poly([[2, -10], [-7, 2], [-1, 2], [-3, 10], [7, -3], [1, -3]], c("#a7dc55")), p.line(1, -8, -4, 0, c("#eaffb0"))),
   sound: (p) => (horn(p), arc(p, 1, 0, 5, 2, -0.9, 0.9, GOLD), arc(p, 1, 0, 9, 2, -0.8, 0.8, GOLD)),
   quiet: (p) => (horn(p), p.beam(4, -4, 10, 4, 2, RED), p.beam(10, -4, 4, 4, 2, RED)),
+  gear: (p) => { for (let a = 0; a < 6.28; a += 1.047) p.beam(0, 0, Math.cos(a) * 9.5, Math.sin(a) * 9.5, 4.4, STEEL2); p.circle(0, 0, 7, STEEL); p.circle(0, 0, 3, WOOD2); },
+  save: (p) => (p.rect(-8, -9, 16, 18, c("#5d7fc0")), p.rect(-5, -9, 10, 6, STEEL), p.rect(1, -8, 3, 4, WOOD2), p.rect(-5, 1, 10, 8, WHITE), p.line(-3, 4, 3, 4, STEEL2)),
+  load: (p) => (p.rect(-9, -5, 18, 13, PALE), p.rect(-9, -8, 8, 4, PALE), p.rect(-9, -2, 18, 10, GOLD), arrow(p, 0, 0, 0, 1, 4, WOOD2)),
+  keys: (p) => { for (const [x, y] of [[-4, -7], [-11, 1], [-4, 1], [3, 1]]) p.rect(x, y, 7, 7, STEEL2), p.rect(x + 1, y, 5, 5, WHITE); },
+  home: (p) => (p.tri(0, -10, 10, 0, -10, 0, RED), p.rect(-7, 0, 14, 9, PALE), p.rect(-2, 3, 4, 6, WOOD2)),
+  play: (p) => p.tri(-5, -9, 9, 0, -5, 9, LEAF),
+  menu: (p) => { for (const y of [-7, -1, 5]) p.rect(-9, y, 18, 3.4, WOOD); },
+  back: (p) => arrow(p, 0, 0, -1, 0, 7, GOLD),
+  dice: (p) => { p.rect(-8, -8, 16, 16, WHITE), p.rect(-8, 5, 16, 3, STEEL2); for (const [x, y] of [[-4, -4], [4, -4], [0, 0], [-4, 3], [4, 3]]) p.circle(x, y, 1.6, RED); },
+  mouse: (p) => (p.ellipse(0, 1, 6.6, 9, WHITE), p.rect(-0.6, -8, 1.4, 7, STEEL2), p.rect(-1.6, -6, 3.4, 4, GOLD)),
   shirt: (p) => (p.poly([[-4, -8], [4, -8], [10, -3], [7, 2], [5, 0], [5, 9], [-5, 9], [-5, 0], [-7, 2], [-10, -3]], c("#5d7fc0")), p.poly([[-3, -8], [3, -8], [0, -3]], SKIN), p.rect(-5, 4, 10, 2, WOOD2)),
 };
 /** 아이콘 하나의 글월. 크기는 1배(24)나 2배(48). */
@@ -174,6 +184,31 @@ const panel = (body: string, low: string, rim: number, rim2: number) => paint(16
 }));
 /** 막대의 속: 위는 밝고 아래는 어둡다. */
 const fill = (a: string, b: string, d: string) => paint(8, 8, 0, 0, (p) => p.shade(0, 0, 8, 8, (_x, y) => c(y < 2 ? a : y < 5 ? b : d)));
+
+/** 도넛 판: n조각 가운데 on을 밝히고 off의 조각은 흐리게. 한 번 그린 것은 다시 쓴다. */
+export const DONUT = { size: 164, out: 81, mid: 61, hole: 41 };
+const donuts = new Map<string, string>();
+export function donut(n: number, on: number, off: number[]): string {
+  const key = `${n}|${on}|${off}`, { size, out, hole } = DONUT, old = donuts.get(key);
+  if (old) return old;
+  const step = (Math.PI * 2) / n, pix = paint(size, size, size / 2, size / 2, (p) => p.shade(-size / 2, -size / 2, size / 2, size / 2, (x, y) => {
+    const r = Math.hypot(x, y);
+    if (r > out) return 0;
+    if (r < hole) return 0;
+    if (r > out - 1.4 || r < hole + 1.2) return c(INK);
+    const a = (Math.atan2(x, -y) + Math.PI * 2 + step / 2) % (Math.PI * 2), k = Math.floor(a / step) % n, d = Math.min(a % step, step - (a % step)) * r;
+    if (n > 1 && d < 1) return c(INK);
+    const lit = k === on, dim = off.includes(k);
+    if (r > out - 4.4) return lit ? c("#e2604f") : y < -x * 0.4 ? PALE : WOOD;
+    if (r > out - 5.6) return c(INK);
+    if (lit) return r < hole + 4 ? c("#eeb458") : c("#ffd27a");
+    if (dim) return r < hole + 4 ? c("#c0b4bc") : c("#d6cbd0");
+    return r < hole + 4 ? c("#e0c898") : noise2(x / 3, y / 3, 5) > 0.72 ? c("#ecd9ae") : c("#f2e0b8");
+  }));
+  const made = url(pix);
+  donuts.set(key, made);
+  return made;
+}
 
 /** 그림들을 화면 전체의 변수로 건다. */
 export function dressUi(): void {

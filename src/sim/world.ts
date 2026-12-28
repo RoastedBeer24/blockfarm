@@ -75,7 +75,7 @@ export class World {
     const p: Player = {
       id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, strength: 10, still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
-      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), seedCarrot: 5, seedTomato: 1, seedCabbage: 2 }, tool: 0, pouring: false, later: { deed: null, item: null, swap: 0, t: 0 }, job: null, can: CAN, chore: null,
+      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), seedCarrot: 5, seedTomato: 1, seedCabbage: 2 }, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
     };
     p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
     this.players.push(p);
@@ -146,9 +146,11 @@ export class World {
   // ------------------------------------------------------------------ 사람
   step(p: Player, i: Input): void {
     // 누른 것은 멈춘 동안에도 기억한다
+    p.grip = i.item;
+    if (i.grab) p.mark = i.mark;
     for (const k of ["use", "roll", "jump", "shove", "grab"] as const) p.want[k] = i[k] ? RULES.buffer : Math.max(0, p.want[k] - TICK);
     p.want.skill = i.skill >= 0 ? ((p.pick = i.skill), RULES.buffer) : Math.max(0, p.want.skill - TICK);
-    if (i.deed || i.swap) p.later = { deed: i.deed, item: i.item, swap: i.swap, t: RULES.buffer + 0.2 };
+    if (i.deed || i.swap) p.later = { deed: i.deed, item: i.item, mark: i.mark, at: i.at, swap: i.swap, t: RULES.buffer + 0.2 };
     else if ((p.later.t -= TICK) <= 0) (p.later.deed = null), (p.later.swap = 0);
     if (p.still > 0) return void (p.still -= TICK);
     p.t += TICK;
@@ -171,11 +173,12 @@ export class World {
     if (i.trade) this.trade(p, i.trade);
     // 베기나 캐기는 끝날 때까지 이어진다. 움직이거나 다른 것을 하면 그친다
     if (p.chore) {
-      const b = this.bodies[p.chore.target], stop = b.gone > 0 || go || held || p.want.roll > 0 || p.want.use > 0 || p.want.jump > 0 || p.act === "hurt" || p.tired > 0;
+      const b = this.bodies[p.chore.target], stop = b.gone > 0 || go || held || p.want.roll > 0 || p.want.use > 0 || p.want.jump > 0 || p.act === "hurt" || Math.hypot(b.x - p.x, b.z - p.z) > b.r + 2;
       if (stop && (loose || go)) this.endChore(p);
       if (p.chore && !stop && loose && p.act === "none") {
         const m2 = p.weapon.blows[0];
-        if (this.spend(p, m2.cost * 0.6)) this.strike(p, m2, 0, { ...i, aim: yawOf(b.x - p.x, b.z - p.z) }, p.yaw), (p.combo = 0);
+        // 숨이 차면 잠깐 고르고 이어 한다
+        if (p.stamina > m2.cost * 0.6 + 1 && this.spend(p, m2.cost * 0.6)) this.strike(p, m2, 0, { ...i, aim: yawOf(b.x - p.x, b.z - p.z) }, p.yaw), (p.combo = 0);
       }
     } else if (i.wield !== null && loose && !held && i.wield !== p.tool) this.equip(p, i.wield);
 
@@ -262,7 +265,7 @@ export class World {
     } else if (p.act === "job") {
       const q = p.job!, near = JOBS[q.deed].near, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
       // 손이 닿는 자리로 반걸음 옮긴다. 멀면 끌려가지 않는다
-      if (near && p.t < 0.22 && d > 0.05 && Math.abs(near - d) < 0.8) (vx = (dx / d) * (near - d) * 9), (vz = (dz / d) * (near - d) * 9);
+      if (near && !q.still && p.t < 0.22 && d > 0.05 && Math.abs(near - d) < 0.8) (vx = (dx / d) * (near - d) * 9), (vz = (dz / d) * (near - d) * 9);
       if (!q.done && p.t >= timing(this, q).at) this.finish(p, q);
     } else if (p.act === "hurt") {
       const k = Math.max(0, 1 - p.t / 0.22);

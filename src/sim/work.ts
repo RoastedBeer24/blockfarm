@@ -1,9 +1,9 @@
 // 일: 앞의 것을 알아보고, 도구로 일하고, 거두고 심고, 먹고 판다. World에 붙는 함수들이다 (world.ts가 모은다).
-import { FUELS, isCrop, type Item, ITEM, MEALS, RAW, SEEDS } from "./items";
+import { FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./items";
 import { type Job, JOBS, supply } from "./jobs";
 import { canLift } from "./matter";
 import { CAN, type Liquid, POOL, POUR } from "./stuff";
-import { type Body, type Deed, dirOf, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
+import { type Body, type Deed, dirOf, type Found, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
 import { TOOLS } from "./weapons";
 import type { World } from "./world";
 export const work = {
@@ -19,10 +19,23 @@ export const work = {
   },
   /** 기억해 둔 일을 할 수 있으면 시작한다. */
   tryDeed(this: World, p: Player): boolean {
-    const deed = p.later.deed!, item = p.later.item, d = JOBS[deed], held = p.hold >= 0;
+    const { item, at } = p.later, deed = p.later.deed!, d = JOBS[deed], held = p.hold >= 0;
+    let mark = p.later.mark;
     p.later.deed = null;
     if (held !== !!d.held) return false;
-    const found = this.offers(p, deed), o = found.list.find((q) => q.deed === deed);
+    if (at && !mark && deed === "water") {
+      // 물뿌리개는 어디에나 뿌린다
+      const [x, z] = this.reachable(p, at), q = this.vesselAt(x, z);
+      if (p.can <= 0) return this.events.push({ type: "lack", who: p.id, need: "물뿌리개가 비었다" }), false;
+      return this.start(p, { deed, target: -1, x: q?.x ?? x, z: q?.z ?? z, done: false, still: true });
+    }
+    // 씨앗은 가리킨 밭에 심는다
+    if (at && !mark && deed === "plant") {
+      const [x, z] = this.ahead(p, at), q = this.plotAt(x, z);
+      if (!q || q.gone <= 0) return this.events.push({ type: "lack", who: p.id, need: "빈 밭을 가리켜 심는다" }), false;
+      mark = `b${q.id}`;
+    }
+    const found = this.offers(p, deed, mark, at), o = found.list.find((q) => q.deed === deed);
     if (!o) return false;
     if (!o.ok) return this.events.push({ type: "lack", who: p.id, need: o.note }), false;
     const b = o.target, x = found.place?.x ?? b?.x ?? p.x, z = found.place?.z ?? b?.z ?? p.z;
@@ -33,7 +46,9 @@ export const work = {
       return true;
     }
     if (!d.run && !d.clip) return false;
-    return this.start(p, { deed, target: b?.id ?? -1, x, z, done: false, item: supply(p, deed, item) });
+    const use = supply(p, deed, item);
+    if ((d.uses || deed === "plant") && !use) return false;
+    return this.start(p, { deed, target: b?.id ?? -1, x, z, done: false, item: use });
   },
   start(this: World, p: Player, job: Job): boolean {
     const back = p.tool, tool = JOBS[job.deed].tool;
@@ -78,53 +93,67 @@ export const work = {
     const cost = t.buy && ITEM[t.buy].cost;
     if (cost && this.money >= cost) (this.money -= cost), (this.ordered[t.buy!] = (this.ordered[t.buy!] ?? 0) + 1);
   },
-  /** 바로 앞의 칸. 괭이로 일굴 자리다. */
-  ahead(p: Player): [number, number] {
+  /** 손이 닿는 만큼 당긴 자리. 가리킨 곳이 없으면 바로 앞이다. */
+  reachable(p: Player, at: [number, number] | null): [number, number] {
     const [fx, fz] = dirOf(p.yaw);
-    return [Math.floor(p.x + fx * 0.85) + 0.5, Math.floor(p.z + fz * 0.85) + 0.5];
+    if (!at) return [p.x + fx * 0.85, p.z + fz * 0.85];
+    const dx = at[0] - p.x, dz = at[1] - p.z, k = Math.min(1, 1.6 / (Math.hypot(dx, dz) || 1));
+    return [p.x + dx * k, p.z + dz * k];
+  },
+  /** 일구거나 심을 칸의 가운데. */
+  ahead(this: World, p: Player, at: [number, number] | null = null): [number, number] {
+    const [x, z] = this.reachable(p, at);
+    return [Math.floor(x) + 0.5, Math.floor(z) + 0.5];
+  },
+  /** 앞에 있는 것 하나와 할 수 있는 일. want를 주면 그 일을 할 수 있는 것을, mark를 주면 골라 둔 것을 준다. */
+  offers(this: World, p: Player, want?: Deed, mark: string | null = null, at: [number, number] | null = null): Found {
+    if (want === "draw") {
+      // 뜨기는 그릇을 든 채로 하는 하나뿐인 일이다
+      const well = this.springs.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1), q = well ?? this.pool(p);
+      return { key: "draw", v: 0, spot: q ?? null, target: null, place: q ? { kind: "pool", x: q.x, z: q.z, r: q.r } : null, list: this.canDraw(p) ? [{ deed: "draw", ok: true, target: null, note: "" }] : [] };
+    }
+    if (want === "till") {
+      const [x, z] = this.ahead(p, at);
+      return { key: "till", v: 0, spot: { x, z, r: 0.5 }, target: null, place: { kind: "soil", x, z, r: 0.5 }, list: [{ deed: "till", ok: this.canTill(x, z), target: null, note: "여기는 일굴 수 없다" }] };
+    }
+    const all = this.targets(p), found = mark && all.some((q) => q.key === mark) ? all.filter((q) => q.key === mark) : all;
+    const best = want ? found.find((q) => q.list.some((k) => k.deed === want && k.ok)) ?? found.find((q) => q.list.some((k) => k.deed === want)) : found[0];
+    return best ?? { key: "", v: 0, target: null, place: null, spot: null, list: [{ deed: "shove", ok: true, target: null, note: "" }] };
   },
   /**
-   * 앞에 있는 것과, 그것으로 할 수 있는 일. 첫째가 톡 눌렀을 때 하는 일이다.
-   * want를 주면 그 일을 할 수 있는 가장 가까운 것을 고른다.
+   * 손이 닿는 것 모두와, 그것으로 할 수 있는 일. 가깝고 앞에 있는 것부터다.
+   * 일의 첫째가 톡 눌렀을 때 하는 일이다.
    */
-  offers(this: World, p: Player, want?: Deed): { target: Body | null; place: Place | null; list: Offer[] } {
-    const [fx, fz] = dirOf(p.yaw), found: { v: number; target: Body | null; place: Place | null; list: Offer[] }[] = [];
+  targets(this: World, p: Player): Found[] {
+    const [fx, fz] = dirOf(p.yaw), found: Found[] = [];
     const near = (x: number, z: number, r: number, reach: number): number => {
       const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz), d = l - r;
       return d > reach ? Infinity : Math.max(0, d) + (l > 0.05 ? 1 - (dx * fx + dz * fz) / l : 0) * 0.45;
     };
-    const put = (v: number, target: Body | null, list: (Offer | false | null | undefined)[], place: Place | null = null) => {
-      const l = list.filter(Boolean) as Offer[];
-      if (v < Infinity && l.length) found.push({ v, target, place, list: l });
+    const put = (v: number, target: Body | null, list: (Offer | false | null | undefined)[], place: Place | null = null, pool: Puddle | null = null) => {
+      const l = list.filter(Boolean) as Offer[], spot = place ?? pool ?? target;
+      if (v < Infinity && l.length) found.push({ key: place ? `p${place.x},${place.z}` : target ? `b${target.id}` : "pool", v, target, place, spot: spot && { x: spot.x, z: spot.z, r: spot.r }, list: l });
     };
     const o = (deed: Deed, target: Body | null, ok = true, note = ""): Offer => ({ deed, ok, target, note });
-    const wood = FUELS.filter((k) => p.bag[k] > 0), food = RAW.find((k) => p.bag[k] > 0), seed = SEEDS.find((k) => p.bag[k] > 0);
-    if (want === "draw") {
-      // 뜨기는 그릇을 든 채로 하는 하나뿐인 일이다
-      const well = this.springs.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1), q = well ?? this.pool(p);
-      return { target: null, place: q ? { kind: "pool", x: q.x, z: q.z, r: q.r } : null, list: this.canDraw(p) ? [o("draw", null)] : [] };
-    }
-    if (want === "till") {
-      const [x, z] = this.ahead(p);
-      return { target: null, place: { kind: "soil", x, z, r: 0.5 }, list: [o("till", null, this.canTill(x, z), "여기는 일굴 수 없다")] };
-    }
+    const wood = FUELS.filter((k) => p.bag[k] > 0), food = RAW.find((k) => p.bag[k] > 0), grip = p.grip, seed = !!grip && grip !== "can" && !!ITEM[grip].seed && p.bag[grip] > 0, can = grip === "can";
     for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
       if (b.by || b.kind === "grass" || b.foe || Math.abs(b.y - p.y) > 1.1) continue;
       const name = nameOf(b);
       if (b.fix && isCrop(name) && (b.gone <= 0 || this.plots.includes(b) || !this.plots.length)) {
         const v = near(b.x, b.z, 0.25, 1.15), dry = !b.moist && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
-        if (b.gone > 0) put(v + 0.12, b, [o("plant", b, !!seed, "씨앗"), dry]);
+        if (b.gone > 0) put(v + (seed ? 0 : 0.4), b, [seed && o("plant", b), dry, o("look", b)]);
         else if ((b.grown ?? 1) >= 1) put(v, b, [o("harvest", b), o("look", b)]);
         // 물까지 준 것은 볼일이 없으니 뒤로 물린다
         else put(v + (dry ? 0.05 : 1.5), b, [dry, o("look", b)]);
         continue;
       }
       if (b.gone > 0) continue;
-      const look = o("look", b);
+      // 물뿌리개를 들고 있으면 그릇에 붓고 불을 끈다
+      const look = o("look", b), wet = can && (this.vesselAt(b.x, b.z) === b || (b.state.burn > 0 && b.r < 1)) && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
       if (b.kind === "campfire" || b.kind === "torch") {
         const lit = b.state.burn > 0, v = near(b.x, b.z, b.r, b.kind === "torch" ? 0.9 : 1.4);
-        if (b.kind === "torch") put(v, b, [o("lift", b), lit && o("heat", b), look]);
-        else put(v, b, [lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), look]);
+        if (b.kind === "torch") put(v, b, [o("lift", b), lit && o("heat", b), wet, look]);
+        else put(v, b, [lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), wet, look]);
       } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), o("shake", b), look]);
       else if (name === "rock") put(near(b.x, b.z, b.r, 1), b, [o("mine", b), look]);
       else if (name === "bush") put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b), look]);
@@ -134,7 +163,7 @@ export const work = {
       else if (b.gem || b.kind === "dummy") put(near(b.x, b.z, b.r, 0.9) + 0.2, b, [o("shove", b), look]);
       else if (!b.fixed) {
         const heavy = !canLift(p.strength, b.mass);
-        put(near(b.x, b.z, b.r, 0.8), b, [!heavy && o("lift", b, true, `${Math.round(b.mass * 10) / 10}kg`), o("shove", b), b.mat === "stone" && o("mine", b), look]);
+        put(near(b.x, b.z, b.r, 0.8), b, [wet, !heavy && o("lift", b, true, `${Math.round(b.mass * 10) / 10}kg`), o("shove", b), b.mat === "stone" && o("mine", b), look]);
       }
     }
     for (const q of this.places) {
@@ -146,11 +175,10 @@ export const work = {
       }
     }
     if (!this.places.length) for (const q of this.springs) put(near(q.x, q.z, q.r, 1), null, [p.can < CAN && o("fill", null), o("wash", null)]);
+    // 씻고 채우는 것은 샘에서만 한다. 바닥에 쏟은 물로는 못 한다. 기름은 고인 것이면 날에 묻는다
     const pool = this.pool(p);
-    if (pool) put(0.7, null, pool.liquid === "oil" ? [o("coat", null)] : [p.can < CAN && o("fill", null), o("wash", null)]);
-    found.sort((a, b) => a.v - b.v);
-    const best = want ? found.find((q) => q.list.some((k) => k.deed === want && k.ok)) ?? found.find((q) => q.list.some((k) => k.deed === want)) : found[0];
-    return best ?? { target: null, place: null, list: [o("shove", null)] };
+    if (pool) put(0.7, null, pool.liquid === "oil" ? [o("coat", null)] : pool.spring ? [p.can < CAN && o("fill", null), o("wash", null)] : [], null, pool);
+    return found.sort((a, b) => a.v - b.v);
   },
   /** 우물이나 고인 물, 기름에서 그릇을 채울 수 있는가. 채울 액체를 준다. */
   canDraw(this: World, p: Player): Liquid | null {

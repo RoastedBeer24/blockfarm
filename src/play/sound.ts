@@ -4,12 +4,19 @@ export class Sound {
   private noise: AudioBuffer | null = null;
   private out: GainNode | null = null;
   on = true;
+  /** 소리 크기 (0..1). */
+  set volume(v: number) {
+    this.loud = v;
+    this.on = v > 0;
+    if (this.out) this.out.gain.value = v * 0.72;
+  }
+  private loud = 0.7;
   wake(): void {
     try {
       if (!this.ac) {
         this.ac = new AudioContext();
         this.out = this.ac.createGain();
-        this.out.gain.value = 0.5;
+        this.out.gain.value = this.loud * 0.72;
         this.out.connect(this.ac.destination);
         this.noise = this.ac.createBuffer(1, this.ac.sampleRate, this.ac.sampleRate);
         const d = this.noise.getChannelData(0);

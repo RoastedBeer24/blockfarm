@@ -18,6 +18,10 @@ async function open(opt) {
   });
   await p.goto(`http://localhost:${PORT}/play.html`);
   await p.evaluate(() => window.__play.ready);
+  // 메인 화면에서 새로 시작한다
+  await p.locator('#menu [data-act="new"]').click();
+  await p.locator('#menu [data-act="begin"]').click();
+  await p.waitForFunction(() => !window.__play.paused());
   return { p, errs, me: () => p.evaluate(() => { const { x, z, yaw, act, stamina, speed } = window.__play.world.now.players[0]; return { x, z, yaw, act, stamina, speed }; }) };
 }
 const pc = async () => {
@@ -77,14 +81,14 @@ const pc = async () => {
   await p.mouse.down({ button: "right" });
   await p.waitForTimeout(260);
   ok("빈손으로 누르고 있으면 고르는 판이 뜬다", await p.waitForFunction(() => !document.querySelector("#ring").hidden, null, { timeout: 1500 }).then(() => true, () => false));
-  await p.mouse.move(500, 100, { steps: 3 });
+  await p.mouse.move(320, 20, { steps: 3 });
   await p.mouse.up({ button: "right" });
   await p.waitForTimeout(80);
   ok("위로 끌어 떼면 밀친다", (await me()).act === "shove", (await me()).act);
   await p.waitForTimeout(600);
-  await p.keyboard.press("KeyX");
+  await p.keyboard.press("KeyE");
   await p.waitForTimeout(80);
-  ok("X를 누르면 회전 베기", await p.evaluate(() => window.__play.world.now.players[0].move?.name === "회전 베기"));
+  ok("E를 누르면 회전 베기", await p.evaluate(() => window.__play.world.now.players[0].move?.name === "회전 베기"));
   await p.waitForTimeout(900);
   // 툴바와 가방
   await p.keyboard.press("Digit2");
@@ -94,18 +98,43 @@ const pc = async () => {
   const t0 = await p.evaluate(() => window.__play.world.now.clock);
   await p.waitForTimeout(700);
   ok("시간이 흐른다", (await p.evaluate(() => window.__play.world.now.clock)) > t0);
-  await p.keyboard.press("KeyE");
+  await p.keyboard.press("Tab");
   await p.waitForTimeout(200);
   const t1 = await p.evaluate(() => window.__play.world.now.clock);
   await p.waitForTimeout(400);
-  ok("E를 누르면 가방이 열리고 시간이 멈춘다", (await p.isVisible("#grid")) && (await p.evaluate(() => window.__play.world.now.clock)) === t1);
-  for (let i = 0; i < 4; i++) await p.click("#look");
+  ok("Tab을 누르면 가방이 열리고 시간이 멈춘다", (await p.isVisible("#grid")) && (await p.evaluate(() => window.__play.world.now.clock)) === t1);
+  {
+    const a = await p.locator("#grid .slot").nth(1).boundingBox(), b = await p.locator("#grid .slot").nth(20).boundingBox();
+    await p.mouse.move(a.x + 20, a.y + 20);
+    await p.mouse.down();
+    await p.mouse.move(b.x + 20, b.y + 20, { steps: 4 });
+    await p.mouse.up();
+    ok("끌어다 놓으면 칸이 바뀐다", await p.evaluate(() => window.__play.bag.slots[20] === "axe" && !window.__play.bag.slots[1]));
+  }
   await p.click("#close");
+  // 조작 바꾸기: 점프를 V로
+  await p.keyboard.press("Escape");
+  await p.locator('#menu [data-to="keys"]').click();
+  await p.locator('#menu [data-act="bind"][data-k="jump"][data-at="0"]').click();
+  await p.keyboard.press("KeyV");
+  await p.locator('#menu [data-act="back"]').click();
+  await p.locator('#menu [data-act="resume"]').click();
+  await p.keyboard.press("KeyV");
+  ok("바꾼 키로 뛴다", await p.waitForFunction(() => window.__play.world.now.players[0].y > 0.2, null, { timeout: 1500 }).then(() => true, () => false));
+  // 스킬은 누르고 있으면 자리를 보이고 떼면 나간다
+  await p.waitForTimeout(700);
+  await p.keyboard.down("KeyQ");
+  await p.waitForTimeout(250);
+  const wait = await me();
+  await p.keyboard.up("KeyQ");
+  ok("스킬은 떼야 나간다", wait.act === "none" && (await p.waitForFunction(() => window.__play.world.now.players[0].move?.name === "돌진 찌르기", null, { timeout: 1500 }).then(() => true, () => false)));
+  await p.waitForTimeout(900);
   // 자고 나서 다시 열면 이어진다
   await p.evaluate(() => (window.__play.world.now.money = 777, window.__play.world.now.dawn("sleep"), window.__play.tick()));
   await p.evaluate(() => { const g = window.__play; g.world.now.clock = 1559.999; g.tick(); });
   await p.reload();
   await p.evaluate(() => window.__play.ready);
+  await p.locator('#menu [data-act="continue"]').click();
   ok("저장한 날로 이어진다", (await p.evaluate(() => window.__play.world.now.day)) === 3, await p.evaluate(() => `${window.__play.world.now.day}일, ${window.__play.world.now.money}골드`));
   await p.waitForTimeout(400);
   const hit = await p.evaluate(() => window.__play.clashes());
@@ -120,7 +149,7 @@ const pc = async () => {
       Object.assign(me, { x, z, y: 0, vy: 0, air: false });
       for (let n = 0; n < 900; n++) {
         const a = Math.floor(n / 45) * 2.4 + x;
-        g.tick({ mx: Math.cos(a), mz: Math.sin(a), run: n % 300 < 150, use: n % 67 === 0, roll: n % 101 === 0, jump: n % 83 === 0, shove: n % 59 === 0, grab: n % 149 === 0, heat: false, skill: n % 211 === 0 ? n % 3 : -1, high: true, deed: ["cook","harvest","plant","stoke","chop","water","clear","mine","till"][n % 97] ?? null, pour: n % 2 === 0, eat: n % 311 === 0 ? "apple" : null, item: null, wield: Math.floor(n / 257) % 5, trade: null, swap: n % 257 === 0 ? 1 : 0, face: null, aim: null, far: null });
+        g.tick({ mx: Math.cos(a), mz: Math.sin(a), run: n % 300 < 150, use: n % 67 === 0, roll: n % 101 === 0, jump: n % 83 === 0, shove: n % 59 === 0, grab: n % 149 === 0, heat: false, skill: n % 211 === 0 ? n % 3 : -1, high: true, deed: ["cook","harvest","plant","stoke","chop","water","clear","mine","till"][n % 97] ?? null, pour: n % 2 === 0, eat: n % 311 === 0 ? "apple" : null, item: ["can", "seedCarrot", null][n % 3], mark: null, at: n % 2 ? [me.x + 1, me.z] : null, wield: Math.floor(n / 257) % 5, trade: null, swap: n % 257 === 0 ? 1 : 0, face: null, aim: null, far: null });
         const d = g.sunk();
         if (n > 5 && d[0] > worst[0]) worst = [d[0], `${d[1]} 출발 ${x},${z} 틱 ${n} ${me.act} ${me.move?.name ?? ""} 사람 ${me.x.toFixed(1)}, ${me.z.toFixed(1)}, ${me.y.toFixed(1)}`];
       }
