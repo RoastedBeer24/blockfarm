@@ -1,12 +1,13 @@
 // 사람이 하는 일의 표. 일 하나가 한 줄이다: 이름, 동작, 걸리는 시간, 결과가 나는 때, 다가설 거리, 그리고 결과.
 // 새 일은 여기에 한 줄 더하고, 언제 할 수 있는지는 work.ts의 offers에 적는다. 한 번에 한 일만 하며, 끝나거나 끊기면 남는 것이 없다.
 import { soak } from "./matter";
+import { RECIPES } from "./craft";
 import { CROPS, type Crop, type Item, ITEM, RAW, FUELS } from "./items";
 import { CAN, FLAME_EDGE } from "./stuff";
 import { type Body, type Deed, type Grip, nameOf, type Player } from "./types";
 import type { World } from "./world";
 
-export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 쓰는 물건. */ item?: Item; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
+export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 쓰는 물건. */ item?: Item; /** 만드는 것의 차례(RECIPES)와, 이어서 더 만들 횟수. */ recipe?: number; more?: number; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
 export interface JobDef {
   name: string;
   clip?: string; time?: number; at?: number;
@@ -34,6 +35,12 @@ export const JOBS: Record<Deed, JobDef> = {
   plant: { name: "심기", clip: "sow", time: 0.9, at: 0.5, near: 0.62, run: (w, p, b, j) => w.sow(p, b!, j.item!) },
   water: { name: "물 주기", needs: "can", clip: "water", time: 0.75, at: 0.35, near: 0.72, run: (w, p, _b, j) => w.sprinkle(p, j.x, j.z) },
   till: { name: "일구기", clip: "hoe", time: 0.72, at: 0.34, tool: HOE, run: (w, _p, _b, j) => w.till(j.x, j.z) },
+  raze: { name: "갈아엎기", needs: 2, clip: "hoe", time: 0.85, at: 0.4, run: (w, _p, _b, j) => w.raze(j.x, j.z) },
+  craft: { name: "만들기", run: (w, p, _b, j) => w.made(p, j) },
+  place: { name: "놓기", clip: "sow", time: 0.62, at: 0.3, run: (w, p, _b, j) => w.place(p, j) },
+  stow: { name: "챙기기", clip: "sow", time: 0.62, at: 0.3, near: 0.8, run: (w, p, b) => w.stow(p, b!) },
+  light: { name: "불 붙이기", clip: "coat", time: 0.8, at: 0.5, near: 0.85, run: (w, p, b, j) => void w.events.push({ type: "spark", who: p.id, x: j.x, z: j.z, ok: w.strikeFire(j.x, j.z, b) }) },
+  snuff: { name: "불 끄기", clip: "toss", time: 0.7, at: 0.36, near: 0.95, run: (w, _p, b) => w.snuff(b!) },
   shake: { name: "흔들기", clip: "shove", time: 0.5, at: 0.19, near: 0.85, run: (w, p, b) => w.shake(b!, -Math.sin(p.yaw), -Math.cos(p.yaw), p.y) },
   fill: { name: "물뿌리개 채우기", needs: "can", clip: "dip", time: 1.05, at: 0.5, near: 1, run: (_w, p) => void (p.can = CAN) },
   draw: { name: "뜨기", clip: "scoop", time: 1.25, at: 0.62, near: 1.02, held: true, run: (w, p) => w.scoopUp(p) },
@@ -62,6 +69,10 @@ export const JOBS: Record<Deed, JobDef> = {
 export function timing(w: World, j: Job): { clip: string; time: number; at: number } {
   const d = JOBS[j.deed];
   if (j.deed === "harvest") return CROPS[nameOf(w.bodies[j.target]) as Crop];
+  if (j.deed === "craft") {
+    const r = RECIPES[j.recipe!];
+    return { clip: r.at === "fire" ? "cook" : "craft", time: r.time, at: r.time * 0.86 };
+  }
   return { clip: d.clip!, time: d.time!, at: d.at! };
 }
 export const isItem = (g: Grip): g is Item => !!g && g !== "can" && g !== "bare";

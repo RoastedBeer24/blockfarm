@@ -22,13 +22,29 @@ export const work = {
     const { item, at } = p.later, deed = p.later.deed!, d = JOBS[deed], held = p.hold >= 0;
     let mark = p.later.mark;
     p.later.deed = null;
-    if (held !== !!d.held) return false;
+    if (held !== !!d.held || deed === "craft") return false;
     if (!fits(p, deed)) return false;
     if (at && !mark && deed === "water") {
       // 물뿌리개는 어디에나 뿌린다
       const [x, z] = this.reachable(p, at), q = this.vesselAt(x, z);
       if (p.can <= 0) return this.events.push({ type: "lack", who: p.id, need: "물뿌리개가 비었다" }), false;
       return this.start(p, { deed, target: -1, x: q?.x ?? x, z: q?.z ?? z, done: false, still: true });
+    }
+    if (deed === "place") {
+      if (!isItem(item) || !ITEM[item].place || !(p.bag[item] > 0)) return false;
+      const q = this.footing(p, item, at);
+      if (!q.ok) return this.events.push({ type: "lack", who: p.id, need: q.note }), false;
+      return this.start(p, { deed, target: -1, x: q.x, z: q.z, done: false, still: true, item });
+    }
+    if (deed === "raze") {
+      const [x, z] = this.ahead(p, at);
+      if (!this.plotAt(x, z)) return false;
+      return this.start(p, { deed, target: -1, x, z, done: false, still: true });
+    }
+    if (deed === "light" && !mark) {
+      // 가리킨 데의 불쏘시개에 붙인다. 모닥불이나 횃불을 가리켰으면 그것에
+      const [x, z] = this.reachable(p, at), b = this.solid.find((o) => this.tinder(o) && Math.hypot(o.x - x, o.z - z) < o.r + 0.25);
+      return this.start(p, { deed, target: b?.id ?? -1, x: b?.x ?? x, z: b?.z ?? z, done: false, still: true });
     }
     // 씨앗은 가리킨 밭에 심는다
     if (at && !mark && deed === "plant") {
@@ -157,8 +173,9 @@ export const work = {
       const wet = can && (this.vesselAt(b.x, b.z) === b || (b.state.burn > 0 && b.r < 1)) && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
       if (b.kind === "campfire" || b.kind === "torch") {
         const lit = b.state.burn > 0, v = near(b.x, b.z, b.r, b.kind === "torch" ? 0.9 : 1.4);
-        if (b.kind === "torch") put(v, b, [o("lift", b), lit && o("heat", b), wet]);
-        else put(v, b, [lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), wet]);
+        const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), out = lit && o("snuff", b), pack = !lit && o("stow", b);
+        if (b.kind === "torch") put(v, b, [strike, o("lift", b), lit && o("heat", b), out, pack, wet]);
+        else put(v, b, [strike, lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), lit && o("craft", b), out, pack, wet]);
       } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), o("shake", b)]);
       else if (name === "rock") put(near(b.x, b.z, b.r, 1), b, [o("mine", b)]);
       else if (name === "bush") put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b)]);
@@ -168,7 +185,8 @@ export const work = {
       else if (b.gem || b.kind === "dummy") continue;
       else if (!b.fixed) {
         const heavy = !canLift(p.strength, b.mass);
-        put(near(b.x, b.z, b.r, 0.8), b, [wet, !heavy && o("lift", b, true, `${Math.round(b.mass * 10) / 10}kg`), b.mat === "stone" && o("mine", b)]);
+        const pack = this.packable(b);
+        put(near(b.x, b.z, b.r, 0.8), b, [b.kind === "bench" && o("craft", b), grip === "flint" && b.state.burn <= 0 && this.tinder(b) && o("light", b), wet, !heavy && o("lift", b, true, `${Math.round(b.mass * 10) / 10}kg`), b.mat === "stone" && o("mine", b), pack !== null && b.state.burn <= 0 && o("stow", b, !pack, pack)]);
       }
     }
     for (const q of this.places) {

@@ -1,10 +1,13 @@
+import { RECIPES } from "../src/sim/craft";
+import { ALL, ITEM } from "../src/sim/items";
 // 하나씩은 멀쩡해도 순서가 섞이면 앞의 일이 뒤로 샌다. 아무 순서로나 마구 하며 지켜야 할 것이 늘 지켜지는지 본다.
 import { expect, it } from "vitest";
 import type { Block } from "../src/sim/shape";
 import { isCrop, type Item } from "../src/sim/items";
 import { type Deed, IDLE, type Input, type Kind, KINDS, RULES, TICK, World } from "../src/sim/world";
 
-const DEEDS: Deed[] = ["lift", "harvest", "plant", "stoke", "wash", "draw", "cook", "coat", "chop", "mine", "clear", "shake", "water", "fill", "ship", "read", "till", "sleep"];
+const PLACED = ALL.filter((k) => ITEM[k].place);
+const DEEDS: Deed[] = ["lift", "harvest", "plant", "stoke", "wash", "draw", "cook", "coat", "chop", "mine", "clear", "shake", "water", "fill", "ship", "read", "till", "raze", "place", "stow", "light", "snuff", "craft", "sleep"];
 function village(): World {
   const box = (x: number, z: number, r: number, hi: number): Block => ({ p: [[x - r, z - r], [x + r, z - r], [x + r, z + r], [x - r, z + r]], lo: 0, hi });
   const tree = box(12, 14, 0.25, 3), rock = box(17.5, 16, 0.35, 0.7), bin = box(13.5, 11.5, 0.4, 0.6);
@@ -29,6 +32,9 @@ it("아무 순서로 해도 사람이 순간이동하지 않고, 하던 일이 �
       if (n % 40 === 0) (mx = dice(3) - 1), (mz = dice(3) - 1);
       const i: Partial<Input> = { mx, mz, run: dice(4) === 0 };
       if (dice(45) === 0) i.deed = DEEDS[dice(DEEDS.length)];
+      if (i.deed === "place") i.item = PLACED[dice(PLACED.length)];
+      if (i.deed === "raze") i.wield = 2;
+      if (dice(160) === 0) i.craft = { make: RECIPES[dice(RECIPES.length)].make, count: 1 + dice(3) };
       i.item = (["can", "seedCarrot", "seedTomato", null, null, "bare"] as const)[dice(6)];
       if (dice(2) === 0) i.at = [p.x + (dice(40) - 20) / 10, p.z + (dice(40) - 20) / 10];
       if (dice(3) === 0) i.mark = w.targets(p).at(-1)?.key ?? null;

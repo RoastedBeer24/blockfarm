@@ -219,6 +219,15 @@ export class Actor {
   soot(k: number): void {
     this.skin?.color.setRGB(1 - k * 0.86, 1 - k * 0.89, 1 - k * 0.87);
   }
+  /** 아직 놓지 않은 것을 비쳐 보인다. ok가 아니면 붉다. */
+  phantom(ok: boolean): void {
+    if (!this.skin) return;
+    this.skin.transparent = true;
+    // 외곽선을 함께 그리면 속이 까맣게 찬다
+    this.group.traverse((o) => ((o as THREE.Mesh).material as THREE.Material | undefined)?.type === "MeshBasicMaterial" && (o.visible = false));
+    this.skin.opacity = 0.62;
+    this.skin.color.set(ok ? "#dfffd8" : "#ff8a80");
+  }
   /** 맞아서 번쩍인다. 흰빛이 형체를 가리지 않게 약하게. */
   flash(k: number): void {
     this.glow = k;

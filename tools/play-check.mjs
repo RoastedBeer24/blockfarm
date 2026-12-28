@@ -116,6 +116,17 @@ const pc = async () => {
   // 툴바와 가방
   await p.keyboard.press("Digit2");
   ok("2를 누르면 도끼를 든다", await p.waitForFunction(() => window.__play.world.now.players[0].weapon.tool === "axe", null, { timeout: 1500 }).then(() => true, () => false));
+  // 스킬 없는 연장을 들었으면 스킬 키는 아무 일도, 아무 말도 하지 않는다
+  await p.evaluate(() => (document.querySelector("#say").textContent = ""));
+  await p.keyboard.press("KeyQ");
+  await p.waitForTimeout(150);
+  ok("도끼를 들고 Q를 누르면 조용하다", (await me()).act === "none" && (await p.evaluate(() => document.querySelector("#skills").hidden && !document.querySelector("#say").textContent)));
+  {
+    const b = await p.locator("#toolbar .slot").nth(1).boundingBox();
+    await p.mouse.move(b.x + 12, b.y + 12);
+    ok("툴바에 올리면 물건의 정보가 뜬다", await p.waitForFunction(() => !document.querySelector("#card").hidden && document.querySelector("#card").textContent.includes("도끼"), null, { timeout: 1500 }).then(() => true, () => false));
+    await p.mouse.move(420, 200);
+  }
   await p.mouse.wheel(0, -120);
   ok("휠을 올리면 앞 칸으로 간다", await p.waitForFunction(() => window.__play.bag.at === 0, null, { timeout: 1500 }).then(() => true, () => false));
   const t0 = await p.evaluate(() => window.__play.world.now.clock);
@@ -134,6 +145,10 @@ const pc = async () => {
     await p.mouse.up();
     ok("끌어다 놓으면 칸이 바뀐다", await p.evaluate(() => window.__play.bag.slots[20] === "axe" && !window.__play.bag.slots[1]));
   }
+  const size = () => p.evaluate(() => { const r = document.querySelector("#bagwin .win").getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); }), was = await size();
+  await p.click("#tocraft");
+  ok("가방의 탭에서 만든다", await p.evaluate(() => !document.querySelector("#bagcraft").hidden && document.querySelectorAll("#bagcraft [data-make]").length > 3));
+  ok("탭을 바꿔도 창의 크기가 그대로다", (await size()) === was);
   await p.click("#close");
   // 조작 바꾸기: 점프를 V로
   await p.keyboard.press("Escape");

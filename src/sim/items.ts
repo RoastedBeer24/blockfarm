@@ -1,4 +1,6 @@
 // 물건과 작물의 표. 새 물건은 ITEMS에 한 줄, 새 작물은 CROPS에 한 덩이를 더하면 가방, 출하, 먹기, 땔감, 저장에 저절로 들어간다.
+import type { Kind } from "./types";
+
 export interface ItemDef {
   name: string;
   /** 출하 상자의 값 (골드). */
@@ -8,6 +10,8 @@ export interface ItemDef {
   food?: number; raw?: boolean;
   /** 땔감으로 더 타는 시간 (초). */
   fuel?: number;
+  /** 땅에 놓으면 되는 물건의 종류. */
+  place?: Kind;
   /** 심으면 자라는 작물과, 주문할 때의 값. */
   seed?: Crop; cost?: number;
 }
@@ -26,11 +30,20 @@ export const ITEM = item({
   roast: { name: "구운 음식", price: 50, food: 45, about: "모닥불에 구웠다" },
   gel: { name: "젤리", price: 8, about: "슬라임이 남긴 끈적한 덩어리" },
   core: { name: "코어", price: 45, about: "슬라임의 속에 있던 결정" },
-  plank: { name: "널빤지", price: 4, fuel: 70, about: "땔감으로 쓴다" },
-  coal: { name: "숯", price: 10, fuel: 140, about: "오래 타는 땔감" },
-  straw: { name: "짚", price: 2, fuel: 20, about: "금세 타는 땔감" },
+  plank: { name: "널빤지", price: 4, fuel: 120, about: "땔감으로도, 재료로도 쓴다" },
+  coal: { name: "숯", price: 10, fuel: 300, about: "오래 타는 땔감" },
+  straw: { name: "짚", price: 2, fuel: 30, about: "금세 타는 땔감. 꼬면 끈이 된다" },
   stone: { name: "돌", price: 3, about: "바위에서 캔 돌" },
-  shard: { name: "사금파리", price: 1, about: "깨진 항아리 조각" },
+  shard: { name: "사금파리", price: 1, about: "깨진 항아리 조각. 빻아 다시 구우면 항아리가 된다" },
+  rope: { name: "끈", price: 6, about: "짚을 꼬아 만든 끈" },
+  flint: { name: "부싯돌", price: 8, about: "모닥불, 횃불, 마른 풀과 짚, 기름에 불을 붙인다. 닳지 않는다" },
+  torch: { name: "횃불", price: 6, place: "torch", about: "땅에 놓고 불을 붙인다. 끄면 남은 만큼 다시 쓴다" },
+  campfire: { name: "모닥불", price: 14, place: "campfire", about: "땅에 놓고 불을 붙인다. 굽고, 숯을 만든다. 땔감을 넣으면 오래 간다" },
+  bench: { name: "작업대", price: 30, place: "bench", about: "곁에 서면 나무 세간을 만들 수 있다" },
+  crate: { name: "나무 상자", price: 15, place: "crate", about: "쌓고 딛고 막는 데 쓴다" },
+  pail: { name: "양동이", price: 12, place: "pail", about: "물이나 기름을 떠 나른다" },
+  tub: { name: "큰 통", price: 28, place: "water", about: "물이나 기름을 24kg까지 담는다" },
+  jar: { name: "항아리", price: 10, place: "jar", about: "담아서 던지면 깨지며 쏟아진다" },
 });
 export type Item = keyof typeof ITEM;
 export const ALL = Object.keys(ITEM) as Item[];

@@ -63,6 +63,8 @@ export interface Input {
   trade: { sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean } | null;
   /** 연장을 바꾼다: 다음(1)이나 앞(-1). */
   swap: number;
+  /** 만들 것과 그 횟수. */
+  craft?: { make: Item; count: number } | null;
   /** 던질 곳을 고르는 동안 바라볼 쪽. */
   face: number | null;
   /** 겨눈 방향과 거리. 없으면 저절로 겨눈다. */
@@ -70,7 +72,9 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "sleep" | "ship" | "read";
+export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "sleep" | "ship" | "read";
+/** 만드는 자리: 맨손, 작업대, 불가. */
+export type Bench = "hand" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
 export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "heat" | "hurt";
 
@@ -97,6 +101,8 @@ export interface Player {
   /** 연장마다 따로 뜨겁고 젖는다. blade는 지금 든 것이다. */
   blades: State[];
   bag: Bag;
+  /** 챙긴 것 가운데 쓰던 것: [남은 튼튼함, 남은 땔감]. 새것은 적지 않는다. */
+  worn: Partial<Record<Item, [number, number][]>>;
   /** 지금 든 연장의 차례. */
   tool: number; pouring: boolean;
   /** 잠깐 기억해 둔 상호작용과 연장 바꾸기. */
@@ -112,7 +118,7 @@ export interface Player {
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
   ox?: number; oz?: number;
 }
-export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "spark" | "frost";
+export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "spark" | "frost";
 interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
   /** 처음부터 타고 있으며, 꺼져도 사라지지 않는다. 땔감은 이만큼(초)이다. */
   fire?: number;
@@ -137,8 +143,9 @@ export const KINDS: Record<Kind, Make> = {
   jar: { r: 0.24, h: 0.55, mass: 5, mat: "clay", hp: 4, cap: 3 },
   boulder: { r: 0.42, h: 0.7, mass: 60, mat: "stone", hp: 400 },
   crate: { r: 0.46, h: 0.72, mass: 16, mat: "wood", hp: 34 },
-  torch: { r: 0.12, h: 0.7, mass: 1.5, mat: "wood", hp: 40, fire: 300 },
+  torch: { r: 0.12, h: 0.7, mass: 1.5, mat: "wood", hp: 40, fire: 480 },
   campfire: { r: 0.42, h: 0.35, mass: 90, mat: "wood", hp: Infinity, fixed: true, fire: 600 },
+  bench: { r: 0.5, h: 0.78, mass: 38, mat: "wood", hp: 60 },
   spark: { r: 0.32, h: 0.95, mass: 200, mat: "stone", hp: Infinity, fixed: true, gem: "spark" },
   frost: { r: 0.32, h: 0.95, mass: 200, mat: "stone", hp: Infinity, fixed: true, gem: "frost" },
 };
@@ -154,6 +161,8 @@ export interface Body extends Make {
   /** 붙박이의 이름과, 막는 모양과, 헤치고 가는 자리. */
   fix?: Fixture;
   foe?: Foe;
+  /** 사람이 만들어 놓았다. 없어지면 아침에 돌아오지 않는다. */
+  made?: boolean;
   /** 담긴 것과 그 무게(kg). leak은 흘러넘친 만큼. */
   fill?: { liquid: Liquid; kg: number; leak: number };
   /** 붙박이가 아닌데 모양대로 벽이 되는 것 (허수아비). */
@@ -208,6 +217,10 @@ export type Happening =
   | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; came: [Item, number][] }
   | { type: "late" }
   | { type: "till"; target: number; x: number; z: number; on: boolean }
+  | { type: "made"; who: number; item: Item; amount: number }
+  | { type: "built"; target: number }
+  | { type: "stowed"; who: number; target: number }
+  | { type: "spark"; who: number; x: number; z: number; ok: boolean }
   | { type: "job"; who: number; deed: Deed; target: number }
   | { type: "work"; who: number; deed: Deed; target: number }
   | { type: "arc"; path: [number, number][] }
@@ -249,6 +262,9 @@ export interface Save {
   v: 2 | 3; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?][]; plots: [number, number, string, number, number?][];
   clock?: number; who?: { x: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
+  /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */
+  made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; state: State }[];
+  worn?: Player["worn"];
   /** 몸과 연장마다의 상태(불, 물, 기름, 얼음), 물건과 붙박이와 밭의 상태 [무리, 차례, 상태, 다시 찰 때까지], 떨어진 것, 웅덩이. */
   body?: State; blades?: State[]; states?: ["r" | "p" | "l", number, State | null, number][];
   loot?: [Item, number, number][]; puddles?: Omit<Puddle, "id">[];

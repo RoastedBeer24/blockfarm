@@ -50,6 +50,7 @@ export class Controls {
   onSlot: (at: number) => void = () => {};
   onWheel: (by: number) => void = () => {};
   onBag: () => void = () => {};
+  onCraft: () => void = () => {};
   private meal = false;
   eat(): void {
     this.meal = true;
@@ -62,6 +63,7 @@ export class Controls {
       this.onWake();
       if (e.code === "Escape" && this.lower()) return e.preventDefault();
       if (e.code === "Escape") return e.preventDefault(), this.cancel(), this.onMenu();
+      if (options.bind.craft.includes(e.code)) return e.preventDefault(), this.cancel(), this.onCraft();
       if (options.bind.bag.includes(e.code)) return e.preventDefault(), this.cancel(), this.onBag();
       if (this.idle()) return;
       if (this.down(e.code, this.mouse?.x ?? innerWidth / 2, this.mouse?.y ?? innerHeight / 2, e.timeStamp)) e.preventDefault();

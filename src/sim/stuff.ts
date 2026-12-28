@@ -19,7 +19,7 @@ export const LEAVE: Record<string, Leave> = {
   rock: { broke: ["stone", "stone", "stone"], days: 2 }, boulder: { broke: ["stone", "stone"] },
   bin: { broke: ["plank", "plank"], ash: ["coal"] },
 barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", "plank"], ash: ["coal"] }, oil: { broke: ["plank", "plank"], ash: ["coal"] },
-  pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { ash: ["coal"] },
+  pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { ash: ["coal"] }, bench: { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },
 };
 /**
  * 타는 빠르기. last는 붙은 뒤 다 탈 때까지(초), tough는 불이 붙기까지 재질의 몇 배가 걸리는가.
@@ -28,7 +28,7 @@ barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", 
 export const BURN: Record<string, { last: number; tough?: number }> = {
   grass: { last: 2.5 }, carrot: { last: 5, tough: 2.2 }, tomato: { last: 9, tough: 1.8 }, cabbage: { last: 8, tough: 3.5 }, sunflower: { last: 8, tough: 1.5 }, bush: { last: 13, tough: 1.4 },
   scarecrow: { last: 10 }, dummy: { last: 14 },
-  sign: { last: 16, tough: 1.2 }, pail: { last: 13 }, post: { last: 22, tough: 1.5 }, crate: { last: 22, tough: 1.1 }, fence: { last: 26, tough: 1.4 }, barrel: { last: 32, tough: 1.1 }, water: { last: 32 }, oil: { last: 32 }, bin: { last: 42, tough: 1.8 },
+  sign: { last: 16, tough: 1.2 }, pail: { last: 13 }, post: { last: 22, tough: 1.5 }, crate: { last: 22, tough: 1.1 }, fence: { last: 26, tough: 1.4 }, bench: { last: 38, tough: 1.4 }, barrel: { last: 32, tough: 1.1 }, water: { last: 32 }, oil: { last: 32 }, bin: { last: 42, tough: 1.8 },
   "tree-0": { last: 60, tough: 2 }, "tree-1": { last: 50, tough: 2 }, "tree-blossom": { last: 45, tough: 1.8 }, house: { last: 120, tough: 3.5 },
 };
 /** 물 준 밭의 작물은 이만큼 더디 붙는다. 그래서 물을 주면 불이 번지는 것을 막는다. */

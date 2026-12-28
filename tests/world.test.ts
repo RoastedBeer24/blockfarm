@@ -357,8 +357,12 @@ describe("현실성", () => {
     p.yaw = E;
     const e = run(w, 2, (n) => ({ shove: n === 0, aim: E }));
     expect(b.lying).toBe(true);
+    // 한꺼번에 사라지지 않고, 주둥이로 콸콸 쏟아진다
+    expect(b.fill!.kg).toBeGreaterThan(0);
+    expect(w.puddles.length).toBeGreaterThan(2);
+    run(w, 4);
     expect(b.fill!.kg).toBe(0);
-    expect(e.some((q) => q.type === "splash")).toBe(true);
+    expect(e.some((q) => q.type === "drip")).toBe(true);
   });
   it("부순 상자는 널빤지를, 탄 상자는 숯을 남긴다", () => {
     const left = (hot: boolean) => {

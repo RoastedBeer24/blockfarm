@@ -62,7 +62,7 @@ const packet = (p: Painter, hue: string) => {
   p.rect(-1, -5, 2, 3, LEAF);
   for (const [x, y] of [[-4, 8], [0, 9], [4, 8]]) p.circle(x, y, 1, WOOD2);
 };
-export type Icon = "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
+export type Icon = "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
 const DRAW: Record<Icon, (p: Painter) => void> = {
   sword: (p) => sword(p, -8, 8, -Math.PI / 4, 23),
   hot: (p) => sword(p, -8, 8, -Math.PI / 4, 23, c("#ffe27a"), c("#f5792a")),
@@ -140,6 +140,21 @@ const DRAW: Record<Icon, (p: Painter) => void> = {
   ice: (p) => { for (const a of [0, 1.047, 2.094]) p.beam(Math.cos(a) * 9.5, Math.sin(a) * 9.5, -Math.cos(a) * 9.5, -Math.sin(a) * 9.5, 2.4, c("#bfeaff")); p.circle(0, 0, 3, WHITE); },
   eat: (p) => (p.circle(-1, 1, 8, RED), p.circle(7, -2, 4.4, c("#fff4d8")), p.beam(-1, -6, 1, -10, 2, WOOD2), p.circle(-4, -1, 1.8, c("#ffb9b4"))),
   till: (p) => DRAW.hoe(p),
+  raze: (p) => (DRAW.pick(p), p.circle(-6, 9, 2.4, WOOD2), p.circle(6, 9, 2.8, WOOD2)),
+  craft: (p) => (p.beam(-8, 9, 3, -3, 3.2, WOOD), p.beam(-3, -8, 8, 3, 6, STEEL2), p.beam(-3, -9, 8, 2, 2, STEEL)),
+  place: (p) => (p.rect(-9, 7, 18, 3, LEAF), box(p, 0, 2, 5), arrow(p, 0, -8, 0, 1, 3, GOLD)),
+  stow: (p) => (DRAW.bag(p), arrow(p, 0, -9, 0, 1, 3, GOLD)),
+  light: (p) => (p.circle(-5, 5, 4.6, c("#8a8898")), p.circle(4, 6, 4, c("#a7a6b8")), p.tri(0, -11, 5, 1, -5, 1, c("#f5792a")), p.circle(0, -1, 2.6, c("#ffe27a"))),
+  snuff: (p) => (flame(p, "#b52f3a", "#f5792a", "#ffd84a"), p.beam(-8, -8, 8, 8, 2.6, STEEL2)),
+  rope: (p) => (arc(p, 0, 0, 7, 3.4, 0, 6.3, PALE), arc(p, 0, 0, 3, 2.4, 0, 6.3, WOOD), p.beam(6, 4, 10, 9, 2.6, PALE)),
+  flint: (p) => (p.poly([[-8, 6], [-4, -6], [3, -8], [8, 2], [3, 8]], c("#6a6074")), p.poly([[-4, -6], [3, -8], [1, 1]], c("#a7a6b8"))),
+  torch: (p) => (p.beam(-6, 10, 2, -2, 3.4, WOOD), p.circle(4, -5, 5, c("#f5792a")), p.circle(4, -5, 2.6, c("#ffe27a"))),
+  campfire: (p) => DRAW.stoke(p),
+  bench: (p) => (p.rect(-10, -5, 20, 5, PALE), p.rect(-8, 0, 3, 9, WOOD2), p.rect(5, 0, 3, 9, WOOD2), p.rect(-8, 4, 16, 2, WOOD)),
+  crate: (p) => box(p, 0, 0, 8),
+  pail: (p) => DRAW.draw(p),
+  tub: (p) => (p.rect(-7, -8, 14, 17, WOOD), p.rect(-8, -5, 16, 2, STEEL2), p.rect(-8, 4, 16, 2, STEEL2)),
+  jar: (p) => (p.circle(0, 2, 7, c("#c9764f")), p.rect(-3, -8, 6, 5, c("#e2966c"))),
   hoe: (p) => (p.beam(-8, 9, 5, -7, 3, WOOD), p.poly([[2, -10], [10, -6], [10, -1], [7, -3], [1, -7]], STEEL), p.line(9, -5, 9, -2, WHITE)),
   seedCarrot: (p) => packet(p, "#f28a3c"),
   seedTomato: (p) => packet(p, "#e2504d"),

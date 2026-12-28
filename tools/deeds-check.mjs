@@ -24,7 +24,7 @@ const out = await p.evaluate(async () => {
   };
   const reset = (x = 25.4, z = 24.6) => {
     w.equip(me, 0);
-    (me.job = me.chore = null), (g.controls.ready = -1), g.station.show(null), g.bag.show(""), g.endNight();
+    (me.job = me.chore = null), (g.controls.ready = -1), g.station.show(null), g.shop.show(null), g.bag.show(""), g.endNight();
     if (me.hold >= 0) (w.bodies[me.hold].by = 0), (me.hold = -1);
     Object.assign(me, { x, z, y: 0, vy: 0, air: false, act: "none", t: 0, move: null, still: 0, health: 100, mercy: 0, stamina: 100, tired: 0, gx: 0, gz: 0, yaw: 0, tool: 0 });
     me.later.deed = null;
@@ -49,7 +49,12 @@ const out = await p.evaluate(async () => {
     step(n, (i) => ((hit ||= w.events.some((e) => e.type === "work" && e.deed === d)), { ...gear(d), deed: i === 0 ? d : null }));
     return hit;
   };
-  const kinds = [...new Set(w.bodies.filter((q) => !["grass", "fixture", "slime"].includes(q.kind)).map((q) => q.kind))], one = (k) => w.bodies.find((q) => q.kind === k && q.gone <= 0);
+  const kinds = [...new Set(w.bodies.filter((q) => !["grass", "fixture", "slime"].includes(q.kind)).map((q) => q.kind))], one = (k) => {
+    // 앞의 시험에서 다 타거나 없어졌으면 도로 세운다
+    const all = w.bodies.filter((q) => q.kind === k && !q.made);
+    if (all.every((q) => q.gone > 0)) w.restore(all[0]);
+    return all.find((q) => q.gone <= 0);
+  };
   const names = [...new Set(w.bodies.filter((q) => q.fix).map((q) => q.fix.name))], fix = (n) => {
     const all = w.bodies.filter((q) => q.fix?.name === n);
     if (all.length && all.every((q) => q.gone > 0)) w.restore(all[0]);
@@ -116,7 +121,7 @@ const out = await p.evaluate(async () => {
       step(20, (i) => ({ grab: i === 0 }));
     });
   }
-  for (const s of [water(), oil()]) for (const k of ["pail", "jar"]) test(`${s.liquid} 샘에서 ${k}로 뜨기`, () => { at(s); Object.assign(s, { r: s.spring, ice: 0, burn: 0 }); const q = w.bodies.find((q) => q.kind === k); (q.gone = 0), (me.hold = q.id), (q.by = 1), (q.fill.kg = 0); return deed("draw"); });
+  for (const s of [water(), oil()]) for (const k of ["pail", "jar"]) test(`${s.liquid} 샘에서 ${k}로 뜨기`, () => { at(s); for (const o of w.bodies) if (o.foe) o.gone = 1e9; Object.assign(s, { r: s.spring, ice: 0, burn: 0 }); const q = w.bodies.find((q) => q.kind === k); (q.gone = 0), (me.hold = q.id), (q.by = 1), (q.fill.kg = 0); return deed("draw"); });
   // ---- 때리기: 연장과 스킬마다
   for (const tool of [0, 1, 2, 3, 4]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {
     const q = fix(n) ?? one(n);
@@ -162,6 +167,7 @@ const out = await p.evaluate(async () => {
   test("불가의 창에서 고르기", () => {
     for (const [tab, k] of [["cook", "apple"], ["stoke", "coal"]]) {
       const f = beside(one("campfire")), was = me.bag[k];
+      f.state.burn = Math.max(f.state.burn, 60);
       g.station.show({ target: f, name: "모닥불", tab, tabs: ["cook", "stoke"], first: null }), g.draw(0.1, 1);
       if (!g.paused()) return false;
       document.querySelector(`#station [data-item="${k}"]`).click();
@@ -171,6 +177,38 @@ const out = await p.evaluate(async () => {
     }
   });
   test("물뿌리개로 아무 데나 뿌리기", () => { reset(); const n = w.puddles.length; me.can = 5; step(60, (i) => ({ deed: i === 0 ? "water" : null, item: "can", at: [me.x + 1, me.z] })); return me.can === 4 && w.puddles.length === n + 1; });
+  for (const r of g.shop.recipes) test(`만들기 ${r.make}`, () => {
+    reset(17, 24);
+    for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest");
+    w.build("bench", 18.2, 24), (w.build("campfire", 15.7, 24).state.burn = 200);
+    const was = me.bag[r.make];
+    for (const k in r.needs) me.bag[k] = r.needs[k];
+    g.shop.show(r.at), g.draw(0.05, 1);
+    document.querySelector(`.two [data-make="${r.make}"]`).click(), g.draw(0.05, 1);
+    document.querySelector('.two [data-n="1"]').click();
+    step(140);
+    return me.bag[r.make] === (r.needs[r.make] ?? was) + (r.n ?? 1);
+  });
+  for (const k of ["torch", "campfire", "bench", "crate", "pail", "tub", "jar"]) test(`놓고 챙기기 ${k}`, () => {
+    reset(17, 24);
+    for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest");
+    step(60, (i) => ({ deed: i === 0 ? "place" : null, item: k, at: [17, 23.1] }));
+    const b = w.bodies.find((q) => q.made && q.gone <= 0);
+    if (!b || me.bag[k] !== 4) return false;
+    if (b.fire) {
+      step(70, (i) => ({ deed: i === 0 ? "light" : null, item: "flint", at: [b.x, b.z] }));
+      if (!(b.state.burn > 0)) return false;
+      step(60, (i) => ({ deed: i === 0 ? "snuff" : null, mark: `b${b.id}` }));
+      if (b.state.burn > 0) return false;
+    }
+    step(60, (i) => ({ deed: i === 0 ? "stow" : null, mark: `b${b.id}` }));
+    return me.bag[k] === 5 && b.gone > 0;
+  });
+  test("곡괭이로 갈아엎기", () => { const q = w.plots.find((o) => o.gone <= 0), n = w.plots.length; reset(q.x, q.z + 1); step(70, (i) => ({ wield: 2, deed: i === 2 ? "raze" : null, at: [q.x, q.z] })); return w.plots.length === n - 1; });
+  test("물건마다의 툴팁", () => {
+    reset(), g.bag.show("bag"), g.draw(0.05, 1);
+    for (const t of [...g.bag.slots].filter(Boolean)) if (!g.tell(t, w).name || !g.tell(t, w).about) return false;
+  });
   test("횃불 들고 걷기", () => { const t = one("torch"); reset(); (me.hold = t.id), (t.by = 1); step(60, () => ({ mx: 1 })); step(10, (i) => ({ grab: i === 0 })); return me.hold < 0; });
   test("메뉴와 꾸미기", () => {
     reset();
@@ -208,13 +246,13 @@ const out = await p.evaluate(async () => {
   test("아무 순서로나 섞어 하기", () => {
     const w = g.world.now, me = w.players[0];
     let r = 77;
-    const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), todo = ["lift", "harvest", "plant", "stoke", "wash", "draw", "cook", "coat", "chop", "mine", "clear", "shake", "water", "fill", "ship", "read", "till", "sleep"], spots = [[5.4, 12.6], [27.2, 18.4], [14.5, 14.1], [8, 9.8], [24.4, 18.4], [36, 31], [12.6, 9.7], [21, 16]];
+    const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), todo = ["lift", "harvest", "plant", "stoke", "wash", "draw", "cook", "coat", "chop", "mine", "clear", "shake", "water", "fill", "ship", "read", "till", "raze", "place", "stow", "light", "snuff", "sleep"], placed = ["torch", "campfire", "bench", "crate", "pail", "tub", "jar"], spots = [[5.4, 12.6], [27.2, 18.4], [14.5, 14.1], [8, 9.8], [24.4, 18.4], [36, 31], [12.6, 9.7], [21, 16]];
     let ox = me.x, oz = me.z, last = "", mx = 0, mz = 0;
     w.flowing = false;
     for (let n = 0; n < 60 * 90; n++) {
       if (n % 240 === 0 && !me.job && me.act === "none") [me.x, me.z] = spots[dice(spots.length)], (me.health = 100);
       if (n % 50 === 0) (mx = dice(3) - 1), (mz = dice(3) - 1);
-      if (dice(120) === 0) g.bag.pick(dice(8));
+      if (dice(120) === 0) g.bag.pick(dice(12));
       if (dice(300) === 0) for (const k in me.bag) me.bag[k] = Math.max(2, me.bag[k]);
       const d = dice(30) === 0 ? todo[dice(todo.length)] : null;
       if (d) (last = d), (mx = mz = 0);
@@ -222,11 +260,11 @@ const out = await p.evaluate(async () => {
       if (dice(200) === 0 && g.controls.ready >= 0) (g.controls.skill = g.controls.ready), (g.controls.ready = -1);
       (ox = me.x), (oz = me.z);
       g.controls.holdUse = n % 200 > 150;
-      g.tick({ mx, mz, ...(d ? { deed: d } : {}), grab: dice(200) === 0, roll: dice(260) === 0, jump: dice(260) === 0, shove: dice(260) === 0 });
+      g.tick({ mx, mz, ...(d ? { deed: d } : {}), ...(d === "place" ? { item: placed[dice(7)] } : {}), ...(dice(400) === 0 ? { craft: { make: g.shop.recipes[dice(10)].make, count: 2 } } : {}), grab: dice(200) === 0, roll: dice(260) === 0, jump: dice(260) === 0, shove: dice(260) === 0 });
       const far = Math.hypot(me.x - ox, me.z - oz);
       if (far > 0.45 && !g.paused()) throw new Error(`순간이동 ${far.toFixed(2)}칸 (${last}, ${me.act})`);
       if (n % 6 === 0) g.draw(0.1, 1);
-      if (g.paused()) g.endNight(), g.bag.show(""), g.station.show(null);
+      if (g.paused()) g.endNight(), g.bag.show(""), g.station.show(null), g.shop.show(null);
       const v = g.me.group.position;
       if (Number.isNaN(v.x + v.y + v.z)) throw new Error("그림의 자리가 없다");
     }

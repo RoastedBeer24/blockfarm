@@ -488,6 +488,19 @@ const cook: AnimDef = {
     foreL: { rot: [[0, 14, 0, 0], [0.14, 58, 0, 0], [0.8, 58, 0, 0], [1, 14, 0, 0]] },
   },
 };
+/** 만들기: 몸을 숙이고 왼손으로 잡은 채 오른손으로 네 번 두드린다. */
+const craft: AnimDef = {
+  name: "craft", length: 1, loop: "once",
+  tracks: {
+    tumble: { pos: [[0, 0, 0, 0], [0.12, 0, -0.8, 0], [0.88, 0, -0.8, 0], [1, 0, 0, 0]] },
+    body: { rot: [[0, 0, 0, 0], [0.12, -20, 6, 0], [0.3, -24, -2, 0], [0.42, -19, 6, 0], [0.5, -24, -2, 0], [0.62, -19, 6, 0], [0.7, -24, -2, 0], [0.88, -18, 4, 0], [1, 0, 0, 0]] },
+    head: { rot: [[0, 0, 0, 0], [0.12, -6, 0, 0], [0.88, -6, 0, 0], [1, 0, 0, 0]] },
+    armR: { rot: [[0, 0, 0, 5], [0.14, 74, 8, 0], [0.22, 96, 8, 0], [0.3, 52, 12, 0], [0.42, 96, 8, 0], [0.5, 52, 12, 0], [0.62, 96, 8, 0], [0.7, 52, 12, 0], [0.88, 58, 10, 0], [1, 0, 0, 5]] },
+    foreR: { rot: [[0, 14, 0, 0], [0.22, 62, 0, 0], [0.3, 22, 0, 0], [0.42, 62, 0, 0], [0.5, 22, 0, 0], [0.62, 62, 0, 0], [0.7, 22, 0, 0], [0.88, 30, 0, 0], [1, 14, 0, 0]] },
+    armL: { rot: [[0, 0, 0, -5], [0.14, 50, -26, 0], [0.88, 50, -26, 0], [1, 0, 0, -5]] },
+    foreL: { rot: [[0, 14, 0, 0], [0.14, 44, 0, 0], [0.88, 44, 0, 0], [1, 14, 0, 0]] },
+  },
+};
 /** 땔감 넣기: 몸을 낮춰 아래에서 위로 툭 던져 넣는다. */
 const toss: AnimDef = {
   name: "toss", length: 1, loop: "once",
@@ -590,4 +603,4 @@ const laden = (a: AnimDef, name: string): AnimDef => ({
   ...a, name,
   tracks: { ...a.tracks, armR: { rot: [[0, 164, 0, -30], [a.length, 164, 0, -30]] }, armL: { rot: [[0, 164, 0, 30], [a.length, 164, 0, 30]] }, foreR: { rot: [[0, 10, 0, 0], [a.length, 10, 0, 0]] }, foreL: { rot: [[0, 10, 0, 0], [a.length, 10, 0, 0]] } },
 });
-export const anims: AnimDef[] = [idle, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, sprinkle, scoop, dip, wash, cook, toss, coat, eat, open, hoe, sow, hurl, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];
+export const anims: AnimDef[] = [idle, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, hoe, sow, hurl, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];

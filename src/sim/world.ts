@@ -13,11 +13,12 @@ import { elements } from "./elements";
 import { liquid } from "./liquid";
 import { objects } from "./objects";
 import { slime } from "./slime";
+import { craft, RECIPES } from "./craft";
 import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...combat, ...elements, ...farm, ...liquid, ...objects, ...slime, ...work };
+const SYSTEMS = { ...combat, ...craft, ...elements, ...farm, ...liquid, ...objects, ...slime, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -76,7 +77,7 @@ export class World {
     const p: Player = {
       id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, strength: 10, still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
-      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), seedCarrot: 5, seedTomato: 1, seedCabbage: 2 }, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
+      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
     };
     p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
     this.players.push(p);
@@ -167,6 +168,8 @@ export class World {
     // 내리꽂는 동안은 땅에 닿을 때까지 동작을 붙들어 둔다
     if (p.act === "blow" && m!.plunge && p.air && p.t > m!.to) p.t = m!.to;
     const span = p.act === "blow" ? m!.time : p.act === "roll" ? RULES.roll.time : p.act === "shove" ? RULES.shove.time : p.act === "throw" ? RULES.throw.time : p.act === "hurt" ? RULES.hurt.time : p.act === "job" ? timing(this, p.job!).time : Infinity;
+    // 여럿을 만들 때는 움직이지 않는 한 이어진다
+    if (p.act === "job" && p.job!.deed === "craft" && p.t >= span && p.job!.more! > 0 && !go && !p.want.roll && !p.want.jump && !p.want.use) (p.job!.more!--), (p.job!.done = false), (p.t = 0);
     if (p.t >= span || (p.act === "heat" && !(i.heat && this.fireNear(p)))) this.end(p);
     const loose = p.act === "none" || p.act === "heat" || (p.act === "blow" && p.t >= m!.free) || (p.act === "roll" && p.t >= RULES.roll.free) || (p.act === "shove" && p.t >= RULES.shove.free) || (p.act === "throw" && p.t >= RULES.throw.free);
     // 구르기는 휘두르기 전의 준비 동작도 끊을 수 있다
@@ -211,6 +214,8 @@ export class World {
       p.later.swap = 0;
     } else if (i.eat && loose && !p.air && !held && this.eat(p, i.eat)) {
       // 먹기 시작했다
+    } else if (i.craft && loose && !p.air && !held && this.craft(p, i.craft.make, i.craft.count)) {
+      // 만들기 시작했다
     } else if (p.later.deed && loose && !p.air && this.tryDeed(p)) {
       // 일을 시작했다
     } else if (p.want.use > 0 && loose && held) {
@@ -268,7 +273,7 @@ export class World {
       const q = p.job!, near = JOBS[q.deed].near, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
       // 손이 닿는 자리로 반걸음 옮긴다. 멀면 끌려가지 않는다
       if (near && !q.still && p.t < 0.22 && d > 0.05 && Math.abs(near - d) < 0.8) (vx = (dx / d) * (near - d) * 9), (vz = (dz / d) * (near - d) * 9);
-      const cold = JOBS[q.deed].fire && !q.done && (this.bodies[q.target]?.state.burn ?? 0) <= 0;
+      const cold = (JOBS[q.deed].fire || (q.deed === "craft" && RECIPES[q.recipe!].at === "fire")) && !q.done && (this.bodies[q.target]?.state.burn ?? 0) <= 0;
       if (cold) this.end(p), this.events.push({ type: "lack", who: p.id, need: "불이 꺼졌다" });
       else if (!q.done && p.t >= timing(this, q).at) this.finish(p, q);
     } else if (p.act === "hurt") {

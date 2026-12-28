@@ -119,7 +119,9 @@ export class Water {
     this.wz += -az * 0.55 - (this.tz * 95 + this.wz * 2.6) * dt;
     this.tx = Math.max(-0.34, Math.min(0.34, this.tx + this.wx * dt));
     this.tz = Math.max(-0.34, Math.min(0.34, this.tz + this.wz * dt));
-    this.mesh.rotation.set(-Math.PI / 2 - this.tz, this.tx, 0);
+    // 좁은 그릇일수록 덜 기운다. 넘칠 만큼 기울면 벽에 부딪혀 물결이 인다
+    const lean = Math.min(1, this.r / 0.24);
+    this.mesh.rotation.set(-Math.PI / 2 - this.tz * lean, this.tx * lean, 0);
     const power = Math.hypot(this.tx, this.tz);
     this.drip -= dt;
     if (power > 0.1 && this.drip < 0) {

@@ -47,8 +47,18 @@ const leaves = (h: Hand, n: number, y: number, len: number, up: number, r = C.le
 const ring = (h: Hand, r: number, q: number, lo: number, hi: number, p: Paint) => {
   for (let i = 0; i < 8; i++) h.add("root", [-r * 0.415, lo, q], [r * 0.415, hi, r], p, [0, i * 45, 0], [0, 0, 0]);
 };
+/** 그릇의 바닥: 안은 어둡고 밖은 제 빛깔이다. */
+const floorOf = (p: Paint): Paint => (t) => (t.ny < -0.5 ? p(t) : from("#4a3a34")[1]);
 /** 통: 배가 부른 널과 쇠테. 물통은 뚜껑이 없어 물이 보인다. */
 const barrel = (h: Hand, wet: boolean) => {
+  if (wet) {
+    // 물통은 속이 비었다. 담긴 만큼의 높이에 게임이 수면을 그린다 (src/play/water.ts)
+    const pale = wood(from("#8f7a63"), 0.02), band = mat(C.iron, { lift: 0.1 }), inside: Paint = (t) => (Math.abs(t.nz) > 0.5 && t.z < 4.75 && t.nz < 0 ? pick(from("#5d4a3e"), 0.4) : pale(t));
+    ring(h, 5, 4.1, 0, 3.4, inside), ring(h, 5.7, 4.6, 3.2, 12, inside), ring(h, 5.1, 4.1, 11.8, 15.6, inside);
+    for (const [lo, hi, r] of [[1.4, 2.6, 5.35], [5, 6, 6.05], [9.2, 10.2, 6.05], [13, 14.2, 5.45]]) ring(h, r, r - 0.5, lo, hi, band);
+    h.add("root", [-4.2, 0.1, -1.9], [4.2, 0.9, 1.9], floorOf(pale)), h.add("root", [-1.9, 0.12, -4.2], [1.9, 0.88, 4.2], floorOf(pale)), h.add("root", [-3.1, 0.14, -3.1], [3.1, 0.86, 3.1], floorOf(pale));
+    return;
+  }
   const stave = wood(wet ? from("#8f7a63") : C.wood, 0.02), hoop = mat(C.iron, { lift: 0.1 });
   // 물통의 위쪽은 속을 비워 둔다. 물은 게임이 그 안에 출렁이게 그린다 (src/play/water.ts)
   for (const [r, lo, hi, p] of [[4.9, 0, 3.4, stave], [5.6, 3.2, 11.8, stave], [5.3, 1.4, 2.6, hoop], [6, 5, 6, hoop], [6, 9, 10, hoop], ...(wet ? [] : [[4.9, 11.6, 15, stave], [5.3, 12.4, 13.6, hoop]])] as [number, number, number, Paint][]) {
@@ -214,12 +224,10 @@ export const things: ModelDef[] = [
     h.add("root", [-3.9, 8.6, -0.5], [3.9, 9.4, 0.5], mat(C.iron, { lift: 0.2 }));
   }),
   make("jar", (h) => {
-    const clay: Paint = (t) => (on(t).n !== 1 && t.y > 4.6 && t.y < 5.4 ? C.plaster[2] : mat(from("#c9764f"))(t));
-    h.add("root", [-2.4, 0, -2.4], [2.4, 1, 2.4], clay);
-    h.add("root", [-3.6, 0.8, -3], [3.6, 6.4, 3], clay);
-    h.add("root", [-3, 0.9, -3.6], [3, 6.3, 3.6], clay);
-    h.add("root", [-2.2, 6.2, -2.2], [2.2, 7.6, 2.2], clay);
-    h.add("root", [-2.9, 7.4, -2.9], [2.9, 8.8, 2.9], (t) => (t.ny > 0 && Math.max(Math.abs(t.x), Math.abs(t.z)) < 1.9 ? C.soil[0] : clay(t)));
+    // 속이 빈 항아리: 배가 부르고 목이 조금 좁다. 위에서 담긴 것이 보인다
+    const r = from("#c9764f"), dark = from("#6e3b30"), clay: Paint = (t) => (t.nz < -0.5 ? pick(dark, 0.45) : on(t).n !== 1 && t.y > 4.6 && t.y < 5.4 ? C.plaster[2] : mat(r)(t));
+    ring(h, 2.9, 1.6, 0, 1, clay), ring(h, 3.8, 2.8, 0.9, 6.2, clay), ring(h, 3, 2.2, 6, 7.6, clay), ring(h, 3.5, 2.2, 7.5, 8.8, clay);
+    h.add("root", [-2.9, 0.3, -1.4], [2.9, 1.1, 1.4], floorOf(mat(r))), h.add("root", [-1.4, 0.32, -2.9], [1.4, 1.08, 2.9], floorOf(mat(r))), h.add("root", [-2.1, 0.34, -2.1], [2.1, 1.06, 2.1], floorOf(mat(r)));
   }),
   make("boulder", (h) => {
     h.add("root", [-6.4, 0, -5], [6.4, 9.4, 5], rock, [0, 14, 0]);
@@ -238,6 +246,29 @@ export const things: ModelDef[] = [
     }
     for (const a of [20, 80, 140]) h.add("root", [-4.6, 1 + a / 90, -1], [4.6, 2.8 + a / 90, 1], (t) => (Math.abs(t.x) < 2 && Math.abs(t.z) < 2 ? hex("#ff9a3c") : wood(C.wood, -0.15)(t)), [0, a, 0]);
     h.add("root", [-2.4, 0, -2.4], [2.4, 0.8, 2.4], () => hex("#e8622c"));
+  }),
+  // 빈 나무 상자: 뚜껑을 덮고 가로대를 덧댔다
+  make("box", (h) => {
+    h.add("root", [-6.2, 0.4, -6.2], [6.2, 10.6, 6.2], wood(C.pale, -0.12));
+    for (const y of [0, 8.2]) for (const s of [-1, 1]) {
+      h.add("root", [-7, y, s * 6.3 - 0.7], [7, y + 2.4, s * 6.3 + 0.7], wood(C.pale));
+      h.add("root", [s * 6.3 - 0.7, y, -7], [s * 6.3 + 0.7, y + 2.4, 7], wood(C.pale));
+    }
+    for (const s of [-1, 1]) h.add("root", [-0.9, 2, s * 6.4 - 0.55], [0.9, 8.6, s * 6.4 + 0.55], wood(C.wood)), h.add("root", [s * 6.4 - 0.55, 2, -0.9], [s * 6.4 + 0.55, 8.6, 0.9], wood(C.wood));
+    for (const z of [-4, 0, 4]) h.add("root", [-5.7, 10.2, z - 1.8], [5.7, 11.3, z + 1.8], wood(C.pale, z ? 0 : 0.08));
+  }),
+  // 작업대: 두꺼운 상판에 바이스와 망치, 켜다 만 널
+  make("bench", (h) => {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) h.add("root", [x * 5.6 - 1.2, 0, z * 4 - 1.2], [x * 5.6 + 1.2, 9.6, z * 4 + 1.2], wood(C.wood, -0.1));
+    h.add("root", [-6, 2.6, -3.4], [6, 3.8, 3.4], wood(C.wood));
+    h.add("root", [-7.8, 9.4, -5.6], [7.8, 11.8, -0.1], wood(C.pale));
+    h.add("root", [-7.6, 9.4, 0.1], [7.6, 11.7, 5.6], wood(C.pale, -0.1));
+    h.add("root", [-6.4, 7.6, 4.6], [6.4, 9.5, 5.3], wood(C.wood));
+    h.add("root", [3.6, 11.4, 2.6], [6.8, 13.6, 6.4], mat(C.iron));
+    h.add("root", [4.6, 12, 6.2], [5.8, 13, 8], mat(C.iron, { lift: 0.2 }));
+    h.add("root", [-6.2, 11.7, -3.2], [0.8, 12.7, -1], wood(C.pale, 0.1), [0, 16, 0]);
+    h.add("root", [-4.6, 11.75, 1.8], [0.4, 12.6, 2.7], wood(C.wood), [0, -24, 0]);
+    h.add("root", [-0.6, 11.7, 0.8], [1, 13.3, 4.2], mat(C.iron, { lift: 0.1 }), [0, -24, 0]);
   }),
   make("crate", (h) => {
     h.add("root", [-6.4, 0.5, -6.4], [6.4, 9, 6.4], wood(C.pale, -0.12));
@@ -410,6 +441,27 @@ export const things: ModelDef[] = [
     h.add("root", [-1.6, 0, 1.7], [0.4, 1.2, 3.2], rock, [0, 10, 0]);
   }),
 
+  // 짚을 꼬아 감은 끈
+  make("loot-rope", (h) => {
+    const cord: Paint = (t) => pick(C.straw, cel(t) - (Math.floor(on(t).u * 2 + on(t).v * 2) % 3 === 0 ? 0.25 : 0));
+    ring(h, 3.8, 2.3, 0, 1.4, cord);
+    ring(h, 3.6, 2.1, 1.35, 2.7, cord);
+    h.add("root", [1.6, 0.2, 2.6], [2.9, 1.3, 5.6], cord, [0, 30, 0]);
+    h.add("root", [-0.8, -0.05, 1.7], [0.8, 2.9, 4.1], mat(C.red, { lift: -0.1 }));
+  }),
+  // 부싯돌: 날카롭게 쪼갠 검은 돌 두 쪽
+  make("loot-flint", (h) => {
+    const dark = from("#565068"), chip: Paint = (t) => pick(dark, cel(t) + (hash(Math.floor(t.x), Math.floor(t.y), Math.floor(t.z)) < 0.2 ? 0.25 : 0));
+    h.add("root", [-3.2, 0, -1.8], [0.6, 2, 1.6], chip, [0, 20, 0]);
+    h.add("root", [-2.5, 1.9, -1.1], [-0.2, 3.3, 0.9], chip, [0, 38, 8]);
+    h.add("root", [0.6, 0, -0.4], [3.6, 1.6, 2], mat(C.stone, { lift: 0.1 }), [0, -28, 0]);
+    h.add("root", [1.2, 1.5, 0.2], [2.8, 2.4, 1.5], mat(C.stone, { lift: 0.2 }), [0, -10, 0]);
+  }),
+  // 망치: 작업대에서 만들 때 손에 든다
+  make("hammer", (h) => {
+    h.add("root", [-0.45, -1, -0.45], [0.45, 7, 0.45], wood(C.wood));
+    h.add("root", [-1.1, 5.6, -2.2], [1.1, 7.8, 2.2], mat(C.iron, { lift: 0.1 }));
+  }),
   make("loot-straw", (h) => {
     // 허리를 묶은 짚단: 위아래가 벌어진다
     const hay = mat(C.straw, { grain: 0.3 });

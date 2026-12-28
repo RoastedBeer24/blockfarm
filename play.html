@@ -26,15 +26,18 @@
 <div id="skills"><button><b></b><span></span></button><button><b></b><span></span></button><button><b></b><span></span></button></div>
 <div id="pad"><button id="roll"></button><button id="use"></button><button id="jump"></button><button id="act"></button><button id="shovebtn" aria-label="밀치기"></button><button id="lens" aria-label="살피기"></button></div>
 <div id="tip" hidden></div>
+<div id="card" hidden></div>
 <div id="ring" hidden></div>
 <div id="bagwin" hidden><div class="win">
-  <header><h2 id="bagname">가방</h2><button id="close" aria-label="닫기">닫기</button></header>
+  <header><div class="tabs"><button id="bagname">가방</button><button id="tocraft">만들기</button></div><button id="close" aria-label="닫기">닫기</button></header>
+  <div id="bagcraft" hidden></div>
   <div id="grid"></div>
-  <p id="about"></p>
+  <div id="about"></div>
   <div id="ship"><div class="line"><span id="sum"></span><button id="bulk"></button></div><div class="line">넣은 것 <span id="inbox"></span></div><div class="line">내일 올 것 <span id="coming"></span></div><div>씨앗 주문 <span id="buy"></span></div></div>
 </div></div>
 <div id="night" hidden><div class="win"><div id="nightsum"></div><button>하루를 시작한다</button></div></div>
 <div id="station" hidden><div class="win"></div></div>
+<div id="craft" hidden><div class="win"></div></div>
 <div id="menu" hidden><div class="win"></div></div>
 <div id="wait">불러오는 중</div>
 <script type="module" src="/src/play/main.ts"></script>

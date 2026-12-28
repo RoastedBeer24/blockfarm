@@ -50,6 +50,11 @@ void main() {
     c = mix(c, vec3(1.0, 0.92, 0.7), shine * 0.8);
     al = mix(0.6, 0.86, deep);
   }
+  // 빠르게 흐르는 데에는 흰 물거품이 부서진다
+  float fast = clamp(f.a / max(f.r + f.g, 0.05), 0.0, 1.0);
+  float foam = step(1.0 - fast * 0.55, noise(p * 7.0 + vec2(uTime * 1.6, -uTime * 1.1)) * 0.6 + noise(p * 13.0 - uTime * 1.3) * 0.4 + 0.12 * fast);
+  c = mix(c, oil > 0.5 ? vec3(0.72, 0.5, 0.24) : vec3(0.92, 0.99, 1.0), foam * (oil > 0.5 ? 0.35 : 0.8));
+  al = max(al, foam * 0.85);
   float frozen = clamp(f.b / max(f.r, 0.05), 0.0, 1.0) * (1.0 - oil);
   if (frozen > 0.01) {
     float crack = abs(noise(p * 2.6) - 0.5) + abs(noise(p * 6.0 + 4.0) - 0.5) * 0.3;
@@ -76,10 +81,11 @@ export class Pools {
   constructor() {
     const geo = new THREE.PlaneGeometry(2, 2);
     geo.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3));
+    geo.setAttribute("aRush", new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1));
     this.blobs = new THREE.InstancedMesh(geo, new THREE.ShaderMaterial({
-      vertexShader: "attribute vec3 aKind; varying vec2 vP; varying vec3 vKind; void main() { vP = position.xy; vKind = aKind; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
-      fragmentShader: "varying vec2 vP; varying vec3 vKind; void main() { float k = max(0.0, 1.0 - dot(vP, vP)); gl_FragColor = vec4(vKind * k * k, 1.0); }",
-      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
+      vertexShader: "attribute vec3 aKind; attribute float aRush; varying float vRush; varying vec2 vP; varying vec3 vKind; void main() { vP = position.xy; vKind = aKind; vRush = aRush; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
+      fragmentShader: "varying float vRush; varying vec2 vP; varying vec3 vKind; void main() { float k = max(0.0, 1.0 - dot(vP, vP)); gl_FragColor = vec4(vKind.rgb, vRush) * k * k; }",
+      transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
     }), MOST);
     this.blobs.frustumCulled = false;
     this.stage.add(this.blobs);
@@ -100,7 +106,7 @@ export class Pools {
   }
   /** x, z는 화면의 가운데. */
   draw(renderer: THREE.WebGLRenderer, list: Puddle[], dt: number, x: number, z: number): void {
-    const u = this.mesh.material.uniforms, o = new THREE.Object3D(), kind = this.blobs.geometry.attributes.aKind as THREE.InstancedBufferAttribute, texel = SPAN / GRID;
+    const u = this.mesh.material.uniforms, o = new THREE.Object3D(), kind = this.blobs.geometry.attributes.aKind as THREE.InstancedBufferAttribute, rush = this.blobs.geometry.attributes.aRush as THREE.InstancedBufferAttribute, texel = SPAN / GRID;
     u.uTime.value += dt;
     for (const q of u.uRip.value as THREE.Vector4[]) q.z += dt;
     // 판의 눈금에 맞춰 옮겨야 가장자리가 지글거리지 않는다
@@ -119,13 +125,14 @@ export class Pools {
       o.scale.set(r * WIDE * long, (r * WIDE) / long, 1);
       o.updateMatrix();
       this.blobs.setMatrixAt(n, o.matrix);
+      rush.setX(n, Math.min(1, v / 3));
       kind.setXYZ(n++, oil ? 0 : 1, oil ? 1 : 0, oil ? 0 : Math.min(1, (q.ice ?? 0) / 1.5));
     }
     for (const id of this.shown.keys()) if (!live.has(id)) this.shown.delete(id);
     this.mesh.visible = n > 0;
     if (!n) return;
     this.blobs.count = n;
-    this.blobs.instanceMatrix.needsUpdate = kind.needsUpdate = true;
+    this.blobs.instanceMatrix.needsUpdate = kind.needsUpdate = rush.needsUpdate = true;
     this.mesh.position.set(cx, 0.03, cz);
     u.uAt.value.set(cx, -cz);
     const was = renderer.getRenderTarget(), color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), shadow = renderer.shadowMap.autoUpdate;

@@ -254,3 +254,54 @@ body:not(.touch) #help { top: 12px; bottom: auto; max-width: calc(100vw - 380px)
 #menu.look footer { position: static; margin-top: auto; }
 @media (max-width: 700px) and (orientation: portrait) { #menu.look .win { height: 62vh; max-height: 62vh; width: 100%; } }
 @media (max-height: 500px) { #menu.look .win { width: min(470px, 62vw); } #menu.look .tabs button, #menu.look .subs button { min-height: 34px; } #menu.look header h2 { font-size: 16px; } #menu.look .grid { min-height: 110px; } #menu.look .win { overflow-y: auto; } }
+
+#card { position: fixed; left: 0; top: 0; z-index: 60; width: max-content; max-width: 250px; padding: 0 4px; border: 10px solid transparent; border-image: var(--panel) 5 fill / 10px; pointer-events: none; font-size: 13px; line-height: 1.4; }
+#card[hidden], #craft[hidden] { display: none; }
+#card b { font-size: 15px; color: #b4475f; }
+#card p { margin: 1px 0 5px; }
+#card div { display: flex; justify-content: space-between; gap: 16px; }
+#card div span { opacity: 0.7; white-space: nowrap; }
+#card div i { font-style: normal; font-weight: 700; text-align: right; }
+#bagwin .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+#bagwin .tabs .on { border-image-source: var(--slot-on); color: #b4475f; }
+#bagcraft { max-width: 576px; margin-bottom: 10px; }
+#bagcraft[hidden] { display: none; }
+#craft { position: fixed; inset: 0; display: grid; place-items: center; background: #2a1c30a8; z-index: 25; }
+#craft .win { width: 500px; }
+.two { display: flex; gap: 16px; }
+.two .things { flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; }
+.two .cant .ic { opacity: 0.4; }
+.two .detail { width: 300px; min-height: 0; }
+.two .detail p { margin: 6px 0; }
+.two .big { display: flex; align-items: center; gap: 10px; }
+.two .big > .ic { flex: none; }
+.two .big b { display: block; font-size: 17px; }
+.two .need { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.two .need span { flex: 1; }
+.two .need.short b { color: #d9485a; }
+.two .make { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.two .note { color: #b4475f; }
+@media (max-width: 600px) { .two { flex-direction: column; gap: 4px; } .two .detail { width: auto; } }
+
+/* 가방 창과 그 탭들은 크기가 늘 같다. 넘치는 것은 안에서 굴린다 */
+#bagwin .win { width: 640px; height: 520px; display: flex; flex-direction: column; overflow: hidden; }
+#bagwin header, #bagwin #grid { flex: none; }
+#bagwin #grid { justify-content: center; }
+#bagcraft { order: 1; flex: 1; min-height: 0; max-width: none; margin: 0 0 8px; overflow-y: auto; }
+#bagcraft:not([hidden]) ~ #grid { order: 2; }
+#bagwin #about { flex: 1; min-height: 0; max-width: none; margin: 12px 14px 0; overflow-y: auto; }
+#bagwin #ship { flex: none; }
+#bagwin #ship:not([hidden]) { margin: 0 14px; }
+#about .big { display: flex; align-items: center; gap: 12px; }
+#about .big .ic { flex: none; }
+#about .big b { display: block; font-size: 17px; color: #b4475f; }
+#about .big small { font-size: 14px; }
+#about .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 28px; margin-top: 10px; }
+#about .facts div { display: flex; justify-content: space-between; gap: 12px; }
+#about .facts span { opacity: 0.7; white-space: nowrap; }
+#about .facts i { font-style: normal; font-weight: 700; text-align: right; }
+#craft .win { width: 560px; height: 340px; display: flex; flex-direction: column; overflow: hidden; }
+#craft .two { flex: 1; min-height: 0; overflow-y: auto; }
+@media (max-width: 660px) { #bagwin .win { width: 100%; height: calc(100dvh - 16px); max-height: 640px; } #about .facts { grid-template-columns: 1fr; } }
+@media (max-height: 540px) { #bagwin .win { height: calc(100dvh - 16px); } #bagcraft:not([hidden]) ~ #grid .slot:nth-child(n+13) { display: none; } }
+#bagwin [hidden] { display: none !important; }

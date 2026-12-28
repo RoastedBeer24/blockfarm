@@ -36,10 +36,10 @@ export const objects = {
     if (!b.rolls || b.lying) return;
     (b.lying = true), (b.h = 0.72), (b.face = yawOf(dx, dz));
     this.events.push({ type: "topple", target: b.id });
-    if (b.fill?.kg) this.spill(b.x + dx * 0.9, b.z + dz * 0.9, b.fill.kg, b.fill.liquid), this.fillTo(b, 0);
+    if (b.fill?.kg) b.fill.leak = 1;
   },
   fillTo(this: World, b: Body, kg: number, liquid = b.fill!.liquid): void {
-    b.mass += kg - b.fill!.kg;
+    b.mass = KINDS[b.kind].mass + kg;
     Object.assign(b.fill!, { kg, liquid });
   },
   kick(this: World, b: Body, dx: number, dz: number, v: number, who: number): void {
@@ -50,11 +50,11 @@ export const objects = {
   /** 사라진다: 베이거나, 부서지거나, 다 탄다. 얼마 뒤 제자리에 돌아온다. */
   lose(this: World, b: Body, how: "cut" | "broke" | "ash" | "felled" | "harvest"): void {
     if (b.gone > 0) return;
-    const leave = LEAVE[nameOf(b)];
+    const leave = LEAVE[nameOf(b)], { vx, vz } = b;
     if (how === "cut" || how === "broke" || how === "ash") this.events.push({ type: how, target: b.id, x: b.x, y: b.y, z: b.z });
     // 풀은 곧 자란다. 심는 것은 다시 심을 때까지 없고, 나머지는 며칠 뒤 아침에 돌아온다
     b.gone = b.kind === "grass" ? RULES.grow : 1e9;
-    b.until = this.day + (leave?.days ?? 1);
+    b.until = b.made ? 1e9 : this.day + (leave?.days ?? 1);
     b.state = calm();
     if (b.kind === "grass" || b.fix) b.gone < 1e8 ? this.busy.add(b) : this.busy.delete(b);
     for (const q of b.shape ?? []) q.off = true;
@@ -65,9 +65,9 @@ export const objects = {
       if (b.fix.thicket) b.fix.thicket.off = true;
     }
     if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it, b.x, b.z, b.y);
-    if (how === "cut" && b.kind === "grass" && this.dice() < 0.2) this.drop("straw", b.x, b.z, b.y);
+    if (how === "cut" && b.kind === "grass" && this.dice() < 0.3) this.drop("straw", b.x, b.z, b.y);
     if (how === "broke") this.noise(b.x, b.z);
-    if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid), this.fillTo(b, 0);
+    if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6), this.fillTo(b, 0);
   },
   drop(this: World, kind: Item, x: number, z: number, y = 0): void {
     const a = this.dice() * 6.28;
@@ -78,7 +78,7 @@ export const objects = {
     const f = b.fill!, [fx, fz] = dirOf(p.yaw), kg = Math.min(f.kg, 10), far = Math.min(2.4, Math.max(0.8, p.far)), [x, z] = this.walls.settle(p.x + fx * far, p.z + fz * far, 0.2, 0, 0.5);
     this.events.push({ type: "pour", who: p.id, liquid: f.liquid, x: p.x + fx * 0.4, z: p.z + fz * 0.4, x1: x, z1: z });
     this.drench(p.x + fx * far * 0.6, p.z + fz * far * 0.6, 0.45, f.liquid, p.id);
-    this.spill(x, z, kg, f.liquid);
+    this.spill(x, z, kg, f.liquid, fx * 2.4, fz * 2.4);
     this.fillTo(b, f.kg - kg);
   },
   /** 앞에 있는 들 만한 것. */
@@ -183,6 +183,7 @@ export const objects = {
       b.tx += b.wx * TICK;
       b.tz += b.wz * TICK;
     }
+    if (b.fill) this.gush(b);
     this.age(b);
     if (b.fixed || b.gone > 0) return;
     b.fly = Math.max(0, b.fly - TICK);
@@ -265,7 +266,7 @@ export const objects = {
       b.y = floor;
       b.vy = v2 > 4 && b.mass < 40 ? v2 * 0.22 : 0;
       if (v2 > 0) (b.vx *= 0.75), (b.vz *= 0.75);
-      if (v2 > 3 && b.fill?.kg && !b.rolls) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid), this.fillTo(b, 0);
+      if (v2 > 3 && b.fill?.kg && !b.rolls) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, b.vx * 0.7, b.vz * 0.7), this.fillTo(b, 0);
       // 울타리처럼 좁은 것 위에는 얹히지 않고, 상하게 하며 굴러떨어진다
       if (v2 > 2.5 && floor > 0.3 && !b.foe) {
         const d = Math.hypot(b.vx, b.vz) || 1, ux = b.vx / d, uz = b.vz / d;
@@ -311,6 +312,8 @@ export const objects = {
   },
   back(this: World, b: Body): void {
     if (b.gone > 1e8 || (b.gone -= TICK) > 0) return;
+    // 만든 것이 놓인 자리와 불가에는 풀이 돋지 않는다
+    if (b.kind === "grass" && this.solid.some((o) => o.made && o.gone <= 0 && !o.by && Math.hypot(o.x - b.x, o.z - b.z) < o.r + (o.fire ? 0.75 : 0.1))) return void (b.gone = 6);
     // 놓인 물건은 처음 자리로 돌아온다. 누가 그 자리에 서 있으면 기다린다
     if (!b.fix && b.kind !== "grass") (b.x = b.homeX), (b.y = b.homeY), (b.z = b.homeZ);
     if (b.kind !== "grass" && (this.players.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < b.r + 0.7) || this.crowd(b, b.x, b.z, b.y))) return void (b.gone = 0.5);
