@@ -27,9 +27,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 .touch #skills { left: auto; right: max(24px, env(safe-area-inset-right)); bottom: 214px; transform: none; gap: 12px; }
 .touch #skills b { display: none; }
 #ring { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; }
-#ring .disc { position: absolute; left: -164px; top: -164px; width: 328px; height: 328px; background: center / 100% 100% no-repeat; image-rendering: pixelated; opacity: 0.88; }
+#ring .disc { position: absolute; left: -164px; top: -164px; width: 328px; height: 328px; background: center / 100% 100% no-repeat; image-rendering: pixelated; opacity: 0.2; }
+#ring .disc.on { opacity: 0.5; }
 #ring .opt { position: absolute; left: 0; top: 0; width: 84px; margin: -30px 0 0 -42px; text-align: center; font-size: 13px; line-height: 1.15; }
-#ring .opt .ic { width: 36px; height: 36px; }
+#ring .opt .ic { width: 36px; height: 36px; filter: drop-shadow(0 1px 0 #43304a88); }
+#ring .opt span { color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
 #ring .opt.no { opacity: 0.55; }
 #ring .opt span { display: block; }
 #ring .mid { position: absolute; left: 0; bottom: 168px; transform: translateX(-50%); display: flex; align-items: baseline; gap: 8px; white-space: nowrap; padding: 0 6px; border: 8px solid transparent; border-image: var(--panel) 5 fill / 8px; }
@@ -192,3 +194,29 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 .touch #help { max-width: calc(100vw - 24px); }
 body:not(.touch) #help { top: 12px; bottom: auto; max-width: calc(100vw - 380px); }
 @media (max-width: 1000px) { body:not(.touch) #bars { bottom: 96px; } }
+
+#ship { display: block; }
+#ship .line, #ship > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 46px; }
+#ship #sum { flex: 1; }
+#inbox, #coming { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+#next { display: none; }
+.touch #next:not([hidden]) { position: fixed; right: calc(max(24px, env(safe-area-inset-right)) + 190px); bottom: 104px; width: 56px; height: 56px; display: grid; place-items: center; border: 0; background: var(--coin28) center / 100% 100%; image-rendering: pixelated; font: inherit; font-size: 11px; line-height: 1.15; color: inherit; touch-action: manipulation; }
+.titled #next, .studio #next { display: none !important; }
+/* 휴대폰 툴바: 열두 칸이 모두 보인다. 좁으면 두 줄 */
+.touch #toolbar .slot:nth-child(n+9) { display: grid; }
+.touch #toolbar .slot { width: 34px; }
+.touch #bagbtn { left: 424px; }
+.touch #menubtn { left: 466px; }
+@media (max-width: 660px) {
+  .touch #toolbar { display: grid; grid-template-columns: repeat(6, 34px); }
+  .touch #bagbtn { left: 222px; }
+  .touch #menubtn { left: 264px !important; top: 8px !important; }
+  .touch #bars { top: 126px; }
+  .touch #chips { top: 96px; }
+}
+@media (max-width: 820px) {
+  body:not(.touch) #bagbtn { left: 12px; bottom: 96px; }
+  body:not(.touch) #menubtn { left: 12px; bottom: 148px; }
+  body:not(.touch) #toolbar .slot { width: min(48px, calc((100vw - 24px) / 12)); }
+}
+@media (max-height: 420px) { body:not(.touch) .bar { height: 96px; } }

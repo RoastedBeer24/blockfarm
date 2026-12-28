@@ -23,6 +23,12 @@ export class Controls {
   private skill = -1;
   /** 누르고 있는 스킬. 누르는 동안 닿는 자리를 보여 주고, 떼면 나간다. */
   ready = -1;
+  /** 겨누던 스킬을 거둔다. 거둘 것이 있었으면 true. */
+  lower(): boolean {
+    const was = this.ready >= 0;
+    (this.ready = -1), (this.pull = null);
+    return was;
+  }
   /** 창이 떠 있으면 놀이의 키를 받지 않는다. */
   idle: () => boolean = () => false;
   onMenu: () => void = () => {};
@@ -42,6 +48,7 @@ export class Controls {
     addEventListener("keydown", (e) => {
       if (e.repeat || (e.target as HTMLElement).tagName === "INPUT") return;
       this.onWake();
+      if (e.code === "Escape" && this.lower()) return e.preventDefault();
       if (e.code === "Escape") return e.preventDefault(), this.cancel(), this.onMenu();
       if (options.bind.bag.includes(e.code)) return e.preventDefault(), this.cancel(), this.onBag();
       if (this.idle()) return;
@@ -113,7 +120,9 @@ export class Controls {
     press(buttons.roll, { down: () => this.once.add("roll") });
     press(buttons.jump, { down: () => (this.once.add("jump"), (this.holdJump = true)), up: () => (this.holdJump = false) });
     // 스킬은 떼는 순간 나간다. 끌면 그 방향으로 쓴다
-    skills.forEach((el, i) => press(el, { down: () => (this.ready = i), move: (x, y) => this.touch && aim(x, y), up: (x, y) => (this.touch && aim(x, y), this.ready === i && (this.skill = i), (this.ready = -1)), lost: () => ((this.ready = -1), (this.pull = null)) }));
+    // 끌었다가 단추로 되돌아와 떼면 그만둔다
+    let far = false;
+    skills.forEach((el, i) => press(el, { down: () => ((this.ready = i), (far = false)), move: (x, y) => (this.touch && aim(x, y), (far ||= Math.hypot(x, y) > 40)), up: (x, y) => (far && Math.hypot(x, y) < 26 && this.lower(), this.touch && aim(x, y), this.ready === i && (this.skill = i), (this.ready = -1)), lost: () => ((this.ready = -1), (this.pull = null)) }));
     const box = () => {
       const r = buttons.act.getBoundingClientRect();
       return [r.left + r.width / 2, r.top + r.height / 2] as const;
@@ -129,7 +138,8 @@ export class Controls {
     if (on("use")) this.once.add("use");
     if (on("jump")) this.once.add("jump");
     if (on("roll")) this.once.add("roll");
-    if (on("act")) (this.ready = -1), this.grab(x, y, false, code, t);
+    // 겨누는 동안의 상호작용 단추는 겨누던 것을 거두기만 한다
+    if (on("act") && !this.lower()) this.grab(x, y, false, code, t);
     if (on("eat")) this.meal = true;
     if (on("run")) this.shift = performance.now();
     for (let i = 0; i < 3; i++) if (on(`skill${i + 1}` as Action)) this.ready = i;

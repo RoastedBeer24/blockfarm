@@ -448,7 +448,7 @@ describe("하루", () => {
     expect(b.gone).toBeGreaterThan(0);
     p.bag.carrot = 3;
     p.yaw = 0;
-    const seed = p.bag.seedCarrot, e = run(w, 1, (n) => ({ trade: n === 0 ? { sell: "carrot" } : n === 1 ? { buy: "seedCarrot" } : null, deed: n === 5 ? "sleep" : null }));
+    const seed = p.bag.seedCarrot, e = run(w, 1, (n) => ({ trade: n === 0 ? { sell: "carrot", all: true } : n === 1 ? { buy: "seedCarrot" } : null, deed: n === 5 ? "sleep" : null }));
     expect(e.some((q) => q.type === "dawn" && q.why === "sleep")).toBe(true);
     expect(w.money).toBe(300 - 20 + 105);
     expect(p.bag.seedCarrot).toBe(seed + 1);
@@ -562,6 +562,66 @@ describe("하루", () => {
     expect(c.j.gone).toBeGreaterThan(0);
     expect(c.p).toMatchObject({ x: 13, health: 60 });
     expect(c.w.shipped).toEqual({ carrot: 2 });
+  });
+  it("굽는 가운데 불이 꺼지면 구워지지 않는다", () => {
+    const w = farm(), p = w.join(1, 15, 15), f = w.add("campfire", 16.2, 15);
+    (p.yaw = E), (p.bag.apple = 2);
+    run(w, 0.6, (n) => ({ deed: n === 0 ? "cook" : null, item: "apple" }));
+    expect(p.job?.deed).toBe("cook");
+    f.state.burn = 0;
+    run(w, 2);
+    expect([p.bag.apple, p.bag.roast]).toEqual([2, 0]);
+  });
+  it("저장하면 떨어진 것, 날의 불, 열매가 열릴 때, 웅덩이까지 이어진다", () => {
+    const set = () => {
+      const w = farm(), p = w.join(1, 15, 15), tree = w.addFixture(20, 20, 0, 0.3, 3, "tree", 150, { name: "tree-0", blocks: [] });
+      return { w, p, tree, f: w.addFixture(22, 20, 0, 0.3, 1, "wood", 30, { name: "fence", blocks: [] }) };
+    };
+    const a = set(), c = set();
+    run(a.w, 1);
+    a.w.shake(a.tree, 1, 0, 0), a.w.kindle(a.f), (a.p.blades[0].burn = 9), a.w.spill(8, 8, 10, "oil");
+    run(a.w, 1);
+    c.w.load(JSON.parse(JSON.stringify(a.w.save())));
+    expect(c.w.loot.map((l) => l.kind)).toEqual(["apple", "apple"]);
+    expect(c.p.blade.burn).toBeCloseTo(a.p.blade.burn, 2);
+    expect(c.f.state.burn).toBeGreaterThan(5);
+    expect(c.w.puddles.map((q) => q.liquid)).toEqual(["oil"]);
+    c.w.shake(c.tree, 1, 0, 0);
+    expect(c.w.loot).toHaveLength(2);
+  });
+  it("떨어진 것은 주울 때까지 남고, 출하와 주문은 무를 수 있다", () => {
+    const w = farm(), p = w.join(1, 15, 15);
+    w.drop("stone", 25, 25);
+    run(w, 100);
+    expect(w.loot).toHaveLength(1);
+    p.bag.carrot = 3;
+    run(w, 0.1, (n) => ({ trade: n === 0 ? { sell: "carrot" } : null }));
+    expect([p.bag.carrot, w.shipped.carrot]).toEqual([2, 1]);
+    run(w, 0.1, (n) => ({ trade: n === 0 ? { back: "carrot" } : n === 1 ? { buy: "seedCarrot" } : n === 2 ? { undo: "seedCarrot" } : null }));
+    expect([p.bag.carrot, w.shipped.carrot, w.money, w.ordered.seedCarrot]).toEqual([3, 0, 300, 0]);
+  });
+  it("물건마다 타는 빠르기가 다르고, 물 준 밭은 불이 잘 번지지 않는다", () => {
+    const time = (kind: Kind) => {
+      const w = make(), b = w.add(kind, 15, 15);
+      w.join(1, 3, 3), w.kindle(b);
+      let t = 0;
+      while (b.gone <= 0 && t < 200) run(w, 0.5), (t += 0.5);
+      return t;
+    };
+    const pail = time("pail"), crate = time("crate"), barrel = time("barrel");
+    expect(pail).toBeLessThan(crate);
+    expect(crate).toBeLessThan(barrel);
+    const field = (wet: boolean) => {
+      const w = farm();
+      w.join(1, 3, 3);
+      for (let x = 0; x < 6; x++) for (let z = 0; z < 3; z++) w.raise(w.addPlot(10.5 + x, 10.5 + z), "carrot", 1);
+      if (wet) for (const b of w.plots) b.moist = true;
+      w.kindle(w.plots[0]);
+      const e = run(w, 60);
+      return { lost: w.plots.filter((b) => b.gone > 0).length, at: e.length };
+    };
+    expect(field(false).lost).toBeGreaterThan(10);
+    expect(field(true).lost).toBeLessThan(4);
   });
   it("수확한 뒤 우물에서 물을 떠도 밭으로 끌려가지 않는다", () => {
     const w = farm(), p = w.join(1, 22, 25), c = w.addFixture(22.7, 25, 0, 0.3, 0.6, "leaf", 1, { name: "carrot", blocks: [], safe: true }), b = w.add("pail", 24, 23.6);

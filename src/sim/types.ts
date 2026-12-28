@@ -57,7 +57,8 @@ export interface Input {
   /** 손에 든 연장 (TOOLS의 차례). null이면 그대로. */
   wield: number | null;
   /** 출하하거나 살 것. */
-  trade: { sell?: Item; buy?: Item } | null;
+  /** sell은 상자에 넣고, back은 도로 꺼내고, buy는 씨앗을 주문하고, undo는 주문을 무른다. all이면 있는 대로 모두. */
+  trade: { sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean } | null;
   /** 연장을 바꾼다: 다음(1)이나 앞(-1). */
   swap: number;
   /** 던질 곳을 고르는 동안 바라볼 쪽. */
@@ -242,6 +243,9 @@ export interface Save {
   v: 2 | 3; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?][]; plots: [number, number, string, number, number?][];
   clock?: number; who?: { x: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
+  /** 몸과 연장마다의 상태(불, 물, 기름, 얼음), 물건과 붙박이와 밭의 상태 [무리, 차례, 상태, 다시 찰 때까지], 떨어진 것, 웅덩이. */
+  body?: State; blades?: State[]; states?: ["r" | "p" | "l", number, State | null, number][];
+  loot?: [Item, number, number][]; puddles?: Omit<Puddle, "id">[];
 }
 /** 앞에 있는 것 하나와 그것으로 할 수 있는 일. key는 골라 둘 때의 열쇠, spot은 표시할 자리. */
 export interface Found { key: string; v: number; target: Body | null; place: Place | null; spot: { x: number; z: number; r: number } | null; list: Offer[] }

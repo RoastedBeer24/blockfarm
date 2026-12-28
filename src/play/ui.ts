@@ -185,25 +185,21 @@ const panel = (body: string, low: string, rim: number, rim2: number) => paint(16
 /** 막대의 속: 위는 밝고 아래는 어둡다. */
 const fill = (a: string, b: string, d: string) => paint(8, 8, 0, 0, (p) => p.shade(0, 0, 8, 8, (_x, y) => c(y < 2 ? a : y < 5 ? b : d)));
 
-/** 도넛 판: n조각 가운데 on을 밝히고 off의 조각은 흐리게. 한 번 그린 것은 다시 쓴다. */
+/** 도넛 판: 고른 조각이 없으면(on이 -1) 판 전체, 있으면 그 조각만 그린다. 판은 거의 비치게, 고른 조각만 진하게 겹쳐 쓴다. */
 export const DONUT = { size: 164, out: 81, mid: 61, hole: 41 };
 const donuts = new Map<string, string>();
-export function donut(n: number, on: number, off: number[]): string {
-  const key = `${n}|${on}|${off}`, { size, out, hole } = DONUT, old = donuts.get(key);
+export function donut(n: number, on = -1): string {
+  const key = `${n}|${on}`, { size, out, hole } = DONUT, old = donuts.get(key);
   if (old) return old;
   const step = (Math.PI * 2) / n, pix = paint(size, size, size / 2, size / 2, (p) => p.shade(-size / 2, -size / 2, size / 2, size / 2, (x, y) => {
     const r = Math.hypot(x, y);
     if (r > out) return 0;
     if (r < hole) return 0;
-    if (r > out - 1.4 || r < hole + 1.2) return c(INK);
     const a = (Math.atan2(x, -y) + Math.PI * 2 + step / 2) % (Math.PI * 2), k = Math.floor(a / step) % n, d = Math.min(a % step, step - (a % step)) * r;
-    if (n > 1 && d < 1) return c(INK);
-    const lit = k === on, dim = off.includes(k);
-    if (r > out - 4.4) return lit ? c("#e2604f") : y < -x * 0.4 ? PALE : WOOD;
-    if (r > out - 5.6) return c(INK);
-    if (lit) return r < hole + 4 ? c("#eeb458") : c("#ffd27a");
-    if (dim) return r < hole + 4 ? c("#c0b4bc") : c("#d6cbd0");
-    return r < hole + 4 ? c("#e0c898") : noise2(x / 3, y / 3, 5) > 0.72 ? c("#ecd9ae") : c("#f2e0b8");
+    if (on >= 0 && k !== on) return 0;
+    if (r > out - 1.4 || r < hole + 1.2 || (n > 1 && d < 1)) return c(INK);
+    if (on >= 0) return r > out - 4 ? c("#e2604f") : c("#ffd27a");
+    return r > out - 4 ? WHITE : c("#fff4d8");
   }));
   const made = url(pix);
   donuts.set(key, made);

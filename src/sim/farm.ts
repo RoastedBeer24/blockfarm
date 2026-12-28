@@ -2,7 +2,7 @@
 import { calm } from "./matter";
 import { type Bag, type Crop, CROPS, isCrop, type Item, ITEM } from "./items";
 import { DAY } from "./stuff";
-import { type Body, fold, nameOf, type Night, type Player, RULES, type Save } from "./types";
+import { type Body, fold, nameOf, type Night, type Player, RULES, type Save, TICK } from "./types";
 import type { World } from "./world";
 
 export const MAX_PLOTS = 160;
@@ -137,7 +137,16 @@ export const farm = {
   /** 저장할 것만 뽑는다. */
   save(this: World): Save {
     const p = this.players[0], n3 = (v: number) => Math.round(v * 1000) / 1000;
+    const now = this.n * TICK, still = (s: Body["state"]) => !Object.values(s).some((v) => v > 0);
+    const states: Save["states"] = [];
+    for (const [key, list] of [["r", this.rooted()], ["p", this.plots], ["l", this.loose()]] as const) list.forEach((b, i) => {
+      const cool = Math.max(0, (b.cool ?? 0) - now);
+      if (b.gone <= 0 && (cool > 0 || !still(b.state))) states.push([key, i, still(b.state) ? null : { ...b.state }, n3(cool)]);
+    });
     return {
+      body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
+      loot: this.loot.filter((l) => l.t < 1e8).map((l) => [l.kind, n3(l.x), n3(l.z)]),
+      puddles: this.puddles.map(({ id: _id, ...q }) => q),
       v: 3, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, clock: n3(this.clock), who: { x: n3(p.x), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), b.moist ? 1 : 0]),
@@ -180,6 +189,18 @@ export const farm = {
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
     });
     if (q.who) Object.assign(p, q.who), this.clear(p);
-    (this.loot = []), (this.events = []);
+    if (q.body) Object.assign(p.state, q.body);
+    q.blades?.forEach((s, i) => p.blades[i] && Object.assign(p.blades[i], s));
+    const lists = { r: this.rooted(), p: this.plots, l: q.props?.length === loose.length ? loose : [] };
+    for (const [key, i, state, cool] of q.states ?? []) {
+      const b = lists[key][i];
+      if (!b || b.gone > 0) continue;
+      if (state) Object.assign(b.state, state);
+      if (cool) b.cool = this.n * TICK + cool;
+      if (b.fix) this.busy.add(b);
+    }
+    if (q.puddles) this.puddles = q.puddles.map((o) => ({ ...o, id: ++this.wells }));
+    this.loot = (q.loot ?? []).filter(([k]) => k in ITEM).map(([kind, x, z]) => ({ id: ++this.drops, kind, x, y: 0, z, vx: 0, vy: 0, vz: 0, t: 1 }));
+    this.events = [];
   },
 };

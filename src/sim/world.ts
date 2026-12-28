@@ -266,7 +266,9 @@ export class World {
       const q = p.job!, near = JOBS[q.deed].near, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
       // 손이 닿는 자리로 반걸음 옮긴다. 멀면 끌려가지 않는다
       if (near && !q.still && p.t < 0.22 && d > 0.05 && Math.abs(near - d) < 0.8) (vx = (dx / d) * (near - d) * 9), (vz = (dz / d) * (near - d) * 9);
-      if (!q.done && p.t >= timing(this, q).at) this.finish(p, q);
+      const cold = JOBS[q.deed].fire && !q.done && (this.bodies[q.target]?.state.burn ?? 0) <= 0;
+      if (cold) this.end(p), this.events.push({ type: "lack", who: p.id, need: "불이 꺼졌다" });
+      else if (!q.done && p.t >= timing(this, q).at) this.finish(p, q);
     } else if (p.act === "hurt") {
       const k = Math.max(0, 1 - p.t / 0.22);
       (vx = p.dx * k * 5), (vz = p.dz * k * 5);

@@ -61,7 +61,7 @@ export const combat = {
       if (d > b.r && Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > m.arc / 2 + Math.asin(Math.min(1, b.r / d))) continue;
       if (b.fix?.safe) {
         // 작물은 날에 베이지 않지만, 뜨거운 날에는 불이 붙는다
-        if (hot) p.struck.push(b.id), this.kindle(b);
+        if (hot) p.struck.push(b.id), this.feed(b, flaming ? 1.45 : 0.7), (b.state.fed = 1.5);
         continue;
       }
       p.struck.push(b.id);

@@ -7,6 +7,7 @@ import { makeStage } from "../render/stage";
 import { ALL, CROPS, isCrop, type Item, ITEM } from "../sim/items";
 import { JOBS, timing } from "../sim/jobs";
 import { MAX_PLOTS } from "../sim/farm";
+import { lastOf, toughOf } from "../sim/elements";
 import { DAY, LIQUIDS, POOL, POUR } from "../sim/stuff";
 import { Plants, type Sprig } from "../render/plants";
 import { ABOUT, NATURE, throwFar } from "../sim/matter";
@@ -17,7 +18,7 @@ import { Controls, type Grip } from "./input";
 import { BagView, freshSlots, isTool, type Thing, WIELD } from "./bag";
 import { Menu } from "./menu";
 import { keyName, options } from "./options";
-import { adopt, copyLook, type Kept, keep, peek } from "./saves";
+import { adopt, AUTO, copyLook, type Kept, keep, peek } from "./saves";
 import { Station } from "./station";
 import { TOOLS } from "../sim/weapons";
 import { Sky } from "./sky";
@@ -122,6 +123,7 @@ const controls = new Controls($("#view"), { use: $("#use"), roll: $("#roll"), ju
 controls.onWake = () => sound.wake();
 controls.idle = () => paused();
 controls.onMenu = () => (station.at ? station.show(null) : bag.open ? bag.show("") : night ? endNight() : front.open ? front.back() : (controls.drop(), front.go("pause", false)));
+$("#next").onclick = () => controls.onTurn(1);
 controls.onTurn = (by) => {
   // 겹쳐 있을 때 휠로 대상을 바꾼다
   const all = world.now!.targets(world.now!.players[0]), i = Math.max(0, all.findIndex((q) => q.key === ringMark));
@@ -283,7 +285,8 @@ function read(w: World): Input {
     else if (pick?.deed === "look") say(describe(pick.target!), 4.5);
     else if (pick) out.deed = pick.deed;
   }
-  if (!controls.grip) ringMark = null;
+  // 휴대폰에서 바꾼 대상은 손이 닿는 동안 그대로 둔다
+  if (controls.touch ? !!ringMark && !w.targets(p).some((q) => q.key === ringMark) : !controls.grip) ringMark = null;
   if (stoke && (c.use || c.roll || c.jump || c.skill >= 0 || out.shove || Math.hypot(mx, mz) > 0.3 || !w.fireNear(p))) stoke = false;
   out.heat = stoke;
   return out;
@@ -304,7 +307,7 @@ function menu(w: World): void {
   const o = options0(w), all = w.targets(p), n = o.length, b = o[0]?.target, [cx, cy] = ringAt(w), i = Math.max(0, all.findIndex((q) => q.key === ringMark));
   hover = chosen(w, o, g);
   const what = b ? nameOf(b) : all[i]?.key === "pool" ? "샘" : all[i]?.place?.kind === "well" ? "우물" : "";
-  put(ring, `<div class="disc" style="background-image:${donut(n, hover ? o.indexOf(hover) : -1, o.flatMap((q, k) => (q.ok ? [] : [k]))).replace(/"/g, "'")}"></div>` + o.map((q, k) => {
+  put(ring, `<div class="disc" style="background-image:${donut(n).replace(/"/g, "'")}"></div>${hover ? `<div class="disc on" style="background-image:${donut(n, o.indexOf(hover)).replace(/"/g, "'")}"></div>` : ""}` + o.map((q, k) => {
     const a = (Math.PI * 2 * k) / n, r = DONUT.mid * 2;
     return `<div class="opt${q.ok ? "" : " no"}" style="transform:translate(${Math.round(Math.sin(a) * r)}px,${Math.round(-Math.cos(a) * r)}px)">${icon(q.deed)}<span>${q.name}</span></div>`;
   }).join("") + `<div class="mid">${what}${hover?.note ? `<small>${hover.note}</small>` : ""}${all.length > 1 && !g.touch ? `<small><b>휠</b>로 다른 것 ${i + 1}/${all.length}</small>` : ""}</div>`);
@@ -463,10 +466,10 @@ const host = {
   load: (i: number) => {
     const q = peek(i);
     if (!q) return say("불러올 것이 없다");
-    enter(i, q);
+    enter(i === AUTO ? q.from ?? -1 : i, q);
   },
   start: (i: number) => (enter(i, null), i >= 0 && host.save(i)),
-  title: () => title(),
+  title: () => (autosave(), title()),
   resume: () => controls.drop(),
   studio: (on: boolean) => {
     studio = on;
@@ -477,10 +480,21 @@ const host = {
   dress: () => void doll.wear(partsOf(wearing("held-sword")), look0.colors, hidden(look0)),
   apply: () => apply(),
 };
+/** 하던 것을 자동 칸에 적는다. 놀이 중일 때만 한다. */
+let playing = false, since = 0;
+function autosave(): void {
+  const w = world.now;
+  if (!playing || !w) return;
+  since = 0;
+  keep(AUTO, { w: w.save(), slots: bag.slots, look: copyLook(look0), name: host.name, at: Date.now(), from: host.slot });
+}
+addEventListener("pagehide", autosave);
+document.addEventListener("visibilitychange", () => document.hidden && autosave());
 const front = new Menu(host), station = new Station();
 station.onPick = (deed, item, b) => (order = { deed, item, mark: `b${b.id}` });
 /** 메인 화면: 뒤로 농장이 보인다. */
 function title(): void {
+  playing = false;
   build().clock = 600;
   host.slot = -1;
   Object.assign(look0, copyLook(PRESETS[0].look));
@@ -489,6 +503,7 @@ function title(): void {
 /** 놀이에 들어간다. q가 있으면 이어서, 없으면 처음부터. */
 function enter(i: number, q: Kept | null): void {
   const w = build(), p = w.players[0];
+  (playing = true), (since = 0);
   host.slot = i;
   if (q) {
     Object.assign(look0, copyLook(q.look)), (host.name = q.name);
@@ -748,8 +763,11 @@ function offer(w: World): void {
   const chips = [hot > 0 && `<b>${icon("hot")}${Math.ceil(hot)}</b>`, p.state.burn > 0 && `<b>${icon("burn")}불탐</b>`, p.state.wet > 0 && `<b>${icon("wet")}${Math.ceil(p.state.wet)}</b>`, p.blade.burn > 0 && `<b>${icon("flame")}${Math.ceil(p.blade.burn)}</b>`, (p.blade.oil ?? 0) > 0 && `<b>${icon("coat")}${Math.ceil(p.blade.oil!)}</b>`, (p.state.ice ?? 0) > 0 && `<b>${icon("ice")}</b>`, (p.state.oil ?? 0) > 0 && `<b>${icon("tar")}${Math.ceil(p.state.oil!)}</b>`].filter(Boolean).join("");
   put($("#chips"), chips);
   // 앞의 것 위에 할 일을 띄운다
-  const f = !held && o && !aiming && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") && best && best.deed !== "shove" && (best.ok || best.deed === "sleep" || best.deed === "water" || best.deed === "plant") ? best : null, spotted = f && w.offers(p);
+  const f = !held && o && !aiming && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") && best && best.deed !== "shove" && (best.ok || best.deed === "sleep" || best.deed === "water" || best.deed === "plant") ? best : null, spotted = f && w.offers(p, undefined, ringMark);
   $("#focus").hidden = !f;
+  const many = controls.touch && !held && ring.hidden ? w.targets(p) : [];
+  $("#next").hidden = many.length < 2;
+  if (many.length > 1) put($("#next"), `<span>다른 것<br>${Math.max(0, many.findIndex((q) => q.key === ringMark)) + 1}/${many.length}</span>`);
   mark = null;
   if (f && spotted) {
     const b = spotted.target, q = spotted.place, fx0 = q?.x ?? b?.x ?? p.x, fz0 = q?.z ?? b?.z ?? p.z, high = q ? 2 : b ? Math.min(2.2, b.gone > 0 ? 0.3 : b.h * (b.grown && b.grown < 1 ? b.grown : 1)) : 0.4;
@@ -795,7 +813,7 @@ function crops(dt: number, w: World, burning: { x: number; y: number; z: number;
     if (b.gone > 0) continue;
     const v = sprig(b.id), c = CROPS[b.fix!.name as keyof typeof CROPS], g = b.grown ?? 1, lit = b.state.burn > 0;
     if (lit) {
-      const k = 1 - b.state.burn / NATURE.leaf.burn!;
+      const k = 1 - b.state.burn / lastOf(b);
       (v.char = Math.max(v.char, Math.min(1, k * 1.7))), (v.gone = Math.max(v.gone, Math.max(0, (k - 0.42) / 0.58) * 0.96));
       for (let q = 0; q < 2; q++) burning.push({ x: b.x + Math.cos(q * 2.4 + b.id) * 0.16, y: b.h * (0.2 + 0.35 * q), z: b.z + Math.sin(q * 2.4 + b.id) * 0.16, s: 0.55 * (1 - v.gone * 0.4) });
     } else (v.char = Math.max(0, v.char - dt / 14)), (v.gone = Math.max(0, v.gone - dt / 14));
@@ -955,7 +973,7 @@ function loot(w: World): void {
   for (const [id, o] of lootA) {
     const l = w.loot.find((q) => q.id === id && q.t < 1e8);
     if (!l) scene.remove(o), lootA.delete(id), lootOf[o.name].push(o.userData.actor);
-    else o.position.set(l.x, l.y + 0.06 + (l.y < 0.02 ? Math.sin(l.t * 3) * 0.04 + 0.04 : 0), l.z), o.rotation.set(0, l.t * 1.8, 0), o.scale.setScalar(1.25);
+    else o.visible = Math.hypot(l.x - view.x, l.z - view.z) < 17, o.position.set(l.x, l.y + 0.06 + (l.y < 0.02 ? Math.sin(l.t * 3) * 0.04 + 0.04 : 0), l.z), o.rotation.set(0, l.t * 1.8, 0), o.scale.setScalar(1.25);
   }
 }
 /** 붙박이: 그을리고, 사라지고, 흔들리고, 다시 자란다. */
@@ -966,7 +984,7 @@ function fixtures(dt: number, w: World, burning: { x: number; y: number; z: numb
     if (!lit && !scar.has(n) && !(b.gone <= 0 && (b.grown ?? 1) < 1)) return;
     const v = scarOf(n), tree = b.mat === "tree";
     if (lit) {
-      const k = 1 - b.state.burn / (b.fix!.fuel ?? NATURE[b.mat].burn!), house = thing.name === "house";
+      const k = 1 - b.state.burn / lastOf(b), house = thing.name === "house";
       v.char = Math.max(v.char, Math.min(1, k * 1.7));
       v.gone = Math.max(v.gone, Math.max(0, (k - 0.42) / 0.58) * 0.96);
       const high = b.h * (1 - v.gone * 0.4), m = house ? 12 : tree ? 7 : b.h > 0.7 ? 3 : 2;
@@ -1090,7 +1108,7 @@ function draw(dt: number, k: number): void {
       }
     }
     d.actor.update(dt);
-    const total = b.fire ? 0 : Math.min(NATURE[b.mat].burn ?? 1, b.hp < 1e6 ? (b.hp / (NATURE[b.mat].hurt || 1)) : 99);
+    const total = b.fire ? 0 : lastOf(b);
     sooty[i] = b.state.burn > 0 && total ? Math.max(sooty[i] ?? 0, Math.min(1, b.hp < 1e6 ? 1 - b.left / b.hp : 1 - b.state.burn / total)) : Math.max(0, (sooty[i] ?? 0) - dt / 20);
     d.actor.soot(sooty[i]);
     const s = d.stand.position, bowl = bowls.get(i);
@@ -1174,7 +1192,7 @@ function draw(dt: number, k: number): void {
     omen = 0.22;
     for (const b of w.bodies) {
       const need = NATURE[b.mat].ignite;
-      if (b.gone > 0 || b.kind === "grass" || !need || b.state.burn > 0 || b.state.heat < need * 0.25 * (b.fix?.tough ?? 1) || Math.hypot(b.x - x, b.z - z) > 12) continue;
+      if (b.gone > 0 || b.kind === "grass" || !need || b.state.burn > 0 || b.state.heat < need * 0.25 * toughOf(b) || Math.hypot(b.x - x, b.z - z) > 12) continue;
       fx.smoke(b.x + b.r * 0.4, b.y + Math.min(b.h, 1.4) * 0.7, b.z + b.r * 0.4, 0.3);
     }
   }
@@ -1225,7 +1243,7 @@ function draw(dt: number, k: number): void {
   // 메인 화면에서는 농장을 천천히 훑는다
   const t0 = performance.now() / 9000;
   document.body.classList.contains("titled") ? look(dt, 17 + Math.sin(t0) * 5, 14 + Math.cos(t0 * 0.8) * 2.5) : look(dt, x + p.gx * 0.16, z + p.gz * 0.16, y);
-  if (!paused()) helping = Math.max(0, helping - dt);
+  if (!paused()) (helping = Math.max(0, helping - dt)), (since += dt) > 60 && autosave();
   $("#help").hidden = !options.help || helping <= 0 || !ring.hidden;
   hud(dt, p.stamina, p.tired > 0, p.health);
   offer(w);
@@ -1262,4 +1280,4 @@ function sunk(): [number, string] {
   for (const b of w.bodies) if (b.kind !== "grass" && b.kind !== "dummy" && !b.fix && b.gone <= 0 && !b.by && b.fly <= 0 && b.y + b.h > p.y + 0.27 && b.y < p.y + 1.8) note(RULES.radius + b.r - Math.hypot(b.x - p.x, b.z - p.z), b.kind);
   return [worst, who];
 }
-Object.assign(window, { __play: { sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, me, props, farm, plants, bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1)), hold: (h: boolean) => (held = h), set dist(v: number) { dist = v; }, clashes: () => farm.clashes() } });
+Object.assign(window, { __play: { sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, me, props, farm, plants, bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (playing = false)), hold: (h: boolean) => (held = h), set dist(v: number) { dist = v; }, clashes: () => farm.clashes() } });

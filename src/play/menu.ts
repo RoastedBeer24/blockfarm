@@ -1,7 +1,7 @@
 // 메인 화면과 멈춤 창: 시작, 저장과 불러오기, 꾸미기, 설정, 조작. 놀이와는 Host로만 이야기한다.
 import { COLORS, type Look, PRESETS, SLOTS } from "../looks";
 import { ACTIONS, type Action, defaults, keyName, kept, options, rebind, saveOptions } from "./options";
-import { copyLook, empty, erase, type Kept, latest, peek, SLOTS_N } from "./saves";
+import { AUTO, copyLook, empty, erase, type Kept, latest, peek, SLOTS_N } from "./saves";
 import { type Icon, icon } from "./ui";
 
 export interface Host {
@@ -110,6 +110,7 @@ export class Menu {
     } else if (a === "erase") {
       if (twice(`erase${i}`)) {
         erase(i), (this.sure = "");
+        if (h.slot === i) h.slot = -1;
         latest() < 0 && this.screen === "load" ? this.back() : this.draw();
       }
     } else if (a === "title") twice("title") && h.title();
@@ -155,7 +156,7 @@ export class Menu {
   private card(i: number, q: Kept | null): string {
     const mode = this.screen, sure = this.sure === `${mode}${i}`;
     if (!q) return `<div class="card"><button data-act="slot" data-i="${i}" ${mode === "load" ? "disabled" : ""}><b>${i + 1}</b><span>빈 칸</span></button></div>`;
-    return `<div class="card${i === this.host.slot ? " now" : ""}"><button data-act="slot" data-i="${i}"><b>${i + 1}</b><span>${sure ? "한 번 더 누르면 덮어쓴다" : `${safeText(q.name)}<small>봄 ${q.w.day}일, ${q.w.money}골드. ${when(q.at)}</small>`}</span></button><button data-act="erase" data-i="${i}" aria-label="${i + 1}번 칸 지우기">${this.sure === `erase${i}` ? "정말 지우기" : "지우기"}</button></div>`;
+    return `<div class="card${i === this.host.slot ? " now" : ""}"><button data-act="slot" data-i="${i}"><b>${i === AUTO ? "자동" : i + 1}</b><span>${sure ? "한 번 더 누르면 덮어쓴다" : `${safeText(q.name)}<small>봄 ${q.w.day}일, ${q.w.money}골드. ${when(q.at)}</small>`}</span></button><button data-act="erase" data-i="${i}" aria-label="${i + 1}번 칸 지우기">${this.sure === `erase${i}` ? "정말 지우기" : "지우기"}</button></div>`;
   }
   private draw(): void {
     const s = this.screen, h = this.host, top = this.box.scrollTop, head = (t: string) => `<header><h2>${t}</h2>${button("back", "back", "뒤로")}</header>`;
@@ -166,9 +167,9 @@ export class Menu {
       const last = latest(), q = last >= 0 ? peek(last) : null;
       html = `<h1>blockfarm</h1><p class="sub">시험판</p><nav>${q ? button("continue", "play", `이어하기<small>${safeText(q.name)}, 봄 ${q.w.day}일</small>`) : ""}${button("new", "plant", "새로 시작")}${q ? button("go", "load", "불러오기", 'data-to="load"') : ""}${button("go", "gear", "설정", 'data-to="options"')}${button("go", "keys", "조작", 'data-to="keys"')}</nav>${lost}`;
     } else if (s === "pause") {
-      html = `<h2>멈춤</h2><nav>${button("resume", "play", "계속하기")}${button("go", "save", "저장하기", 'data-to="save"')}${latest() >= 0 ? button("go", "load", "불러오기", 'data-to="load"') : ""}${button("go", "shirt", "꾸미기", 'data-to="look"')}${button("go", "gear", "설정", 'data-to="options"')}${button("go", "keys", "조작", 'data-to="keys"')}${button("title", "home", this.sure === "title" ? "저장하지 않은 것은 사라진다. 한 번 더 누르기" : "메인 화면으로")}</nav>`;
+      html = `<h2>멈춤</h2><nav>${button("resume", "play", "계속하기")}${button("go", "save", "저장하기", 'data-to="save"')}${latest() >= 0 ? button("go", "load", "불러오기", 'data-to="load"') : ""}${button("go", "shirt", "꾸미기", 'data-to="look"')}${button("go", "gear", "설정", 'data-to="options"')}${button("go", "keys", "조작", 'data-to="keys"')}${button("title", "home", this.sure === "title" ? "자동 칸에 저장하고 나간다. 한 번 더 누르기" : "메인 화면으로")}</nav>`;
     } else if (s === "save" || s === "load" || s === "new") {
-      html = head(s === "save" ? "저장하기" : s === "load" ? "불러오기" : "어느 칸에 시작할까") + Array.from({ length: SLOTS_N }, (_, i) => this.card(i, peek(i))).join("") + note + lost + (s === "save" ? `<p>잠자리에 들면 하던 칸에 저절로 저장된다</p>` : "");
+      html = head(s === "save" ? "저장하기" : s === "load" ? "불러오기" : "어느 칸에 시작할까") + (s === "load" && peek(AUTO) ? this.card(AUTO, peek(AUTO)) : "") + Array.from({ length: SLOTS_N }, (_, i) => this.card(i, peek(i))).join("") + note + lost + (s === "save" ? `<p>잠자리에 들면 하던 칸에 저장된다. 하던 것은 1분마다, 그리고 창을 닫을 때 자동 칸에 따로 저장된다</p>` : "");
     } else if (s === "options") {
       const flag = (k: "shake" | "shadow" | "help", t: string) => `<div class="row"><span>${t}</span><button data-act="flag" data-k="${k}" aria-pressed="${options[k]}">${options[k] ? "켬" : "끔"}</button></div>`;
       html = head("설정") + `<label class="row"><span>소리 크기</span><input type="range" min="0" max="1" step="0.05" value="${options.volume}" data-set="volume"></label>`

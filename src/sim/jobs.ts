@@ -16,6 +16,8 @@ export interface JobDef {
   tool?: number;
   /** 끝날 때까지 그 연장을 휘두른다. */
   chore?: number;
+  /** 대상에 불이 있어야 한다. 하는 가운데 꺼지면 그친다. */
+  fire?: boolean;
   /** 이 가운데 하나를 골라 쓴다. 화면은 고르는 창을 띄운다. */
   uses?: Item[];
   /** 물건을 든 채로도 할 수 있다. */
@@ -37,7 +39,7 @@ export const JOBS: Record<Deed, JobDef> = {
     if (soak(p.state, 6)) w.events.push({ type: "change", what: "player", id: p.id, change: "out" });
     if (soak(p.blade, 3)) w.events.push({ type: "change", what: "blade", id: p.id, change: "hiss" });
   } },
-  cook: { name: "굽기", clip: "cook", time: 1.9, at: 1.6, near: 0.95, uses: RAW, run: (_w, p, _b, j) => p.bag[j.item!] > 0 && (p.bag[j.item!]--, p.bag.roast++) },
+  cook: { name: "굽기", clip: "cook", time: 1.9, at: 1.6, near: 0.95, fire: true, uses: RAW, run: (_w, p, _b, j) => p.bag[j.item!] > 0 && (p.bag[j.item!]--, p.bag.roast++) },
   stoke: { name: "땔감 넣기", clip: "toss", time: 0.7, at: 0.34, near: 0.95, uses: FUELS, run: (w, p, b, j) => w.stoke(p, b!, j.item!) },
   coat: { name: "날에 기름 바르기", clip: "coat", time: 1.05, at: 0.7, run: (w, p) => {
     p.blade.wet = 0;

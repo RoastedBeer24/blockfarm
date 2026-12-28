@@ -1,9 +1,12 @@
 // 속성: 불, 물, 기름, 번개, 얼음, 폭발. World에 붙는 함수들이다 (world.ts가 모은다).
 import { calm, type Change, chill, NATURE, pass, smear, soak, warm } from "./matter";
-import { GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
+import { BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { type Body, nameOf, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
 import type { World } from "./world";
+/** 붙은 뒤 다 탈 때까지의 시간과, 불이 붙기까지 걸리는 배수. */
+export const lastOf = (b: Body): number => BURN[nameOf(b)]?.last ?? b.fix?.fuel ?? NATURE[b.mat].burn ?? 1;
+export const toughOf = (b: Body): number => (BURN[nameOf(b)]?.tough ?? b.fix?.tough ?? 1) * (b.fill?.liquid === "water" && b.fill.kg > b.cap! * 0.3 ? 2 : 1) * (b.moist && b.gone <= 0 ? DAMP : 1);
 export const elements = {
   /** 수정이 터진다. */
   burst(this: World, b: Body, by = 0): void {
@@ -127,8 +130,10 @@ export const elements = {
     if (b.fill?.liquid === "oil" && b.fill.kg > 1 && b.state.burn > 0 && b.state.burn < 7.4) return this.blast(b);
     const n = NATURE[b.mat], was = b.state.burn > 0;
     if (was && n.hurt && !b.fire) {
-      b.ache += n.hurt * TICK;
-      if (b.ache >= n.hurt / 2) {
+      // 다 탈 때 꼭 무너지도록 튼튼함을 타는 시간으로 나눠 잃는다
+      const hurt = !b.foe && b.hp < 1e6 && BURN[nameOf(b)] ? b.hp / lastOf(b) : n.hurt;
+      b.ache += hurt * TICK;
+      if (b.ache >= Math.max(1, hurt / 2)) {
         const got = Math.round(b.ache);
         b.ache = 0;
         this.events.push({ type: "scorch", target: b.id, amount: got });
@@ -165,14 +170,14 @@ export const elements = {
     if (b.gem) return false;
     if (b.foe?.soak === "water") b.foe.full = Math.max(0, b.foe.full - t * 0.25);
     // 물이 든 통은 속이 식혀 주어 더디게 붙는다
-    const c = warm(b.state, b.mat, t / (b.fix?.tough ?? (b.fill?.liquid === "water" && b.fill.kg > b.cap! * 0.3 ? 2 : 1)));
-    if (c === "ignite" && b.fuel) b.state.burn = b.fuel;
+    const c = warm(b.state, b.mat, t / toughOf(b));
+    if (c === "ignite") b.state.burn = b.fuel || (b.foe ? b.state.burn : lastOf(b));
     if (b.kind === "grass" || b.fix) this.busy.add(b);
     if (c) this.events.push({ type: "change", what: "body", id: b.id, change: c });
     return b.gone > 0;
   },
   kindle(this: World, b: Body): void {
-    this.feed(b, (NATURE[b.mat].ignite ?? 0) * (b.fix?.tough ?? 2) + 1e-6);
+    this.feed(b, (NATURE[b.mat].ignite ?? 0) * Math.max(2, toughOf(b)) + 1e-6);
   },
   blazing(this: World): number {
     let n = 0;

@@ -26,11 +26,20 @@ export class BagView {
   private over = -1;
   private drag: { x: number; y: number; id: number; moved: boolean; el: HTMLElement } | null = null;
   private seen = -1;
-  onTrade: (t: { sell?: Item; buy?: Item }) => void = () => {};
+  onTrade: (t: { sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean }) => void = () => {};
   onPick: () => void = () => {};
   private last = "";
+  /** 상자에 넣고 꺼낼 때 있는 대로 모두 옮기는가. */
+  private bulk = false;
 
   constructor() {
+    $("#bulk").onclick = () => ((this.bulk = !this.bulk), (this.last = ""));
+    const take = (id: string, f: (k: Item, all: boolean) => void) => $(id).addEventListener("click", (e) => {
+      const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]")?.dataset.k as Item | undefined;
+      if (k) f(k, this.bulk || e.shiftKey), (this.last = "");
+    });
+    take("#inbox", (back, all) => this.onTrade({ back, all }));
+    take("#coming", (undo) => this.onTrade({ undo }));
     const bar = $("#toolbar"), grid = $("#grid"), cell = (i: number) => {
       const b = document.createElement("button");
       b.className = "slot";
@@ -51,7 +60,7 @@ export class BagView {
       const t = this.slots[i];
       (this.seen = i), (this.last = "");
       if (this.open === "ship") {
-        if (t && !isTool(t)) this.onTrade({ sell: t });
+        if (t && !isTool(t)) this.onTrade({ sell: t, all: this.bulk || e.shiftKey });
         return;
       }
       if (!t) return;
@@ -129,7 +138,7 @@ export class BagView {
   draw(w: World): void {
     const p = w.players[0];
     this.sync(p);
-    const look = JSON.stringify([this.slots, this.at, this.open, this.held, this.over, this.seen, p.can, p.bag, w.money, w.shipped, w.ordered]);
+    const look = JSON.stringify([this.slots, this.at, this.open, this.held, this.over, this.seen, this.bulk, p.can, p.bag, w.money, w.shipped, w.ordered]);
     if (look === this.last) return;
     this.last = look;
     const fill = (b: HTMLElement, i: number) => {
@@ -145,10 +154,15 @@ export class BagView {
     const ship = this.open === "ship", t = this.seen >= 0 ? this.slots[this.seen] : null, sum = (Object.entries(w.shipped) as [Item, number][]).reduce((a, [k, n]) => a + ITEM[k].price * n, 0);
     $("#bagname").textContent = ship ? "출하 상자" : "가방";
     const about = (k: Item) => `${ITEM[k].about}${ITEM[k].food ? `. 체력 +${ITEM[k].food}` : ""}. ${ITEM[k].price}골드`;
-    $("#about").innerHTML = t ? `<b>${this.name(t)}</b> ${isTool(t) ? TOOLS[t][1] : about(t)}` : ship ? "넣을 것을 누른다. 값은 다음 날 아침에 들어온다" : "끌어다 놓아 자리를 바꾼다. 맨 윗줄이 툴바다";
+    $("#about").innerHTML = t ? `<b>${this.name(t)}</b> ${isTool(t) ? TOOLS[t][1] : about(t)}` : ship ? "넣을 것을 누른다. 자기 전에는 도로 꺼낼 수 있다. 값은 다음 날 아침에 들어온다" : "끌어다 놓아 자리를 바꾼다. 맨 윗줄이 툴바다";
     $("#ship").hidden = !ship;
-    const came = (Object.entries(w.ordered as Partial<Bag>) as [Item, number][]).map(([k, n]) => `${ITEM[k].name} ${n}개`).join(", ");
-    if (ship) $("#sum").textContent = `상자에 든 것 ${sum}골드${came ? `. 내일 올 것: ${came}` : ""}`;
+    if (ship) {
+      const list = (bag: Partial<Bag>, what: string) => (Object.entries(bag) as [Item, number][]).filter(([, n]) => n > 0).map(([k, n]) => `<button data-k="${k}" aria-label="${ITEM[k].name} ${what}">${icon(k as Icon)}${n}</button>`).join("") || "없음";
+      $("#sum").textContent = `상자에 든 것 ${sum}골드`;
+      $("#bulk").textContent = this.bulk ? "한 번에 모두" : "한 번에 하나";
+      $("#inbox").innerHTML = list(w.shipped, "도로 꺼내기");
+      $("#coming").innerHTML = list(w.ordered, "주문 무르기");
+    }
     for (const b of $("#buy").children) (b as HTMLButtonElement).disabled = w.money < ITEM[(b as HTMLElement).dataset.k as Item].cost!;
   }
   name(t: Thing): string {

@@ -1,9 +1,9 @@
 // 일: 앞의 것을 알아보고, 도구로 일하고, 거두고 심고, 먹고 판다. World에 붙는 함수들이다 (world.ts가 모은다).
-import { FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./items";
+import { type Bag, FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./items";
 import { type Job, JOBS, supply } from "./jobs";
 import { canLift } from "./matter";
 import { CAN, type Liquid, POOL, POUR } from "./stuff";
-import { type Body, type Deed, dirOf, type Found, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
+import { type Body, type Deed, dirOf, type Found, type Input, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
 import { TOOLS } from "./weapons";
 import type { World } from "./world";
 export const work = {
@@ -88,8 +88,14 @@ export const work = {
     this.fillTo(b, b.fill!.kg + got, from);
   },
   /** 출하 상자에 넣거나 씨앗을 주문한다. 값은 다음 날 아침에 셈한다. */
-  trade(this: World, p: Player, t: { sell?: Item; buy?: Item }): void {
-    if (t.sell && p.bag[t.sell] > 0) (this.shipped[t.sell] = (this.shipped[t.sell] ?? 0) + p.bag[t.sell]), (p.bag[t.sell] = 0);
+  trade(this: World, p: Player, t: NonNullable<Input["trade"]>): void {
+    const move = (from: Partial<Bag>, to: Partial<Bag>, k: Item) => {
+      const n = t.all ? from[k] ?? 0 : Math.min(1, from[k] ?? 0);
+      (from[k] = (from[k] ?? 0) - n), (to[k] = (to[k] ?? 0) + n);
+    };
+    if (t.sell) move(p.bag, this.shipped, t.sell);
+    if (t.back) move(this.shipped, p.bag, t.back);
+    if (t.undo && (this.ordered[t.undo] ?? 0) > 0) this.ordered[t.undo]!--, (this.money += ITEM[t.undo].cost!);
     const cost = t.buy && ITEM[t.buy].cost;
     if (cost && this.money >= cost) (this.money -= cost), (this.ordered[t.buy!] = (this.ordered[t.buy!] ?? 0) + 1);
   },

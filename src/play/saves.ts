@@ -4,9 +4,11 @@ import type { Save } from "../sim/world";
 import type { Thing } from "./bag";
 import { store } from "./options";
 
-export interface Kept { w: Save; slots: (Thing | null)[]; look: Look; name: string; at: number }
+export interface Kept { w: Save; slots: (Thing | null)[]; look: Look; name: string; at: number; /** 저절로 저장한 것이면 하던 칸. */ from?: number }
 export const SLOTS_N = 3;
-const key = (i: number) => `blockfarm-slot-${i + 1}`, OLD = "blockfarm-save-2", MOVED = "blockfarm-moved";
+/** 저절로 저장하는 칸. 손으로 저장한 칸은 건드리지 않는다. */
+export const AUTO = 3;
+const key = (i: number) => (i === AUTO ? "blockfarm-auto" : `blockfarm-slot-${i + 1}`), OLD = "blockfarm-save-2", MOVED = "blockfarm-moved";
 export const copyLook = (l: Look): Look => ({ parts: { ...l.parts }, colors: { ...l.colors } });
 export function peek(i: number): Kept | null {
   try {
@@ -24,7 +26,7 @@ export const erase = (i: number): void => store.drop(key(i));
 /** 가장 나중에 저장한 칸. 없으면 -1. */
 export function latest(): number {
   let best = -1, t = -1;
-  for (let i = 0; i < SLOTS_N; i++) {
+  for (let i = 0; i <= AUTO; i++) {
     const q = peek(i);
     if (q && q.at > t) (t = q.at), (best = i);
   }

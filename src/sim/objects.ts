@@ -10,7 +10,7 @@ export const objects = {
   slamInto(this: World, b: Body, x: number, z: number, ux: number, uz: number, into: number): void {
     for (const f of this.around(x, z, 1)) {
       if (f.gone > 0 || !f.fix || !f.fix.blocks.some((q) => !q.off && q.hi > b.y - 0.05 && q.lo < b.y + b.h && pushOut(x, z, b.r + 0.02, q.p))) continue;
-      if (b.state.burn > 0) this.feed(f, 1.3 * (f.fix.tough ? 0.4 : 1)), (f.state.fed = 2);
+      if (b.state.burn > 0) this.feed(f, 1.6), (f.state.fed = 2);
       if (f.mat === "tree") this.shake(f, -ux, -uz, b.y);
       else if (f.mat !== "stone") {
         const n = Math.round(impact(Math.hypot(into, b.vy * 0.5), b.mass) * NATURE[f.mat].guard.blunt);
@@ -343,6 +343,7 @@ export const objects = {
         if (d <= 0.4 && l.t < 1e8) (l.t = 1e9), p.bag[l.kind]++, this.events.push({ type: "got", who: p.id, loot: l.kind });
       }
     }
-    if (this.loot.some((l) => l.t > 90)) this.loot = this.loot.filter((l) => l.t <= 90);
+    // 주울 때까지 남아 있는다. 너무 많으면 오래된 것부터 없앤다
+    this.loot = this.loot.filter((l) => l.t < 1e8).slice(-120);
   },
 };
