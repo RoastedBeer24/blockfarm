@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { type Channel, dye } from "../art/dye";
-import { bodyStencil, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelTexture } from "./models";
+import { bodyStencil, dropEdgeOn, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelsOf, pixelTexture } from "./models";
 
 const FILES = import.meta.glob("../art/model/out/*.gltf", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const cache = new Map<string, Promise<Model>>();
@@ -18,9 +18,23 @@ export function part(name: string): Promise<Model> {
 
 /** 뽑힌 이름의 번호를 뗀다 (head_12 → head). */
 const plain = (n: string) => n.replace(/_\d+$/, "");
-export const toon = (o: THREE.MeshLambertMaterialParameters, even = 0.45): THREE.MeshLambertMaterial => {
+/** 해가 있는 쪽 (장면의 해와 같아야 한다). */
+export const SUN = new THREE.Vector3(-7, 26, 12).normalize();
+/**
+ * 만화풍 재질. selfless면 제 몸의 그림자를 받지 않는다: 그림자를 재는 자리를 해 쪽으로 옮겨 가까운 것은 건너뛴다.
+ * 옷 겹 사이처럼 얇은 틈의 그림자는 움직일 때마다 지글거리기 때문이다. 나무나 집의 그림자는 그대로 진다.
+ */
+export const toon = (o: THREE.MeshLambertMaterialParameters, even = 0.45, selfless = 0): THREE.MeshLambertMaterial => {
   const m = new THREE.MeshLambertMaterial(o);
-  m.onBeforeCompile = (sh) => void (sh.vertexShader = evenLight(sh.vertexShader, even));
+  m.onBeforeCompile = (sh) => {
+    const s = SUN.clone().multiplyScalar(selfless);
+    sh.vertexShader = dropEdgeOn(evenLight(sh.vertexShader, even));
+    if (selfless) sh.vertexShader = sh.vertexShader.replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>
+      #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+        vDirectionalShadowCoord[ 0 ] += directionalShadowMatrix[ 0 ] * vec4( ${s.x.toFixed(4)}, ${s.y.toFixed(4)}, ${s.z.toFixed(4)}, 0.0 );
+      #endif`);
+  };
+  m.customProgramCacheKey = () => `toon ${even} ${selfless}`;
   return m;
 };
 
@@ -45,8 +59,7 @@ function atlas(images: HTMLImageElement[], colors: Partial<Record<Channel, strin
   images.forEach((im, i) => g.drawImage(im, ...at[i]));
   const data = g.getImageData(0, 0, size, size);
   dye(data.data, colors);
-  g.putImageData(data, 0, 0);
-  return { at, size, map: pixelTexture(cv) };
+  return { at, size, map: pixelTexture(data) };
 }
 
 export class Actor {
@@ -56,6 +69,7 @@ export class Actor {
   private bones = new Map<string, THREE.Bone>();
   private now = "idle";
   private blink = 1.5;
+  private id = nextId();
   private made: { dispose(): void }[] = [];
   /** 웃는 얼굴로 고정한다. */
   smile = false;
@@ -101,8 +115,8 @@ export class Actor {
         }
       });
     });
-    const id = nextId(), skeleton = new THREE.Skeleton(list);
-    const body = new THREE.SkinnedMesh(mergeGeometries(skin), toon({ map: sheet.map, ...bodyStencil(id) }));
+    const id = this.id, skeleton = new THREE.Skeleton(list);
+    const body = new THREE.SkinnedMesh(mergeGeometries(skin), toon({ map: sheet.map, ...bodyStencil(id) }, 0.45, 2.2));
     const line = new THREE.SkinnedMesh(mergeGeometries(hull), new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }));
     body.castShadow = body.receiveShadow = true;
     body.renderOrder = 10;
@@ -166,7 +180,7 @@ export async function scatter(name: string, at: [number, number, number, number,
     const q = o as THREE.Mesh;
     if (q.isMesh) (a.push(q.geometry.clone().applyMatrix4(q.matrixWorld)), b.push(m.hulls.get(q.geometry)!.clone().applyMatrix4(q.matrixWorld)));
   });
-  const map = pixelTexture(m.image);
+  const map = pixelTexture(pixelsOf(m.image));
   const body = new THREE.InstancedMesh(mergeGeometries(a), toon({ map, ...bodyStencil(id) }, 0.25), at.length);
   body.castShadow = body.receiveShadow = true;
   body.renderOrder = 1;

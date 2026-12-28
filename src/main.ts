@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Channel } from "./art/dye";
 import { COLORS, hidden, type Look, partsOf, PRESETS, SLOTS } from "./looks";
-import { Actor } from "./render/actor";
+import { Actor, SUN } from "./render/actor";
 import { Farm } from "./render/farm";
 import "./ui.css";
 
@@ -16,16 +16,16 @@ scene.background = new THREE.Color("#a9dcee");
 scene.fog = new THREE.Fog("#a9dcee", 48, 78);
 scene.add(new THREE.HemisphereLight("#fff4e6", "#a9a4d8", 2.1));
 const sun = new THREE.DirectionalLight("#fff0d2", 2.2);
-sun.position.set(6, 26, 24);
 sun.target.position.set(13, 0, 12);
+sun.position.copy(sun.target.position).addScaledVector(SUN, 32);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 70 });
-sun.shadow.normalBias = 0.03;
+sun.shadow.normalBias = 0.05;
 sun.shadow.bias = -0.0006;
 scene.add(sun, sun.target);
 
-const camera = new THREE.PerspectiveCamera(26, 1, 0.5, 160);
+const camera = new THREE.PerspectiveCamera(26, 1, 2, 160);
 const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.enableDamping = true;
 orbit.maxPolarAngle = 1.45;
@@ -85,7 +85,7 @@ const row = (box: HTMLElement, name: string, items: { label?: string; color?: st
 };
 let marks: (() => void)[] = [];
 const paintUi = () => marks.forEach((m) => m());
-let move = "idle", field: "flow" | "grid" = "flow";
+let move = "idle";
 const same = (a: Look, b: Look) => JSON.stringify(a) === JSON.stringify(b);
 row($("#views"), "보기", ([["farm", "농장"], ["hero", "캐릭터"], ["burr", "몬스터"]] as const).map(([v, label]) => ({ label, on: () => view === v, act: () => look(v) })));
 const heroBox = $("#hero-box");
@@ -93,7 +93,6 @@ row(heroBox, "예시", PRESETS.map((p) => ({ label: p.name, on: () => same(p.loo
 row(heroBox, "동작", ([["idle", "서기"], ["walk", "걷기"], ["run", "달리기"], ["swing", "휘두르기"], ["smile", "웃기"]] as const).map(([m, label]) => ({ label, on: () => (m === "smile" ? hero.smile : move === m), act: () => (m === "smile" ? (hero.smile = !hero.smile) : hero.play((move = m))) })));
 for (const s of SLOTS) row(heroBox, s.name, s.items.map(([id, label]) => ({ label, on: () => now.parts[s.slot] === id, act: () => ((now.parts[s.slot] = id), dress()) })));
 for (const c of COLORS) row(heroBox, c.name === "윗옷" || c.name === "아래옷" ? c.name + " 색" : c.name, c.items.map((color) => ({ color, on: () => now.colors[c.channel as Channel] === color, act: () => ((now.colors[c.channel as Channel] = color), dress()) })));
-row($("#farm-box"), "밭 모양", ([["flow", "가: 이어진 밭"], ["grid", "나: 네모 칸"]] as const).map(([f, label]) => ({ label, on: () => field === f, act: () => farm.field((field = f)) })));
 row($("#burr-box"), "동작", ([["idle", "서기"], ["walk", "통통 뛰기"]] as const).map(([m, label]) => ({ label, on: () => hop === m, act: () => burrs[0].play((hop = m)) })));
 let hop = "idle";
 
@@ -130,4 +129,4 @@ const show = $("#panel").querySelector(".more") as HTMLButtonElement;
 show.onclick = () => (document.body.classList.toggle("folded"), look(view));
 
 /** 촬영 도구가 쓰는 손잡이. */
-Object.assign(window, { __view: { ready, renderer, look: (v: View) => (look(v), paintUi()), wear: (l: Look) => ((now = l), paintUi(), dress()), PRESETS, hero, farm, camera, orbit, burrs, friends, frame, hold: (h: boolean) => (held = h), smile: (s: boolean) => (hero.smile = s) } });
+Object.assign(window, { __view: { ready, renderer, look: (v: View) => (look(v), paintUi()), wear: (l: Look) => ((now = l), paintUi(), dress()), PRESETS, hero, farm, camera, orbit, scene, burrs, friends, frame, hold: (h: boolean) => (held = h), smile: (s: boolean) => (hero.smile = s) } });

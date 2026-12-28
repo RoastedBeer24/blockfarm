@@ -10,10 +10,8 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const PORT = Number(process.env.SHOT_PORT ?? 4173), OUT = "records/shots", only = process.argv[2], SCALE = Number(process.env.SHOT_SCALE ?? 1);
 // look: 시점, look2: 예시 번호, turn: 몸을 돌리는 각도, clip/t: 동작과 시각
 const SHOTS = [
-  { name: "farm-flow", view: "farm" },
-  { name: "farm-grid", view: "farm", field: "grid" },
-  { name: "farm-near", view: "farm", field: "flow", zoom: 0.5 },
-  { name: "farm-grid-near", view: "farm", field: "grid", zoom: 0.5 },
+  { name: "farm", view: "farm" },
+  { name: "farm-near", view: "farm", zoom: 0.5 },
   ...[0, 1, 2, 3].map((i) => ({ name: `hero-${i + 1}`, view: "hero", preset: i, size: [560, 720] })),
   ...[0, 1, 2, 3].map((i) => ({ name: `hero-${i + 1}-back`, view: "hero", preset: i, turn: 2.5, size: [560, 720] })),
   { name: "hero-side", view: "hero", preset: 1, turn: 1.4, size: [560, 720] },
@@ -53,7 +51,6 @@ const work = async (phone) => {
     await page.evaluate(async (s) => {
       const v = window.__view;
       if (s.preset !== undefined) await v.wear(structuredClone(v.PRESETS[s.preset].look));
-      v.farm.field(s.field ?? "flow");
       v.look(s.view);
       if (s.zoom) v.camera.position.sub(v.orbit.target).multiplyScalar(s.zoom).add(v.orbit.target);
       if (s.turn) v.hero.group.rotation.y += s.turn;

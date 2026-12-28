@@ -1,6 +1,6 @@
 // 시안용 장면: 농장 한 귀퉁이.
 import * as THREE from "three";
-import { type FieldStyle, type Land, paintCliff, paintGround, TILE } from "../art/ground";
+import { type Land, paintCliff, paintGround, TILE } from "../art/ground";
 import type { Pix } from "../art/pix";
 import { scatter } from "./actor";
 import { pixelTexture } from "./models";
@@ -22,20 +22,12 @@ export const high = (x: number, z: number): number => {
 };
 const RISE = 1.5;
 
-const canvasOf = (p: Pix): HTMLCanvasElement => {
-  const c = document.createElement("canvas");
-  c.width = p.w, c.height = p.h;
-  c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), 0, 0);
-  return c;
-};
+const texture = (p: Pix, steps: number) => pixelTexture(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), steps);
 
 export class Farm {
   readonly group = new THREE.Group();
-  private top: THREE.MeshLambertMaterial;
-  private maps = new Map<FieldStyle, THREE.Texture>();
 
   constructor() {
-    this.top = new THREE.MeshLambertMaterial();
     const pos: number[] = [], uv: number[] = [], side: number[] = [], suv: number[] = [];
     const quad = (out: number[], o2: number[], p: number[][], t: number[][]) => {
       for (const i of [0, 1, 2, 0, 2, 3]) (out.push(...p[i]), o2.push(...t[i]));
@@ -55,9 +47,9 @@ export class Farm {
       g.computeVertexNormals();
       return g;
     };
-    const ground = new THREE.Mesh(geo(pos, uv), this.top);
+    const ground = new THREE.Mesh(geo(pos, uv), new THREE.MeshLambertMaterial({ map: texture(paintGround(land), 5) }));
     ground.receiveShadow = ground.castShadow = true;
-    const wall = pixelTexture(canvasOf(paintCliff(8 * TILE, RISE * TILE)));
+    const wall = texture(paintCliff(8 * TILE, RISE * TILE), 4);
     wall.wrapS = THREE.RepeatWrapping;
     const cliff = new THREE.Mesh(geo(side, suv), new THREE.MeshLambertMaterial({ map: wall }));
     cliff.receiveShadow = true;
@@ -70,14 +62,6 @@ export class Farm {
       far.receiveShadow = true;
       this.group.add(far);
     }
-    this.field("flow");
-  }
-
-  field(style: FieldStyle): void {
-    let m = this.maps.get(style);
-    if (!m) this.maps.set(style, (m = pixelTexture(canvasOf(paintGround(land, style)))));
-    this.top.map = m;
-    this.top.needsUpdate = true;
   }
 
   async fill(): Promise<void> {

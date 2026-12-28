@@ -38,8 +38,8 @@ export interface BoxDef {
   bone: string;
   from: V3;
   to: V3;
-  /** 사방으로 부풀리는 양. 겹친 면이 깜빡이지 않게 살짝 띄울 때 쓴다. */
-  inflate?: number;
+  /** 면마다 바깥으로 밀어낸 양 (settle.ts가 정한다. 손으로 적지 않는다). 색칠은 밀기 전의 자리로 한다. */
+  grow?: { lo: V3; hi: V3 };
   /** 블록만 따로 돌리는 각도(도)와 그 축이 지나는 점. 한 축만 돌린다. pivot이 없으면 블록의 가운데. */
   rot?: V3;
   pivot?: V3;

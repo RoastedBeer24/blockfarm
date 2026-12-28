@@ -3,7 +3,6 @@ import { at, noise2, ramp } from "pixelfx";
 import { paint, type Pix } from "./pix";
 
 export const TILE = 32;
-export type FieldStyle = "flow" | "grid";
 export interface Land { w: number; h: number; path: [number, number][][]; field: [number, number][]; wet: (x: number, y: number) => boolean }
 
 const GRASS = ramp(["#5d9a58", "#6daa5c", "#7eb962", "#90c56a", "#a5d177"]);
@@ -27,7 +26,7 @@ function toLine(px: number, py: number, line: [number, number][]): number {
   return best;
 }
 
-export function paintGround(land: Land, style: FieldStyle): Pix {
+export function paintGround(land: Land): Pix {
   const tilled = new Set(land.field.map(([x, y]) => x + "," + y)), has = (x: number, y: number) => tilled.has(x + "," + y);
   /** 갈아 둔 칸들의 가장자리까지의 거리(픽셀). 안쪽이 양수. */
   const inside = (x: number, y: number) => {
@@ -54,9 +53,8 @@ export function paintGround(land: Land, style: FieldStyle): Pix {
       const grass = step(GRASS, g), edge = noise2(x / 13, y / 13, 21) * 4 + noise2(x / 4, y / 4, 22) * 1.8;
 
       // 밭
-      const d = inside(x, y), cx = Math.floor(x / TILE), cy = Math.floor(y / TILE);
-      if (style === "flow") {
-        const e = d + edge * 0.7 + 1;
+      {
+        const e = inside(x, y) + edge * 0.7 + 1;
         if (e > 0 || (e > -3.4 && rnd(Math.floor(x / 2), Math.floor(y / 2), 4) < 0.3)) {
           if (e <= 0) return SOIL[3];
           if (e < 1.6) return SOIL[0];
@@ -68,13 +66,6 @@ export function paintGround(land: Land, style: FieldStyle): Pix {
           if (rnd(Math.floor(x / 3), Math.floor(y / 2), 35) < 0.05) s += 1;
           return step(R, e < 3.4 ? Math.min(s, 1) : s);
         }
-      } else if (d > 0) {
-        const u = x - cx * TILE, v = y - cy * TILE, m = Math.min(u, v, TILE - 1 - u, TILE - 1 - v);
-        const R = land.wet(cx + 0.5, cy + 0.5) ? WET : SOIL;
-        if (m < 1) return SOIL[0];
-        if (m < 3) return step(R, v < 3 || u < 3 ? 4 : 1);
-        const f = (v % 9) / 9;
-        return step(R, (f < 0.25 ? 1 : f < 0.7 ? 3 : 2) + noise2(x / 5, y / 3, 33) * 0.5);
       }
 
       // 흙길: 가장자리는 풀이 들쭉날쭉 파고든다

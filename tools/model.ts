@@ -73,7 +73,7 @@ function png(w: number, h: number, data: Uint8Array): Buffer {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
 }
 
-// ---- 텍스처 자리 잡기: 블록의 면마다 네모 하나. 둘레에 1픽셀씩 여백을 두고 같은 색으로 번지게 한다.
+// ---- 텍스처 자리 잡기: 블록의 면마다 네모 하나. 둘레에 여백을 두고 같은 색으로 번지게 한다.
 const FACES = ["north", "south", "east", "west", "up", "down"] as const;
 type Face = (typeof FACES)[number];
 interface Rect { x: number; y: number; w: number; h: number }
@@ -81,6 +81,8 @@ function faceSize(b: BoxDef, f: Face, density: number): [number, number] {
   const s = [0, 1, 2].map((i) => Math.max(1, Math.round((b.to[i] - b.from[i]) * density)));
   return f === "north" || f === "south" ? [s[0], s[1]] : f === "east" || f === "west" ? [s[2], s[1]] : [s[0], s[2]];
 }
+/** 둘레 여백 2픽셀을 더해 4의 배수로 올린다. 그래야 그림을 4분의 1까지 줄여도 이웃 면의 색이 섞이지 않는다. */
+const cell = (n: number) => Math.ceil((n + 4) / 4) * 4;
 function pack(def: ModelDef): { size: number; rects: Map<string, Rect> } {
   const items = def.boxes.flatMap((b) => FACES.map((f) => ({ key: `${b.name}/${f}`, w: faceSize(b, f, def.density ?? 1)[0], h: faceSize(b, f, def.density ?? 1)[1] })));
   items.sort((a, b) => b.h - a.h || b.w - a.w);
@@ -88,14 +90,15 @@ function pack(def: ModelDef): { size: number; rects: Map<string, Rect> } {
     const rects = new Map<string, Rect>();
     let x = 0, y = 0, shelf = 0, ok = true;
     for (const it of items) {
-      if (x + it.w + 2 > size) (x = 0), (y += shelf), (shelf = 0);
-      if (y + it.h + 2 > size) {
+      const W = cell(it.w), H = cell(it.h);
+      if (x + W > size) (x = 0), (y += shelf), (shelf = 0);
+      if (W > size || y + H > size) {
         ok = false;
         break;
       }
-      rects.set(it.key, { x: x + 1, y: y + 1, w: it.w, h: it.h });
-      x += it.w + 2;
-      shelf = Math.max(shelf, it.h + 2);
+      rects.set(it.key, { x: x + 2, y: y + 2, w: it.w, h: it.h });
+      x += W;
+      shelf = Math.max(shelf, H);
     }
     if (ok) return { size, rects };
   }
@@ -117,7 +120,7 @@ function paintTexture(def: ModelDef, size: number, rects: Map<string, Rect>, geo
   const img = new Uint8Array(size * size * 4);
   const put = (x: number, y: number, c: RGBA) => img.set([c[0], c[1], c[2], c[3]].map((v) => Math.max(0, Math.min(255, Math.round(v)))), (y * size + x) * 4);
   for (const g of geos) {
-    const box = def.boxes.find((b) => b.name === g.name)!, inf = box.inflate ?? 0;
+    const box = def.boxes.find((b) => b.name === g.name)!, lo = box.grow?.lo ?? [0, 0, 0], hi = box.grow?.hi ?? [0, 0, 0];
     for (let q = 0; q < 6; q++) {
       const v = [0, 1, 2, 3].map((i) => ({ p: [0, 1, 2].map((k) => g.pos[(q * 4 + i) * 3 + k] + g.origin[k]), u: g.uv[(q * 4 + i) * 2] * size, w: (1 - g.uv[(q * 4 + i) * 2 + 1]) * size }));
       const cu = (v[0].u + v[1].u + v[2].u + v[3].u) / 4, cw = (v[0].w + v[1].w + v[2].w + v[3].w) / 4;
@@ -139,18 +142,21 @@ function paintTexture(def: ModelDef, size: number, rects: Map<string, Rect>, geo
           const s = (i + 0.5) / r.w, t = (j + 0.5) / r.h;
           const p = [0, 1, 2].map((k) => {
             const raw = A.p[k] + (B.p[k] - A.p[k]) * s + (C.p[k] - A.p[k]) * t, size3 = box.to[k] - box.from[k];
-            // 부풀린 만큼을 되돌려 블록 본래의 자리로
-            return box.from[k] + ((raw - (box.from[k] - inf)) * size3) / (size3 + 2 * inf);
+            // 밀어낸 만큼을 되돌려 블록 본래의 자리로
+            return box.from[k] + ((raw - (box.from[k] - lo[k])) * size3) / (size3 + lo[k] + hi[k]);
           });
           const f3 = [0, 1, 2].map((k) => (p[k] - box.from[k]) / (box.to[k] - box.from[k]));
           // 돌아간 블록이면 돌린 뒤의 자리와 방향을 넘긴다
           const w = box.rot ? turn(p.map((c, k) => c - g.origin[k]), box.rot).map((c, k) => c + g.origin[k]) : p, m = box.rot ? turn(n, box.rot) : n;
           put(r.x + i, r.y + j, box.paint({ x: w[0], y: w[1], z: w[2], nx: m[0], ny: m[1], nz: m[2], fx: f3[0], fy: f3[1], fz: f3[2], box }));
         }
-      // 여백: 가장자리 픽셀을 한 칸 밖으로 번지게 해서 이웃 면의 색이 새어 들지 않게 한다
+      // 여백: 가장자리 픽셀을 밖으로 번지게 해서 이웃 면의 색이 새어 들지 않게 한다
       const get = (x: number, y: number) => Array.from(img.subarray((y * size + x) * 4, (y * size + x) * 4 + 4)) as RGBA;
-      for (let i = 0; i < r.w; i++) (put(r.x + i, r.y - 1, get(r.x + i, r.y)), put(r.x + i, r.y + r.h, get(r.x + i, r.y + r.h - 1)));
-      for (let j = -1; j <= r.h; j++) (put(r.x - 1, r.y + j, get(r.x, r.y + j)), put(r.x + r.w, r.y + j, get(r.x + r.w - 1, r.y + j)));
+      for (let y = r.y - 2; y < r.y - 2 + cell(r.h); y++)
+        for (let x = r.x - 2; x < r.x - 2 + cell(r.w); x++) {
+          const cx = Math.max(r.x, Math.min(r.x + r.w - 1, x)), cy = Math.max(r.y, Math.min(r.y + r.h - 1, y));
+          if (cx !== x || cy !== y) put(x, y, get(cx, cy));
+        }
     }
   }
   return img;
@@ -167,7 +173,7 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
       w.Project.texture_width = w.Project.texture_height = size;
       const groups: Record<string, any> = {};
       for (const b of bones) groups[b.name] = new w.Group({ name: b.name, origin: b.pivot, rotation: b.rot ?? [0, 0, 0] }).addTo(b.parent ? groups[b.parent] : undefined).init();
-      const cubes = boxes.map((b: any) => new w.Cube({ name: b.name, from: b.from, to: b.to, inflate: b.inflate ?? 0, rotation: b.rot ?? [0, 0, 0], origin: b.pivot ?? groups[b.bone].origin.slice(), box_uv: false, autouv: 0, faces: b.faces }).addTo(groups[b.bone]).init());
+      const cubes = boxes.map((b: any) => new w.Cube({ name: b.name, from: b.from, to: b.to, rotation: b.rot ?? [0, 0, 0], origin: b.pivot ?? groups[b.bone].origin.slice(), box_uv: false, autouv: 0, faces: b.faces }).addTo(groups[b.bone]).init());
       w.__groups = groups;
       w.Canvas.updateAll();
       return cubes.map((c: any) => ({ name: c.name, pos: Array.from(c.mesh.geometry.attributes.position.array), uv: Array.from(c.mesh.geometry.attributes.uv.array), origin: c.origin.slice() }));
@@ -176,7 +182,7 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
       name: def.name,
       bones: def.bones,
       size,
-      boxes: def.boxes.map((b) => ({ name: b.name, bone: b.bone, from: b.from, to: b.to, inflate: b.inflate, rot: b.rot, pivot: b.pivot ?? (b.rot ? [0, 1, 2].map((k) => (b.from[k] + b.to[k]) / 2) : undefined), faces: Object.fromEntries(FACES.map((f) => [f, { uv: ((r) => [r.x, r.y, r.x + r.w, r.y + r.h])(rects.get(`${b.name}/${f}`)!) }])) })),
+      boxes: def.boxes.map((b) => ({ name: b.name, bone: b.bone, from: b.from.map((v, k) => v - (b.grow?.lo[k] ?? 0)), to: b.to.map((v, k) => v + (b.grow?.hi[k] ?? 0)), rot: b.rot, pivot: b.pivot ?? (b.rot ? [0, 1, 2].map((k) => (b.from[k] + b.to[k]) / 2) : undefined), faces: Object.fromEntries(FACES.map((f) => [f, { uv: ((r) => [r.x, r.y, r.x + r.w, r.y + r.h])(rects.get(`${b.name}/${f}`)!) }])) })),
     },
   );
   // 2) 텍스처를 칠해 입히고, 동작을 넣는다

@@ -23,8 +23,8 @@ const n = await p.evaluate(async () => {
   let n = 0;
   for (const view of [2, 0, 1]) {
     document.querySelectorAll("#views button")[view].click();
-    const box = document.querySelector(["#farm-box", "#hero-box", "#burr-box"][view]);
-    for (const k of box.querySelectorAll("button")) {
+    const box = ["#none", "#hero-box", "#burr-box"][view];
+    for (const k of document.querySelectorAll(box + " button")) {
       k.click();
       n++;
       await new Promise((r) => setTimeout(r, 15));
