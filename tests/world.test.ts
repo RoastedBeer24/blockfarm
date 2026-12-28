@@ -1,6 +1,7 @@
 import type { Block } from "../src/sim/shape";
 import { describe, expect, it } from "vitest";
 import { shoveFar, throwFar } from "../src/sim/matter";
+import { weigh } from "../src/sim/liquid";
 import { type Body, IDLE, type Input, type Kind, KINDS, RULES, safe, TICK, World, yawOf } from "../src/sim/world";
 
 const make = (blocks: ConstructorParameters<typeof World>[0]["blocks"] = [], high = (_x: number, _z: number) => false) => new World({ w: 30, h: 30, high, blocks });
@@ -584,7 +585,7 @@ describe("하루", () => {
     expect(c.w.loot.map((l) => l.kind)).toEqual(["apple", "apple"]);
     expect(c.p.blade.burn).toBeCloseTo(a.p.blade.burn, 2);
     expect(c.f.state.burn).toBeGreaterThan(5);
-    expect(c.w.puddles.map((q) => q.liquid)).toEqual(["oil"]);
+    expect(new Set(c.w.puddles.map((q) => q.liquid))).toEqual(new Set(["oil"]));
     c.w.shake(c.tree, 1, 0, 0);
     expect(c.w.loot).toHaveLength(2);
   });
@@ -638,13 +639,13 @@ describe("하루", () => {
     const w = farm(), p = w.join(1, 15, 15), block = { ...box(15.7, 14.7, 0.6, 0.6, 3) }, t = w.addFixture(16, 15, 0, 0.3, 3, "tree", 150, { name: "tree-0", blocks: [block], stump: true });
     p.yaw = E;
     const can = () => w.offers(p).list.map((o) => o.deed);
-    expect(can()).toEqual(["shake", "look"]);
+    expect(can()).toEqual(["shake"]);
     run(w, 1, (n) => ({ deed: n === 0 ? "chop" : null }));
     expect(p.chore).toBe(null);
     run(w, 0.1, () => ({ wield: 1 }));
-    expect(can()).toEqual(["chop", "shake", "look"]);
+    expect(can()).toEqual(["chop", "shake"]);
     run(w, 0.1, () => ({ item: "bare" }));
-    expect(can()).toEqual(["shake", "look"]);
+    expect(can()).toEqual(["shake"]);
     const e = run(w, 9, (n) => ({ wield: 1, deed: n === 0 ? "chop" : null })), at = (k: string) => e.findIndex((q) => q.type === k);
     expect(t.gone).toBeGreaterThan(0);
     // 넘어가고, 땅에 닿고, 널빤지로 나뉘는 차례. 밑동은 남아 막는다
@@ -807,6 +808,68 @@ it("모든 물건이 모든 작용을 견딘다 (숫자가 깨지지 않는다)"
     for (const v of [b.x, b.y, b.z, b.mass, b.left, p.x, p.z, p.health]) expect(Number.isNaN(v), `${kind} ${liquid}`).toBe(false);
     expect(b.mass).toBeGreaterThan(0);
   }
+});
+describe("흐르는 액체", () => {
+  const kg = (w: World, liquid: "water" | "oil") => w.puddles.filter((q) => (q.liquid ?? "water") === liquid).reduce((n, q) => n + weigh(q.r), 0);
+  /** 이어진 덩이의 수. */
+  const lumps = (w: World, liquid: "water" | "oil") => {
+    const left = w.puddles.filter((q) => (q.liquid ?? "water") === liquid);
+    let n = 0;
+    while (left.length) {
+      n++;
+      const queue = [left.pop()!];
+      for (const a of queue) for (let i = left.length - 1; i >= 0; i--) if (Math.hypot(a.x - left[i].x, a.z - left[i].z) < a.r + left[i].r) queue.push(...left.splice(i, 1));
+    }
+    return n;
+  };
+  it("곁에 부은 물은 하나로 합쳐지고, 무게는 그대로다", () => {
+    const w = make();
+    w.join(1, 3, 3);
+    w.spill(15, 15, 10, "water"), w.spill(16.4, 15, 10, "water");
+    run(w, 3);
+    expect(lumps(w, "water")).toBe(1);
+    expect(kg(w, "water")).toBeCloseTo(20, 0);
+    // 같은 자리에 포개져 있지 않다
+    for (const a of w.puddles) for (const b of w.puddles) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.2);
+  });
+  it("물과 기름은 섞이지 않고 서로 밀어낸다", () => {
+    const w = make();
+    w.join(1, 3, 3);
+    w.spill(15, 15, 8, "water"), w.spill(15.1, 15, 8, "oil");
+    run(w, 5);
+    for (const a of w.puddles) for (const b of w.puddles) if (a.liquid !== b.liquid) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan((a.r + b.r) * 0.55);
+  });
+  it("뛰어 지나가면 쓸려 가고, 가만히 두면 멈춘다", () => {
+    const w = make(), p = w.join(1, 12, 15);
+    w.spill(15, 15, 6, "water");
+    run(w, 3);
+    const x0 = w.puddles.reduce((n, q) => n + q.x, 0) / w.puddles.length, still = w.puddles.map((q) => [q.x, q.z]);
+    run(w, 1);
+    w.puddles.forEach((q, i) => expect(Math.hypot(q.x - still[i][0], q.z - still[i][1])).toBeLessThan(0.05));
+    run(w, 1.4, () => ({ mx: 1, run: true }));
+    expect(p.x).toBeGreaterThan(17);
+    expect(w.puddles.reduce((n, q) => n + q.x, 0) / w.puddles.length).toBeGreaterThan(x0 + 0.1);
+  });
+  it("벽을 넘지 않고 돌아 흐르며, 놓인 물건을 비켜 간다", () => {
+    const w = make([box(16, 10, 0.4, 10, 2)]);
+    w.join(1, 3, 3);
+    const b = w.add("crate", 14.2, 15);
+    w.spill(15.2, 15, 24, "water");
+    run(w, 4);
+    for (const q of w.puddles) expect(q.x).toBeLessThan(16);
+    expect(w.puddles.every((q) => Math.hypot(q.x - b.x, q.z - b.z) > b.r * 0.6)).toBe(true);
+  });
+  it("그릇으로 뜨면 이어진 웅덩이에서 그만큼 줄어든다", () => {
+    const w = make(), p = w.join(1, 15, 15), b = w.add("pail", 15.5, 15);
+    w.spill(15, 15, 12, "water");
+    run(w, 2);
+    const was = kg(w, "water");
+    run(w, 0.4, (n) => ({ grab: n === 0 }));
+    expect(p.hold).toBe(b.id);
+    run(w, 2, (n) => ({ deed: n === 0 ? "draw" : null }));
+    expect(b.fill!.kg).toBeGreaterThan(5);
+    expect(was - kg(w, "water")).toBeGreaterThan(b.fill!.kg - 1);
+  });
 });
 it("들판에 불을 크게 놓아도 한도 안에서 돈다", () => {
   const w = make();

@@ -178,7 +178,18 @@ const out = await p.evaluate(async () => {
     g.controls.onMenu(), draw();
     for (const to of ["options", "keys", "save", "look"]) {
       press("go", `[data-to="${to}"]`), draw();
-      if (to === "look") for (const q of ["part", "color", "preset", "dice"]) press(q), draw();
+      if (to === "look") {
+        press("preset", ':last-child'), draw(), press("dice"), draw();
+        // 모든 갈래의 모든 칸에서 마지막 것을 고르고, 색을 바꾸고, 섞는다
+        for (const t of ["body", "hair", "face", "wear", "deco"]) {
+          press("tab", `[data-k="${t}"]`), draw();
+          for (const s of [...document.querySelectorAll('#menu [data-act="sub"]')].map((e) => e.dataset.k)) {
+            press("sub", `[data-k="${s}"]`), draw(), press("part", ":last-child"), draw();
+            if (g.host.look.parts[s] !== g.LOOKS.find((q) => q.slot === s).items.at(-1)[0]) return false;
+          }
+          press("color"), draw(), press("dice"), draw();
+        }
+      }
       if (to === "options") for (const q of ["flag", "flag", "sharp"]) press(q), draw();
       press("back"), draw();
     }

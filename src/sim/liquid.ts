@@ -1,0 +1,157 @@
+// 고인 액체: 웅덩이는 한 자리에 붙은 동그라미가 아니라, 서로 밀고 당기는 작은 덩이들이다.
+// 같은 것끼리는 끌어당겨 한 몸이 되고 두께를 나누며, 물과 기름은 서로 밀어낸다. 지나가는 것에 쓸려 가고, 벽과 놓인 물건을 돌아 흐른다.
+import { type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
+import { type Player, type Puddle, TICK } from "./types";
+import type { World } from "./world";
+
+export const weigh = (r: number): number => (r / POOL) ** 2 * POUR;
+export const spread = (kg: number): number => POOL * Math.sqrt(Math.max(0, kg) / POUR);
+/** 덩이 하나의 무게(kg), 한꺼번에 둘 수 있는 수. */
+const DROP = 2.2, MOST = 80;
+/** 흐르는 성질: 땅에 붙잡히는 정도, 함께 움직이려는 정도, 쓸려 가는 정도. */
+const FLOW: Record<Liquid, { drag: number; thick: number; swept: number }> = { water: { drag: 2.6, thick: 3, swept: 2.6 }, oil: { drag: 5.5, thick: 9, swept: 1.5 } };
+const kind = (q: Puddle): Liquid => q.liquid ?? "water";
+export const liquid = {
+  /** 쏟는다. 무거울수록 세게 퍼져 나간다. */
+  spill(this: World, x: number, z: number, kg: number, liquid: Liquid, vx = 0, vz = 0): void {
+    if (kg <= 0) return;
+    const area = spread(kg);
+    // 불타는 기름에 물을 부으면 기름이 물에 떠밀려 불이 퍼진다
+    if (liquid === "water") for (const q of [...this.puddles]) if ((q.burn ?? 0) > 0) {
+      const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz) || 1;
+      if (d > q.r + area) continue;
+      if (!q.spring) (q.vx = (dx / d) * 3), (q.vz = (dz / d) * 3), (q.r = Math.min(3, q.r * 1.25));
+      this.events.push({ type: "flare", x: q.x, z: q.z, r: q.r });
+    }
+    const near = kg < 1 ? this.puddles.find((q) => !q.spring && !(q.ice! > 0) && kind(q) === liquid && weigh(q.r) < DROP * 1.6 && Math.hypot(q.x - x, q.z - z) < q.r) : undefined;
+    if (near) {
+      // 조금 부은 것은 있던 덩이에 섞인다
+      const was = weigh(near.r), k = kg / (was + kg);
+      (near.x += (x - near.x) * k), (near.z += (z - near.z) * k), (near.r = spread(was + kg)), (near.t = Math.max(near.t, LIQUIDS[liquid].keep));
+    } else {
+      const n = Math.min(12, Math.max(1, Math.round(kg / DROP))), r = spread(kg / n);
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.4 + this.wells, d = n > 1 ? r * 0.8 * Math.sqrt(i) : 0, out = n > 1 ? 0.9 * Math.sqrt(i / n) * Math.sqrt(kg / 6) : 0;
+        const [px, pz] = this.walls.settle(x + Math.cos(a) * d * 0.5, z + Math.sin(a) * d * 0.5, Math.min(0.2, r * 0.5), 0, 0.3);
+        this.puddles.push({ id: ++this.wells, x: px, z: pz, r, t: LIQUIDS[liquid].keep * (0.9 + 0.2 * this.dice()), liquid, vx: vx + Math.cos(a) * out, vz: vz + Math.sin(a) * out });
+      }
+      this.events.push({ type: "splash", x, z, puddle: this.wells });
+      this.huddle();
+    }
+    this.drench(x, z, area + (kg > 4 ? 0.4 : 0), liquid);
+    // 슬라임에게 바로 끼얹으면 그만큼 빨아들인다
+    if (kg > 2) for (const b of this.solid) if (b.foe && b.gone <= 0 && Math.hypot(b.x - x, b.z - z) < area + b.r) this.drink(b, b.foe, liquid, 0.5);
+  },
+  /** 너무 많아지면 가까운 것끼리 합친다. */
+  huddle(this: World): void {
+    for (let loose = this.puddles.filter((q) => !q.spring); loose.length > MOST; loose = this.puddles.filter((q) => !q.spring)) {
+      let best: [Puddle, Puddle] | null = null, near = Infinity;
+      for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) if (kind(loose[i]) === kind(loose[j])) {
+        const d = Math.hypot(loose[i].x - loose[j].x, loose[i].z - loose[j].z) + loose[i].r + loose[j].r;
+        if (d < near) (near = d), (best = [loose[i], loose[j]]);
+      }
+      if (!best) break;
+      this.blend(best[0], best[1]);
+    }
+  },
+  /** b를 a에 합친다. 무게와 움직임은 그대로다. */
+  blend(this: World, a: Puddle, b: Puddle): void {
+    const m = weigh(a.r), n = weigh(b.r), k = n / (m + n || 1);
+    if (!a.spring) {
+      (a.x += (b.x - a.x) * k), (a.z += (b.z - a.z) * k);
+      (a.vx = (a.vx ?? 0) * (1 - k) + (b.vx ?? 0) * k), (a.vz = (a.vz ?? 0) * (1 - k) + (b.vz ?? 0) * k);
+      (a.r = spread(m + n)), (a.t = a.t * (1 - k) + b.t * k);
+      if (b.burn) a.burn = Math.max(a.burn ?? 0, b.burn);
+      if (b.ice) a.ice = Math.max(a.ice ?? 0, b.ice);
+    }
+    this.puddles.splice(this.puddles.indexOf(b), 1);
+  },
+  /** 한 순간 흐른다. */
+  flow(this: World): void {
+    const all = this.puddles, dt = TICK;
+    if (!all.some((q) => !q.spring)) return void this.trace();
+    const push = (q: Puddle, ax: number, az: number) => {
+      if (q.spring || q.ice! > 0) return;
+      (q.vx = (q.vx ?? 0) + ax * dt), (q.vz = (q.vz ?? 0) + az * dt);
+    };
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const a = all[i], b = all[j], R = a.r + b.r, dx = b.x - a.x, dz = b.z - a.z;
+      if (Math.abs(dx) > R * 1.1 || Math.abs(dz) > R * 1.1 || (a.spring && b.spring)) continue;
+      const d = Math.hypot(dx, dz) || 1e-3, ux = d > 1e-3 ? dx / d : Math.cos(a.id), uz = d > 1e-3 ? dz / d : Math.sin(a.id);
+      if (d > R * 1.1) continue;
+      const same = kind(a) === kind(b);
+      if (a.spring || b.spring) {
+        // 샘에 닿은 같은 것은 샘으로 흘러들고, 다른 것은 그 위에 떠 있는다
+        const s = a.spring ? a : b, q = a.spring ? b : a, k = a.spring ? -1 : 1;
+        if (same && !(q.ice! > 0)) d < s.r - q.r * 0.3 ? (q.t = Math.min(q.t, 0.02)) : push(q, ux * k * 3, uz * k * 3);
+        continue;
+      }
+      const m = weigh(a.r) + 0.1, n = weigh(b.r) + 0.1, fa = n / (m + n), fb = m / (m + n);
+      // 너무 가까우면 밀어내고, 떨어지려 하면 끌어당긴다. 물과 기름은 밀어내기만 한다
+      const rest = R * (same ? 0.62 : 0.92), f = d < rest ? (rest - d) * (same ? 46 : 26) : same ? -(d - rest) * 4.5 : 0;
+      push(a, -ux * f * fa * 2, -uz * f * fa * 2), push(b, ux * f * fb * 2, uz * f * fb * 2);
+      if (!same || a.ice! > 0 || b.ice! > 0) continue;
+      const v = Math.min(0.5, FLOW[kind(a)].thick * dt), wx = (b.vx ?? 0) - (a.vx ?? 0), wz = (b.vz ?? 0) - (a.vz ?? 0);
+      (a.vx = (a.vx ?? 0) + wx * v * fa), (a.vz = (a.vz ?? 0) + wz * v * fa), (b.vx = (b.vx ?? 0) - wx * v * fb), (b.vz = (b.vz ?? 0) - wz * v * fb);
+      // 두꺼운 쪽에서 얇은 쪽으로 옮아가고, 마르는 때도 같아진다
+      const g = (weigh(a.r) - weigh(b.r)) * 0.5 * Math.min(1, dt * 1.6);
+      (a.r = spread(weigh(a.r) - g)), (b.r = spread(weigh(b.r) + g));
+      const t = (b.t - a.t) * 0.5 * Math.min(1, dt * 1.2);
+      (a.t += t), (b.t -= t);
+    }
+    // 지나가는 것은 물을 앞과 옆으로 밀어내고, 놓인 것은 자리를 차지한다
+    const stir = (x: number, z: number, vx: number, vz: number, r: number, still: number) => {
+      const v = Math.hypot(vx, vz);
+      for (const q of all) {
+        const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz), R = q.r + r;
+        if (q.spring || d > R) continue;
+        const k = 1 - d / R, s = FLOW[kind(q)].swept, ux = d > 1e-3 ? dx / d : 0, uz = d > 1e-3 ? dz / d : 0;
+        if (v > 0.4) push(q, (vx + ux * v * 0.9) * k * s, (vz + uz * v * 0.9) * k * s);
+        const gap = r + q.r * 0.3 - d;
+        if (still && gap > 0) push(q, ux * gap * still, uz * gap * still);
+      }
+    };
+    for (const p of this.players) if (p.y < 0.3) stir(p.x, p.z, (p.x - (p.ox ?? p.x)) / dt, (p.z - (p.oz ?? p.z)) / dt, 0.26, 0);
+    for (const b of this.solid) if (b.gone <= 0 && !b.by && b.y < 0.3) stir(b.x, b.z, b.vx, b.vz, b.r * (b.kind === "dummy" ? 0.4 : 0.9), b.kind === "torch" ? 0 : 22);
+    for (const q of all) {
+      if (q.spring) continue;
+      if (q.ice! > 0) (q.vx = q.vz = 0);
+      let vx = q.vx ?? 0, vz = q.vz ?? 0;
+      const v = Math.hypot(vx, vz);
+      if (v < 0.015) {
+        q.vx = q.vz = 0;
+        continue;
+      }
+      const k = Math.min(1, 4 / v) * Math.max(0, 1 - FLOW[kind(q)].drag * dt - (0.12 * dt) / v);
+      (vx *= k), (vz *= k);
+      const nx = q.x + vx * dt, nz = q.z + vz * dt, [x, z] = this.walls.settle(nx, nz, Math.min(0.34, q.r * 0.6), 0, 0.3), hx = x - nx, hz = z - nz, h = Math.hypot(hx, hz);
+      if (h > 1e-4) {
+        // 벽을 만나면 벽을 따라 흐른다
+        const into = -(vx * hx + vz * hz) / h;
+        if (into > 0) (vx += (hx / h) * into), (vz += (hz / h) * into);
+      }
+      Object.assign(q, { x, z, vx, vz });
+    }
+    this.trace();
+  },
+  /** 사람이 얼마나 움직였는지 재려고 자리를 적어 둔다. */
+  trace(this: World): void {
+    for (const p of this.players) (p.ox = p.x), (p.oz = p.z);
+  },
+  /** 손이 닿는 웅덩이. */
+  pool(this: World, p: Player): Puddle | undefined {
+    return this.puddles.filter((q) => !(q.burn! > 0) && !(q.ice! > 0) && q.r > 0.24 && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.3).sort((a, b) => (b.spring ?? 0) - (a.spring ?? 0) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+  },
+  /** 둘레의 같은 액체를 want(kg)까지 떠낸다. 뜬 만큼을 준다. 샘은 줄지 않는다. */
+  ladle(this: World, x: number, z: number, reach: number, liquid: Liquid, want: number): number {
+    let got = 0;
+    for (const q of this.puddles.filter((o) => kind(o) === liquid && !(o.burn! > 0) && !(o.ice! > 0) && Math.hypot(o.x - x, o.z - z) < o.r + reach).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))) {
+      if (q.spring) return want;
+      const n = Math.min(want - got, weigh(q.r));
+      (got += n), (q.r = spread(weigh(q.r) - n));
+      if (got >= want - 1e-6) break;
+    }
+    this.puddles = this.puddles.filter((q) => q.spring || q.r > 0.06);
+    return got;
+  },
+};

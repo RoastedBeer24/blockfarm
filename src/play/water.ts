@@ -1,4 +1,4 @@
-// 물: 고인 물과 통 속의 물. 바닥이 비쳐 보이고, 물결이 번지고, 해가 비친 자리가 반짝인다. 무늬는 땅과 같은 픽셀 칸(한 칸 32)에 맞춘다.
+// 물: 그릇에 담긴 물 (바닥에 고인 것은 pools.ts). 바닥이 비쳐 보이고, 물결이 번지고, 해가 비친 자리가 반짝인다. 무늬는 땅과 같은 픽셀 칸(한 칸 32)에 맞춘다.
 import * as THREE from "three";
 import { SUN } from "../render/models";
 
@@ -10,17 +10,19 @@ void main() {
   vAt = position.xy;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
-const FRAG = `uniform float uTime, uR, uK, uDeep, uSeed, uOil, uIce;
-uniform vec4 uRip[${RIPPLES}];
-uniform vec3 uSun, uTint;
-varying vec2 vAt;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
+/** 무늬에 쓰는 잡음 (셰이더 조각). */
+export const NOISE = `float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-/** 물결의 높이: 느린 너울 둘과, 떨어진 자리에서 번지는 고리들. */
+`;
+const FRAG = `uniform float uTime, uR, uK, uDeep, uSeed, uOil, uIce;
+uniform vec4 uRip[${RIPPLES}];
+uniform vec3 uSun, uTint;
+varying vec2 vAt;
+${NOISE}/** 물결의 높이: 느린 너울 둘과, 떨어진 자리에서 번지는 고리들. */
 float high(vec2 p) {
   float h = (noise(p * 3.4 + vec2(uTime * 0.5, uTime * 0.32) + uSeed) + noise(p * 5.2 - vec2(uTime * 0.42, -uTime * 0.6)) * 0.6) * 0.055;
   for (int i = 0; i < ${RIPPLES}; i++) {

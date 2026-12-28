@@ -116,4 +116,4 @@ const show = $("#panel").querySelector(".more") as HTMLButtonElement;
 show.onclick = () => (document.body.classList.toggle("folded"), look(view));
 
 /** 촬영 도구가 쓰는 손잡이. */
-Object.assign(window, { __view: { ready, renderer, look: (v: View) => (look(v), paintUi()), wear: (l: Look) => ((now = l), paintUi(), dress()), PRESETS, standing, clashes: () => farm.clashes(standing().map((a) => post(a.name, a.x, 0, a.z, a.r, a.h))), hero, farm, camera, orbit, scene, slimes, friends, frame, hold: (h: boolean) => (held = h), smile: (s: boolean) => (hero.smile = s) } });
+Object.assign(window, { __view: { ready, renderer, look: (v: View) => (look(v), paintUi()), wear: (l: Look) => ((now = l), paintUi(), dress()), PRESETS, SLOTS, standing, clashes: () => farm.clashes(standing().map((a) => post(a.name, a.x, 0, a.z, a.r, a.h))), hero, farm, camera, orbit, scene, slimes, friends, frame, hold: (h: boolean) => (held = h), smile: (s: boolean) => (hero.smile = s) } });

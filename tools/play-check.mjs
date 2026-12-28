@@ -75,17 +75,40 @@ const pc = async () => {
   await p.mouse.up({ button: "right" });
   ok("떼면 던진다", await hold(false));
   await p.waitForTimeout(600);
-  // 곁에 들 것이 없는 빈터에서는 밀치기가 첫째다
   await put(16.4, 23.6, 0);
+  await p.waitForTimeout(300);
+  // 할 일이 없는 빈터에서는 판이 뜨지 않는다
+  await p.mouse.down({ button: "right" });
+  await p.waitForTimeout(400);
+  ok("할 일이 없으면 판이 뜨지 않는다", await p.evaluate(() => document.querySelector("#ring").hidden));
+  await p.mouse.up({ button: "right" });
+  // 밀치기는 V: 누르고 있으면 겨누고, 떼면 민다
+  await p.mouse.move(420, 200);
+  await p.keyboard.down("KeyV");
+  await p.waitForTimeout(250);
+  const aiming = (await me()).act;
+  await p.keyboard.up("KeyV");
+  ok("V를 떼야 밀친다", aiming === "none" && (await p.waitForFunction(() => window.__play.world.now.players[0].act === "shove", null, { timeout: 1500 }).then(() => true, () => false)), aiming);
+  await p.waitForTimeout(700);
+  // 집중: Ctrl을 누른 채 마우스를 올리면 설명이 뜬다
+  const jar = await p.evaluate(() => { const g = window.__play, w = g.world.now, m = w.players[0], b = w.bodies.find((q) => q.kind === "jar"); Object.assign(b, { gone: 0, x: m.x + 1.6, z: m.z, y: 0, vx: 0, vz: 0, left: 1 }); return b.id; });
+  await p.waitForTimeout(500);
+  const spot = await p.evaluate((id) => { const g = window.__play, b = g.world.now.bodies[id] , v = g.camera.position.clone().set(b.x, 0.25, b.z).project(g.camera); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; }, jar);
+  await p.mouse.move(...spot);
+  ok("집중하지 않으면 설명이 없다", await p.evaluate(() => document.querySelector("#tip").hidden));
+  await p.keyboard.down("ControlLeft");
+  ok("Ctrl을 누르고 가리키면 설명이 뜬다", await p.waitForFunction(() => !document.querySelector("#tip").hidden && document.querySelector("#tip").textContent.includes("항아리"), null, { timeout: 1500 }).then(() => true, () => false), await p.textContent("#tip"));
+  await p.keyboard.up("ControlLeft");
+  ok("Ctrl을 떼면 설명이 사라진다", await p.waitForFunction(() => document.querySelector("#tip").hidden, null, { timeout: 1500 }).then(() => true, () => false));
+  await p.mouse.move(320, 160);
+  await p.evaluate((id) => { const w = window.__play.world.now, m = w.players[0]; Object.assign(w.bodies[id], { x: m.x + 0.9, z: m.z, vx: 0, vz: 0 }); }, jar);
   await p.waitForTimeout(300);
   await p.mouse.down({ button: "right" });
   await p.waitForTimeout(260);
   ok("빈손으로 누르고 있으면 고르는 판이 뜬다", await p.waitForFunction(() => !document.querySelector("#ring").hidden, null, { timeout: 1500 }).then(() => true, () => false));
-  await p.mouse.move(320, 20, { steps: 3 });
   await p.mouse.up({ button: "right" });
-  await p.waitForTimeout(80);
-  ok("위로 끌어 떼면 밀친다", (await me()).act === "shove", (await me()).act);
-  await p.waitForTimeout(600);
+  await p.waitForTimeout(500);
+  if (await p.evaluate(() => window.__play.world.now.players[0].hold >= 0)) await p.mouse.click(320, 160, { button: "right", delay: 50 }), await p.waitForTimeout(700);
   await p.keyboard.press("KeyE");
   await p.waitForTimeout(80);
   ok("E를 누르면 회전 베기", await p.evaluate(() => window.__play.world.now.players[0].move?.name === "회전 베기"));

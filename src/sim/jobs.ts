@@ -28,7 +28,7 @@ export interface JobDef {
 }
 export const HOE = 4;
 export const JOBS: Record<Deed, JobDef> = {
-  look: { name: "살피기" }, lift: { name: "들기" }, shove: { name: "밀치기" }, heat: { name: "날 달구기", needs: "blade" },
+  lift: { name: "들기" }, heat: { name: "날 달구기", needs: "blade" },
   chop: { name: "베기", chore: 1, needs: 1 }, mine: { name: "캐기", chore: 2, needs: 2 }, clear: { name: "베어 내기", chore: 3, needs: 3 },
   harvest: { name: "거두기", near: 0.62, run: (w, p, b) => w.gather(p, b!) },
   plant: { name: "심기", clip: "sow", time: 0.9, at: 0.5, near: 0.62, run: (w, p, b, j) => w.sow(p, b!, j.item!) },

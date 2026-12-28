@@ -1,5 +1,6 @@
 // 메인 화면과 멈춤 창: 시작, 저장과 불러오기, 꾸미기, 설정, 조작. 놀이와는 Host로만 이야기한다.
-import { COLORS, type Look, PRESETS, SLOTS } from "../looks";
+import { COLORS, type Look, NONE, PRESETS, SIZE, SLOTS, type Slot, TABS } from "../looks";
+import type { Near, Shot } from "./booth";
 import { ACTIONS, type Action, defaults, keyName, kept, options, rebind, saveOptions } from "./options";
 import { AUTO, copyLook, empty, erase, type Kept, latest, peek, SLOTS_N } from "./saves";
 import { type Icon, icon } from "./ui";
@@ -16,6 +17,10 @@ export interface Host {
   /** 외형을 꾸미는 화면으로 바꾸거나 되돌린다. */
   studio(on: boolean): void;
   dress(): void;
+  /** 비출 곳을 바꾼다. */
+  aim(near: Near): void;
+  /** 부품의 작은 사진을 찍어 달라고 한다. */
+  shots(list: Shot[]): void;
   apply(): void;
 }
 type Screen = "" | "title" | "pause" | "save" | "load" | "new" | "look" | "options" | "keys";
@@ -34,6 +39,10 @@ export class Menu {
   private sure = "";
   private wait: { action: Action; at: number } | null = null;
   private note = "";
+  /** 꾸미기에서 연 갈래와 칸. */
+  private tab = TABS[0].id;
+  private slot: Slot = "bang";
+  private slow = 0;
   private box = $("#menu .win");
   constructor(private host: Host) {
     this.box.addEventListener("click", (e) => {
@@ -44,7 +53,8 @@ export class Menu {
       const el = e.target as HTMLInputElement, k = el.dataset.set;
       if (k === "volume") (options.volume = +el.value), saveOptions(), host.apply();
       else if (k === "name") host.name = el.value.slice(0, 10);
-      else if (k === "color") (host.look.colors[el.dataset.channel as keyof Look["colors"]] = el.value), host.dress(), this.mark(el);
+      else if (k === "color") (host.look.colors[el.dataset.channel as keyof Look["colors"]] = el.value), host.dress(), this.mark(el), clearTimeout(this.slow), (this.slow = window.setTimeout(() => this.shoot(), 250));
+      else if (k === "size") (host.look.size = +el.value), host.dress();
     });
     // 바꿀 키를 기다리는 동안은 다른 어떤 것보다 먼저 받는다
     const take = (code: string, e: Event) => {
@@ -75,7 +85,7 @@ export class Menu {
     if (keepTrail && this.screen) this.trail.push(this.screen);
     else if (!keepTrail) this.trail = [];
     (this.screen = to), (this.sure = this.note = ""), (this.wait = null);
-    if (to === "look") this.host.studio(true);
+    if (to === "look") this.host.studio(true), (this.tab = TABS[0].id), this.host.aim("all");
     $("#menu").hidden = !to;
     $("#menu").className = to;
     document.body.classList.toggle("titled", !!to && (to === "title" || this.trail[0] === "title"));
@@ -119,16 +129,31 @@ export class Menu {
     else if (a === "begin") {
       const slot = this.fresh;
       this.enter(() => h.start(slot));
-    } else if (a === "part") {
-      const s = SLOTS.find((q) => q.slot === d.slot)!, at = s.items.findIndex(([k]) => k === h.look.parts[s.slot]);
-      h.look.parts[s.slot] = s.items[(at + +d.by! + s.items.length) % s.items.length][0];
-      h.dress(), this.draw();
-    } else if (a === "color") (h.look.colors[d.channel as keyof Look["colors"]] = d.hex!), h.dress(), this.draw();
+    } else if (a === "tab") {
+      const t = TABS.find((q) => q.id === d.k)!;
+      (this.tab = t.id), t.slots.length && (this.slot = t.slots[0]);
+      this.aim(), this.draw(), (this.box.querySelector(".grid") ?? this.box).scrollTo(0, 0);
+    } else if (a === "sub") (this.slot = d.k as Slot), this.aim(), this.draw(), this.box.querySelector(".grid")?.scrollTo(0, 0);
+    else if (a === "part") (h.look.parts[d.slot as Slot] = d.k!), h.dress(), this.draw();
+    else if (a === "color") {
+      // 왼쪽 눈은 오른쪽과 같게 두었으면 따라간다
+      if (d.channel === "eye" && h.look.colors.eye2 === h.look.colors.eye) h.look.colors.eye2 = d.hex!;
+      (h.look.colors[d.channel as keyof Look["colors"]] = d.hex!), h.dress(), this.draw();
+    }
     else if (a === "preset") Object.assign(h.look, copyLook(PRESETS[i].look)), h.dress(), this.draw();
     else if (a === "dice") {
-      const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)];
-      for (const s of SLOTS) if (s.slot !== "held") h.look.parts[s.slot] = any(s.items)[0];
-      for (const c of COLORS) h.look.colors[c.channel] = any(c.items);
+      const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)], now = TABS.find((q) => q.id === this.tab)!, c = h.look.colors;
+      // 연 갈래가 있으면 그 갈래만, 차림에서는 모두 섞는다
+      const all = this.tab === "preset", mine = SLOTS.filter((q) => q.slot !== "held" && (all || now.slots.includes(q.slot)));
+      for (const q of mine) {
+        const rare = { mark: 0.6, beard: 0.75, ear: 0.6, hat: 0.5, deco: 0.75, extra: 0.6, shoes: 0.05, brow: 0.05, mouth: 0.05, bang: 0.05 }[q.slot as string] ?? 0;
+        h.look.parts[q.slot] = q.items[0][0] === NONE && Math.random() < rare ? NONE : any(q.items.filter(([k]) => k !== NONE))[0];
+      }
+      const tint = new Set(all ? COLORS.map((q) => q.channel) : mine.flatMap((q) => q.colors));
+      if (this.tab === "body") tint.add("skin");
+      for (const q of COLORS) if (tint.has(q.channel)) c[q.channel] = any(q.items);
+      if (tint.has("eye") && Math.random() < 0.85) c.eye2 = c.eye;
+      if (all || this.tab === "body") h.look.size = SIZE[0] + Math.random() * (SIZE[1] - SIZE[0]);
       h.dress(), this.draw();
     } else if (a === "flag") {
       const k = d.k as "shake" | "shadow" | "help";
@@ -148,6 +173,35 @@ export class Menu {
     this.fresh = -1;
     f();
   }
+  /** 연 칸에 맞춰 가까이 비춘다. */
+  private aim(): void {
+    const t = TABS.find((q) => q.id === this.tab)!;
+    this.host.aim(t.slots.length ? SLOTS.find((q) => q.slot === this.slot)!.near : "all");
+  }
+  /** 보이는 칸들의 작은 사진을 채운다. */
+  private shoot(): void {
+    if (this.screen !== "look") return;
+    const l = this.host.look, s = SLOTS.find((q) => q.slot === this.slot)!, list: Shot[] = [], preset = this.tab === "preset";
+    for (const im of this.box.querySelectorAll<HTMLImageElement>("img[data-shot]")) {
+      const k = im.dataset.shot!, look = preset ? copyLook(PRESETS[+k].look) : copyLook(l);
+      look.size = 1;
+      if (preset) look.parts.held = NONE;
+      else {
+        Object.assign(look.parts, { [s.slot]: k, held: NONE });
+        // 가리는 것은 벗기고 찍는다
+        if (s.slot === "hair" || s.slot === "bang") look.parts.hat = NONE;
+        if (s.slot === "hair") (look.parts.extra = NONE), (look.parts.top = "top-shirt");
+        if (s.slot === "brow" || s.slot === "mark" || s.slot === "ear") look.parts.bang = "bang-back";
+        if (s.near === "face") (look.parts.hat = NONE), s.slot !== "deco" && (look.parts.deco = NONE), s.slot !== "beard" && s.slot !== "deco" && (look.parts.beard = NONE);
+        if (s.near === "face" && look.parts.bang === "bang-veil") look.parts.bang = "bang-thin";
+        if (s.slot === "top" || s.slot === "bottom") look.parts.extra = NONE;
+        if (s.slot === "bottom") (look.parts.top = "top-shirt"), (look.parts.shoes = "shoes-leather");
+      }
+      const near = preset ? "all" : s.slot === "extra" && /cape|pack|quiver|shield/.test(k) ? "back" : s.slot === "hat" ? "hat" : s.near;
+      list.push({ key: near + JSON.stringify(look), look, near, done: (url) => ((im.src = url), im.classList.add("ok")) });
+    }
+    this.host.shots(list);
+  }
   private mark(el: HTMLInputElement): void {
     const row = el.closest(".swatches")!;
     for (const b of row.querySelectorAll("button")) b.classList.toggle("on", b.dataset.hex === el.value);
@@ -159,7 +213,7 @@ export class Menu {
     return `<div class="card${i === this.host.slot ? " now" : ""}"><button data-act="slot" data-i="${i}"><b>${i === AUTO ? "자동" : i + 1}</b><span>${sure ? "한 번 더 누르면 덮어쓴다" : `${safeText(q.name)}<small>봄 ${q.w.day}일, ${q.w.money}골드. ${when(q.at)}</small>`}</span></button><button data-act="erase" data-i="${i}" aria-label="${i + 1}번 칸 지우기">${this.sure === `erase${i}` ? "정말 지우기" : "지우기"}</button></div>`;
   }
   private draw(): void {
-    const s = this.screen, h = this.host, top = this.box.scrollTop, head = (t: string) => `<header><h2>${t}</h2>${button("back", "back", "뒤로")}</header>`;
+    const s = this.screen, h = this.host, top = this.box.scrollTop, deep = this.box.querySelector(".grid")?.scrollTop ?? 0, head = (t: string) => `<header><h2>${t}</h2>${button("back", "back", "뒤로")}</header>`;
     const note = this.note ? `<p class="note">${this.note}</p>` : "";
     const lost = kept ? "" : `<p class="note">이 브라우저에서는 저장이 막혀 있다. 창을 닫으면 사라진다</p>`;
     let html = "";
@@ -182,18 +236,23 @@ export class Menu {
       };
       html = head("조작") + `<p>칸을 누르고 새 키나 마우스 단추를 누른다. Esc는 그만두기</p>${note}<div class="binds">${ACTIONS.map(([a, t]) => `<div class="row"><span>${t}</span>${cell(a, 0)}${cell(a, 1)}</div>`).join("")}</div>${button("unbind", "back", this.sure === "unbind" ? "한 번 더 누르면 되돌린다" : "처음대로")}`;
     } else if (s === "look") {
-      const l = h.look;
-      html = `<header><h2>${this.fresh >= 0 ? "새 모험가" : "꾸미기"}</h2>${button("dice", "dice", "아무렇게나")}</header>`
-        + `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="이름 없음" data-set="name"></label>`
-        + `<div class="row"><span>차림</span><div class="pick">${PRESETS.map((p, i) => `<button data-act="preset" data-i="${i}">${p.name}</button>`).join("")}</div></div>`
-        + SLOTS.filter((q) => q.slot !== "held").map((q) => `<div class="row"><span>${q.name}</span><div class="turn"><button data-act="part" data-slot="${q.slot}" data-by="-1" aria-label="${q.name} 앞으로">◀</button><b>${q.items.find(([k]) => k === l.parts[q.slot])?.[1] ?? ""}</b><button data-act="part" data-slot="${q.slot}" data-by="1" aria-label="${q.name} 뒤로">▶</button></div></div>`).join("")
-        + COLORS.map((c) => {
-          const now = l.colors[c.channel], own = !c.items.includes(now), name = c.name + (SLOTS.some((q) => q.name === c.name) ? " 색" : "");
-          return `<div class="row"><span>${name}</span><div class="swatches">${c.items.map((x) => `<button data-act="color" data-channel="${c.channel}" data-hex="${x}" class="${x === now ? "on" : ""}" style="--c:${x}" aria-label="${name} ${x}"></button>`).join("")}<label class="own${own ? " on" : ""}" title="직접 고르기"><input type="color" value="${now}" data-set="color" data-channel="${c.channel}" aria-label="${name} 직접 고르기"></label></div></div>`;
-        }).join("")
-        + `<footer>${this.fresh >= 0 ? button("back", "back", "그만두기") + button("begin", "play", "시작한다") : button("back", "back", "다 됐다")}</footer>`;
+      const l = h.look, tab = TABS.find((q) => q.id === this.tab)!, slot = SLOTS.find((q) => q.slot === this.slot)!;
+      const swatches = (list: readonly string[]) => list.map((ch) => {
+        const c = COLORS.find((q) => q.channel === ch)!, now = l.colors[c.channel], own = !c.items.includes(now), name = `${c.name} 색`;
+        return `<div class="row"><span>${name}</span><div class="swatches">${c.items.map((x) => `<button data-act="color" data-channel="${c.channel}" data-hex="${x}" class="${x === now ? "on" : ""}" style="--c:${x}" aria-label="${name} ${x}"></button>`).join("")}<label class="own${own ? " on" : ""}" title="직접 고르기"><input type="color" value="${now}" data-set="color" data-channel="${c.channel}" aria-label="${name} 직접 고르기"></label></div></div>`;
+      }).join("");
+      const tile = (act: string, more: string, shot: string, name: string, on: boolean) => `<button class="tile${on ? " on" : ""}" data-act="${act}" ${more} aria-pressed="${on}"><img alt="" data-shot="${shot}"><span>${name}</span></button>`;
+      const chips = (act: string, list: [string, string][], now: string) => list.map(([k, n]) => `<button data-act="${act}" data-k="${k}" class="${k === now ? "on" : ""}" aria-pressed="${k === now}">${n}</button>`).join("");
+      html = `<header><h2>${this.fresh >= 0 ? "새 모험가" : "꾸미기"}</h2>${button("dice", "dice", tab.id === "preset" ? "모두 섞기" : `${tab.name} 섞기`)}</header><div class="tabs">${chips("tab", TABS.map((t) => [t.id, t.name]), tab.id)}</div>`;
+      if (tab.id === "preset") html += `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="이름 없음" data-set="name"></label><div class="grid">${PRESETS.map((q, i) => tile("preset", `data-i="${i}"`, String(i), q.name, false)).join("")}</div>`;
+      else if (tab.id === "body") html += `<label class="row"><span>키</span><input type="range" min="${SIZE[0]}" max="${SIZE[1]}" step="0.01" value="${l.size}" data-set="size"></label>${swatches(["skin"])}`;
+      else html += `<div class="subs">${chips("sub", tab.slots.map((k) => [k, SLOTS.find((q) => q.slot === k)!.name]), this.slot)}</div>${swatches(slot.colors)}<div class="grid">${slot.items.map(([k, n]) => tile("part", `data-slot="${slot.slot}" data-k="${k}"`, k, n, l.parts[slot.slot] === k)).join("")}</div>`;
+      html += `<footer>${this.fresh >= 0 ? button("back", "back", "그만두기") + button("begin", "play", "시작한다") : button("back", "back", "다 됐다")}</footer>`;
     }
     this.box.innerHTML = html;
     this.box.scrollTop = top;
+    const grid = this.box.querySelector(".grid");
+    if (grid) (grid.scrollTop = deep), this.shoot();
+    else this.host.shots([]);
   }
 }

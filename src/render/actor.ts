@@ -79,6 +79,8 @@ export class Actor {
   private made: { dispose(): void }[] = [];
   /** 물건 뒤에 가려진 몸을 비쳐 보인다. */
   ghost = false;
+  /** 키. 다음에 입을 때부터 바뀐다. */
+  size = 1;
   /** 웃는 얼굴로 고정한다. */
   smile = false;
 
@@ -185,6 +187,7 @@ export class Actor {
     this.group.clear();
     for (const d of this.made) d.dispose();
     this.made = made;
+    root.scale.setScalar(this.size);
     this.group.add(root);
     this.bones = bones;
     this.under.clear();

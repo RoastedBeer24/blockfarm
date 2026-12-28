@@ -18,21 +18,21 @@ export const elements = {
   zap(this: World, x: number, z: number, by = 0): void {
     const seen = new Set<unknown>(), queue: Spot[] = [{ x, z, from: null }];
     const wetAt = (px: number, pz: number) => this.puddles.find((q) => q.liquid !== "oil" && !(q.ice! > 0) && Math.hypot(q.x - px, q.z - pz) < q.r);
-    for (let n = 0; n < queue.length && n < 40; n++) {
+    for (let n = 0; n < queue.length && n < 90; n++) {
       const a = queue[n], first = n === 0, reach = first ? GEM.spark.r : 1.5;
-      const go = (what: unknown, tx: number, tz: number) => {
+      const go = (what: unknown, tx: number, tz: number, r = 0) => {
         seen.add(what);
-        const mid: Spot = { x: tx, z: tz, from: a };
+        const mid: Spot = { x: tx, z: tz, from: a, r };
         this.events.push({ type: "arc", path: [[a.x, a.z], [tx, tz]] });
         return mid;
       };
-      for (const q of this.puddles) if (!seen.has(q) && !(q.ice! > 0) && Math.hypot(q.x - a.x, q.z - a.z) < q.r + (first ? 0.9 : 0.2)) {
+      for (const q of this.puddles) if (!seen.has(q) && !(q.ice! > 0) && Math.hypot(q.x - a.x, q.z - a.z) < q.r + (a.r ?? 0) + (first ? 0.9 : 0.2)) {
         if (q.liquid === "oil") {
           if (!(q.burn! > 0)) seen.add(q), this.flare(q);
           continue;
         }
         // 물은 통째로 전기가 오른다
-        queue.push(go(q, q.x, q.z));
+        queue.push(go(q, q.x, q.z, q.r));
         for (const o of [...this.solid, ...this.players]) if (!seen.has(o) && o.y < 0.4 && Math.hypot(o.x - q.x, o.z - q.z) < q.r + 0.2 && !("gem" in o && o.gem)) this.jolt(o, queue, go(o, o.x, o.z), true);
       }
       for (const b of this.solid) if (!seen.has(b) && b.gone <= 0 && !b.by && !b.gem && (first || b.state.wet > 0) && Math.hypot(b.x - a.x, b.z - a.z) < reach + b.r) this.jolt(b, queue, go(b, b.x, b.z), b.state.wet > 0);
@@ -102,22 +102,6 @@ export const elements = {
       }
     }
     for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r) this.wound(p, 30, x, z);
-  },
-  /** 쏟는다. 같은 것이 고여 있으면 넓어지고, 불타는 기름에 물을 부으면 불이 퍼진다. */
-  spill(this: World, x: number, z: number, kg: number, liquid: Liquid): void {
-    const area = kg / POUR, old = this.puddles.find((q) => (q.liquid ?? "water") === liquid && !q.spring && Math.hypot(q.x - x, q.z - z) < q.r + 0.15);
-    if (liquid === "water") for (const q of this.puddles) if ((q.burn ?? 0) > 0 && Math.hypot(q.x - x, q.z - z) < q.r + Math.sqrt(area) * POOL) (q.r = Math.min(3, q.r * 1.35)), this.events.push({ type: "flare", x: q.x, z: q.z, r: q.r });
-    if (old) (old.r = POOL * Math.sqrt(Math.min(2.4, (old.r / POOL) ** 2 + area))), (old.t = Math.max(old.t, LIQUIDS[liquid].keep));
-    else {
-      const loose = this.puddles.filter((q) => !q.spring);
-      if (loose.length > 24) this.puddles.splice(this.puddles.indexOf(loose[0]), 1);
-      const q: Puddle = { id: ++this.wells, x, z, r: POOL * Math.sqrt(area), t: LIQUIDS[liquid].keep, liquid };
-      this.puddles.push(q);
-      this.events.push({ type: "splash", x, z, puddle: q.id });
-    }
-    this.drench(x, z, POOL * Math.sqrt(area) + (kg > 4 ? 0.4 : 0), liquid);
-    // 슬라임에게 바로 끼얹으면 그만큼 빨아들인다
-    if (kg > 2) for (const b of this.solid) if (b.foe && b.gone <= 0 && Math.hypot(b.x - x, b.z - z) < POOL * Math.sqrt(area) + b.r) this.drink(b, b.foe, liquid, 0.5);
   },
   /** 기름이 고였거나 언 자리는 미끄럽다. */
   slippery(this: World, x: number, z: number): boolean {

@@ -79,7 +79,7 @@ export const slime = {
     let pool: Puddle | null = null, dry = 7;
     for (const k of this.puddles) {
       const d = Math.hypot(k.x - b.x, k.z - b.z), l = k.liquid ?? "water";
-      if (k.burn! > 0 || k.ice! > 0 || k.r < 0.3) continue;
+      if (k.burn! > 0 || k.ice! > 0 || k.r < 0.2) continue;
       if (d < k.r + b.r * 0.4 && b.y < 0.2 && f.mood !== "leap" && (f.soak !== l || f.full < 1) && !burning) {
         this.drink(b, f, l, TICK * 0.4);
         k.r = POOL * Math.sqrt(Math.max(0, (k.r / POOL) ** 2 - TICK * 0.12));

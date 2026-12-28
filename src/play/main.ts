@@ -26,14 +26,16 @@ import { Sky } from "./sky";
 import { Sound } from "./sound";
 import { donut, DONUT, dressUi, type Icon, icon, usePhotos } from "./ui";
 import { type Pose, shoot } from "../render/icons";
+import { Booth, type Near, type Shot } from "./booth";
+import { Pools } from "./pools";
 import { TINT, Water } from "./water";
 import "./play.css";
 
 dressUi();
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const { renderer, scene, camera, follow, sun, hemi } = makeStage($("#view") as HTMLCanvasElement);
-const farm = new Farm(true), plants = new Plants(MAX_PLOTS), felling = new Felling(), fx = new Fx(), sound = new Sound();
-scene.add(farm.group, plants.group, felling.group, fx.group);
+const farm = new Farm(true), plants = new Plants(MAX_PLOTS), felling = new Felling(), pools = new Pools(), fx = new Fx(), sound = new Sound();
+scene.add(farm.group, plants.group, felling.group, pools.mesh, fx.group);
 const sky = new Sky(scene, sun, hemi), bag = new BagView();
 TINT.value = sky.tint.value;
 
@@ -127,7 +129,7 @@ function size(): void {
 }
 addEventListener("resize", size);
 
-const controls = new Controls($("#view"), { use: $("#use"), roll: $("#roll"), jump: $("#jump"), act: $("#act") }, [...document.querySelectorAll<HTMLElement>("#skills button")]);
+const controls = new Controls($("#view"), { use: $("#use"), roll: $("#roll"), jump: $("#jump"), act: $("#act"), shove: $("#shovebtn"), lens: $("#lens") }, [...document.querySelectorAll<HTMLElement>("#skills button")]);
 controls.onWake = () => sound.wake();
 controls.idle = () => paused();
 controls.onMenu = () => (station.at ? station.show(null) : bag.open ? bag.show("") : night ? endNight() : front.open ? front.back() : (controls.drop(), front.go("pause", false)));
@@ -178,8 +180,8 @@ function options0(w: World): Option[] {
     return { deed: o.deed, name, note: o.deed === "lift" || !o.ok ? o.note : "", ok: o.ok, target: b ?? target };
   });
 }
-/** 살펴본 것을 말로 옮긴다. */
-function describe(b: Body): string {
+/** 살펴본 것을 말로 옮긴다: 첫 줄은 이름, 나머지는 알아본 것. */
+function describe(b: Body): string[] {
   const s = b.state, out = [`${nameOf(b)}${b.fixed ? "" : ` ${kg(b.mass)}`}`];
   if (b.foe?.soak && b.foe.full > 0.15) out.push(LIQUIDS[b.foe.soak].into.about);
   else out.push(ABOUT[b.mat]);
@@ -194,7 +196,56 @@ function describe(b: Body): string {
   const tool = b.mat === "tree" ? "도끼" : b.mat === "stone" && !b.gem ? "곡괭이" : b.fix?.name === "bush" ? "낫" : "";
   if (tool) out.push(`${tool}를 들면 이어서 ${b.mat === "tree" ? "벨" : b.mat === "stone" ? "캘" : "베어 낼"} 수 있다`.replace("낫를", "낫을"));
   if (b.hp < 1e6 && b.left < b.hp * 0.6 && !b.foe) out.push("금이 갔다");
-  return out.join(". ");
+  return out;
+}
+/** 집중해서 가리킨 것. 표시할 자리와 말. */
+let focused: { x: number; y: number; z: number; r: number } | null = null;
+const seg = new THREE.Vector3(), foot = new THREE.Vector3();
+/** 눈에서 뻗은 줄이 세워 둔 기둥(x, z, 밑 y, 키 h)에 얼마나 가까이 지나는가. [떨어진 거리, 눈에서의 거리]. */
+function past(x: number, z: number, y: number, h: number): [number, number] {
+  const o = ray.ray.origin, d = ray.ray.direction;
+  foot.set(x, y, z), seg.set(x, y + h, z);
+  const near = new THREE.Vector3(), on = new THREE.Vector3(), gap = Math.sqrt(ray.ray.distanceSqToSegment(foot, seg, near, on));
+  return [gap, near.sub(o).dot(d)];
+}
+/** 집중: 누르고 있는 동안 마우스를 올린 것이 무엇인지 그 곁에 띄운다. */
+function focus(w: World): void {
+  const tip = $("#tip"), at0 = controls.focusing && !paused() ? controls.gaze : null;
+  document.body.classList.toggle("focusing", controls.focusing && !paused());
+  focused = null;
+  tip.hidden = true;
+  if (!at0) return;
+  ray.setFromCamera(new THREE.Vector2((at0.x / innerWidth) * 2 - 1, 1 - (at0.y / innerHeight) * 2), camera);
+  type Sight = { d: number; b: Body | null; lines: string[]; spot: { x: number; y: number; z: number; r: number } };
+  let best = null as Sight | null;
+  const see = (x: number, z: number, y: number, h: number, r: number, b: Body | null, lines: () => string[]) => {
+    const [gap, d] = past(x, z, y, h);
+    if (gap < r && (!best || d < best.d)) best = { d, b, lines: lines(), spot: { x, y, z, r: Math.min(2.2, Math.max(0.34, r + 0.1)) } };
+  };
+  const p = w.players[0], far = (x: number, z: number) => Math.hypot(x - view.x, z - view.z) > 15;
+  for (const b of w.bodies) {
+    if (b.kind === "grass" || far(b.x, b.z) || (b.gone > 0 && !w.plots.includes(b)) || b.by) continue;
+    const plot = !!b.fix && isCrop(b.fix.name), tree = b.mat === "tree";
+    see(b.x, b.z, b.y, plot && b.gone > 0 ? 0.05 : tree ? 3.4 : b.h * (plot ? 0.4 + 0.6 * (b.grown ?? 1) : 1), plot ? 0.45 : tree ? 0.8 : b.r + 0.1, b, () => (plot && b.gone > 0 ? ["빈 밭", b.moist ? "젖어 있다" : "말라 있다", "씨앗을 들고 가리키면 심는다"] : describe(b)));
+  }
+  for (const l of w.loot) if (l.t < 1e8 && !far(l.x, l.z)) see(l.x, l.z, l.y, 0.4, 0.35, null, () => [ITEM[l.kind].name, ITEM[l.kind].about, "가까이 가면 줍는다"]);
+  for (const q of w.places) if (q.kind === "well") see(q.x, q.z, 0, 1.6, q.r + 0.1, null, () => ["우물", "물뿌리개를 채우고, 그릇으로 뜨고, 씻을 수 있다"]);
+  see(p.x, p.z, p.y, 1.7, 0.4, null, () => [host.name || "나", `체력 ${Math.ceil(p.health)}`, ...(p.hold >= 0 ? [`${nameOf(w.bodies[p.hold])}를 들고 있다`] : []), ...(p.state.wet > 0 ? ["젖어 있다"] : []), ...((p.state.oil ?? 0) > 0 ? ["기름이 묻었다"] : [])]);
+  if (!best) {
+    // 아무것도 없으면 바닥의 액체를 본다
+    const g = ground(at0.x, at0.y, 0), q = g && w.puddles.find((k) => Math.hypot(k.x - g.x, k.z - g.z) < k.r);
+    if (q) {
+      const oil = q.liquid === "oil", name = oil ? "기름" : (q.ice ?? 0) > 0 ? "얼음" : "물";
+      best = { d: 0, b: null, lines: [q.spring ? `${name} 샘` : `고인 ${name}`, (q.burn ?? 0) > 0 ? "불타고 있다" : oil ? "미끄럽고 불이 잘 붙는다. 물과 섞이지 않는다" : (q.ice ?? 0) > 0 ? "미끄럽다. 불 곁에서 녹는다" : "불을 끄고 번개를 옮긴다", q.spring ? "마르지 않는다" : `${Math.ceil(q.t)}초쯤 뒤에 마른다`], spot: { x: g!.x, y: 0, z: g!.z, r: 0.3 } };
+    }
+  }
+  if (!best) return;
+  const { lines, spot: s0 } = best;
+  focused = s0;
+  put(tip, `<b>${lines[0]}</b>${lines.slice(1).map((t) => `<div>${t}</div>`).join("")}`);
+  tip.hidden = false;
+  const W0 = tip.offsetWidth, H0 = tip.offsetHeight;
+  tip.style.transform = `translate(${Math.max(8, Math.min(innerWidth - W0 - 8, at0.x + 20))}px, ${Math.max(8, Math.min(innerHeight - H0 - 8, at0.y + 18))}px)`;
 }
 /** 판의 가운데: 대상을 둘러싸 구멍으로 보이게 한다. 화면 밖으로는 나가지 않는다. */
 function ringAt(w: World): [number, number] {
@@ -210,7 +261,7 @@ function chosen(w: World, o: Option[], g: Grip): Option | null {
   return o[Math.floor(((Math.atan2(x, -y) + Math.PI * 2 + step / 2) % (Math.PI * 2)) / step) % o.length];
 }
 /** 톡 눌렀을 때 하는 일. */
-const usual = (o: Option[]) => o.find((q) => q.ok && q.deed !== "stoke") ?? o[0];
+const usual = (o: Option[]): Option | null => o.find((q) => q.ok && q.deed !== "stoke") ?? o[0] ?? null;
 /** 끼얹을 수 있는 거리. */
 const SPLASH = 2.4;
 /** 던질 자리. 손가락은 끈 만큼, 마우스는 가리킨 땅. 제자리로 되돌리면 던지지 않는다. */
@@ -248,6 +299,9 @@ function read(w: World): Input {
   else if (thing === "can" || !thing) out.item = thing ?? "bare";
   // 스킬을 겨누는 동안 그쪽을 본다
   if (controls.ready >= 0 && thing === "sword" && p.hold < 0) out.face = out.aim;
+  // 밀치기: 누르고 있으면 밀려날 자리를 보이고, 떼면 민다
+  if (c.shove && p.hold < 0) (out.shove = true), (out.aim = shoveYaw(w));
+  if (controls.shoving && p.hold < 0) out.face = shoveYaw(w);
   if (c.skill >= 0 && thing !== "sword") (out.skill = -1), say("스킬은 롱소드를 들고 쓴다");
   if (tool !== undefined) out.wield = tool;
   if (tool === undefined || thing === "hoe") {
@@ -283,16 +337,14 @@ function read(w: World): Input {
     if (t) (out.use = true), (out.aim = t.yaw), (out.far = t.far), (out.pour = t.pour);
     else if (tapped(done)) w.canDraw(p) ? (out.deed = "draw") : (out.grab = true);
   } else if (done) {
-    const o = options0(w), pick = tapped(done) ? usual(o) : chosen(w, o, done), uses = o.filter((q) => JOBS[q.deed].uses).map((q) => q.deed), b = pick?.target;
+    const o = options0(w), pick = !o.length ? null : tapped(done) ? usual(o) : chosen(w, o, done), uses = o.filter((q) => JOBS[q.deed].uses).map((q) => q.deed), b = pick?.target;
     out.mark = ringMark;
-    if (pick && !pick.ok) say(pick.note || "할 수 없다");
+    if (!o.length) say("여기서 할 일이 없다");
+    else if (pick && !pick.ok) say(pick.note || "할 수 없다");
     else if (pick && JOBS[pick.deed].uses) station.show({ target: b!, name: nameOf(b!), tab: pick.deed, tabs: uses, first: isItem(out.item) ? out.item : null });
-    else if (pick?.deed === "shove") (out.shove = true), (out.aim = shoveYaw(w, b ?? null));
     else if (pick?.deed === "lift") out.grab = true;
     else if (pick?.deed === "heat") stoke = true;
     else if (pick?.deed === "read") say("서쪽은 우물, 북쪽은 집. 동남쪽 풀밭에는 슬라임이 산다. 새벽 2시 전에는 잠자리에 들 것", 5);
-    else if (pick?.deed === "look" && !pick.target) say("볼 것이 없다");
-    else if (pick?.deed === "look") say(describe(pick.target!), 4.5);
     else if (pick) out.deed = pick.deed;
   }
   // 휴대폰에서 바꾼 대상은 손이 닿는 동안 그대로 둔다
@@ -301,10 +353,14 @@ function read(w: World): Input {
   out.heat = stoke;
   return out;
 }
-/** 밀칠 쪽: 고른 것이 있으면 그것을, 없으면 가리킨 쪽을 민다. */
-function shoveYaw(w: World, b: Body | null): number | null {
+/** 밀칠 쪽: 마우스가 있으면 가리킨 쪽, 없으면 앞이나 곁의 것. */
+function shoveYaw(w: World): number {
   const p = w.players[0];
-  return b && b.r < 1 && Math.hypot(b.x - p.x, b.z - p.z) > 0.05 ? yawOf(b.x - p.x, b.z - p.z) : aimYaw;
+  if (aimYaw !== null) return aimYaw;
+  const far = (b: Body) => Math.hypot(b.x - p.x, b.z - p.z) - b.r;
+  // 앞에 없으면 손이 닿는 가장 가까운 것
+  const b = w.shoved(p, p.yaw)[0] ?? w.solid.filter((q) => q.gone <= 0 && !q.by && !q.fixed && q.kind !== "campfire" && Math.abs(q.y - p.y) < 1 && far(q) < RULES.shove.reach).sort((c, d) => far(c) - far(d))[0];
+  return b ? yawOf(b.x - p.x, b.z - p.z) : p.yaw;
 }
 /** 고르는 판을 도넛 모양으로 그린다. 가리킨 일은 hover에 둔다. */
 const ring = $("#ring");
@@ -313,8 +369,9 @@ function menu(w: World): void {
   const g = controls.grip, p = w.players[0], open = !!g && !paused() && p.hold < 0 && (g.held > TAP || Math.hypot(g.dx, g.dy) > 14);
   ring.hidden = !open;
   hover = null;
-  if (!open) return;
-  const o = options0(w), all = w.targets(p), n = o.length, b = o[0]?.target, [cx, cy] = ringAt(w), i = Math.max(0, all.findIndex((q) => q.key === ringMark));
+  const o = open ? options0(w) : [];
+  if (!open || !o.length) return void (ring.hidden = true);
+  const all = w.targets(p), n = o.length, b = o[0]?.target, [cx, cy] = ringAt(w), i = Math.max(0, all.findIndex((q) => q.key === ringMark));
   hover = chosen(w, o, g);
   const what = b ? nameOf(b) : all[i]?.key === "pool" ? "샘" : all[i]?.place?.kind === "well" ? "우물" : "";
   put(ring, `<div class="disc" style="background-image:${donut(n).replace(/"/g, "'")}"></div>${hover ? `<div class="disc on" style="background-image:${donut(n, o.indexOf(hover)).replace(/"/g, "'")}"></div>` : ""}` + o.map((q, k) => {
@@ -357,8 +414,10 @@ const look0: Look = copyLook(PRESETS[0].look), doll = new Actor();
 const wearing = (held: string): Look => ({ ...look0, parts: { ...look0.parts, held } });
 const dress = () => {
   const l = wearing(TOOLS[world.now?.players[0].tool ?? 0].model);
+  me.size = l.size;
   return me.wear(partsOf(l), l.colors, hidden(l));
 };
+const dressDoll = () => ((doll.size = look0.size), doll.wear(partsOf(wearing(near0 === "all" ? "held-sword" : "")), look0.colors, hidden(look0)));
 /** 꾸미는 방: 놀이와 따로 둔 작은 무대. */
 const room = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, 1, 0.5, 40);
 room.background = new THREE.Color("#bfe0d8");
@@ -368,6 +427,10 @@ room.background = new THREE.Color("#bfe0d8");
   base.position.y = -0.09;
   room.add(new THREE.HemisphereLight("#fff4e6", "#a9a4d8", 2.1), key, base, doll.group);
 }
+/** 꾸미는 방에서 비출 곳: [높이, 거리]. 등은 돌려서 보인다. */
+const CLOSE: Record<Near, [number, number]> = { all: [0.95, 7.4], face: [1.4, 3.6], head: [1.42, 4.6], hat: [1.5, 5], back: [1.15, 5.2], chest: [0.95, 4.2], legs: [0.6, 4.2], feet: [0.35, 3.4] };
+const booth = new Booth(), gaze0 = [...CLOSE.all];
+let near0: Near = "all";
 let studio = false, turn = Math.PI - 0.35, spinning: { id: number; x: number } | null = null;
 $("#view").addEventListener("pointerdown", (e) => studio && (spinning = { id: e.pointerId, x: e.clientX }));
 addEventListener("pointermove", (e) => spinning?.id === e.pointerId && ((turn += (e.clientX - spinning.x) * 0.012), (spinning.x = e.clientX)));
@@ -379,11 +442,15 @@ function drawRoom(dt: number): void {
   doll.update(dt);
   TINT.value.set("#ffffff");
   eye.aspect = W0 / H0;
-  eye.position.set(0, 1.5, tall ? 13.5 : 7.4), eye.lookAt(0, 0.95, 0);
+  // 부위를 바꾸면 부드럽게 다가간다
+  CLOSE[near0].forEach((v, i) => (gaze0[i] += (v * (i ? 1 : 0.5 + 0.5 * look0.size) - gaze0[i]) * Math.min(1, dt * 9)));
+  const far = gaze0[1] * (tall ? 1.8 : 1);
+  eye.position.set(0, gaze0[0] + far * 0.08, far), eye.lookAt(0, gaze0[0], 0);
   // 창에 가리지 않은 쪽의 가운데에 세운다
   tall ? eye.setViewOffset(W0, H0 * 1.0, 0, box.height / 2, W0, H0) : eye.setViewOffset(W0, H0, box.width / 2, 0, W0, H0);
   eye.updateProjectionMatrix();
   renderer.render(room, eye);
+  booth.step(renderer);
 }
 
 // ---- 설정과 조작을 화면에 옮긴다
@@ -394,7 +461,7 @@ function apply(): void {
   sun.castShadow = options.shadow;
   size();
   document.querySelectorAll("#skills b").forEach((b, i) => (b.textContent = keyOf(`skill${i + 1}` as "skill1")));
-  const pc = [[["up", "left", "down", "right"].map((a) => keyOf(a as "up")).join(""), "이동"], [keyOf("run"), "달리기, 톡 치면 구르기"], [keyOf("jump"), "점프"], [keyName(options.bind.use[0]), "손에 든 것 쓰기"], [keyOf("act"), "상호작용, 누르고 있으면 고르기"], [["skill1", "skill2", "skill3"].map((a) => keyOf(a as "skill1")).join(" "), "스킬, 누르고 있으면 겨누기"], [keyOf("bag"), "가방"], ["Esc", "멈춤"]];
+  const pc = [[["up", "left", "down", "right"].map((a) => keyOf(a as "up")).join(""), "이동"], [keyOf("run"), "달리기, 톡 치면 구르기"], [keyOf("jump"), "점프"], [keyName(options.bind.use[0]), "손에 든 것 쓰기"], [keyOf("act"), "상호작용, 누르고 있으면 고르기"], [keyOf("shove"), "밀치기"], [keyOf("focus"), "누른 채 살피기"], [["skill1", "skill2", "skill3"].map((a) => keyOf(a as "skill1")).join(" "), "스킬, 누르고 있으면 겨누기"], [keyOf("bag"), "가방"], ["Esc", "멈춤"]];
   $("#help").innerHTML = controls.touch ? "<span>왼쪽을 끌어 이동, <b>끝까지 밀면</b> 달리기. <b>행동</b>은 누른 채 끌어 고른다</span>" : pc.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join("");
 }
 
@@ -435,7 +502,6 @@ const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(
     felling.clear();
     scar.clear(), leafy.clear(), growing.clear();
     farm.wild.forEach((_, n) => farm.grow(n, 1));
-    for (const m of pools.values()) m.water.drop();
     pools.clear();
     for (const o of lootA.values()) scene.remove(o);
     lootA.clear();
@@ -456,10 +522,7 @@ const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(
     bowls.set(n, b);
   });
   fx.onDrop = (x, z) => {
-    for (const [id, m] of pools) {
-      const q = w.puddles.find((v) => v.id === id);
-      if (q && Math.hypot(x - q.x, z - q.z) < q.r) m.water.ripple(x - q.x, z - q.z, 0.5);
-    }
+    if (world.now!.puddles.some((q) => Math.hypot(x - q.x, z - q.z) < q.r)) pools.ripple(x, z, 0.5);
   };
   look(1, START.x, START.z);
   title();
@@ -487,10 +550,17 @@ const host = {
   studio: (on: boolean) => {
     studio = on;
     document.body.classList.toggle("studio", on);
-    if (on) (turn = Math.PI - 0.35), void doll.wear(partsOf(wearing("held-sword")), look0.colors, hidden(look0));
-    else void dress(), eye.clearViewOffset();
+    if (on) (turn = Math.PI - 0.35), (near0 = "all"), void dressDoll();
+    else booth.stop(), void dress(), eye.clearViewOffset();
   },
-  dress: () => void doll.wear(partsOf(wearing("held-sword")), look0.colors, hidden(look0)),
+  dress: () => void dressDoll(),
+  aim: (near: Near) => {
+    const was = near0;
+    near0 = near;
+    turn = near === "back" ? 0.75 : Math.PI - (near === "face" ? 0.2 : 0.4);
+    if ((was === "all") !== (near === "all")) void dressDoll();
+  },
+  shots: (list: Shot[]) => booth.ask(list),
   apply: () => apply(),
 };
 /** 하던 것을 자동 칸에 적는다. 놀이 중일 때만 한다. */
@@ -561,7 +631,7 @@ const paused = () => !!bag.open || night || front.open || !!station.at;
 
 /** 풀의 번호: 놓은 물건 다음부터. */
 const wild = (target: number) => target - props.length;
-const growing = new Map<number, number>(), pools = new Map<number, { water: Water; t: number }>();
+const growing = new Map<number, number>();
 /** 붙박이의 번호: 풀 다음부터. */
 const fixAt = (target: number) => target - props.length - farm.wild.length;
 /** 붙박이마다: 그을린 정도, 사라진 정도, 흔들림, 다시 자라는 중(0..1). */
@@ -764,6 +834,7 @@ function say(text: string, time = 2.4): void {
 }
 let zone = "", mark: Parameters<Fx["aim"]>[0][number] | null = null;
 const put = (el: HTMLElement, html: string) => el.dataset.now !== html && ((el.dataset.now = html), (el.innerHTML = html));
+put($("#shovebtn"), icon("shove", 1)), put($("#lens"), icon("look", 1));
 for (const [k, n] of [["#roll", "구르기"], ["#jump", "점프"]]) put($(k), icon(k.slice(1) as Icon, 2)), $(k).setAttribute("aria-label", n);
 const skillKeys = [...document.querySelectorAll<HTMLElement>("#skills button")], SHORT = ["돌진", "회전", "자루"];
 const press = (el: Element, on: boolean) => el.classList.toggle("aim", on);
@@ -778,9 +849,10 @@ function offer(w: World): void {
   else if (p.act === "heat") html = icon("heat") + (hot > 0 ? "날이 벌겋게 달아올랐다" : `달구는 중 ${Math.min(99, Math.round((p.blade.heat / 1.5) * 100))}%`);
   put($("#offer"), html);
   $("#offer").hidden = !html || !ring.hidden;
-  put($("#act"), icon(held ? (w.canDraw(p) ? "draw" : "put") : best!.deed, 2) + "<span>행동</span>");
-  $("#act").setAttribute("aria-label", held ? "놓기, 끌어서 던지기" : best!.name);
-  put($("#use"), icon(held ? "throw" : ((bag.now ?? "shove") as Icon), 2));
+  put($("#act"), icon(held ? (w.canDraw(p) ? "draw" : "put") : best?.deed ?? "lift", 2) + "<span>행동</span>");
+  $("#act").classList.toggle("off", !held && !best);
+  $("#act").setAttribute("aria-label", held ? "놓기, 끌어서 던지기" : best?.name ?? "할 일 없음");
+  put($("#use"), icon(held ? "throw" : ((bag.now ?? "bare") as Icon), 2));
   $("#use").setAttribute("aria-label", held ? "던지기" : "공격");
   $("#skills").hidden = bag.now !== "sword";
   skillKeys.forEach((b, i) => (b.classList.toggle("off", !!held || p.tired > 0 || p.stamina <= 0), press(b, controls.ready === i), b.classList.toggle("on", p.act === "blow" && p.move === p.weapon.skills[i])));
@@ -789,7 +861,7 @@ function offer(w: World): void {
   const chips = [hot > 0 && `<b>${icon("hot")}${Math.ceil(hot)}</b>`, p.state.burn > 0 && `<b>${icon("burn")}불탐</b>`, p.state.wet > 0 && `<b>${icon("wet")}${Math.ceil(p.state.wet)}</b>`, p.blade.burn > 0 && `<b>${icon("flame")}${Math.ceil(p.blade.burn)}</b>`, (p.blade.oil ?? 0) > 0 && `<b>${icon("coat")}${Math.ceil(p.blade.oil!)}</b>`, (p.state.ice ?? 0) > 0 && `<b>${icon("ice")}</b>`, (p.state.oil ?? 0) > 0 && `<b>${icon("tar")}${Math.ceil(p.state.oil!)}</b>`].filter(Boolean).join("");
   put($("#chips"), chips);
   // 앞의 것 위에 할 일을 띄운다
-  const f = !held && o && !aiming && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") && best && best.deed !== "shove" && best.deed !== "look" && (best.ok || best.deed === "sleep" || best.deed === "water" || best.deed === "plant") ? best : null, spotted = f && w.offers(p, undefined, ringMark);
+  const f = !held && o && !aiming && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") && best && (best.ok || best.deed === "sleep" || best.deed === "water" || best.deed === "plant") ? best : null, spotted = f && w.offers(p, undefined, ringMark);
   $("#focus").hidden = !f;
   const many = controls.touch && !held && ring.hidden ? w.targets(p) : [];
   $("#next").hidden = many.length < 2;
@@ -1086,10 +1158,8 @@ function draw(dt: number, k: number): void {
   // 다친 뒤 잠깐은 깜박이며 다치지 않는다
   me.group.visible = !(p.mercy > 0 && p.act !== "hurt" && Math.floor(p.mercy * 14) % 2);
   // 물을 밟으면 물결이 인다
-  for (const [id, m] of pools) {
-    const q = w.puddles.find((v) => v.id === id);
-    if (q && p.y < 0.2 && Math.hypot(x - q.x, z - q.z) < q.r && (wade -= p.speed * dt) < 0) (wade = 0.7), m.water.ripple(x - q.x, z - q.z, 1.2), fx.drip(x, 0.12, z, 5, 0.9, 0.8, q.liquid === "oil"), sound.drip();
-  }
+  const wet = p.y < 0.2 && p.speed > 0.2 ? w.puddles.find((q) => Math.hypot(x - q.x, z - q.z) < q.r * 0.9) : undefined;
+  if (wet && (wade -= p.speed * dt) < 0) (wade = 0.7), pools.ripple(x, z, 1.2), fx.drip(x, 0.12, z, p.speed > 4 ? 9 : 5, p.speed > 4 ? 1.4 : 0.9, 0.8, wet.liquid === "oil"), sound.drip();
   if (p.act === "none" && !p.air && p.speed > 0.3 && (stride += p.speed * dt) > (p.speed > 4 ? 1.25 : 0.95)) (stride = 0), sound.step(p.speed > 4);
   // 횃불은 왼팔을 앞으로 뻗어 몸에서 떼어 든다
   const torch = held?.kind === "torch" && p.act !== "roll" && p.act !== "throw";
@@ -1198,23 +1268,26 @@ function draw(dt: number, k: number): void {
   if (!ring.hidden) {
     // 고르는 동안: 대상과, 밀치기라면 밀려날 길과 멈출 자리까지
     const f = w.offers(p, undefined, ringMark);
-    if (hover?.deed === "shove") {
-      const yaw = shoveYaw(w, hover.target) ?? p.yaw;
-      every = 1;
-      for (const b of w.shoved(p, yaw)) {
-        marks.push({ x: b.x, y: b.y, z: b.z, r: b.r + 0.12, kind: "good" });
-        const q = foreseen(w, b, yaw), end = q.at(-1);
-        if (!end || Math.hypot(end[0] - b.x, end[2] - b.z) < 0.1) continue;
-        path = path.concat(q.filter((_, i) => i % Math.ceil(q.length / 8) === 0).map(([a, , c]) => [a, 0.12, c] as [number, number, number]));
-        marks.push({ x: end[0], y: end[1], z: end[2], r: b.r + 0.04, kind: "danger" });
-      }
-    } else if (f.spot && f.spot.r < 1.5) marks.push({ x: f.spot.x, y: 0, z: f.spot.z, r: Math.max(0.36, f.spot.r + 0.14), kind: !hover || hover.ok ? "good" : "halt" });
+    if (f.spot && f.spot.r < 1.5) marks.push({ x: f.spot.x, y: 0, z: f.spot.z, r: Math.max(0.36, f.spot.r + 0.14), kind: !hover || hover.ok ? "good" : "halt" });
   }
+  if (!paused() && controls.shoving && p.hold < 0) {
+    // 밀치기를 겨누는 동안: 밀리는 것마다 밀려날 길과 멈출 자리
+    const yaw = shoveYaw(w), hit = w.shoved(p, yaw);
+    every = 1;
+    for (const b of hit) {
+      marks.push({ x: b.x, y: b.y, z: b.z, r: b.r + 0.12, kind: "good" });
+      const q = foreseen(w, b, yaw), end = q.at(-1);
+      if (!end || Math.hypot(end[0] - b.x, end[2] - b.z) < 0.1) continue;
+      path = path.concat(q.filter((_, i) => i % Math.ceil(q.length / 8) === 0).map(([a, , c]) => [a, 0.12, c] as [number, number, number]));
+      marks.push({ x: end[0], y: end[1], z: end[2], r: b.r + 0.04, kind: "danger" });
+    }
+  }
+  if (focused) marks.push({ x: focused.x, y: focused.y, z: focused.z, r: focused.r, kind: "good" });
   fx.aim(marks, path, every);
   const aim = !paused() && controls.ready >= 0 && p.hold < 0 && !p.air && bag.now === "sword" ? p.weapon.skills[controls.ready] : null;
-  fx.zone(aim ? { x, y, z, yaw: aimYaw ?? p.yaw, step: aim.step, reach: aim.reach, arc: aim.arc } : null);
+  fx.zone(!paused() && controls.shoving && p.hold < 0 ? { x, y, z, yaw: shoveYaw(w), step: 0, reach: RULES.shove.reach, arc: RULES.shove.arc } : aim ? { x, y, z, yaw: aimYaw ?? p.yaw, step: aim.step, reach: aim.reach, arc: aim.arc } : null);
   wellWater.update(dt);
-  for (const q of w.puddles) if ((q.burn ?? 0) > 0) for (let k = 0, n = Math.min(12, 3 + Math.round(q.r * 5)); k < n; k++) burning.push({ x: q.x + Math.cos(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), y: 0.03, z: q.z + Math.sin(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), s: 0.55 + (k % 3) * 0.14 });
+  for (const q of w.puddles) if ((q.burn ?? 0) > 0) for (let k = 0, n = Math.min(10, 1 + Math.round(q.r * 4)); k < n; k++) burning.push({ x: q.x + Math.cos(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), y: 0.03, z: q.z + Math.sin(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), s: 0.55 + (k % 3) * 0.14 });
   // 불이 붙기 전에 먼저 김과 연기가 오른다
   if ((omen -= dt) < 0) {
     omen = 0.22;
@@ -1243,25 +1316,9 @@ function draw(dt: number, k: number): void {
   }
   // 불 곁에서는 타닥거린다
   if ((crack -= dt) < 0) (crack = 0.05 + ((performance.now() * 7919) % 100) / 260), burning.some((f) => Math.hypot(f.x - x, f.z - z) < 5) && sound.crackle((performance.now() % 100) / 100);
-  for (const q of w.puddles) {
-    const m = pools.get(q.id);
-    if (m && q.r <= m.water.r * 1.02) continue;
-    // 넓어지면 더 큰 판으로 바꾼다
-    const water = new Water(q.spring ?? q.r * 1.25, false, q.id);
-    water.oil = q.liquid === "oil";
-    water.mesh.position.set(q.x, 0.03 + (q.id % 5) * 0.002, q.z);
-    scene.add(water.mesh);
-    m?.water.drop();
-    pools.set(q.id, { water, t: m?.t ?? 0 });
-  }
-  for (const [id, m] of pools) {
-    const q = w.puddles.find((r) => r.id === id);
-    m.t += dt;
-    // 쏟아지면 빠르게 퍼지고, 마를 때는 가장자리부터 줄어든다
-    if (q) m.water.ice = Math.min(1, (q.ice ?? 0) / 1.5);
-    if (q) m.water.update(q.ice! > 0 ? 0 : dt, (q.r / m.water.r) * (1 - Math.exp(-m.t * 6) * 0.85) * (0.35 + 0.65 * Math.min(1, q.t / 5)), Math.min(1, q.t / 1.5));
-    else m.water.drop(), pools.delete(id);
-  }
+  // 물건이 물을 밀고 지나가면 물결이 인다
+  for (const b of w.solid) if (b.gone <= 0 && !b.by && b.y < 0.2 && Math.hypot(b.vx, b.vz) > 0.6 && (b.id + Math.floor(performance.now() / 16)) % 9 === 0 && w.puddles.some((q) => Math.hypot(b.x - q.x, b.z - q.z) < q.r)) pools.ripple(b.x, b.z, 1);
+  pools.draw(renderer, w.puddles, paused() ? 0 : dt, view.x, view.z);
   for (const [n, v] of growing) {
     const q = Math.min(1, v + dt * 1.6);
     farm.grow(n, q * (2 - q));
@@ -1275,6 +1332,7 @@ function draw(dt: number, k: number): void {
   $("#help").hidden = !options.help || helping <= 0 || !ring.hidden;
   hud(dt, p.stamina, p.tired > 0, p.health);
   offer(w);
+  focus(w);
   $("#pain").style.opacity = String((pain = Math.max(0, pain - dt * 2.4)) * 0.8);
   $("#say").style.opacity = String(Math.min(1, (fade = Math.max(0, fade - dt)) * 2));
   renderer.render(scene, camera);
@@ -1308,4 +1366,4 @@ function sunk(): [number, string] {
   for (const b of w.bodies) if (b.kind !== "grass" && b.kind !== "dummy" && !b.fix && b.gone <= 0 && !b.by && b.fly <= 0 && b.y + b.h > p.y + 0.27 && b.y < p.y + 1.8) note(RULES.radius + b.r - Math.hypot(b.x - p.x, b.z - p.z), b.kind);
   return [worst, who];
 }
-Object.assign(window, { __play: { sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, me, props, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: () => doll.wear(partsOf(wearing("held-sword")), look0.colors, hidden(look0)), turn: (t: number) => (turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (playing = false)), hold: (h: boolean) => (held = h), set dist(v: number) { dist = v; }, clashes: () => farm.clashes() } });
+Object.assign(window, { __play: { sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, me, props, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (playing = false)), hold: (h: boolean) => (held = h), set dist(v: number) { dist = v; }, clashes: () => farm.clashes() } });

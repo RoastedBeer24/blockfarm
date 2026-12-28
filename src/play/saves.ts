@@ -1,5 +1,5 @@
 // 저장 칸 셋. 이 브라우저에 둔다. 8판의 저장(칸이 하나뿐이던 것)은 첫 칸으로 옮겨 온다.
-import { type Look, PRESETS } from "../looks";
+import { type Look, PRESETS, upgrade } from "../looks";
 import type { Save } from "../sim/world";
 import type { Thing } from "./bag";
 import { store } from "./options";
@@ -9,14 +9,12 @@ export const SLOTS_N = 3;
 /** 저절로 저장하는 칸. 손으로 저장한 칸은 건드리지 않는다. */
 export const AUTO = 3;
 const key = (i: number) => (i === AUTO ? "blockfarm-auto" : `blockfarm-slot-${i + 1}`), OLD = "blockfarm-save-2", MOVED = "blockfarm-moved";
-export const copyLook = (l: Look): Look => ({ parts: { ...l.parts }, colors: { ...l.colors } });
+export const copyLook = (l: Look): Look => ({ parts: { ...l.parts }, colors: { ...l.colors }, size: l.size });
 export function peek(i: number): Kept | null {
   try {
     const q = JSON.parse(store.get(key(i)) ?? "null");
     if (q?.w?.v !== 2 && q?.w?.v !== 3) return null;
-    // 나중에 늘어난 부품과 색은 기본으로 채운다
-    const base = PRESETS[0].look;
-    return { ...q, name: q.name || "이름 없음", look: { parts: { ...base.parts, ...q.look?.parts }, colors: { ...base.colors, ...q.look?.colors } } };
+    return { ...q, name: q.name || "이름 없음", look: upgrade(q.look) };
   } catch {
     return null;
   }

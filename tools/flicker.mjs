@@ -10,7 +10,7 @@ const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "previe
 process.on("exit", () => server.kill());
 for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
-const only = process.argv.slice(2), jobs = ["preset", "top", "hair", "scene", "wear", "extra", "hat"].filter((j) => !only.length || only.includes(j));
+const only = process.argv.slice(2), jobs = ["preset", "top", "hair", "scene", "wear", "extra", "hat", "new", "face"].filter((j) => !only.length || only.includes(j));
 const out = await Promise.all(jobs.map(async (job) => {
   const p = await b.newPage({ viewport: { width: 360, height: 360 } });
   p.on("pageerror", (e) => console.log("오류", e.message));
@@ -61,12 +61,16 @@ const out = await Promise.all(jobs.map(async (job) => {
     const mix = (i, o) => { const l = structuredClone(L[i]); Object.assign(l.parts, o); return l; };
     if (job === "preset") L.forEach((l, i) => looks.push([`예시${i + 1}`, l]));
     if (job === "top") for (const t of ["ranger", "robe", "sailor"]) for (const w of ["shorts", "skirt", "pants"]) looks.push([`${t}+${w}`, mix(looks.length % 2, { top: "top-" + t, bottom: "bottom-" + w, shoes: looks.length % 2 ? "shoes-boots" : "shoes-leather" })]);
-    if (job === "hair") for (const h of ["short", "bob", "twin", "long"]) for (const q of ["", "hat-witch", "hat-cat"]) looks.push([`${h}+${q || "없음"}`, mix(0, { hair: "hair-" + h, hat: q, held: looks.length % 2 ? "held-hoe" : "held-sword" })]);
+    if (job === "hair") for (const h of ["short", "bob", "twin", "long"]) for (const q of ["", "hat-witch", "hat-cat"]) looks.push([`${h}+${q || "없음"}`, mix(0, { hair: "hair-" + h, bang: "bang-" + h, hat: q, held: looks.length % 2 ? "held-hoe" : "held-sword" })]);
     // 나중에 더한 것: 윗옷마다 아래옷과 신발을 돌아가며, 장신구와 모자는 어울려 겹칠 만한 것과 함께
     const T = ["plate", "coat", "bodice", "gambeson", "smith", "traveler"], B = ["long", "breeches", "baggy", "plate"], S = ["tall", "sandals", "fur"], pick = (l, i) => l[i % l.length];
     if (job === "wear") T.forEach((t, i) => looks.push([`${t}+${pick(B, i)}`, mix(0, { top: "top-" + t, bottom: "bottom-" + pick(B, i), shoes: "shoes-" + pick(S, i) })], [`${t}+${pick(B, i + 2)}`, mix(1, { hat: "", top: "top-" + t, bottom: "bottom-" + pick(B, i + 2), shoes: "shoes-" + pick(S, i + 1) })]));
-    if (job === "extra") ["glasses", "patch", "beard", "scarf", "cape", "pack", "earring"].forEach((e, i) => looks.push([`${e}+${pick(T, i)}`, mix(0, { extra: "extra-" + e, top: "top-" + pick(T, i) })])); if (job === "extra") ["cape", "scarf", "pack"].forEach((e) => looks.push([`${e}+tunic`, mix(0, { extra: "extra-" + e })], [`${e}+long`, mix(0, { extra: "extra-" + e, hair: "hair-wave", top: "top-ranger" })]));
-    if (job === "hat") ["hood", "helm", "feather", "scarf", "horns", "flowers", "circlet"].forEach((h, i) => looks.push([`${h}+${pick(["curly", "pony", "spiky", "braid"], i)}`, mix(0, { hat: "hat-" + h, hair: "hair-" + pick(["curly", "pony", "spiky", "braid"], i) })])), ["pony", "braid", "wave", "curly", "spiky", "bun", "crop", "part"].forEach((h) => looks.push([h, mix(0, { hair: "hair-" + h })]));
+    if (job === "extra") ["extra-scarf", "extra-cape", "extra-pack", "deco-glasses", "deco-patch", "beard-full", "ear-ring", "extra-mantle", "extra-fur", "extra-necklace", "extra-quiver", "extra-shield"].forEach((e, i) => looks.push([`${e}+${pick(T, i)}`, mix(0, { [e.split("-")[0]]: e, top: "top-" + pick(T, i) })]));
+    if (job === "extra") ["cape", "scarf", "pack"].forEach((e) => looks.push([`${e}+tunic`, mix(0, { extra: "extra-" + e })], [`${e}+long`, mix(0, { extra: "extra-" + e, hair: "hair-wave", top: "top-ranger" })]));
+    if (job === "new") [["vest", "tights", "pointed"], ["leather", "layer", "socks"], ["priest", "patched", "cuffed"], ["shirt", "layer", "tall"], ["dress", "skirt", "pointed"], ["dress", "long", "socks"], ["knit", "tights", "cuffed"], ["leather", "plate", "greaves"], ["priest", "baggy", "fur"]].forEach(([t, u, h], i) => looks.push([`${t}+${u}+${h}`, mix(i % 2, { hat: "", top: "top-" + t, bottom: "bottom-" + u, shoes: "shoes-" + h })]));
+    if (job === "new") [["low", "blunt"], ["side", "curtain"], ["half", "veil"], ["braids", "thin"], ["crown", "back"], ["mohawk", "lock"], ["shaved", ""], ["wolf", "choppy"], ["ringlet", "point"], ["puff", "curly"]].forEach(([h, k]) => looks.push([`${h}+${k}`, mix(0, { hair: "hair-" + h, bang: k && "bang-" + k })]));
+    if (job === "face") for (let i = 0; i < 13; i++) looks.push([`얼굴${i}`, mix(0, Object.assign({ bang: "bang-back" }, ...["face", "brow", "mouth", "mark", "beard", "ear", "deco"].map((k) => { const l = v.SLOTS.find((q) => q.slot === k).items; return { [k]: l[(i + 1) % l.length][0] }; })))]);
+    if (job === "hat") ["hood", "helm", "feather", "scarf", "horns", "flowers", "circlet"].forEach((h, i) => looks.push([`${h}+${pick(["curly", "pony", "spiky", "braid"], i)}`, mix(0, { hat: "hat-" + h, hair: "hair-" + pick(["curly", "pony", "spiky", "braid"], i) })])), ["pony", "braid", "wave", "curly", "spiky", "bun", "crop", "part"].forEach((h) => looks.push([h, mix(0, { hair: "hair-" + h, bang: "bang-" + h })])), ["beret", "tricorn", "crown", "rabbit", "elf", "band"].forEach((h, i) => looks.push([`${h}+${pick(["wolf", "half", "crown", "ringlet"], i)}`, mix(0, { hat: "hat-" + h, hair: "hair-" + pick(["wolf", "half", "crown", "ringlet"], i) })]));
     const many = job === "scene";
     for (const [name, l] of looks) {
       await v.wear(l);

@@ -70,7 +70,7 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "shove" | "lift" | "heat" | "look" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "sleep" | "ship" | "read";
+export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "sleep" | "ship" | "read";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
 export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "heat" | "hurt";
 
@@ -109,6 +109,8 @@ export interface Player {
   later: { deed: Deed | null; item: Grip; mark: string | null; at: [number, number] | null; swap: number; t: number };
   /** 지금 손에 들고 있는 물건과, 들려고 고른 대상. */
   grip: Grip; mark: string | null;
+  /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
+  ox?: number; oz?: number;
 }
 export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "spark" | "frost";
 interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
@@ -195,6 +197,8 @@ export interface Puddle { id: number; x: number; z: number; r: number; t: number
   ice?: number;
   /** 마르지 않는 샘. 이 넓이까지 다시 찬다. */
   spring?: number;
+  /** 흐르는 빠르기. */
+  vx?: number; vz?: number;
 }
 export type Happening =
   | { type: "swing"; who: number; move: Blow; yaw: number }
@@ -252,6 +256,6 @@ export interface Save {
 /** 앞에 있는 것 하나와 그것으로 할 수 있는 일. key는 골라 둘 때의 열쇠, spot은 표시할 자리. */
 export interface Found { key: string; v: number; target: Body | null; place: Place | null; spot: { x: number; z: number; r: number } | null; list: Offer[] }
 /** 번개가 지나간 자리. */
-export interface Spot { x: number; z: number; from: Spot | null }
+export interface Spot { x: number; z: number; from: Spot | null; r?: number }
 /** 지금 구르며 피하고 있는가. */
 export const safe = (p: Player): boolean => p.act === "roll" && p.t >= RULES.roll.safe[0] && p.t < RULES.roll.safe[1];

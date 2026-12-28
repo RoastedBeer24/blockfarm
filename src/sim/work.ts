@@ -83,9 +83,7 @@ export const work = {
     const from = this.canDraw(p);
     if (!from) return;
     const b = this.bodies[p.hold], full = KINDS[b.kind].mass + b.cap!, want = Math.min(b.cap!, b.cap! - Math.max(0, full - p.strength * 4)) - b.fill!.kg;
-    const q = this.springs.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < k.r + 1) ? undefined : this.pool(p), got = q && !q.spring ? Math.min(want, (q.r / POOL) ** 2 * POUR) : want;
-    // 샘은 떠도 줄지 않는다
-    if (q && !q.spring) q.r = POOL * Math.sqrt(Math.max(0, (q.r / POOL) ** 2 - got / POUR));
+    const got = this.springs.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < k.r + 1) ? want : this.ladle(p.x, p.z, 0.8, from, want);
     this.fillTo(b, b.fill!.kg + got, from);
   },
   /** 출하 상자에 넣거나 씨앗을 주문한다. 값은 다음 날 아침에 셈한다. */
@@ -125,7 +123,7 @@ export const work = {
     }
     const all = this.targets(p), found = mark && all.some((q) => q.key === mark) ? all.filter((q) => q.key === mark) : all;
     const best = want ? found.find((q) => q.list.some((k) => k.deed === want && k.ok)) ?? found.find((q) => q.list.some((k) => k.deed === want)) : found[0];
-    return best ?? { key: "", v: 0, target: null, place: null, spot: null, list: [{ deed: "shove", ok: true, target: null, note: "" }] };
+    return best ?? { key: "", v: 0, target: null, place: null, spot: null, list: [] };
   },
   /**
    * 손이 닿는 것 모두와, 그것으로 할 수 있는 일. 가깝고 앞에 있는 것부터다.
@@ -148,29 +146,29 @@ export const work = {
       const name = nameOf(b);
       if (b.fix && isCrop(name) && (b.gone <= 0 || this.plots.includes(b) || !this.plots.length)) {
         const v = near(b.x, b.z, 0.25, 1.15), dry = !b.moist && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
-        if (b.gone > 0) put(v + (seed ? 0 : 0.4), b, [seed && o("plant", b), dry, o("look", b)]);
-        else if ((b.grown ?? 1) >= 1) put(v, b, [o("harvest", b), o("look", b)]);
+        if (b.gone > 0) put(v + (seed ? 0 : 0.4), b, [seed && o("plant", b), dry]);
+        else if ((b.grown ?? 1) >= 1) put(v, b, [o("harvest", b)]);
         // 물까지 준 것은 볼일이 없으니 뒤로 물린다
-        else put(v + (dry ? 0.05 : 1.5), b, [dry, o("look", b)]);
+        else put(v + (dry ? 0.05 : 1.5), b, [dry]);
         continue;
       }
       if (b.gone > 0) continue;
       // 물뿌리개를 들고 있으면 그릇에 붓고 불을 끈다
-      const look = o("look", b), wet = can && (this.vesselAt(b.x, b.z) === b || (b.state.burn > 0 && b.r < 1)) && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
+      const wet = can && (this.vesselAt(b.x, b.z) === b || (b.state.burn > 0 && b.r < 1)) && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
       if (b.kind === "campfire" || b.kind === "torch") {
         const lit = b.state.burn > 0, v = near(b.x, b.z, b.r, b.kind === "torch" ? 0.9 : 1.4);
-        if (b.kind === "torch") put(v, b, [o("lift", b), lit && o("heat", b), wet, look]);
-        else put(v, b, [lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), wet, look]);
-      } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), o("shake", b), look]);
-      else if (name === "rock") put(near(b.x, b.z, b.r, 1), b, [o("mine", b), look]);
-      else if (name === "bush") put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b), look]);
-      else if (name === "bin") put(near(b.x, b.z, b.r, 1.1), b, [o("ship", b), look]);
+        if (b.kind === "torch") put(v, b, [o("lift", b), lit && o("heat", b), wet]);
+        else put(v, b, [lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), wet]);
+      } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), o("shake", b)]);
+      else if (name === "rock") put(near(b.x, b.z, b.r, 1), b, [o("mine", b)]);
+      else if (name === "bush") put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b)]);
+      else if (name === "bin") put(near(b.x, b.z, b.r, 1.1), b, [o("ship", b)]);
       else if (name === "sign") put(near(b.x, b.z, b.r, 1.1), b, [o("read", b), o("chop", b)]);
-      else if (b.fix && b.r < 1) put(near(b.x, b.z, b.r, 0.8) + 0.35, b, [o("shove", b), o("chop", b), look]);
-      else if (b.gem || b.kind === "dummy") put(near(b.x, b.z, b.r, 0.9) + 0.2, b, [o("shove", b), look]);
+      else if (b.fix && b.r < 1) put(near(b.x, b.z, b.r, 0.8) + 0.35, b, [o("chop", b)]);
+      else if (b.gem || b.kind === "dummy") continue;
       else if (!b.fixed) {
         const heavy = !canLift(p.strength, b.mass);
-        put(near(b.x, b.z, b.r, 0.8), b, [wet, !heavy && o("lift", b, true, `${Math.round(b.mass * 10) / 10}kg`), o("shove", b), b.mat === "stone" && o("mine", b), look]);
+        put(near(b.x, b.z, b.r, 0.8), b, [wet, !heavy && o("lift", b, true, `${Math.round(b.mass * 10) / 10}kg`), b.mat === "stone" && o("mine", b)]);
       }
     }
     for (const q of this.places) {
@@ -178,7 +176,7 @@ export const work = {
       if (q.kind === "well") put(v, null, [p.can < CAN && o("fill", null), o("wash", null)], q);
       else {
         const house = this.big.find((b) => nameOf(b) === "house"), gone = !!house && house.gone > 0;
-        put(v, house ?? null, [o("sleep", null, !gone, gone ? "집이 타 버렸다" : ""), house && o("look", house)], q);
+        put(v, house ?? null, [o("sleep", null, !gone, gone ? "집이 타 버렸다" : "")], q);
       }
     }
     if (!this.places.length) for (const q of this.springs) put(near(q.x, q.z, q.r, 1), null, [p.can < CAN && o("fill", null), o("wash", null)]);
@@ -194,8 +192,5 @@ export const work = {
     if (this.springs.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1)) return "water";
     const q = this.pool(p), l = q && (q.liquid ?? "water");
     return l && (b.fill.kg < 0.5 || b.fill.liquid === l) ? l : null;
-  },
-  pool(this: World, p: Player): Puddle | undefined {
-    return this.puddles.find((q) => !(q.burn! > 0) && !(q.ice! > 0) && q.r > 0.4 && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.3);
   },
 };

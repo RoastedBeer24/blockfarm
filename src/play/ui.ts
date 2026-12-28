@@ -62,7 +62,7 @@ const packet = (p: Painter, hue: string) => {
   p.rect(-1, -5, 2, 3, LEAF);
   for (const [x, y] of [[-4, 8], [0, 9], [4, 8]]) p.circle(x, y, 1, WOOD2);
 };
-export type Icon = "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
+export type Icon = "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
 const DRAW: Record<Icon, (p: Painter) => void> = {
   sword: (p) => sword(p, -8, 8, -Math.PI / 4, 23),
   hot: (p) => sword(p, -8, 8, -Math.PI / 4, 23, c("#ffe27a"), c("#f5792a")),
@@ -151,6 +151,7 @@ const DRAW: Record<Icon, (p: Painter) => void> = {
   bolt: (p) => (p.poly([[2, -10], [-7, 2], [-1, 2], [-3, 10], [7, -3], [1, -3]], c("#a7dc55")), p.line(1, -8, -4, 0, c("#eaffb0"))),
   sound: (p) => (horn(p), arc(p, 1, 0, 5, 2, -0.9, 0.9, GOLD), arc(p, 1, 0, 9, 2, -0.8, 0.8, GOLD)),
   quiet: (p) => (horn(p), p.beam(4, -4, 10, 4, 2, RED), p.beam(10, -4, 4, 4, 2, RED)),
+  bare: (p) => (p.rect(-6, -3, 12, 10, SKIN), p.rect(-6, 5, 12, 2, SKIN2), p.rect(-8, -1, 3, 6, SKIN), [-5, -2, 1, 4].forEach((x) => p.rect(x, -6, 2.4, 4, SKIN))),
   gear: (p) => { for (let a = 0; a < 6.28; a += 1.047) p.beam(0, 0, Math.cos(a) * 9.5, Math.sin(a) * 9.5, 4.4, STEEL2); p.circle(0, 0, 7, STEEL); p.circle(0, 0, 3, WOOD2); },
   save: (p) => (p.rect(-8, -9, 16, 18, c("#5d7fc0")), p.rect(-5, -9, 10, 6, STEEL), p.rect(1, -8, 3, 4, WOOD2), p.rect(-5, 1, 10, 8, WHITE), p.line(-3, 4, 3, 4, STEEL2)),
   load: (p) => (p.rect(-9, -5, 18, 13, PALE), p.rect(-9, -8, 8, 4, PALE), p.rect(-9, -2, 18, 10, GOLD), arrow(p, 0, 0, 0, 1, 4, WOOD2)),

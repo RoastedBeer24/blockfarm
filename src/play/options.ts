@@ -1,9 +1,9 @@
 // 설정과 조작 키. 이 브라우저에 저장한다. 새 조작은 ACTIONS에, 새 설정은 Options에 한 줄 더한다.
-export type Action = "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "use" | "act" | "skill1" | "skill2" | "skill3" | "bag" | "eat" | `slot${number}`;
+export type Action = "up" | "down" | "left" | "right" | "run" | "roll" | "jump" | "use" | "act" | "shove" | "focus" | "skill1" | "skill2" | "skill3" | "bag" | "eat" | `slot${number}`;
 export const ACTIONS: [Action, string, string[]][] = [
   ["up", "위로", ["KeyW", "ArrowUp"]], ["down", "아래로", ["KeyS", "ArrowDown"]], ["left", "왼쪽으로", ["KeyA", "ArrowLeft"]], ["right", "오른쪽으로", ["KeyD", "ArrowRight"]],
   ["run", "달리기 (톡 치면 구르기)", ["ShiftLeft", "ShiftRight"]], ["roll", "구르기", ["KeyC"]], ["jump", "점프", ["Space"]],
-  ["use", "손에 든 것 쓰기", ["Mouse0", "KeyJ"]], ["act", "상호작용", ["KeyF", "Mouse2"]],
+  ["use", "손에 든 것 쓰기", ["Mouse0", "KeyJ"]], ["act", "상호작용", ["KeyF", "Mouse2"]], ["shove", "밀치기", ["KeyV"]], ["focus", "집중 (누른 채 살피기)", ["ControlLeft", "KeyZ"]],
   ["skill1", "스킬 1", ["KeyQ"]], ["skill2", "스킬 2", ["KeyE"]], ["skill3", "스킬 3", ["KeyR"]],
   ["bag", "가방", ["Tab", "KeyI"]], ["eat", "음식 먹기", ["KeyH"]],
   ...["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0", "Minus", "Equal"].map((k, i) => [`slot${i + 1}`, `툴바 ${i + 1}번`, [k]] as [Action, string, string[]]),

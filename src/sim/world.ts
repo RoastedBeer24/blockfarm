@@ -10,13 +10,14 @@ import { type Body, dirOf, type Fixture, type Happening, IDLE, type Input, type 
 import { LONGSWORD, TOOLS } from "./weapons";
 import { combat } from "./combat";
 import { elements } from "./elements";
+import { liquid } from "./liquid";
 import { objects } from "./objects";
 import { slime } from "./slime";
 import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...combat, ...elements, ...farm, ...objects, ...slime, ...work };
+const SYSTEMS = { ...combat, ...elements, ...farm, ...liquid, ...objects, ...slime, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -138,6 +139,7 @@ export class World {
     this.part();
     for (const b of this.busy) this.age(b);
     for (const p of this.players) this.feel(p);
+    this.flow();
     this.puddles = this.puddles.filter((q) => (q.t -= TICK) > 0);
     // 불과 물은 1초에 열 번 번진다
     if (this.n % 6 === 0) this.spread(TICK * 6);
