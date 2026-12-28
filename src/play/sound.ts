@@ -108,6 +108,10 @@ export class Sound {
     else if (kind === "tomato") this.tone(0.06, 520, 760, 0.3, "triangle");
     else this.air(0.1, 5200, 2400, 0.45, 2), this.tone(0.06, 320, 200, 0.25, "triangle");
   }
+  dig(): void {
+    this.tone(0.1, 130, 60, 0.6);
+    this.air(0.16, 900, 260, 0.5, 0.8);
+  }
   tug(): void {
     this.air(0.12, 500, 260, 0.3, 0.9);
   }

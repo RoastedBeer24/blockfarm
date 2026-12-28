@@ -1,29 +1,27 @@
 // 툴바와 가방: 열두 칸씩 석 줄. 맨 윗줄이 툴바다. 무엇이 몇 개인지는 계산(World)이 갖고, 여기서는 칸의 차례와 고른 칸만 갖는다.
-import { CAN, FOOD, type Item, ITEMS, PRICE, SEED_COST } from "../sim/stuff";
+import { type Bag, ITEM, type Item, SEEDS } from "../sim/items";
+import { CAN } from "../sim/stuff";
 import type { Player, World } from "../sim/world";
 import { type Icon, icon } from "./ui";
 
-export type Tool = "sword" | "axe" | "pick" | "sickle" | "can";
+export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can";
 export type Thing = Tool | Item;
 const TOOLS: Record<Tool, [string, string]> = {
-  sword: ["롱소드", "싸움에 쓴다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무를 벤다"], pick: ["곡괭이", "바위를 캔다"], sickle: ["낫", "풀과 덤불을 한 번에 넓게 벤다"], can: ["물뿌리개", "밭에 물을 준다. 우물이나 샘에서 채운다"],
-};
-const ABOUT: Partial<Record<Item, string>> = {
-  gel: "슬라임이 남긴 끈적한 덩어리", core: "슬라임의 속에 있던 결정. 비싸게 팔린다", plank: "땔감으로 쓴다", coal: "오래 타는 땔감", shard: "깨진 항아리 조각", stone: "바위에서 캔 돌", straw: "금세 타는 땔감", seed: "빈 밭에 심는다. 물 준 날만 자란다", roast: "모닥불에 구운 음식",
+  sword: ["롱소드", "싸움에 쓴다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무를 벤다"], pick: ["곡괭이", "바위를 캔다"], sickle: ["낫", "풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 일군다. 빈 밭에 다시 쓰면 도로 메운다"], can: ["물뿌리개", "밭에 물을 준다. 우물이나 샘에서 채운다"],
 };
 export const isTool = (t: Thing | null): t is Tool => !!t && t in TOOLS;
 export const ROW = 12, SIZE = 36;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 
 export class BagView {
-  slots: (Thing | null)[] = [...(["sword", "axe", "pick", "sickle", "can", "seed"] as Thing[]), ...Array(SIZE - 6).fill(null)];
+  slots: (Thing | null)[] = [...(["sword", "axe", "pick", "sickle", "hoe", "can"] as Thing[]), ...Array(SIZE - 6).fill(null)];
   at = 0;
   /** 가방이 열렸는가. ship이면 출하 상자다. */
   open: "" | "bag" | "ship" = "";
   /** 옮기려고 집은 칸. */
   private held = -1;
   private seen = -1;
-  onTrade: (t: { sell?: Item; buy?: number }) => void = () => {};
+  onTrade: (t: { sell?: Item; buy?: Item }) => void = () => {};
   onPick: () => void = () => {};
   private last = "";
 
@@ -56,7 +54,15 @@ export class BagView {
       const i = this.index(e);
       if (i !== this.seen) (this.seen = i), (this.last = "");
     });
-    $("#buy").onclick = () => this.onTrade({ buy: 1 });
+    for (const k of SEEDS) {
+      const b = document.createElement("button");
+      b.dataset.k = k;
+      b.innerHTML = `${icon(k as Icon)}${ITEM[k].cost}`;
+      b.setAttribute("aria-label", `${ITEM[k].name} 주문, ${ITEM[k].cost}골드`);
+      b.onclick = () => this.onTrade({ buy: k });
+      b.onpointerenter = () => ($("#about").innerHTML = `<b>${ITEM[k].name}</b> ${ITEM[k].about}. ${ITEM[k].cost}골드, 내일 아침에 온다`);
+      $("#buy").append(b);
+    }
   }
   private index(e: Event): number {
     const b = (e.target as HTMLElement).closest<HTMLElement>(".slot");
@@ -78,7 +84,7 @@ export class BagView {
   /** 새로 얻은 것에 칸을 주고, 다 쓴 것은 비운다. */
   sync(p: Player): void {
     this.slots.forEach((t, i) => t && !isTool(t) && !p.bag[t] && (this.slots[i] = null));
-    for (const k of Object.keys(ITEMS) as Item[]) if (p.bag[k] > 0 && !this.slots.includes(k)) {
+    for (const k of Object.keys(ITEM) as Item[]) if (p.bag[k] > 0 && !this.slots.includes(k)) {
       const i = this.slots.indexOf(null);
       if (i >= 0) this.slots[i] = k;
     }
@@ -98,17 +104,19 @@ export class BagView {
     [...$("#toolbar").children].forEach((b, i) => fill(b as HTMLElement, i));
     if (!this.open) return;
     [...$("#grid").children].forEach((b, i) => fill(b as HTMLElement, i));
-    const ship = this.open === "ship", t = this.seen >= 0 ? this.slots[this.seen] : null, sum = (Object.entries(w.shipped) as [Item, number][]).reduce((a, [k, n]) => a + PRICE[k] * n, 0);
+    const ship = this.open === "ship", t = this.seen >= 0 ? this.slots[this.seen] : null, sum = (Object.entries(w.shipped) as [Item, number][]).reduce((a, [k, n]) => a + ITEM[k].price * n, 0);
     $("#bagname").textContent = ship ? "출하 상자" : "가방";
-    $("#about").innerHTML = t ? `<b>${this.name(t)}</b> ${isTool(t) ? TOOLS[t][1] : ABOUT[t] ?? (FOOD[t] ? "먹거나 굽는다" : "")}${!isTool(t) && FOOD[t] ? `. 체력 +${FOOD[t]}` : ""}${isTool(t) ? "" : `. ${PRICE[t]}골드`}` : ship ? "넣을 것을 누른다. 값은 다음 날 아침에 들어온다" : "칸을 눌러 집고, 다른 칸을 눌러 옮긴다. 맨 윗줄이 툴바다";
+    const about = (k: Item) => `${ITEM[k].about}${ITEM[k].food ? `. 체력 +${ITEM[k].food}` : ""}. ${ITEM[k].price}골드`;
+    $("#about").innerHTML = t ? `<b>${this.name(t)}</b> ${isTool(t) ? TOOLS[t][1] : about(t)}` : ship ? "넣을 것을 누른다. 값은 다음 날 아침에 들어온다" : "칸을 눌러 집고, 다른 칸을 눌러 옮긴다. 맨 윗줄이 툴바다";
     $("#ship").hidden = !ship;
     $("#own").hidden = ship;
-    if (ship) $("#sum").textContent = `상자에 든 것 ${sum}골드${w.ordered ? `, 내일 올 씨앗 ${w.ordered}개` : ""}`;
-    ($("#buy") as HTMLButtonElement).disabled = w.money < SEED_COST;
+    const came = (Object.entries(w.ordered as Partial<Bag>) as [Item, number][]).map(([k, n]) => `${ITEM[k].name} ${n}개`).join(", ");
+    if (ship) $("#sum").textContent = `상자에 든 것 ${sum}골드${came ? `. 내일 올 것: ${came}` : ""}`;
+    for (const b of $("#buy").children) (b as HTMLButtonElement).disabled = w.money < ITEM[(b as HTMLElement).dataset.k as Item].cost!;
   }
   name(t: Thing): string {
-    return isTool(t) ? TOOLS[t][0] : ITEMS[t];
+    return isTool(t) ? TOOLS[t][0] : ITEM[t].name;
   }
 }
 /** 툴바의 연장이 계산의 몇 번째 연장인가. */
-export const WIELD: Partial<Record<Thing, number>> = { sword: 0, axe: 1, pick: 2, sickle: 3 };
+export const WIELD: Partial<Record<Thing, number>> = { sword: 0, axe: 1, pick: 2, sickle: 3, hoe: 4 };

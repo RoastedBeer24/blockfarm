@@ -54,7 +54,15 @@ const drop = (p: Painter, col: number, light: number) => {
 };
 const horn = (p: Painter) => (p.rect(-9, -3, 4, 6, STEEL2), p.poly([[-5, -3], [1, -8], [1, 8], [-5, 3]], STEEL));
 
-export type Icon = "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "shirt";
+/** 씨앗 봉투. 띠의 빛깔로 무엇의 씨앗인지 안다. */
+const packet = (p: Painter, hue: string) => {
+  p.rect(-7, -9, 14, 18, c("#f6e8cf"));
+  p.rect(-7, -9, 14, 4, PALE);
+  p.circle(0, 2, 4.6, c(hue));
+  p.rect(-1, -5, 2, 3, LEAF);
+  for (const [x, y] of [[-4, 8], [0, 9], [4, 8]]) p.circle(x, y, 1, WOOD2);
+};
+export type Icon = "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "shirt";
 const DRAW: Record<Icon, (p: Painter) => void> = {
   sword: (p) => sword(p, -8, 8, -Math.PI / 4, 23),
   hot: (p) => sword(p, -8, 8, -Math.PI / 4, 23, c("#ffe27a"), c("#f5792a")),
@@ -131,6 +139,12 @@ const DRAW: Record<Icon, (p: Painter) => void> = {
   flame: (p) => (sword(p, -9, 9, -Math.PI / 4, 20, c("#ffe27a"), c("#f5792a")), p.tri(8, -11, 11, -2, 3, -3, c("#f5792a")), p.tri(1, -8, 4, 1, -4, 0, c("#ffb23e"))),
   ice: (p) => { for (const a of [0, 1.047, 2.094]) p.beam(Math.cos(a) * 9.5, Math.sin(a) * 9.5, -Math.cos(a) * 9.5, -Math.sin(a) * 9.5, 2.4, c("#bfeaff")); p.circle(0, 0, 3, WHITE); },
   eat: (p) => (p.circle(-1, 1, 8, RED), p.circle(7, -2, 4.4, c("#fff4d8")), p.beam(-1, -6, 1, -10, 2, WOOD2), p.circle(-4, -1, 1.8, c("#ffb9b4"))),
+  till: (p) => DRAW.hoe(p),
+  hoe: (p) => (p.beam(-8, 9, 5, -7, 3, WOOD), p.poly([[2, -10], [10, -6], [10, -1], [7, -3], [1, -7]], STEEL), p.line(9, -5, 9, -2, WHITE)),
+  seedCarrot: (p) => packet(p, "#f28a3c"),
+  seedTomato: (p) => packet(p, "#e2504d"),
+  seedCabbage: (p) => packet(p, "#9fd76c"),
+  seedSunflower: (p) => packet(p, "#f4c24a"),
   tar: (p) => drop(p, c("#5a3614"), c("#ffd070")),
   wet: (p) => drop(p, c("#4f9fcd"), c("#d8f4ff")),
   heart: (p) => (p.circle(-4, -3, 5, RED), p.circle(4, -3, 5, RED), p.tri(-8.6, -1, 8.6, -1, 0, 9.5, RED), p.circle(-4.5, -4, 1.6, c("#ffb9b4"))),

@@ -1,0 +1,66 @@
+// 사람이 하는 일의 표. 일 하나가 한 줄이다: 이름, 동작, 걸리는 시간, 결과가 나는 때, 다가설 거리, 그리고 결과.
+// 새 일은 여기에 한 줄 더하고, 언제 할 수 있는지는 work.ts의 offers에 적는다. 한 번에 한 일만 하며, 끝나거나 끊기면 남는 것이 없다.
+import { soak } from "./matter";
+import { CROPS, type Crop, type Item, ITEM, RAW, FUELS } from "./items";
+import { CAN, FLAME_EDGE } from "./stuff";
+import { type Body, type Deed, nameOf, type Player } from "./types";
+import type { World } from "./world";
+
+export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 쓰는 물건. */ item?: Item; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
+export interface JobDef {
+  name: string;
+  clip?: string; time?: number; at?: number;
+  /** 대상에서 이만큼 떨어져 선다. */
+  near?: number;
+  /** 이 일을 하는 동안 드는 연장 (TOOLS의 차례). */
+  tool?: number;
+  /** 끝날 때까지 그 연장을 휘두른다. */
+  chore?: number;
+  /** 물건을 든 채로도 할 수 있다. */
+  held?: boolean;
+  run?: (w: World, p: Player, b: Body | null, j: Job) => void;
+}
+export const HOE = 4;
+export const JOBS: Record<Deed, JobDef> = {
+  look: { name: "살피기" }, lift: { name: "들기" }, shove: { name: "밀치기" }, heat: { name: "날 달구기" },
+  chop: { name: "베기", chore: 1 }, mine: { name: "캐기", chore: 2 }, clear: { name: "베어 내기", chore: 3 },
+  harvest: { name: "거두기", near: 0.62, run: (w, p, b) => w.gather(p, b!) },
+  plant: { name: "심기", clip: "sow", time: 0.9, at: 0.5, near: 0.62, run: (w, p, b, j) => w.sow(p, b!, j.item!) },
+  water: { name: "물 주기", clip: "water", time: 0.75, at: 0.35, near: 0.72, run: (w, p, b) => (p.can--, w.drench(b!.x, b!.z, 0.25, "water", p.id), void (b!.moist = true)) },
+  till: { name: "일구기", clip: "hoe", time: 0.72, at: 0.34, tool: HOE, run: (w, _p, _b, j) => w.till(j.x, j.z) },
+  shake: { name: "흔들기", clip: "shove", time: 0.5, at: 0.19, near: 0.85, run: (w, p, b) => w.shake(b!, -Math.sin(p.yaw), -Math.cos(p.yaw), p.y) },
+  fill: { name: "물뿌리개 채우기", clip: "dip", time: 1.05, at: 0.5, near: 1, run: (_w, p) => void (p.can = CAN) },
+  draw: { name: "뜨기", clip: "scoop", time: 1.25, at: 0.62, near: 1.02, held: true, run: (w, p) => w.scoopUp(p) },
+  wash: { name: "씻기", clip: "wash", time: 1.2, at: 0.45, near: 1, run: (w, p) => {
+    if (soak(p.state, 6)) w.events.push({ type: "change", what: "player", id: p.id, change: "out" });
+    if (soak(p.blade, 3)) w.events.push({ type: "change", what: "blade", id: p.id, change: "hiss" });
+  } },
+  cook: { name: "굽기", clip: "cook", time: 1.9, at: 1.6, near: 0.95, run: (_w, p, _b, j) => p.bag[j.item!] > 0 && (p.bag[j.item!]--, p.bag.roast++) },
+  stoke: { name: "땔감 넣기", clip: "toss", time: 0.7, at: 0.34, near: 0.95, run: (w, p, b, j) => w.stoke(p, b!, j.item!) },
+  coat: { name: "날에 기름 바르기", clip: "coat", time: 1.05, at: 0.7, run: (w, p) => {
+    p.blade.wet = 0;
+    if (p.blade.hot > 0) (p.blade.hot = 0), (p.blade.burn = FLAME_EDGE.keep), w.events.push({ type: "change", what: "blade", id: p.id, change: "ignite" });
+    else p.blade.oil = 40;
+  } },
+  eat: { name: "먹기", clip: "eat", time: 0.85, at: 0.5, run: (w, p, _b, j) => {
+    if (!(p.bag[j.item!] > 0)) return;
+    p.bag[j.item!]--;
+    p.health = Math.min(100, p.health + ITEM[j.item!].food!);
+    w.events.push({ type: "ate", who: p.id, item: j.item!, amount: ITEM[j.item!].food! });
+  } },
+  ship: { name: "출하하기", clip: "open", time: 0.4, at: 0.22, near: 0.8 },
+  read: { name: "읽기", clip: "open", time: 0.4, at: 0.1, near: 0.8 },
+  sleep: { name: "잠자기", clip: "open", time: 0.7, at: 0.45, near: 0.8, run: (w) => w.dawn("sleep") },
+};
+/** 그 일의 동작과 시간. 거두기는 작물마다 다르다. */
+export function timing(w: World, j: Job): { clip: string; time: number; at: number } {
+  const d = JOBS[j.deed];
+  if (j.deed === "harvest") return CROPS[nameOf(w.bodies[j.target]) as Crop];
+  return { clip: d.clip!, time: d.time!, at: d.at! };
+}
+/** 그 일에 쓸 물건을 가방에서 고른다. want는 손에 들고 있는 것. */
+export function supply(p: Player, deed: Deed, want: Item | null): Item | undefined {
+  const from = deed === "cook" ? RAW : deed === "stoke" ? FUELS : deed === "plant" ? (Object.values(CROPS).map((c) => c.seed) as Item[]) : null;
+  if (!from) return undefined;
+  return want && from.includes(want) && p.bag[want] > 0 ? want : from.find((k) => p.bag[k] > 0);
+}

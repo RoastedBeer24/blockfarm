@@ -32,13 +32,20 @@ npm run build           # 타입 검사와 빌드
 - 그을림과 사라짐은 `Stand.char(번호, 그을림, 사라짐)`. 탄 것이 있을 때만 무거운 재질로 바뀐다.
 
 ### 남는 것, 액체
-- `src/sim/stuff.ts`의 `LEAVE`에 부서지면, 타면, 거두면 남는 것과 돌아오는 시간을 적는다. 액체는 `LIQUIDS`, 땔감은 `FUEL`.
+- `src/sim/stuff.ts`의 `LEAVE`에 부서지면, 타면 남는 것과 돌아오는 날을 적는다. 액체는 `LIQUIDS`.
 - 상황에 따라 고를 동작은 `World.offers`가 정한다. 화면은 이름과 그림만 붙인다.
 
-- 새 작물: `LEAVE`에 `crop`과 `sown`, `HARVEST`에 동작과 때, `loot-이름` 모델을 더한다. 동작은 몸의 무게가 어디에 실리는지부터 정한다.
+### 더하는 법: 표에 한 줄
+계산은 갈래별 파일로 나뉘고 `world.ts`가 모은다: `combat`(싸움), `elements`(불, 물, 번개, 얼음), `farm`(밭과 하루), `objects`(물건), `slime`, `work`(일). 종류는 표가 정하고, 코드에 이름을 적지 않는다.
+- **물건**: `items.ts`의 `ITEM`에 한 줄 (이름, 값, 먹기, 굽기, 땔감, 씨앗, 주문 값). 그림은 `ui.ts`의 `DRAW`에, 모델은 `loot-이름`. 씨앗은 모델이 없어도 된다.
+- **작물**: `items.ts`의 `CROPS`에 한 줄 (자라는 날, 다시 열리는 날, 거두는 동작과 때, 크기)과 `ITEM`에 작물과 씨앗. 작물 모델 하나면 싹에서 다 자란 모습까지 저절로 그린다 (`render/plants.ts`).
+- **일**: `jobs.ts`의 `JOBS`에 한 줄 (이름, 동작, 시간, 결과가 나는 때, 다가설 거리, 결과). 언제 할 수 있는지는 `work.ts`의 `offers`. 동작은 `human/rig.ts`. 상태는 `p.job` 하나에만 둔다. 소리와 이펙트는 `main.ts`의 `jobDone`.
+- **연장**: `weapons.ts`의 `TOOLS` 끝에 한 줄, `bag.ts`의 `TOOLS`와 `WIELD`.
+- 동작은 몸의 무게가 어디에 실리는지부터 정한다.
+- 밭은 몸(`Body`)이 칸마다 하나씩 있고 비면 사라진 상태다. 땅 그림은 칸마다 따로 칠하되 이랑은 세계 자리로 정해져 이어진다 (`ground.ts`의 `soilAt`).
 - 새 물건이나 규칙을 더하면 `tests/burn.test.ts`와 `tests/water-weight.test.ts`의 표에 걸리는지 본다.
 
-- **올리기 전에 `node tools/deeds-check.mjs`를 돌린다.** 모든 동작을 진짜 화면에서 해 보고 오류를 찾는다.
+- **올리기 전에 `node tools/deeds-check.mjs`를 돌린다.** 모든 동작을 진짜 화면에서 해 보고, 끝에는 1분 반을 아무 순서로 섞어 한다. 계산만은 `tests/chaos.test.ts`가 24번 섞어 본다.
 
 ### 하루와 툴바
 - 빛깔은 `sky.ts`의 `KEYS`에 시각마다 한 줄. 빛을 셈하지 않는 재질은 `TINT`를 곱해야 밤에 혼자 밝지 않다.

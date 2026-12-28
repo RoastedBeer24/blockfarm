@@ -23,9 +23,11 @@ const out = await p.evaluate(async () => {
     g.draw(0.016, 1);
   };
   const reset = (x = 25.4, z = 24.6) => {
+    w.equip(me, 0);
     if (me.hold >= 0) (w.bodies[me.hold].by = 0), (me.hold = -1);
     Object.assign(me, { x, z, y: 0, vy: 0, air: false, act: "none", t: 0, move: null, still: 0, health: 100, mercy: 0, stamina: 100, tired: 0, gx: 0, gz: 0, yaw: 0, tool: 0 });
     me.later.deed = null;
+    me.job = me.chore = null;
     for (const k of ["burn", "wet", "oil", "ice", "hot", "heat"]) (me.state[k] = 0), (me.blade[k] = 0);
     for (const k in me.bag) me.bag[k] = 5;
   };
@@ -57,16 +59,34 @@ const out = await p.evaluate(async () => {
 
   // ---- 상호작용
   for (const n of ["carrot", "tomato", "cabbage", "sunflower"]) test(`거두기 ${n}`, () => (beside(fix(n), 0.1), deed("harvest")));
-  test("심기", () => { const q = w.bodies.find((q) => q.fix?.name === "carrot" && q.gone > 0); reset(q.x + 0.6, q.z); me.yaw = Math.PI / 2; return deed("plant"); });
+  for (const s of ["seedCarrot", "seedTomato", "seedCabbage", "seedSunflower"]) test(`심기 ${s}`, () => {
+    const q = w.plots.find((q) => q.gone > 0) ?? w.plots[0];
+    if (q.gone <= 0) w.lose(q, "harvest");
+    reset(q.x + 0.6, q.z), (me.yaw = Math.PI / 2);
+    let hit = false;
+    step(90, (i) => ((hit ||= w.events.some((e) => e.type === "work" && e.deed === "plant")), { deed: i === 0 ? "plant" : null, item: s }));
+    step(90);
+    return hit && q.gone <= 0 && ("seed" + q.fix.name).toLowerCase() === s.toLowerCase();
+  });
+  test("일구기와 메우기", () => {
+    const n = w.plots.length, spot = Array.from({ length: 400 }, (_, i) => [10.5 + (i % 20), 10.5 + Math.floor(i / 20)]).find(([x, z]) => w.canTill(x + 0.85, z) && w.canTill(x, z) && !w.plotAt(x + 0.85, z));
+    reset(...spot), (me.yaw = -Math.PI / 2);
+    const [x, z] = w.ahead(me);
+    if (!w.canTill(x, z)) return false;
+    const ok = deed("till") && w.plots.length === n + 1;
+    step(30), reset(...spot), (me.yaw = -Math.PI / 2);
+    return ok && deed("till") && w.plots.length === n;
+  });
+  test("모든 작물이 싹에서 끝까지 자란다", () => { const q = w.plots[0]; for (const c of ["carrot", "tomato", "cabbage", "sunflower"]) for (let k = 0; k <= 10; k++) w.raise(q, c, k / 10), g.draw(0.1, 1); });
   test("검에 기름 바르기", () => (at(oil()), deed("coat")));
   test("기름 바른 검을 불에 대기", () => { beside(one("campfire")); me.blade.oil = 40; step(60, () => ({ heat: true })); return me.blade.burn > 0; });
   test("달군 검에 기름 바르기", () => (at(oil()), (me.blade.hot = 10), deed("coat") && me.blade.burn > 0));
   test("검 달구기", () => { beside(one("campfire")); step(120, () => ({ heat: true })); return me.blade.hot > 0; });
   test("달군 검을 물에 식히기", () => { at(water()); me.blade.hot = 10; step(20); return me.blade.hot === 0; });
-  test("굽기", () => (beside(one("campfire")), deed("cook")));
+  test("굽기", () => (beside(one("campfire")), deed("cook", 140)));
   for (const k of ["straw", "plank", "coal"]) test(`땔감 ${k}`, () => { beside(one("campfire")); for (const q in me.bag) me.bag[q] = q === k ? 2 : 0; return deed("stoke"); });
   test("우물에서 씻기", () => (reset(5.4, 12.6), deed("wash")));
-  for (const k of Object.keys(me.bag)) test(`먹기 ${k}`, () => { reset(); for (const q in me.bag) me.bag[q] = q === k ? 2 : 0; me.health = 40; step(40, (i) => ({ eat: i === 0 })); });
+  for (const k of Object.keys(me.bag)) test(`먹기 ${k}`, () => { reset(); for (const q in me.bag) me.bag[q] = q === k ? 2 : 0; me.health = 40; step(70, (i) => ({ eat: i === 0 ? k : null })); });
   for (const [d, n] of [["chop", "tree-0"], ["shake", "tree-1"], ["mine", "rock"], ["clear", "bush"], ["chop", "sign"]]) test(`${n} ${d}`, () => {
     const q = beside(fix(n), 0.3);
     step(d === "shake" ? 60 : 420, (i) => ({ deed: i === 0 ? d : null }));
@@ -75,8 +95,8 @@ const out = await p.evaluate(async () => {
   for (const n of ["carrot", "tomato"]) test(`물 주기 ${n}`, () => { const q = beside(fix(n), 0.1); (q.grown = 0.5), (q.moist = false), (me.can = 5); return deed("water") && q.moist; });
   test("물뿌리개 채우기", () => (reset(5.4, 12.6), (me.can = 0), deed("fill") && me.can > 0));
   test("팻말 읽기", () => (beside(fix("sign"), 0.2), deed("read")));
-  test("출하하기", () => { beside(fix("bin"), 0.2); const ok = deed("ship"); if (g.bag.open !== "ship") return false; const m = me.bag.carrot; g.bag.onTrade({ sell: "carrot" }), g.bag.onTrade({ buy: 1 }); g.draw(0.1, 1); g.bag.show(""); return ok && m > 0 && w.shipped.carrot === m; });
-  for (const why of ["sleep", "late", "fell"]) test(`밤 ${why}`, () => { reset(); const d = w.day; why === "sleep" ? (reset(8, 9.8), step(20, (i) => ({ deed: i === 0 ? "sleep" : null }))) : why === "late" ? ((w.flowing = true), (w.clock = 1559.99), step(3), (w.flowing = false)) : ((me.health = 0.1), (me.state.burn = 4), step(20)); const ok = w.day === d + 1 && g.paused(); g.draw(0.1, 1); g.endNight(); return ok; });
+  test("출하하기", () => { beside(fix("bin"), 0.2); const ok = deed("ship"); if (g.bag.open !== "ship") return false; const m = me.bag.carrot; g.bag.onTrade({ sell: "carrot" }); for (const s of document.querySelectorAll("#buy button")) (w.money = 500), (s.disabled = false), s.click(); g.draw(0.1, 1); g.bag.show(""); return ok && m > 0 && w.shipped.carrot === m && Object.values(w.ordered).reduce((a, b) => a + b, 0) >= 4; });
+  for (const why of ["sleep", "late", "fell"]) test(`밤 ${why}`, () => { reset(); const d = w.day; why === "sleep" ? (reset(8, 9.8), step(50, (i) => ({ deed: i === 0 ? "sleep" : null }))) : why === "late" ? ((w.flowing = true), (w.clock = 1559.99), step(3), (w.flowing = false)) : ((me.health = 0.1), (me.state.burn = 4), step(20)); const ok = w.day === d + 1 && g.paused(); g.draw(0.1, 1); g.endNight(); return ok; });
   test("하루의 빛", () => { for (let c = 360; c < 1560; c += 45) (w.clock = c), g.draw(0.1, 1); w.clock = 600; });
   test("가방 열고 옮기기", () => { reset(); step(2); g.bag.show("bag"); g.draw(0.1, 1); const c = document.querySelectorAll("#grid .slot"); for (const i of [0, 14, 14, 0]) c[i].dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), g.draw(0.1, 1); g.bag.show(""); return g.bag.slots[0] === "sword"; });
   test("툴바의 모든 것 쓰기", () => { for (let k = 0; k < 24; k++) { reset(fix("carrot").x + 0.6, fix("carrot").z); for (const q in me.bag) me.bag[q] = 3; me.health = 50; step(1); if (!g.bag.slots[k]) continue; const old = g.bag.at; [g.bag.slots[5], g.bag.slots[k]] = [g.bag.slots[k], g.bag.slots[5]]; g.bag.pick(5); g.controls.holdUse = true; for (let i = 0; i < 50; i++) g.tick(), i % 5 === 0 && g.draw(0.1, 1); g.controls.holdUse = false; [g.bag.slots[5], g.bag.slots[k]] = [g.bag.slots[k], g.bag.slots[5]]; g.bag.pick(old); } });
@@ -94,9 +114,9 @@ const out = await p.evaluate(async () => {
       step(20, (i) => ({ grab: i === 0 }));
     });
   }
-  for (const s of [water(), oil()]) for (const k of ["pail", "jar"]) test(`${s.liquid} 샘에서 ${k}로 뜨기`, () => { at(s); Object.assign(s, { r: s.spring, ice: 0, burn: 0 }); const q = w.bodies.find((q) => q.kind === k); (q.gone = 0), (me.hold = q.id), (q.by = 1), (q.fill.kg = 0); return deed("draw", 30); });
+  for (const s of [water(), oil()]) for (const k of ["pail", "jar"]) test(`${s.liquid} 샘에서 ${k}로 뜨기`, () => { at(s); Object.assign(s, { r: s.spring, ice: 0, burn: 0 }); const q = w.bodies.find((q) => q.kind === k); (q.gone = 0), (me.hold = q.id), (q.by = 1), (q.fill.kg = 0); return deed("draw"); });
   // ---- 때리기: 연장과 스킬마다
-  for (const tool of [0, 1, 2, 3]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {
+  for (const tool of [0, 1, 2, 3, 4]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {
     const q = fix(n) ?? one(n);
     if (!q) return;
     beside(q, 0.2);
@@ -136,6 +156,31 @@ const out = await p.evaluate(async () => {
   });
   // ---- 판과 안내: 손에 든 것과 자리마다
   test("고르는 판", () => { for (const q of [one("campfire"), fix("carrot"), fix("tree-0"), oil(), water()]) { reset(q.x + 0.8, q.z); for (const [dx, dy] of [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]]) { g.controls.hold = { x: 160, y: 100, dx, dy, t: performance.now() - 900, touch: false, by: "" }; step(3); g.controls.release(performance.now()); step(50); } } });
+  // ---- 섞어 하기: 하나씩은 멀쩡해도 순서가 섞이면 어긋날 수 있다
+  test("아무 순서로나 섞어 하기", () => {
+    let r = 77;
+    const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), todo = ["lift", "harvest", "plant", "stoke", "wash", "draw", "cook", "coat", "chop", "mine", "clear", "shake", "water", "fill", "ship", "read", "till", "sleep"], spots = [[5.4, 12.6], [27.2, 18.4], [14.5, 14.1], [8, 9.8], [24.4, 18.4], [36, 31], [12.6, 9.7], [21, 16]];
+    let ox = me.x, oz = me.z, last = "", mx = 0, mz = 0;
+    reset();
+    for (let n = 0; n < 60 * 90; n++) {
+      if (n % 240 === 0 && !me.job && me.act === "none") [me.x, me.z] = spots[dice(spots.length)], (me.health = 100);
+      if (n % 50 === 0) (mx = dice(3) - 1), (mz = dice(3) - 1);
+      if (dice(120) === 0) g.bag.pick(dice(8));
+      if (dice(300) === 0) for (const k in me.bag) me.bag[k] = Math.max(2, me.bag[k]);
+      const d = dice(30) === 0 ? todo[dice(todo.length)] : null;
+      if (d) (last = d), (mx = mz = 0);
+      (ox = me.x), (oz = me.z);
+      g.controls.holdUse = n % 200 > 150;
+      g.tick({ mx, mz, ...(d ? { deed: d } : {}), grab: dice(200) === 0, roll: dice(260) === 0, jump: dice(260) === 0, shove: dice(260) === 0 });
+      const far = Math.hypot(me.x - ox, me.z - oz);
+      if (far > 0.45 && !g.paused()) throw new Error(`순간이동 ${far.toFixed(2)}칸 (${last}, ${me.act})`);
+      if (n % 6 === 0) g.draw(0.1, 1);
+      if (g.paused()) g.endNight(), g.bag.show("");
+      const v = g.me.group.position;
+      if (Number.isNaN(v.x + v.y + v.z)) throw new Error("그림의 자리가 없다");
+    }
+    g.controls.holdUse = false;
+  });
   return { bad, n: done.length, sec: (performance.now() - t0) / 1000 };
 });
 console.log(`${out.n}가지를 해 보았다 (${out.sec.toFixed(0)}초)`);

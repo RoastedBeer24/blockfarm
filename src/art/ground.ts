@@ -26,19 +26,35 @@ function toLine(px: number, py: number, line: [number, number][]): number {
   return best;
 }
 
+/** 밭의 한 픽셀. 밭이 아니면 0. 이랑과 가장자리가 세계의 자리로 정해지므로 칸마다 따로 칠해도 이어진다. */
+function soilAt(x: number, y: number, has: (cx: number, cy: number) => boolean, wet: (x: number, y: number) => boolean): number {
+  const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), me = has(cx, cy);
+  let d = 20;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    if (has(cx + i, cy + j) === me) continue;
+    const ex = i < 0 ? x - cx * TILE : i > 0 ? (cx + 1) * TILE - x : 0, ey = j < 0 ? y - cy * TILE : j > 0 ? (cy + 1) * TILE - y : 0;
+    d = Math.min(d, Math.hypot(ex, ey));
+  }
+  const edge = noise2(x / 13, y / 13, 21) * 4 + noise2(x / 4, y / 4, 22) * 1.8, e = (me ? d : -d) + edge * 0.7 + 1;
+  if (e <= 0) return e > -3.4 && rnd(Math.floor(x / 2), Math.floor(y / 2), 4) < 0.3 ? SOIL[3] : 0;
+  if (e < 1.6) return SOIL[0];
+  // 이랑은 칸을 가로질러 구불구불 이어진다
+  const wave = y + noise2(x / 46, y / 90, 31) * 5, f = (((wave % 16) + 16) % 16) / 16, R = wet((x + edge * 1.5) / TILE, (y + edge * 1.5) / TILE) ? WET : SOIL;
+  let s = f < 0.16 ? 0.4 : f < 0.34 ? 1.4 : f < 0.62 ? 3 : f < 0.8 ? 2.2 : 1.2;
+  s += noise2(x / 5, y / 3, 33) * 0.55;
+  if (rnd(Math.floor(x / 3), Math.floor(y / 2), 35) < 0.05) s += 1;
+  return step(R, e < 3.4 ? Math.min(s, 1) : s);
+}
+/** 칸 둘레로 삐져나오는 가장자리 (픽셀). */
+export const BRIM = 5;
+/** 밭 한 칸의 그림 (한 변 TILE + BRIM * 2). */
+export const paintPlot = (cx: number, cy: number, has: (x: number, y: number) => boolean, wet: (x: number, y: number) => boolean): Pix => {
+  const n = TILE + BRIM * 2;
+  return paint(n, n, 0, 0, (p) => p.shade(0, 0, n, n, (sx, sy) => soilAt(cx * TILE - BRIM + Math.floor(sx), cy * TILE - BRIM + Math.floor(sy), has, wet)));
+};
+
 export function paintGround(land: Land): Pix {
   const tilled = new Set(land.field.map(([x, y]) => x + "," + y)), has = (x: number, y: number) => tilled.has(x + "," + y);
-  /** 갈아 둔 칸들의 가장자리까지의 거리(픽셀). 안쪽이 양수. */
-  const inside = (x: number, y: number) => {
-    const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), me = has(cx, cy);
-    let d = 20;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      if (has(cx + i, cy + j) === me) continue;
-      const ex = i < 0 ? x - cx * TILE : i > 0 ? (cx + 1) * TILE - x : 0, ey = j < 0 ? y - cy * TILE : j > 0 ? (cy + 1) * TILE - y : 0;
-      d = Math.min(d, Math.hypot(ex, ey));
-    }
-    return me ? d : -d;
-  };
   return paint(land.w * TILE, land.h * TILE, 0, 0, (p) =>
     p.shade(0, 0, land.w * TILE, land.h * TILE, (sx, sy) => {
       const x = Math.floor(sx), y = Math.floor(sy);
@@ -52,21 +68,8 @@ export function paintGround(land: Land): Pix {
       }
       const grass = step(GRASS, g), edge = noise2(x / 13, y / 13, 21) * 4 + noise2(x / 4, y / 4, 22) * 1.8;
 
-      // 밭
-      {
-        const e = inside(x, y) + edge * 0.7 + 1;
-        if (e > 0 || (e > -3.4 && rnd(Math.floor(x / 2), Math.floor(y / 2), 4) < 0.3)) {
-          if (e <= 0) return SOIL[3];
-          if (e < 1.6) return SOIL[0];
-          // 이랑은 칸을 가로질러 구불구불 이어진다
-          const wave = y + noise2(x / 46, y / 90, 31) * 5, f = (((wave % 16) + 16) % 16) / 16;
-          const wet = land.wet((x + edge * 1.5) / TILE, (y + edge * 1.5) / TILE), R = wet ? WET : SOIL;
-          let s = f < 0.16 ? 0.4 : f < 0.34 ? 1.4 : f < 0.62 ? 3 : f < 0.8 ? 2.2 : 1.2;
-          s += noise2(x / 5, y / 3, 33) * 0.55;
-          if (rnd(Math.floor(x / 3), Math.floor(y / 2), 35) < 0.05) s += 1;
-          return step(R, e < 3.4 ? Math.min(s, 1) : s);
-        }
-      }
+      const dirt = soilAt(x, y, has, land.wet);
+      if (dirt) return dirt;
 
       // 흙길: 가장자리는 풀이 들쭉날쭉 파고든다
       let q = 1e9;

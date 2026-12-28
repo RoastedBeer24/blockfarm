@@ -341,6 +341,10 @@ export const things: ModelDef[] = [
     h.add("root", [-1.4, 5.4, 5], [1.4, 8, 5.8], mat(C.gold));
     h.add("root", [-8.2, 2.4, -5.2], [8.2, 3.4, 5.2], mat(C.iron));
   }),
+  make("loot-roast", (h) => {
+    h.add("root", [-0.3, -3, -0.3], [0.3, 6, 0.3], wood(C.pale));
+    for (const [y, a] of [[0.4, 10], [2.8, 40]]) h.add("root", [-1.5, y, -1.5], [1.5, y + 2.1, 1.5], mat(from("#b5662e"), { lift: 0.1 }), [0, a, 0]);
+  }),
   make("loot-apple", (h) => {
     h.add("root", [-1.8, 0, -1.8], [1.8, 3.2, 1.8], mat(C.red));
     h.add("root", [-0.3, 3, -0.3], [0.3, 4.4, 0.3], mat(C.wood));

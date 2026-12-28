@@ -1,0 +1,238 @@
+// 계산이 다루는 것들의 모양과 숫자. 함수는 두지 않는다.
+import { type Change, type Matter, soak, type State } from "./matter";
+import { type Block } from "./shape";
+import type { Bag, Item } from "./items";
+import type { Job } from "./jobs";
+import type { Liquid } from "./stuff";
+import { type Blow, type Hurt, type Weapon } from "./weapons";
+
+/** 한 번 계산하는 시간. */
+export const TICK = 1 / 60;
+export const RULES = {
+  walk: 3.1, run: 5.2,
+  /** 몸통의 굵기, 머리의 굵기, 키. */
+  radius: 0.3, head: 0.43, tall: 1.88,
+  stamina: 100, regen: 35, rest: 0.6, tired: 1,
+  roll: { time: 0.5, far: 3, cost: 18, safe: [0.04, 0.29] as const, free: 0.44 },
+  /** 뛰는 힘과 끌어내리는 힘. 1.15칸쯤 뛰어오르고 0.62초쯤 떠 있다. */
+  jump: { up: 7.4, gravity: 23.8, cost: 10 },
+  shove: { time: 0.5, from: 0.17, to: 0.25, free: 0.38, cost: 12, reach: 1.15, arc: 1.7 },
+  throw: { time: 0.46, at: 0.17, free: 0.38 },
+  /** 불에 검을 댈 수 있는 거리. */
+  heatReach: 1.45,
+  buffer: 0.26, chain: 0.5,
+  /** 발이 떨어진 뒤에도 뛸 수 있는 틈, 빨라지고 느려지는 정도. */
+  coyote: 0.09, gain: 0.24, slip: 0.3,
+  /** 풀이 다시 자라는 시간. 나머지는 아침에 돌아온다. */
+  grow: 40,
+  /** 굴러가는 것이 느려지는 힘. */
+  roll2: 2.6,
+  hurt: { time: 0.36, mercy: 0.9 },
+  /** 땅에서 미끄러지다 멈추는 힘. */
+  drag: 14,
+  /** 한꺼번에 탈 수 있는 수. */
+  fires: 70,
+};
+/** 한 틱의 입력. 방향은 세계 좌표다. */
+export interface Input {
+  mx: number; mz: number; run: boolean; use: boolean; roll: boolean; jump: boolean; shove: boolean; grab: boolean;
+  /** 이어지는 동안 검을 불에 댄다. */
+  heat: boolean;
+  /** 스킬 (0..2). 없으면 -1. */
+  skill: number;
+  /** 점프 단추를 누르고 있는가. 일찍 떼면 낮게 뛴다. */
+  high: boolean;
+  /** 그 밖의 상호작용. */
+  deed: Deed | null;
+  /** 손에 들고 있는 물건 (심을 씨앗이나 넣을 땔감을 고를 때 쓴다). */
+  item: Item | null;
+  /** 담긴 것을 끼얹는다 (use와 함께). */
+  pour: boolean;
+  /** 가진 음식을 먹는다. 이름을 주면 그것을, true면 알아서 고른다. */
+  eat: Item | boolean;
+  /** 손에 든 연장 (TOOLS의 차례). null이면 그대로. */
+  wield: number | null;
+  /** 출하하거나 살 것. */
+  trade: { sell?: Item; buy?: Item } | null;
+  /** 연장을 바꾼다: 다음(1)이나 앞(-1). */
+  swap: number;
+  /** 던질 곳을 고르는 동안 바라볼 쪽. */
+  face: number | null;
+  /** 겨눈 방향과 거리. 없으면 저절로 겨눈다. */
+  aim: number | null; far: number | null;
+}
+export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
+/** 상호작용 단추로 하는 일. */
+export type Deed = "shove" | "lift" | "heat" | "look" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "sleep" | "ship" | "read";
+export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
+export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "heat" | "hurt";
+
+export interface Player {
+  id: number; x: number; y: number; z: number; vy: number; air: boolean; airV: number; yaw: number;
+  /** 실제로 움직인 빠르기. */
+  speed: number;
+  /** 걷는 빠르기 (부드럽게 바뀐다). */
+  gx: number; gz: number; ledge: number; mercy: number;
+  act: Act; t: number; blow: number; move: Blow | null; weapon: Weapon; strength: number;
+  /** 맞는 순간의 멈춤. */
+  still: number;
+  health: number; hurtT: number; stamina: number; rest: number; tired: number;
+  combo: number; comboT: number; airCombo: number;
+  want: Record<"use" | "roll" | "jump" | "shove" | "grab" | "skill", number>;
+  /** 기억해 둔 스킬. */
+  pick: number;
+  dx: number; dz: number; struck: number[];
+  /** 들고 있는 것의 번호 (없으면 -1). */
+  hold: number; far: number;
+  /** 헤치고 가는 정도: 1이면 막힘이 없고, 덤불 속에서는 작아진다. */
+  brush: number;
+  state: State; blade: State;
+  /** 연장마다 따로 뜨겁고 젖는다. blade는 지금 든 것이다. */
+  blades: State[];
+  bag: Bag;
+  /** 지금 든 연장의 차례. */
+  tool: number; pouring: boolean;
+  /** 잠깐 기억해 둔 상호작용과 연장 바꾸기. */
+  /** 물뿌리개에 남은 물. */
+  can: number;
+  /** 이어서 하는 일: 나무 베기처럼 끝날 때까지 되풀이한다. back은 들고 있던 연장. */
+  chore: { target: number; back: number } | null;
+  /** 하고 있는 일. 끝나거나 끊기면 비운다 (jobs.ts). */
+  job: Job | null;
+  later: { deed: Deed | null; item: Item | null; swap: number; t: number };
+}
+export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "spark" | "frost";
+interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
+  /** 처음부터 타고 있으며, 꺼져도 사라지지 않는다. 땔감은 이만큼(초)이다. */
+  fire?: number;
+  /** 눕히면 구른다. */
+  rolls?: boolean;
+  /** 담을 수 있는 무게 (kg). mass는 빈 무게에 담긴 것을 더한 값이다. */
+  cap?: number;
+  /** 치면 터지는 수정. */
+  gem?: "spark" | "frost";
+}
+/** 물건의 성질. 새 물건은 여기에 한 줄 더한다. */
+export const KINDS: Record<Kind, Make> = {
+  /** 붙박이: 나무, 울타리, 작물… 성질은 addFixture에서 준다. */
+  fixture: { r: 0.4, h: 1, mass: 999, mat: "wood", hp: 40, fixed: true },
+  slime: { r: 0.5, h: 0.78, mass: 30, mat: "gel", hp: 40 },
+  dummy: { r: 0.36, h: 1.7, mass: 60, mat: "straw", hp: Infinity, fixed: true },
+  grass: { r: 0.2, h: 0.3, mass: 0.1, mat: "grass", hp: 1, fixed: true },
+  barrel: { r: 0.36, h: 0.95, mass: 20, mat: "wood", hp: 30, rolls: true },
+  water: { r: 0.36, h: 0.95, mass: 10, mat: "wood", hp: 24, rolls: true, cap: 24 },
+  oil: { r: 0.36, h: 0.95, mass: 10, mat: "wood", hp: 24, rolls: true, cap: 24 },
+  pail: { r: 0.22, h: 0.42, mass: 2, mat: "wood", hp: 12, cap: 8 },
+  jar: { r: 0.24, h: 0.55, mass: 5, mat: "clay", hp: 4, cap: 3 },
+  boulder: { r: 0.42, h: 0.7, mass: 60, mat: "stone", hp: 400 },
+  crate: { r: 0.46, h: 0.72, mass: 16, mat: "wood", hp: 34 },
+  torch: { r: 0.12, h: 0.7, mass: 1.5, mat: "wood", hp: 40, fire: 300 },
+  campfire: { r: 0.42, h: 0.35, mass: 90, mat: "wood", hp: Infinity, fixed: true, fire: 600 },
+  spark: { r: 0.32, h: 0.95, mass: 200, mat: "stone", hp: Infinity, fixed: true, gem: "spark" },
+  frost: { r: 0.32, h: 0.95, mass: 200, mat: "stone", hp: Infinity, fixed: true, gem: "frost" },
+};
+export interface Body extends Make {
+  id: number; kind: Kind; x: number; y: number; z: number; vx: number; vy: number; vz: number;
+  /** 기운 정도 (허수아비는 용수철처럼 되돌아온다). */
+  tx: number; tz: number; wx: number; wz: number;
+  still: number; left: number;
+  /** 부서지거나 타서 없어진 뒤 돌아올 때까지. 0이면 있다. */
+  gone: number;
+  by: number; thrower: number; fly: number; homeX: number; homeY: number; homeZ: number;
+  state: State; ache: number;
+  /** 붙박이의 이름과, 막는 모양과, 헤치고 가는 자리. */
+  fix?: Fixture;
+  foe?: Foe;
+  /** 담긴 것과 그 무게(kg). leak은 흘러넘친 만큼. */
+  fill?: { liquid: Liquid; kg: number; leak: number };
+  /** 붙박이가 아닌데 모양대로 벽이 되는 것 (허수아비). */
+  shape?: Block[];
+  /** 누워서 구르는가, 구르는 쪽. */
+  lying?: boolean; face?: number;
+  /** 남은 땔감. 다 타면 0이고, 더 넣어야 다시 붙는다. */
+  fuel?: number;
+  /** 작물이 자란 정도 (0..1). */
+  grown?: number;
+  /** 오늘 물을 주었는가. 돌아올 날. */
+  moist?: boolean; until?: number;
+  /** 수정이 다시 차거나, 나무에 열매가 다시 열릴 때까지. */
+  cool?: number;
+}
+export const nameOf = (b: Body): string => b.fix?.name ?? b.kind;
+export interface Fixture { name: string; blocks: Block[]; thicket?: Thicket; /** 불이 옮겨붙는 거리를 더한다 (큰 나무). */ wide?: number; /** 무기에 상하지 않는다. */ safe?: boolean; /** 불이 붙는 데 드는 시간의 배수와, 타는 시간. */ tough?: number; fuel?: number; /** 다 타도 밑동은 남는다. */ stump?: boolean }
+export type Mood = "idle" | "ready" | "hop" | "crouch" | "leap" | "splat" | "stun";
+export interface Foe {
+  mood: Mood; t: number; wait: number; yaw: number; prey: number;
+  /** 덮칠 자리. */
+  tx: number; tz: number;
+  /** 몸속에서 흔들리는 코어의 자리 (몸의 가운데에서). */
+  cx: number; cz: number; zone: number; cool: number; jolt: number;
+  /** 빨아들인 액체와 그 정도 (0..1). */
+  soak: Liquid | null; full: number;
+  /** 소리를 듣고 경계하는 시간. */
+  alert: number;
+}
+/** 던전 태그가 달린 지역. 몹은 여기서만 나오고 밖으로 쫓아 나오지 않는다. */
+export interface Zone { name: string; x0: number; z0: number; x1: number; z1: number; foe: "slime"; max: number; every: number }
+export interface Loot { id: number; kind: Item; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number }
+/** 헤치고 지나가는 것: 작물과 덤불. slow는 그 안에서 걷는 빠르기의 몫, h는 높이. */
+export interface Thicket { x: number; z: number; r: number; h: number; slow: number; off?: boolean }
+export interface Puddle { id: number; x: number; z: number; r: number; t: number;
+  /** 적지 않으면 물이다. */
+  liquid?: Liquid;
+  /** 불타는 기름의 남은 시간. */
+  burn?: number;
+  /** 얼어 있는 시간. */
+  ice?: number;
+  /** 마르지 않는 샘. 이 넓이까지 다시 찬다. */
+  spring?: number;
+}
+export type Happening =
+  | { type: "swing"; who: number; move: Blow; yaw: number }
+  | { type: "knock"; target: number; x: number; y: number; z: number }
+  | { type: "crouch" | "leap" | "splat" | "hop" | "slain" | "spawn"; target: number }
+  | { type: "got"; who: number; loot: Loot["kind"] }
+  | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; came: [Item, number][] }
+  | { type: "late" }
+  | { type: "till"; target: number; x: number; z: number; on: boolean }
+  | { type: "job"; who: number; deed: Deed; target: number }
+  | { type: "work"; who: number; deed: Deed; target: number }
+  | { type: "arc"; path: [number, number][] }
+  | { type: "frost" | "boom"; x: number; z: number; r: number }
+  | { type: "shatter"; target: number }
+  | { type: "ate"; who: number; item: Item; amount: number }
+  | { type: "felled"; target: number; x: number; y: number; z: number; dx: number; dz: number }
+  | { type: "timber"; x: number; z: number; dx: number; dz: number }
+  | { type: "pour"; who: number; liquid: Liquid; x: number; z: number; x1: number; z1: number }
+  | { type: "drip"; x: number; y: number; z: number; liquid: Liquid }
+  | { type: "flare"; x: number; z: number; r: number }
+  | { type: "drink"; target: number; liquid: Liquid }
+  | { type: "topple"; target: number }
+  | { type: "lack"; who: number; need: string }
+  | { type: "swap"; who: number }
+  | { type: "roll" | "jump" | "land" | "spent" | "slam" | "shove" | "throw" | "full"; who: number }
+  | { type: "hit"; who: number; target: number; kind: Hurt; precise: boolean; crit: boolean; weak: boolean; amount: number; fire: number; x: number; y: number; z: number; dx: number; dz: number }
+  | { type: "cut" | "grow" | "broke" | "ash"; target: number; x: number; y: number; z: number }
+  | { type: "bump"; target: number; power: number; x: number; y: number; z: number }
+  | { type: "scorch"; target: number; amount: number }
+  | { type: "hurt"; who: number; amount: number }
+  | { type: "fell"; who: number }
+  | { type: "heavy"; who: number; mass: number; limit: number }
+  | { type: "lift" | "put"; who: number; target: number }
+  | { type: "change"; what: "body" | "player" | "blade"; id: number; change: Exclude<Change, null> }
+  | { type: "splash"; x: number; z: number; puddle: number };
+
+/** 하루가 끝난 까닭: 잠, 새벽 2시, 쓰러짐. */
+export type Night = "sleep" | "late" | "fell";
+export interface Place { kind: "well" | "door" | "soil" | "pool"; x: number; z: number; r: number }
+/** 방향과 각도: 모델은 -Z를 보므로 yaw가 0이면 -Z를 본다. */
+export const dirOf = (yaw: number): [number, number] => [-Math.sin(yaw), -Math.cos(yaw)];
+export const yawOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
+export const turnTo = (a: number, b: number): number => ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+export const fold = (x: number, z: number) => Math.floor(z) * 1000 + Math.floor(x);
+
+export interface Save { v: 2; day: number; money: number; can: number; bag: Bag; fixed: [number, number][]; plots: [number, number, string, number][] }
+/** 번개가 지나간 자리. */
+export interface Spot { x: number; z: number; from: Spot | null }
+/** 지금 구르며 피하고 있는가. */
+export const safe = (p: Player): boolean => p.act === "roll" && p.t >= RULES.roll.safe[0] && p.t < RULES.roll.safe[1];

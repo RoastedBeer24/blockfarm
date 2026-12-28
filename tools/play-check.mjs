@@ -71,6 +71,9 @@ const pc = async () => {
   await p.mouse.up({ button: "right" });
   ok("떼면 던진다", await hold(false));
   await p.waitForTimeout(600);
+  // 곁에 들 것이 없는 빈터에서는 밀치기가 첫째다
+  await put(16.4, 23.6, 0);
+  await p.waitForTimeout(300);
   await p.mouse.down({ button: "right" });
   await p.waitForTimeout(260);
   ok("빈손으로 누르고 있으면 고르는 판이 뜬다", await p.waitForFunction(() => !document.querySelector("#ring").hidden, null, { timeout: 1500 }).then(() => true, () => false));
@@ -117,7 +120,7 @@ const pc = async () => {
       Object.assign(me, { x, z, y: 0, vy: 0, air: false });
       for (let n = 0; n < 900; n++) {
         const a = Math.floor(n / 45) * 2.4 + x;
-        g.tick({ mx: Math.cos(a), mz: Math.sin(a), run: n % 300 < 150, use: n % 67 === 0, roll: n % 101 === 0, jump: n % 83 === 0, shove: n % 59 === 0, grab: n % 149 === 0, heat: false, skill: n % 211 === 0 ? n % 3 : -1, high: true, deed: ["cook","harvest","plant","stoke","chop","water","clear","mine"][n % 97] ?? null, pour: n % 2 === 0, eat: n % 311 === 0, wield: Math.floor(n / 257) % 4, trade: null, swap: n % 257 === 0 ? 1 : 0, face: null, aim: null, far: null });
+        g.tick({ mx: Math.cos(a), mz: Math.sin(a), run: n % 300 < 150, use: n % 67 === 0, roll: n % 101 === 0, jump: n % 83 === 0, shove: n % 59 === 0, grab: n % 149 === 0, heat: false, skill: n % 211 === 0 ? n % 3 : -1, high: true, deed: ["cook","harvest","plant","stoke","chop","water","clear","mine","till"][n % 97] ?? null, pour: n % 2 === 0, eat: n % 311 === 0 ? "apple" : null, item: null, wield: Math.floor(n / 257) % 5, trade: null, swap: n % 257 === 0 ? 1 : 0, face: null, aim: null, far: null });
         const d = g.sunk();
         if (n > 5 && d[0] > worst[0]) worst = [d[0], `${d[1]} 출발 ${x},${z} 틱 ${n} ${me.act} ${me.move?.name ?? ""} 사람 ${me.x.toFixed(1)}, ${me.z.toFixed(1)}, ${me.y.toFixed(1)}`];
       }

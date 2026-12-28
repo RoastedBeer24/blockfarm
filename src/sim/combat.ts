@@ -1,0 +1,187 @@
+// 싸움: 휘두르기, 밀치기, 베어 넘기기, 다치기. World에 붙는 함수들이다 (world.ts가 모은다).
+import { HOT_EDGE, NATURE, shoveFar } from "./matter";
+import { FLAME_EDGE, LIQUIDS } from "./stuff";
+import { type Item, isCrop } from "./items";
+import { type Act, type Body, dirOf, type Input, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
+import { type Blow, CRIT, TOOLS } from "./weapons";
+import type { World } from "./world";
+export const combat = {
+  begin(this: World, p: Player, act: Act): void {
+    if (act !== "job") this.dropJob(p);
+    p.act = act;
+    p.t = 0;
+    p.move = null;
+    p.struck = [];
+    for (const k in p.want) p.want[k as keyof Player["want"]] = 0;
+  },
+  strike(this: World, p: Player, move: Blow, n: number, i: Input, face: number): void {
+    this.begin(p, "blow");
+    p.move = move;
+    p.blow = n;
+    p.yaw = i.aim ?? this.lean(p, face, move.reach + (move.step > 2 ? 2 : 0), false, !!move.precise);
+    [p.dx, p.dz] = dirOf(p.yaw);
+    this.events.push({ type: "swing", who: p.id, move, yaw: p.yaw });
+  },
+  end(this: World, p: Player): void {
+    if (p.act === "blow" && !p.air) p.comboT = p.combo ? RULES.chain : 0;
+    this.dropJob(p);
+    p.act = "none";
+    p.t = 0;
+    p.move = null;
+  },
+  /** 스태미나가 조금이라도 남아 있으면 쓸 수 있다. 바닥나면 잠깐 지친다. */
+  spend(this: World, p: Player, cost: number): boolean {
+    if (p.tired > 0 || p.stamina <= 0) return false;
+    p.stamina -= cost;
+    p.rest = RULES.rest;
+    if (p.stamina <= 0) (p.stamina = 0), (p.tired = RULES.tired), this.events.push({ type: "spent", who: p.id });
+    return true;
+  },
+  /** 겨눈 곳이 없을 때(터치): 보는 쪽 가까이에 있는 것에게 살짝 붙는다. */
+  lean(this: World, p: Player, yaw: number, reach: number, light = false, core = false): number {
+    let best = yaw, score = Infinity;
+    for (const b of this.solid) {
+      if (b.gone > 0 || b.by || b.kind === "campfire" || (!light && b.kind !== "dummy" && !b.foe)) continue;
+      const at = core ? b.foe : undefined, dx = b.x + (at?.cx ?? 0) - p.x, dz = b.z + (at?.cz ?? 0) - p.z, d = Math.hypot(dx, dz), a = Math.abs(turnTo(yaw, yawOf(dx, dz)));
+      if (d > reach + 1 || a > 1.3) continue;
+      if (d + a < score) (score = d + a), (best = yawOf(dx, dz));
+    }
+    return best;
+  },
+  reach(this: World, p: Player, m: Blow): void {
+    const [fx, fz] = dirOf(p.yaw), cx = Math.floor(p.x), cz = Math.floor(p.z);
+    const near: Body[] = this.solid.slice();
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) near.push(...(this.lawn.get((cz + j) * 1000 + cx + i) ?? []));
+    const flaming = p.blade.burn > 0, hot = p.blade.hot > 0 || flaming;
+    for (const b of near) {
+      if (b.gone > 0 || b.by || p.struck.includes(b.id) || b.y > p.y + 1.6 || b.y + b.h < p.y - 0.3) continue;
+      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
+      if (d > m.reach + b.r) continue;
+      // 가까울수록 몸집만큼 각도가 넉넉하다
+      if (d > b.r && Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > m.arc / 2 + Math.asin(Math.min(1, b.r / d))) continue;
+      if (b.fix?.safe) continue;
+      p.struck.push(b.id);
+      if (b.gem) {
+        this.burst(b, p.id);
+        p.still = Math.max(p.still, m.stop);
+        continue;
+      }
+      if (b.kind === "grass" || b.mat === "leaf") {
+        // 달궈진 날은 풀에 불을 옮긴다
+        if (hot && b.state.wet <= 0) this.kindle(b);
+        else this.lose(b, "cut");
+        continue;
+      }
+      const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz, ux = nx * 0.6 + fx * 0.4, uz = nz * 0.6 + fz * 0.4;
+      const bite = p.weapon.tool === "axe" ? b.mat === "tree" || b.mat === "wood" : p.weapon.tool === "pick" ? b.mat === "stone" || b.mat === "clay" : false;
+      if (!bite && b.fix && (b.mat === "tree" || b.mat === "stone")) {
+        // 산 나무는 도끼로, 바위는 곡괭이로만 상한다. 다른 것은 튕긴다
+        p.still = Math.max(p.still, m.stop);
+        this.events.push({ type: "knock", target: b.id, x: b.x - nx * b.r, y: p.y, z: b.z - nz * b.r });
+        if (hot) this.feed(b, 0.5);
+        continue;
+      }
+      const g = this.guardOf(b), crit = !!m.precise && !!b.foe && this.pierced(p, m, b);
+      const amount = Math.max(1, Math.round(crit ? m.power * CRIT : bite ? m.power * 3 : m.power * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire) : 0;
+      p.still = Math.max(p.still, crit ? m.stop + 0.07 : m.stop);
+      b.still = crit ? m.stop + 0.07 : m.stop;
+      this.events.push({ type: "hit", who: p.id, target: b.id, kind: m.kind, precise: !!m.precise, crit, weak: !crit && !bite && g[m.kind] < 0.5, amount, fire, x: b.x - nx * b.r, y: p.y, z: b.z - nz * b.r, dx: nx, dz: nz });
+      if (b.fixed) (b.wx += ux * m.push * 7), (b.wz += uz * m.push * 7);
+      else this.kick(b, ux, uz, Math.sqrt(2 * RULES.drag * Math.min(1.2, (m.push * 9) / b.mass)), p.id);
+      if (b.foe) this.stagger(b, crit ? 0.7 : m.stun ?? (m.kind === "blunt" ? 0.35 : 0), p);
+      if (b.state.ice && m.kind === "blunt") this.shatter(b);
+      if (hot) {
+        // 불붙은 날은 닿는 대로 불을 옮긴다. 달군 날은 두 번쯤 지져야 붙고, 그 자리는 한동안 뜨겁다
+        if (flaming ? (this.kindle(b), false) : this.feed(b, 0.7)) continue;
+        b.state.fed = 1.5;
+      }
+      if (fire && b.foe?.soak === "water") b.foe.full = Math.max(0, b.foe.full - 0.2);
+      if (b.mat === "tree" && b.left <= amount + fire) this.fell(b, fx, fz, p.id);
+      else this.damage(b, amount + fire);
+    }
+  },
+  /** 받는 피해의 비율. 슬라임은 빨아들인 만큼 달라진다. */
+  guardOf(this: World, b: Body) {
+    const g = NATURE[b.mat].guard, f = b.foe;
+    // 언 것은 날이 미끄러지고 타격에 깨진다
+    if (f && b.state.ice) return { slash: 0.4, pierce: 0.5, blunt: 1.7, fire: 0.8 };
+    if (!f?.soak || f.full <= 0) return g;
+    const o = LIQUIDS[f.soak].into.guard, k = Math.min(1, f.full);
+    return { slash: g.slash + (o.slash - g.slash) * k, pierce: g.pierce + (o.pierce - g.pierce) * k, blunt: g.blunt + (o.blunt - g.blunt) * k, fire: g.fire + (o.fire - g.fire) * k };
+  },
+  /** 나무가 친 쪽의 반대로 쓰러진다. 쓰러지는 길에 있는 것은 깔린다. */
+  fell(this: World, b: Body, dx: number, dz: number, by: number): void {
+    this.lose(b, "felled");
+    this.events.push({ type: "felled", target: b.id, x: b.x, y: b.y, z: b.z, dx, dz });
+    this.falls.push({ x: b.x, z: b.z, dx, dz, t: 0.95, by });
+  },
+  timber(this: World, f: { x: number; z: number; dx: number; dz: number; by: number }): void {
+    const hit = (x: number, z: number, r: number) => {
+      const a = (x - f.x) * f.dx + (z - f.z) * f.dz;
+      return a > 0.3 && a < 3.6 && Math.abs((x - f.x) * f.dz - (z - f.z) * f.dx) < r + (a > 1.6 ? 0.8 : 0.3);
+    };
+    this.events.push({ type: "timber", x: f.x, z: f.z, dx: f.dx, dz: f.dz });
+    this.noise(f.x, f.z);
+    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? this.lose(b, "cut") : this.damage(b, 40);
+    for (const p of this.players) if (p.y < 1.2 && hit(p.x, p.z, 0.2)) this.wound(p, 25, f.x, f.z);
+    for (let k = 0; k < 4; k++) this.drop("plank", f.x + f.dx * (0.8 + k * 0.7), f.z + f.dz * (0.8 + k * 0.7));
+  },
+  /** 날 끝이 지나는 곧은 길에 코어가 있는가. 퍼져 있을 때는 코어가 커져 맞히기 쉽다. */
+  pierced(this: World, p: Player, m: Blow, b: Body): boolean {
+    const f = b.foe!, x = b.x + f.cx - p.x, z = b.z + f.cz - p.z, wide = f.mood === "splat" ? 0.36 : f.mood === "stun" ? 0.28 : 0.19;
+    if (m.plunge) return Math.hypot(x, z) < wide + 0.22;
+    const [fx, fz] = dirOf(p.yaw), along = x * fx + z * fz;
+    return along > 0 && along < m.reach + 0.2 && Math.abs(x * fz - z * fx) < wide;
+  },
+  push(this: World, p: Player): void {
+    const q = RULES.shove, [fx, fz] = dirOf(p.yaw);
+    for (const b of this.solid) {
+      if (b.gone > 0 || b.by || b.kind === "campfire" || p.struck.includes(b.id) || Math.abs(b.y - p.y) > 1) continue;
+      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
+      if (d > q.reach + b.r || (d > b.r && Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > q.arc / 2 + Math.asin(Math.min(1, b.r / d)))) continue;
+      p.struck.push(b.id);
+      if (b.gem) this.burst(b, p.id);
+      p.still = b.still = 0.04;
+      this.events.push({ type: "bump", target: b.id, power: 8, x: b.x - fx * b.r, y: b.y + 0.6, z: b.z - fz * b.r });
+      if (b.foe) this.stagger(b, 0.6, p);
+      if (b.fixed) (b.wx += fx * 9), (b.wz += fz * 9);
+      else this.kick(b, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.strength, b.mass)), p.id);
+    }
+    // 나무를 흔들면 열매가 떨어진다
+    for (const b of this.around(p.x, p.z, 1)) if (b.mat === "tree" && b.gone <= 0 && !p.struck.includes(b.id) && Math.hypot(b.x - p.x, b.z - p.z) < q.reach + b.r) {
+      p.struck.push(b.id);
+      this.shake(b, fx, fz, p.y);
+    }
+  },
+  /** 나무가 흔들려 열매가 떨어진다. */
+  shake(this: World, b: Body, fx: number, fz: number, y: number): void {
+    this.events.push({ type: "knock", target: b.id, x: b.x - fx * b.r, y, z: b.z - fz * b.r });
+    if ((b.cool ?? 0) > this.n * TICK || b.state.burn > 0) return;
+    b.cool = this.n * TICK + 60;
+    for (let k = 0; k < 2; k++) this.drop("apple", b.x - fx * 0.7, b.z - fz * 0.7, 1.4);
+  },
+  damage(this: World, b: Body, n: number): void {
+    if ((b.left -= n) <= 0) b.foe ? this.slay(b) : b.state.burn <= 0 ? this.lose(b, "broke") : b.fill?.liquid === "oil" && b.fill.kg > 1 ? this.blast(b) : this.lose(b, "ash");
+  },
+  /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */
+  wound(this: World, p: Player, n: number, x: number, z: number): void {
+    if (safe(p) || p.mercy > 0) return;
+    p.health -= n;
+    p.hurtT = 0;
+    p.mercy = RULES.hurt.mercy;
+    const l = Math.hypot(p.x - x, p.z - z) || 1;
+    if (p.hold >= 0) {
+      const b = this.bodies[p.hold];
+      this.free(p, b);
+      (b.thrower = p.id), (b.fly = 0.4);
+    }
+    this.begin(p, "hurt");
+    (p.dx = (p.x - x) / l), (p.dz = (p.z - z) / l);
+    this.events.push({ type: "hurt", who: p.id, amount: n });
+  },
+  equip(this: World, p: Player, i: number): void {
+    if (p.tool === i) return;
+    (p.tool = i), (p.weapon = TOOLS[i]), (p.combo = 0), (p.blade = p.blades[i]);
+    this.events.push({ type: "swap", who: p.id });
+  },
+};

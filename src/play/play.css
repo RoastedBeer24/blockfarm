@@ -133,3 +133,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 .touch #grid .slot:nth-child(n+13) { filter: brightness(0.93); }
 @media (max-width: 500px) { .touch #clock { top: 58px; } .touch #offer { top: 170px; } .touch #help { top: 220px; } }
 @media (min-width: 700px) { .touch #grid { grid-template-columns: repeat(12, 48px); } }
+#buy { display: inline-flex; gap: 6px; }

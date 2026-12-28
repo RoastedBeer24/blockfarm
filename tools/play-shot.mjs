@@ -50,9 +50,18 @@ const RUNS = [
   { name: "chop", at: [25.3, 14.7], yaw: E, keys: {}, deed: "chop", shots: [30, 200, 260], near: true, dist: 14 },
   { name: "water", at: [14.5, 14.1], yaw: Math.PI, keys: {}, can: true, deed: "water", shots: [20, 50], near: true, dist: 9 },
   ...[370, 600, 1080, 1170, 1290, 1500].map((clock) => ({ name: `sky-${clock}`, at: [10.4, 12.6], yaw: 0, keys: {}, clock, shots: [3], ui: true })),
+  { name: "scoop", at: [3.1, 12.3], yaw: E, carry: "pail", keys: {}, deed: "draw", shots: [2, 18, 32, 44, 58, 80], near: true, dist: 7 },
+  { name: "scoop2", at: [32.6, 29.6], yaw: 2.2, carry: "pail", keys: {}, deed: "draw", shots: [2, 18, 32, 44, 58, 80], near: true, dist: 7 },
+  { name: "plots", at: [16.5, 17.6], yaw: 0, keys: {}, grow: true, shots: [2], ui: true },
+  { name: "dip", at: [3.1, 12.3], yaw: E, keys: {}, pick: 5, empty: true, deed: "fill", shots: [12, 26, 40, 60], near: true, dist: 7 },
+  { name: "wash", at: [3.1, 12.3], yaw: E, keys: {}, deed: "wash", shots: [16, 30, 50, 66], near: true, dist: 7 },
+  { name: "till", at: [18.5, 16.5], yaw: Math.PI, keys: {}, pick: 4, deed: "till", shots: [1, 10, 18, 24, 34, 60], near: true, dist: 7 },
+  { name: "cook", at: [27.2, 18.4], yaw: E, keys: {}, item: "carrot", deed: "cook", shots: [20, 60, 90, 104], near: true, dist: 7 },
+  { name: "eat", at: OPEN, yaw: CAM, keys: {}, item: "apple", eat: true, shots: [10, 24, 34], near: true, dist: 5 },
+  { name: "coat", at: [35.5, 32.2], yaw: CAM, keys: {}, deed: "coat", shots: [15, 30, 50], near: true, dist: 7 },
   { name: "bag", at: [12.6, 9.7], yaw: 0, keys: {}, open: "bag", shots: [3], ui: true },
   { name: "ship", at: [12.6, 9.7], yaw: 0, keys: {}, open: "ship", shots: [3], ui: true },
-  { name: "night", at: [8, 9.8], yaw: 0, keys: {}, dawn: true, shots: [2], ui: true },
+  { name: "night", at: [8, 9.8], yaw: 0, keys: {}, dawn: true, shots: [45], ui: true },
   { name: "pbag", at: [12.6, 9.7], yaw: 0, keys: {}, open: "bag", shots: [3], phone: [390, 844] },
   { name: "soakw", at: [33, 28.2], foe: [31.8, 30], keys: {}, shots: [1, 60, 200], near: true, dist: 10 },
   { name: "soako", at: [36.6, 30.6], foe: [34.8, 32], keys: {}, shots: [1, 60, 200], near: true, dist: 10 },
@@ -100,10 +109,15 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         if (r.light) w0.puddles.find((q) => q.liquid === "oil").burn = 5;
         for (const name of r.fire ?? []) w0.kindle(w0.bodies.filter((b) => b.fix?.name === name).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);
         if (r.clock) w0.clock = r.clock;
-        if (r.can) { for (const b of w0.bodies) if (b.fix?.name === "carrot") b.grown = 0.5; g.bag.pick(4); }
+        if (r.can) { for (const b of w0.bodies) if (b.fix?.name === "carrot") b.grown = 0.5; g.bag.pick(5); }
         if (r.open || r.dawn) Object.assign(me.bag, { carrot: 6, tomato: 2, gel: 4, core: 1, plank: 9, roast: 1 }), Object.assign(w0.shipped, { cabbage: 3, sunflower: 2 });
-        if (r.dawn) w0.ordered = 2;
-        if (r.state) Object.assign(me, { bag: { gel: 3, core: 1 }, health: 62, stamina: 70 }), (me.state.wet = 5), (me.blade.hot = 9);
+        if (r.dawn) Object.assign(w0.ordered, { seedTomato: 2, seedCabbage: 1 });
+        if (r.state) Object.assign(me, { health: 62, stamina: 70 }), (me.state.wet = 5), (me.blade.hot = 9);
+        if (r.grow) w0.plots.forEach((b, i) => (w0.raise(b, ["carrot", "tomato", "cabbage", "sunflower"][Math.floor(b.z) % 4], (Math.floor(b.x) - 11) / 6), (b.moist = Math.floor(b.x) % 3 === 0)));
+        if (r.empty) me.can = 0;
+        if (r.pick !== undefined) g.bag.pick(r.pick);
+        if (r.carry) { const q = w0.bodies.filter((b) => b.kind === r.carry).at(-1); (me.hold = q.id), (q.by = 1), (q.fill.kg = 0); }
+        if (r.item) me.bag[r.item] = 3, me.health = 50;
         if (r.near) (g.dist = r.dist ?? 7), document.querySelectorAll(r.ui ? "#help" : "#help, #bars, #offer, #skills, #say, #toolbar, #clock, #focus, #bagbtn, #chips").forEach((e) => (e.style.display = "none"));
         for (let k = 0; k < 40; k++) g.draw(0.05, 1);
       }
@@ -114,6 +128,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         if (r.grip?.[0] === n) g.controls.hold = { x: innerWidth / 2, y: innerHeight / 2, dx: r.grip[1], dy: r.grip[2], t: performance.now() - 900, touch: false, by: "" };
         const on = !r.walk || (n >= r.walk[0] && n < r.walk[1]), i = { mx: on ? r.move?.[0] ?? 0 : 0, mz: on ? r.move?.[1] ?? 0 : 0, run: false, aim: r.aim ?? null, far: null };
         i.deed = r.deed && n === 0 ? r.deed : null;
+        if (r.item) i.item = r.item, i.eat = r.eat && n === 0 ? r.item : null;
         i.pour = !!r.tip;
         if (r.tip) i.far = r.tip;
         if (r.tipfar) i.far = r.tipfar;
@@ -133,7 +148,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
       }
     }, { r, n, s });
     n = s;
-    if (r.dawn) await p.waitForFunction(() => getComputedStyle(document.querySelector("#night")).opacity > 0.98, null, { timeout: 9000 }).catch(() => console.log("밤의 막이 다 덮이지 않았다"));
+    if (r.dawn) await p.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
     await p.screenshot({ path: `records/play/${r.name}-${String(s).padStart(2, "0")}.png` });
   }
   await p.close();

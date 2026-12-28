@@ -1,0 +1,148 @@
+// 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
+import { calm } from "./matter";
+import { type Bag, type Crop, CROPS, isCrop, type Item, ITEM } from "./items";
+import { DAY } from "./stuff";
+import { type Body, fold, nameOf, type Night, type Player, RULES, type Save } from "./types";
+import type { World } from "./world";
+
+export const MAX_PLOTS = 160;
+export const farm = {
+  /** 그 칸의 밭. */
+  plotAt(this: World, x: number, z: number): Body | undefined {
+    return this.plots.find((b) => Math.floor(b.x) === Math.floor(x) && Math.floor(b.z) === Math.floor(z));
+  },
+  /** 일굴 수 있는 칸인가. 이미 일군 빈 밭이면 도로 메울 수 있다. */
+  canTill(this: World, x: number, z: number): boolean {
+    const old = this.plotAt(x, z), cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
+    if (old) return old.gone > 0;
+    if (!this.tillable(cx, cz) || this.plots.length >= MAX_PLOTS) return false;
+    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if (b.gone <= 0 && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
+    return !this.puddles.some((q) => q.spring && Math.hypot(q.x - cx, q.z - cz) < q.spring + 0.6);
+  },
+  till(this: World, x: number, z: number): void {
+    if (!this.canTill(x, z)) return;
+    const old = this.plotAt(x, z);
+    if (old) {
+      this.plots.splice(this.plots.indexOf(old), 1);
+      this.events.push({ type: "till", target: old.id, x: old.x, z: old.z, on: false });
+      return;
+    }
+    const cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
+    for (const g of this.around(cx, cz, 1)) if (g.kind === "grass" && g.gone <= 0 && Math.abs(g.x - cx) < 0.6 && Math.abs(g.z - cz) < 0.6) this.lose(g, "cut");
+    const b = this.addPlot(cx, cz);
+    this.events.push({ type: "till", target: b.id, x: cx, z: cz, on: true });
+  },
+  /** 빈 밭 한 칸. 밭마다 몸이 하나씩 있어 심은 것이 불과 물의 규칙을 그대로 따른다. */
+  addPlot(this: World, cx: number, cz: number): Body {
+    // 메웠다 다시 일군 자리는 전에 쓰던 몸을 도로 쓴다
+    const used = this.bodies.find((b) => b.x === cx && b.z === cz && b.gone > 0 && !!b.fix && isCrop(b.fix.name) && !this.plots.includes(b));
+    if (used) {
+      (used.gone = 1e9), (used.grown = 0), (used.moist = false);
+      this.plots.push(used);
+      return used;
+    }
+    const soft = { x: cx, z: cz, r: 0.3, h: 0.5, slow: 0.7, off: true };
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const k = fold(cx + i, cz + j);
+      this.thick.set(k, [...(this.thick.get(k) ?? []), soft]);
+    }
+    const b = this.addFixture(cx, cz, 0, 0.3, 0.5, "leaf", 1, { name: "carrot", blocks: [], safe: true, thicket: soft });
+    b.gone = 1e9;
+    b.grown = 0;
+    this.plots.push(b);
+    return b;
+  },
+  /** 그 밭에 작물이 선다. */
+  raise(this: World, b: Body, crop: Crop, grown: number): void {
+    const c = CROPS[crop];
+    (b.fix!.name = crop), (b.r = Math.min(0.32, c.r)), (b.h = c.h), (b.grown = grown);
+    if (b.fix!.thicket) Object.assign(b.fix!.thicket, { r: c.r, slow: c.slow, h: c.h });
+    this.restore(b);
+  },
+  sow(this: World, p: Player, b: Body, seed: Item): void {
+    const crop = ITEM[seed].seed;
+    if (!crop || b.gone <= 0 || !(p.bag[seed] > 0)) return;
+    if (this.crowd(b, b.x, b.z, b.y)) return void this.events.push({ type: "full", who: p.id });
+    p.bag[seed]--;
+    this.raise(b, crop, 0);
+  },
+  /** 작물이 손에 들어온다. */
+  gather(this: World, p: Player, b: Body): void {
+    if (b.gone > 0 || (b.grown ?? 1) < 1) return;
+    const c = CROPS[nameOf(b) as Crop];
+    p.bag[c.item]++;
+    if (this.dice() < (c.again ? 0.15 : 0.5)) p.bag[c.seed]++;
+    if (c.again) b.grown = 1 - c.again / c.days;
+    else this.lose(b, "harvest");
+  },
+  stoke(this: World, p: Player, b: Body, k: Item): void {
+    if (!(p.bag[k] > 0)) return;
+    p.bag[k]--;
+    if (b.state.burn > 0) b.state.burn = Math.min(900, b.state.burn + ITEM[k].fuel!);
+    else b.fuel = Math.min(900, (b.fuel ?? 0) + ITEM[k].fuel!);
+  },
+  /** 밤이 지나 아침이 된다: 판 것은 돈이 되고, 물 준 작물은 자라고, 부서진 것은 돌아온다. */
+  dawn(this: World, why: Night): void {
+    const sold: [Item, number, number][] = (Object.entries(this.shipped) as [Item, number][]).filter((q) => q[1] > 0).map(([k, n]) => [k, n, n * ITEM[k].price]);
+    const lost = why === "sleep" ? 0 : Math.min(500, Math.floor(this.money * 0.1)), came = (Object.entries(this.ordered) as [Item, number][]).filter((q) => q[1] > 0);
+    this.money += sold.reduce((a, q) => a + q[2], 0) - lost;
+    (this.shipped = {}), (this.ordered = {});
+    this.day++;
+    this.clock = DAY.from;
+    for (const b of this.bodies) {
+      if (b.foe) {
+        b.gone = 1e9;
+        continue;
+      }
+      const name = nameOf(b);
+      if (b.fix && isCrop(name)) {
+        if (b.gone <= 0 && b.moist) b.grown = Math.min(1, (b.grown ?? 1) + 1 / CROPS[name].days);
+        b.moist = false;
+        if (b.gone <= 0) b.state = calm();
+        continue;
+      }
+      if (b.gone > 1e8 && (b.until ?? 0) <= this.day) b.fix || ((b.x = b.homeX), (b.y = b.homeY), (b.z = b.homeZ)), this.restore(b);
+      else if (b.gone <= 0 && b.fire) (b.state = calm()), (b.state.burn = b.fuel = b.fire);
+      else if (b.gone <= 0) b.state = calm();
+    }
+    for (const q of this.zones) q.t = 1;
+    this.puddles = this.puddles.filter((q) => q.spring);
+    for (const q of this.puddles) (q.burn = q.ice = 0), (q.r = q.spring!);
+    this.falls = [];
+    for (const p of this.players) {
+      if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
+      this.endChore(p);
+      this.end(p);
+      Object.assign(p, { health: why === "sleep" ? 100 : 60, stamina: RULES.stamina, tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
+      for (const [k, n] of came) p.bag[k] += n;
+      if (this.bed) (p.x = this.bed.x), (p.z = this.bed.z), this.clear(p);
+    }
+    this.events.push({ type: "dawn", day: this.day, why, sold, lost, came });
+  },
+  /** 저장할 것만 뽑는다. */
+  save(this: World): Save {
+    const p = this.players[0], plots = new Set(this.plots);
+    return {
+      v: 2, day: this.day, money: this.money, can: p.can, bag: { ...p.bag },
+      fixed: this.bodies.filter((b) => b.fix && !plots.has(b) && !isCrop(b.fix.name)).map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0]),
+      plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, Math.round((b.grown ?? 0) * 1000) / 1000]),
+    };
+  },
+  load(this: World, q: Save): void {
+    const p = this.players[0], bag = q.bag as Partial<Bag>;
+    (this.day = q.day), (this.money = q.money), (p.can = q.can);
+    for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;
+    const plots = new Set(this.plots);
+    this.bodies.filter((b) => b.fix && !plots.has(b) && !isCrop(b.fix.name)).forEach((b, i) => {
+      const [gone, until] = q.fixed[i] ?? [0, 0];
+      if (gone) this.lose(b, "harvest"), (b.until = until);
+    });
+    for (const b of this.plots) this.lose(b, "harvest");
+    this.plots = [];
+    for (const [x, z, crop, grown] of q.plots) {
+      const b = this.addPlot(x + 0.5, z + 0.5);
+      if (crop && isCrop(crop)) this.raise(b, crop, grown);
+    }
+    this.events = [];
+  },
+};

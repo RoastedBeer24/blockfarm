@@ -23,6 +23,14 @@ export const high = (x: number, z: number): number => {
   return z < a - 1 || x < b - 1 ? 1 : 0;
 };
 const RISE = 1.5;
+/** 흙길 위인가. */
+export const onPath = (x: number, z: number, wide = 1): boolean => land.path.some((l) => l.some((p, k) => {
+  if (!k) return false;
+  const [ax, ay] = l[k - 1], dx = p[0] - ax, dy = p[1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - ay) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(x - ax - dx * t, z - ay - dy * t) < wide;
+}));
+/** 처음부터 일궈 둔 밭: 줄마다의 작물과 자란 정도. */
+export const FIELD = cells.map(([x, y]) => ({ x, z: y, crop: ({ 12: "sunflower", 13: "tomato", 14: "carrot", 15: "cabbage", 16: "carrot" } as const)[y as 12] ?? "carrot", grown: y === 16 ? 0.34 : 1 }));
 
 /** 헤치고 지나가는 것: 둘레와 그 안에서 걷는 빠르기의 몫. */
 export const SOFT: Record<string, { r: number; slow: number }> = {
@@ -49,7 +57,8 @@ export class Farm {
   /** 타거나 부서지는 붙박이. */
   fixed: { thing: Thing; stand: Stand; i: number }[] = [];
 
-  constructor() {
+  /** bare면 밭과 작물은 게임이 따로 그린다. */
+  constructor(private bare = false) {
     const pos: number[] = [], uv: number[] = [], side: number[] = [], suv: number[] = [];
     const quad = (out: number[], o2: number[], p: number[][], t: number[][]) => {
       for (const i of [0, 1, 2, 0, 2, 3]) (out.push(...p[i]), o2.push(...t[i]));
@@ -69,7 +78,7 @@ export class Farm {
       g.computeVertexNormals();
       return g;
     };
-    const ground = new THREE.Mesh(geo(pos, uv), new THREE.MeshLambertMaterial({ map: texture(paintGround(land), 5) }));
+    const ground = new THREE.Mesh(geo(pos, uv), new THREE.MeshLambertMaterial({ map: texture(paintGround(bare ? { ...land, field: [] } : land), 5) }));
     ground.receiveShadow = ground.castShadow = true;
     const wall = texture(paintCliff(8 * TILE, RISE * TILE), 4);
     wall.wrapS = THREE.RepeatWrapping;
@@ -141,6 +150,7 @@ export class Farm {
       ruin: [[23, 0, 11, -0.35]],
     };
     const put = async (name: string, spots: Spot[]) => Promise.all(spots.map((q) => thing(name, q)));
+    if (this.bare) for (const k of ["carrot", "tomato", "cabbage", "sunflower"]) delete set[k];
     // 상자를 움직이는 물건으로 쓰면 붙박이로는 놓지 않는다
     if (extra.crate) delete set.crate;
     // extra는 자리만 잡아 둔다. 움직이는 것이라 그리기는 부른 쪽이 한다
@@ -150,11 +160,7 @@ export class Farm {
     const fixed = [...this.things, ...actors.map((a) => post(a.name, a.x, 0, a.z, a.r, a.h))], wild: Record<string, Spot[]> = { tuft: [], flower: [] };
     for (let i = 0; i < 1150; i++) {
       const x = r(i, 1) * W, z = r(i, 2) * H;
-      const road = land.path.some((l) => l.some((p, k) => {
-        if (!k) return false;
-        const [ax, ay] = l[k - 1], dx = p[0] - ax, dy = p[1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - ay) * dy) / (dx * dx + dy * dy)));
-        return Math.hypot(x - ax - dx * t, z - ay - dy * t) < 1;
-      }));
+      const road = onPath(x, z);
       if (road || cells.some(([cx, cy]) => x > cx - 0.35 && x < cx + 1.35 && z > cy - 0.35 && z < cy + 1.35)) continue;
       const name = i % 6 ? "tuft" : "flower", spot: Spot = [x, high(x, z) * RISE, z, r(i, 3) * 6, 0.8 + r(i, 4) * 0.5], t = await thing(name, spot);
       if (this.offGround(t) || fixed.some((o) => clash(t, o, 0.06))) continue;
