@@ -3,6 +3,7 @@ import { calm, canLift, flightTime, impact, NATURE, pass, THROW, throwFar } from
 import { pushOut } from "./shape";
 import { FALL, LEAVE } from "./stuff";
 import { type Item, isCrop } from "./items";
+import type { Liquid } from "./stuff";
 import { type Body, dirOf, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import type { World } from "./world";
 export const objects = {
@@ -50,6 +51,7 @@ export const objects = {
   /** 사라진다: 베이거나, 부서지거나, 다 탄다. 얼마 뒤 제자리에 돌아온다. */
   lose(this: World, b: Body, how: "cut" | "broke" | "ash" | "felled" | "harvest"): void {
     if (b.gone > 0) return;
+    if (how === "ash" && b.mat === "tree" && b.fix && !b.burnt) return this.sear(b);
     const leave = LEAVE[nameOf(b)], { vx, vz } = b;
     if (how === "cut" || how === "broke" || how === "ash") this.events.push({ type: how, target: b.id, x: b.x, y: b.y, z: b.z });
     // 풀은 곧 자란다. 심는 것은 다시 심을 때까지 없고, 나머지는 며칠 뒤 아침에 돌아온다
@@ -69,6 +71,14 @@ export const objects = {
     if (how === "broke") this.noise(b.x, b.z);
     if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6), this.fillTo(b, 0);
   },
+  /** 다 탄 나무: 잎은 재가 되고, 숯이 된 줄기는 베거나 며칠이 지날 때까지 서 있다. */
+  sear(this: World, b: Body): void {
+    this.events.push({ type: "ash", target: b.id, x: b.x, y: b.y, z: b.z });
+    Object.assign(b, { burnt: true, state: calm(), left: Math.min(b.left, b.hp * 0.4), until: this.day + (LEAVE[nameOf(b)]?.days ?? 1) });
+    if (b.left <= 0) b.left = b.hp * 0.4;
+    if (b.fix!.thicket) b.fix!.thicket.off = true;
+    this.busy.delete(b);
+  },
   drop(this: World, kind: Item, x: number, z: number, y = 0): void {
     const a = this.dice() * 6.28;
     this.loot.push({ id: ++this.drops, kind, x, y: y + 0.4, z, vx: Math.cos(a) * 1.6, vy: 4.4, vz: Math.sin(a) * 1.6, t: 0 });
@@ -77,8 +87,8 @@ export const objects = {
   tip(this: World, p: Player, b: Body): void {
     const f = b.fill!, [fx, fz] = dirOf(p.yaw), kg = Math.min(f.kg, 10), far = Math.min(2.4, Math.max(0.8, p.far)), [x, z] = this.walls.settle(p.x + fx * far, p.z + fz * far, 0.2, p.y, 0.5);
     this.events.push({ type: "pour", who: p.id, liquid: f.liquid, x: p.x + fx * 0.4, z: p.z + fz * 0.4, x1: x, z1: z });
-    this.drench(p.x + fx * far * 0.6, p.z + fz * far * 0.6, 0.45, f.liquid, p.id);
-    this.spill(x, z, kg, f.liquid, fx * 2.4, fz * 2.4);
+    // 한꺼번에 생기지 않는다. 줄기가 날아가 닿는 동안 가까운 데서 먼 데로 쏟아진다
+    this.streams.push({ who: p.id, x: p.x + (x - p.x) * 0.62, z: p.z + (z - p.z) * 0.62, x1: x, z1: z, fx, fz, kg, all: kg, liquid: f.liquid, t: 0 });
     this.fillTo(b, f.kg - kg);
   },
   /** 앞에 있는 들 만한 것. */
@@ -172,6 +182,45 @@ export const objects = {
     }
     return { path, blocked: false };
   },
+  /** 밑을 받치고 있는 물건. 땅이나 붙박이 위면 없다. */
+  restsOn(this: World, b: Body): Body | null {
+    if (b.y < 0.05) return null;
+    return this.solid.find((o) => o !== b && o.gone <= 0 && !o.by && !o.foe && Math.abs(o.y + o.h - b.y) < 0.04 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + 0.06) ?? null;
+  },
+  /** 땅이나 밑의 물건에 끌려 느려진다. 누운 통은 옆으로만 구르고, 길이로 밀면 끌린다. */
+  rub(this: World, b: Body): void {
+    const on = this.restsOn(b), sx = on?.vx ?? 0, sz = on?.vz ?? 0;
+    let vx = b.vx - sx, vz = b.vz - sz;
+    const v = Math.hypot(vx, vz), slick = (b.foe?.soak === "oil" && b.foe.full > 0.3) || this.slippery(b.x, b.z);
+    if (on) {
+      // 가장자리에 걸친 것은 기울어 떨어진다
+      const dx = b.x - on.x, dz = b.z - on.z, d = Math.hypot(dx, dz);
+      if (d > on.r * 0.94) return void ((b.vx = sx + (dx / d) * 0.9), (b.vz = sz + (dz / d) * 0.9));
+    }
+    if (!v) return void ((b.vx = sx), (b.vz = sz));
+    if (b.lying && b.rolls) {
+      const [fx, fz] = dirOf(b.face ?? 0), along = vx * fx + vz * fz, ox = vx - along * fx, oz = vz - along * fz, side = Math.hypot(ox, oz);
+      const go = Math.sign(along) * Math.max(0, Math.abs(along) - (slick ? 1.6 : RULES.roll2) * TICK), drag = Math.max(0, side - (slick ? 3 : 9) * TICK) / (side || 1);
+      (vx = fx * go + ox * drag), (vz = fz * go + oz * drag);
+      // 가는 쪽으로 천천히 돌아선다. 뒤로 굴러도 앞뒤가 뒤집히지 않는다
+      if (v > 0.5) { const k = along < 0 ? -1 : 1; b.face = (b.face ?? 0) + Math.max(-1, Math.min(1, turnTo(b.face ?? 0, yawOf(vx * k, vz * k)) * 4)) * Math.min(3.2, v * 1.4) * TICK; }
+    } else {
+      const k = Math.max(0, v - (slick ? 3 : RULES.drag * NATURE[b.mat].grip) * TICK) / v;
+      (vx *= k), (vz *= k);
+    }
+    (b.vx = sx + vx), (b.vz = sz + vz);
+  },
+  /** 고인 액체에 떨어지면 물이 둘레로 밀려나며 튄다. */
+  plop(this: World, b: Body, speed: number): void {
+    let hit: Liquid | null = null;
+    for (const q of this.puddles) {
+      const dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz);
+      if (q.ice! > 0 || Math.abs((q.y ?? 0) - b.y) > 0.25 || d > q.r + b.r) continue;
+      hit ??= q.liquid ?? "water";
+      if (!q.spring && d > 1e-3) (q.vx = (q.vx ?? 0) + (dx / d) * Math.min(2.4, speed * 0.3)), (q.vz = (q.vz ?? 0) + (dz / d) * Math.min(2.4, speed * 0.3));
+    }
+    if (hit) this.events.push({ type: "plop", x: b.x, y: b.y, z: b.z, power: Math.min(3, speed * (0.25 + b.r)), liquid: hit });
+  },
   drift(this: World, b: Body): void {
     if (b.gone > 0) return this.back(b);
     if (b.by) return void (pass(b.state, TICK) === "out" && ((b.fuel = 0), this.events.push({ type: "change", what: "body", id: b.id, change: "out" })));
@@ -187,13 +236,9 @@ export const objects = {
     this.age(b);
     if (b.fixed || b.gone > 0) return;
     b.fly = Math.max(0, b.fly - TICK);
-    const ground = this.under(b.x, b.z, b.y, b), v = Math.hypot(b.vx, b.vz);
+    const ground = this.under(b.x, b.z, b.y, b), v = Math.hypot(b.vx, b.vz), bounce = NATURE[b.mat].bounce;
     if (b.y > ground + 1e-4 || b.vy > 0) b.vy -= RULES.jump.gravity * TICK;
-    else if (v > 0) {
-      const drag = b.lying && b.rolls ? RULES.roll2 : (b.foe?.soak === "oil" && b.foe.full > 0.3) || this.slippery(b.x, b.z) ? 3 : RULES.drag, k = Math.max(0, v - drag * TICK) / v;
-      if (b.lying && v > 0.6) b.face = yawOf(b.vx, b.vz);
-      (b.vx *= k), (b.vz *= k);
-    }
+    else if (v > 0 || b.y > 0.05) this.rub(b);
     if (!b.vx && !b.vz && !b.vy) return;
     const nx = b.x + b.vx * TICK, nz = b.z + b.vz * TICK;
     const [sx, sz] = this.walls.settle(nx, nz, b.r, b.y, b.h), hx = sx - nx, hz = sz - nz, hit = Math.hypot(hx, hz);
@@ -203,14 +248,14 @@ export const objects = {
       const ux = hx / hit, uz = hz / hit, into = -(b.vx * ux + b.vz * uz);
       if (into > 0) {
         if (into > 1.2 && !b.foe) this.slamInto(b, nx, nz, ux, uz, into);
-        (b.vx += ux * into * 1.3), (b.vz += uz * into * 1.3);
+        (b.vx += ux * into * (1 + bounce)), (b.vz += uz * into * (1 + bounce));
         this.crash(b, into);
         if (b.gone > 0) return;
       }
     }
     this.trample(b);
     for (const o of this.solid) {
-      if (o === b || o.gone > 0 || o.by || o.y > b.y + b.h || o.y + o.h < b.y + 0.02) continue;
+      if (o === b || o.gone > 0 || o.by || o.y > b.y + b.h - 0.02 || o.y + o.h < b.y + 0.02) continue;
       const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), r = o.r + b.r;
       if (d >= r || d < 1e-6) continue;
       const ux = dx / d, uz = dz / d, into = b.vx * ux + b.vz * uz - (o.vx * ux + o.vz * uz);
@@ -221,9 +266,11 @@ export const objects = {
       if (b.state.burn > 0 && into > 1.2) this.feed(o, 1.3);
       if (o.gone > 0) continue;
       const m = o.fixed ? 1 : o.mass / (o.mass + b.mass), n = impact(Math.hypot(into, b.vy * 0.5), b.mass);
-      (b.vx -= ux * into * m * 1.3), (b.vz -= uz * into * m * 1.3);
+      // 둘의 힘의 합은 그대로다. 되튀는 정도는 두 재질의 가운데다
+      const back = 1 + (bounce + NATURE[o.mat].bounce) / 2;
+      (b.vx -= ux * into * m * back), (b.vz -= uz * into * m * back);
       if (o.fixed) (o.wx += ux * into * Math.min(1.4, b.mass / 16)), (o.wz += uz * into * Math.min(1.4, b.mass / 16));
-      else (o.vx += (ux * into * b.mass * 1.1) / (o.mass + b.mass)), (o.vz += (uz * into * b.mass * 1.1) / (o.mass + b.mass)), (o.thrower = b.thrower), (o.fly = 0.2);
+      else (o.vx += ux * into * (1 - m) * back), (o.vz += uz * into * (1 - m) * back), (o.thrower = b.thrower), (o.fly = 0.2);
       if (o.foe && !b.foe && into > 1.5) this.stagger(o, 0.5, null);
       if (n > 0 && !(o.foe && b.foe)) {
         const got = Math.max(1, Math.round(n * NATURE[o.mat].guard.blunt));
@@ -264,7 +311,8 @@ export const objects = {
     if (b.y <= floor && b.vy <= 0) {
       const v2 = -b.vy;
       b.y = floor;
-      b.vy = v2 > 4 && b.mass < 40 ? v2 * 0.22 : 0;
+      b.vy = v2 > 2.8 && b.mass < 40 ? v2 * bounce * 0.75 : 0;
+      if (v2 > 1.8) this.plop(b, v2);
       if (v2 > 0) (b.vx *= 0.75), (b.vz *= 0.75);
       if (v2 > 3 && b.fill?.kg && !b.rolls) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, b.vx * 0.7, b.vz * 0.7), this.fillTo(b, 0);
       // 울타리처럼 좁은 것 위에는 얹히지 않고, 상하게 하며 굴러떨어진다
@@ -326,7 +374,7 @@ export const objects = {
       for (const q of b.fix.blocks) (q.off = false), (q.hi = q.full ?? q.hi);
       if (b.fix.thicket) b.fix.thicket.off = false;
     }
-    Object.assign(b, { gone: 0, left: b.hp, vx: 0, vy: 0, vz: 0, state: calm(), fuel: b.fix?.fuel ?? b.fire, lying: false, h: b.kind === "fixture" ? b.h : KINDS[b.kind].h });
+    Object.assign(b, { gone: 0, burnt: false, left: b.hp, vx: 0, vy: 0, vz: 0, state: calm(), fuel: b.fix?.fuel ?? b.fire, lying: false, h: b.kind === "fixture" ? b.h : KINDS[b.kind].h });
     if (b.fire) b.state.burn = b.fire;
     if (b.cap && (b.kind === "water" || b.kind === "oil")) this.fillTo(b, b.cap, b.kind);
     this.busy.delete(b);
@@ -336,10 +384,15 @@ export const objects = {
   scoop(this: World): void {
     for (const l of this.loot) {
       l.t += TICK;
-      if (l.y > this.walls.land(l.x, l.z) || l.vy > 0) {
+      if (l.y > this.walls.land(l.x, l.z) + 1e-4 || l.vy > 0) {
         l.vy -= RULES.jump.gravity * 0.7 * TICK;
         [l.x, l.z] = this.walls.settle(l.x + l.vx * TICK, l.z + l.vz * TICK, 0.15, l.y, 0.4);
-        const floor = this.walls.land(l.x, l.z);
+        // 놓인 물건에 파묻히지 않고 위에 얹히거나 옆으로 비킨다
+        for (const o of this.solid) if (o.gone <= 0 && !o.by && !o.foe && o.kind !== "dummy" && o.kind !== "torch" && l.y < o.y + o.h - 0.12 && l.y + 0.2 > o.y) {
+          const dx = l.x - o.x, dz = l.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.13;
+          if (d < r) [l.x, l.z] = this.walls.settle(o.x + (d > 1e-6 ? dx / d : 1) * r, o.z + (d > 1e-6 ? dz / d : 0) * r, 0.15, l.y, 0.4);
+        }
+        const floor = Math.max(this.walls.land(l.x, l.z), ...this.solid.filter((o) => o.gone <= 0 && !o.by && !o.foe && o.kind !== "dummy" && o.kind !== "torch" && l.y >= o.y + o.h - 0.12 && Math.hypot(l.x - o.x, l.z - o.z) < o.r).map((o) => o.y + o.h));
         if ((l.y += l.vy * TICK) < floor) (l.y = floor), (l.vy = l.vy < -2 ? -l.vy * 0.35 : 0), (l.vx *= 0.5), (l.vz *= 0.5);
       }
       if (l.t < 0.6) continue;

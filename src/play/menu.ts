@@ -1,5 +1,5 @@
 // 메인 화면과 멈춤 창: 시작, 저장과 불러오기, 꾸미기, 설정, 조작. 놀이와는 Host로만 이야기한다.
-import { COLORS, type Look, NONE, PRESETS, SIZE, SLOTS, type Slot, TABS } from "../looks";
+import { BARE, COLORS, GEAR, type Look, NONE, PRESETS, SIZE, SLOTS, type Slot, TABS } from "../looks";
 import type { Near, Shot } from "./booth";
 import { ACTIONS, type Action, defaults, keyName, kept, options, rebind, saveOptions } from "./options";
 import { AUTO, copyLook, empty, erase, type Kept, latest, peek, SLOTS_N } from "./saves";
@@ -154,12 +154,12 @@ export class Menu {
     else if (a === "dice") {
       const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)], now = TABS.find((q) => q.id === this.tab)!, c = h.look.colors;
       // 연 갈래가 있으면 그 갈래만, 차림에서는 모두 섞는다
-      const all = this.tab === "preset", mine = SLOTS.filter((q) => q.slot !== "held" && (all || now.slots.includes(q.slot)));
+      const all = this.tab === "preset", mine = SLOTS.filter((q) => !GEAR.has(q.slot) && (all || now.slots.includes(q.slot)));
       for (const q of mine) {
-        const rare = { mark: 0.6, beard: 0.75, ear: 0.6, hat: 0.5, deco: 0.75, extra: 0.6, shoes: 0.05, brow: 0.05, mouth: 0.05, bang: 0.05 }[q.slot as string] ?? 0;
+        const rare = { mark: 0.6, beard: 0.75, ear: 0.6, deco: 0.75, extra: 0.6, shoes: 0.05, brow: 0.05, mouth: 0.05, bang: 0.05 }[q.slot as string] ?? 0;
         h.look.parts[q.slot] = q.items[0][0] === NONE && Math.random() < rare ? NONE : any(q.items.filter(([k]) => k !== NONE))[0];
       }
-      const tint = new Set(all ? COLORS.map((q) => q.channel) : mine.flatMap((q) => q.colors));
+      const tint = new Set(all ? COLORS.map((q) => q.channel).filter((q) => q !== "hat") : mine.flatMap((q) => q.colors));
       if (this.tab === "body") tint.add("skin");
       for (const q of COLORS) if (tint.has(q.channel)) c[q.channel] = any(q.items);
       if (tint.has("eye") && Math.random() < 0.85) c.eye2 = c.eye;
@@ -207,6 +207,7 @@ export class Menu {
         Object.assign(look.parts, { [s.slot]: k, held: NONE });
         // 가리는 것은 벗기고 찍는다
         if (s.slot === "hair" || s.slot === "bang") look.parts.hat = NONE;
+        if (s.slot === "bang" && BARE.has(look.parts.hair)) look.parts.hair = "hair-short";
         if (s.slot === "hair") (look.parts.extra = NONE), (look.parts.top = "top-shirt");
         if (s.slot === "brow" || s.slot === "mark" || s.slot === "ear") look.parts.bang = "bang-back";
         if (s.near === "face") (look.parts.hat = NONE), s.slot !== "deco" && (look.parts.deco = NONE), s.slot !== "beard" && s.slot !== "deco" && (look.parts.beard = NONE);
@@ -214,7 +215,7 @@ export class Menu {
         if (s.slot === "top" || s.slot === "bottom") look.parts.extra = NONE;
         if (s.slot === "bottom") (look.parts.top = "top-shirt"), (look.parts.shoes = "shoes-leather");
       }
-      const near = preset ? "all" : s.slot === "extra" && /cape|pack|quiver|shield/.test(k) ? "back" : s.slot === "hat" ? "hat" : s.near;
+      const near = preset ? "all" : s.slot === "extra" && /cape|pack|quiver|shield/.test(k) ? "back" : s.near;
       list.push({ key: near + JSON.stringify(look), look, near, done: (url) => ((im.src = url), im.classList.add("ok")) });
     }
     this.host.shots(list);
@@ -264,7 +265,7 @@ export class Menu {
       html = `<header><h2>${this.fresh === JOIN ? "함께할 모습" : this.fresh >= 0 ? "새 모험가" : "꾸미기"}</h2>${button("dice", "dice", tab.id === "preset" ? "모두 섞기" : `${tab.name} 섞기`)}</header><div class="tabs">${chips("tab", TABS.map((t) => [t.id, t.name]), tab.id)}</div>`;
       if (tab.id === "preset") html += `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="이름 없음" data-set="name"></label><div class="grid">${PRESETS.map((q, i) => tile("preset", `data-i="${i}"`, String(i), q.name, false)).join("")}</div>`;
       else if (tab.id === "body") html += `<label class="row"><span>키</span><input type="range" min="${SIZE[0]}" max="${SIZE[1]}" step="0.01" value="${l.size}" data-set="size"></label>${swatches(["skin"])}`;
-      else html += `<div class="subs">${chips("sub", tab.slots.map((k) => [k, SLOTS.find((q) => q.slot === k)!.name]), this.slot)}</div>${swatches(slot.colors)}<div class="grid">${slot.items.map(([k, n]) => tile("part", `data-slot="${slot.slot}" data-k="${k}"`, k, n, l.parts[slot.slot] === k)).join("")}</div>`;
+      else html += `<div class="subs">${chips("sub", tab.slots.map((k) => [k, SLOTS.find((q) => q.slot === k)!.name]), this.slot)}</div>${swatches(slot.colors)}${slot.slot === "bang" && BARE.has(l.parts.hair) ? "<p>지금 고른 뒷머리는 이마가 드러나 앞머리가 보이지 않는다</p>" : ""}<div class="grid">${slot.items.map(([k, n]) => tile("part", `data-slot="${slot.slot}" data-k="${k}"`, k, n, l.parts[slot.slot] === k)).join("")}</div>`;
       html += `${note}<footer>${this.fresh >= 0 ? button("back", "back", "그만두기") + button("begin", "play", this.fresh === JOIN ? "들어간다" : "시작한다") : button("back", "back", "다 됐다")}</footer>`;
     }
     this.box.innerHTML = html;

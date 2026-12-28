@@ -48,6 +48,10 @@ const RUNS = [
   { name: "pour", at: [26.9, 17.2], yaw: Math.PI / 2, set: { pail: 8 }, keys: { grab: [2], use: [40] }, tip: 1.6, aim: -2.2, shots: [30, 54, 60, 72], near: true, dist: 9 },
   { name: "roll", at: [24.5, 18.2], aim: E, keys: { shove: [0] }, shots: [14, 24, 40, 70], near: true, dist: 11 },
   { name: "chop", at: [32.2, 13.9], yaw: E, keys: {}, pick: 1, deed: "chop", shots: [30, 205, 230, 255, 275, 290, 300, 330, 350, 420], near: true, dist: 13 },
+  { name: "coal", at: [32.2, 13.9], yaw: E, keys: {}, burnt: true, pick: 1, deed: "chop", shots: [2, 150, 185, 200, 300], near: true, dist: 13 },
+  { name: "refill", at: [28.9, 16], yaw: E, keys: {}, can: true, empty: true, pick: 5, deed: "fill", shots: [12, 30, 44], near: true, dist: 6 },
+  { name: "wind", at: [18, 23], yaw: 0, keys: {}, gust: true, shots: [1, 40, 80, 120], near: true, dist: 12 },
+  { name: "plop", at: [31.4, 28.6], yaw: Math.PI, carry: "crate", keys: { use: [2] }, aim: Math.PI, tipfar: 2, shots: [36, 42, 50, 70], near: true, dist: 9 },
   { name: "crack", at: [22.2, 18], yaw: E, keys: {}, pick: 2, deed: "mine", shots: [20, 86, 144, 148, 152, 170], near: true, dist: 8 },
   { name: "water", at: [14.5, 14.1], yaw: Math.PI, keys: {}, can: true, pick: 5, deed: "water", shots: [20, 50], near: true, dist: 9 },
   ...[370, 600, 1080, 1170, 1290, 1500].map((clock) => ({ name: `sky-${clock}`, at: [10.4, 12.6], yaw: 0, keys: {}, clock, shots: [3], ui: true })),
@@ -112,6 +116,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         if (r.ignite) w0.bodies.find((b) => b.kind === r.ignite).state.burn = 9;
         if (r.light) w0.puddles.find((q) => q.liquid === "oil").burn = 5;
         for (const name of r.fire ?? []) w0.kindle(w0.bodies.filter((b) => b.fix?.name === name).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);
+        if (r.burnt) w0.sear(w0.bodies.filter((b) => b.mat === "tree").sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);
         if (r.clock) w0.clock = r.clock;
         if (r.can) { for (const b of w0.bodies) if (b.fix?.name === "carrot") b.grown = 0.5; g.bag.pick(5); }
         if (r.open || r.dawn) Object.assign(me.bag, { carrot: 6, tomato: 2, gel: 4, core: 1, plank: 9, roast: 1 }), Object.assign(w0.shipped, { cabbage: 3, sunflower: 2 });

@@ -110,21 +110,23 @@ export const combat = {
   },
   /** 나무가 친 쪽의 반대로 쓰러진다. 쓰러지는 길에 있는 것은 깔린다. */
   fell(this: World, b: Body, dx: number, dz: number, by: number): void {
+    // 타던 나무는 겉만, 다 탄 나무는 속까지 숯이다
+    const coal = b.burnt ? 4 : b.state.burn > 0 ? 2 : 0, burnt = !!b.burnt;
     this.lose(b, "felled");
-    this.events.push({ type: "felled", target: b.id, x: b.x, y: b.y, z: b.z, dx, dz });
-    this.falls.push({ x: b.x, z: b.z, dx, dz, t: FALL.down, by, lying: false });
+    this.events.push({ type: "felled", target: b.id, x: b.x, y: b.y, z: b.z, dx, dz, burnt });
+    this.falls.push({ x: b.x, z: b.z, dx, dz, t: FALL.down, by, lying: false, coal });
   },
   /** 누워 있던 나무가 널빤지로 나뉜다. */
-  logs(this: World, f: { x: number; z: number; dx: number; dz: number }): void {
-    this.events.push({ type: "logs", x: f.x, z: f.z, dx: f.dx, dz: f.dz });
-    for (let k = 0; k < 4; k++) this.drop("plank", f.x + f.dx * (0.9 + k * 0.6), f.z + f.dz * (0.9 + k * 0.6));
+  logs(this: World, f: { x: number; z: number; dx: number; dz: number; coal: number }): void {
+    this.events.push({ type: "logs", x: f.x, z: f.z, dx: f.dx, dz: f.dz, coal: f.coal });
+    for (let k = 0; k < 4; k++) this.drop(k < f.coal ? "coal" : "plank", f.x + f.dx * (0.9 + k * 0.6), f.z + f.dz * (0.9 + k * 0.6));
   },
-  timber(this: World, f: { x: number; z: number; dx: number; dz: number; by: number }): void {
+  timber(this: World, f: { x: number; z: number; dx: number; dz: number; by: number; coal: number }): void {
     const hit = (x: number, z: number, r: number) => {
       const a = (x - f.x) * f.dx + (z - f.z) * f.dz;
       return a > 0.3 && a < 3.6 && Math.abs((x - f.x) * f.dz - (z - f.z) * f.dx) < r + (a > 1.6 ? 0.8 : 0.3);
     };
-    this.events.push({ type: "timber", x: f.x, z: f.z, dx: f.dx, dz: f.dz });
+    this.events.push({ type: "timber", x: f.x, z: f.z, dx: f.dx, dz: f.dz, coal: f.coal });
     this.noise(f.x, f.z);
     for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? this.lose(b, "cut") : this.damage(b, 40);
     for (const p of this.players) if (p.y < 1.2 && hit(p.x, p.z, 0.2)) this.wound(p, 25, f.x, f.z);
@@ -177,7 +179,7 @@ export const combat = {
   /** 나무가 흔들려 열매가 떨어진다. */
   shake(this: World, b: Body, fx: number, fz: number, y: number): void {
     this.events.push({ type: "knock", target: b.id, x: b.x - fx * b.r, y, z: b.z - fz * b.r });
-    if ((b.cool ?? 0) > this.n * TICK || b.state.burn > 0) return;
+    if ((b.cool ?? 0) > this.n * TICK || b.state.burn > 0 || b.burnt) return;
     b.cool = this.n * TICK + 60;
     for (let k = 0; k < 2; k++) this.drop("apple", b.x - fx * 0.7, b.z - fz * 0.7, 1.4);
   },

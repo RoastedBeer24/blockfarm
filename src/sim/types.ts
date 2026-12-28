@@ -165,6 +165,8 @@ export interface Body extends Make {
   /** 붙박이의 이름과, 막는 모양과, 헤치고 가는 자리. */
   fix?: Fixture;
   foe?: Foe;
+  /** 다 타서 숯이 된 채 서 있는 나무. 다시 붙지 않고, 베면 숯이 나온다. */
+  burnt?: boolean;
   /** 사람이 만들어 놓았다. 없어지면 아침에 돌아오지 않는다. */
   made?: boolean;
   /** 놓을 때 돌린 각도. */
@@ -236,9 +238,10 @@ export type Happening =
   | { type: "frost" | "boom"; x: number; z: number; r: number }
   | { type: "shatter"; target: number }
   | { type: "ate"; who: number; item: Item; amount: number }
-  | { type: "felled"; target: number; x: number; y: number; z: number; dx: number; dz: number }
-  | { type: "timber" | "logs"; x: number; z: number; dx: number; dz: number }
+  | { type: "felled"; target: number; x: number; y: number; z: number; dx: number; dz: number; burnt?: boolean }
+  | { type: "timber" | "logs"; x: number; z: number; dx: number; dz: number; coal: number }
   | { type: "pour"; who: number; liquid: Liquid; x: number; z: number; x1: number; z1: number }
+  | { type: "plop"; x: number; y: number; z: number; power: number; liquid: Liquid }
   | { type: "drip"; x: number; y: number; z: number; liquid: Liquid }
   | { type: "flare"; x: number; z: number; r: number }
   | { type: "drink"; target: number; liquid: Liquid }
@@ -271,7 +274,7 @@ export const fold = (x: number, z: number) => Math.floor(z) * 1000 + Math.floor(
 
 /** 저장. fixed는 [없는가, 돌아올 날, 남은 튼튼함], plots는 [칸, 칸, 작물, 자란 정도, 젖었는가], props는 놓인 물건의 자리와 상태다. */
 export interface Save {
-  v: 2 | 3; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?][]; plots: [number, number, string, number, number?][];
+  v: 2 | 3; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?][];
   clock?: number; who?: { x: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */

@@ -5,6 +5,7 @@ import { FALL } from "../sim/stuff";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { type Channel, dye } from "../art/dye";
+import { fit, type Piece } from "./fit";
 import { GREEN, gelMaterials, wobble } from "./gel";
 import { bodyStencil, dropEdgeOn, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelsOf, pixelTexture, skipOwnShadow } from "./models";
 
@@ -106,6 +107,7 @@ export class Actor {
     root.updateMatrixWorld(true);
     // gel-로 시작하는 부품은 비쳐 보이는 껍질로 따로 모은다
     const solid = { skin: [] as THREE.BufferGeometry[], hull: [] as THREE.BufferGeometry[] }, gel = { skin: [] as THREE.BufferGeometry[], hull: [] as THREE.BufferGeometry[] };
+    const pieces: Piece[] = [];
     parts.forEach((p, i) => {
       p.scene.updateMatrixWorld(true);
       const { skin, hull } = names[i].startsWith("gel-") ? gel : solid, [ox, oy] = sheet.at[i], w = p.image.width, h = p.image.height;
@@ -114,7 +116,7 @@ export class Actor {
         if (!m.isMesh) return;
         const bone = bones.get(plain(m.parent!.name));
         if (!bone) throw new Error(`${names[i]}: 공용 뼈대에 없는 뼈 ${m.parent!.name}`);
-        const n = list.indexOf(bone);
+        const n = list.indexOf(bone), pair: THREE.BufferGeometry[] = [];
         for (const [src, out] of [[m.geometry, skin], [p.hulls.get(m.geometry)!, hull]] as const) {
           const g = src.clone().applyMatrix4(m.matrixWorld), count = g.attributes.position.count, uv = g.attributes.uv as THREE.BufferAttribute;
           for (let k = 0; k < count; k++) uv.setXY(k, (uv.getX(k) * w + ox) / sheet.size, (uv.getY(k) * h + oy) / sheet.size);
@@ -123,10 +125,12 @@ export class Actor {
           g.setAttribute("skinIndex", new THREE.BufferAttribute(idx, 4));
           g.setAttribute("skinWeight", new THREE.BufferAttribute(wt, 4));
           g.userData.held = names[i].startsWith("held-");
-          out.push(g);
+          out.push(g), pair.push(g);
         }
+        pieces.push({ name: names[i], bone: bone.name, skin: pair[0], hull: pair[1] });
       });
     });
+    fit(pieces, hide);
     const id = this.id, skeleton = new THREE.Skeleton(list);
     const made: { dispose(): void }[] = [sheet.map, skeleton], jelly = gel.skin.length > 0;
     const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, order: number, shadow = false) => {
@@ -277,15 +281,26 @@ export class Actor {
 
 /** 헤치고 가는 사람의 자리. 풀과 작물이 이것을 피해 옆으로 휜다. w는 얼마나 넓게 밀리는가. */
 export const PUSHER = { value: new THREE.Vector4(0, -99, 0, 0.75) };
-/** 셰이더 조각: 사람 곁에서 옆으로 눕는다. 뿌리는 그대로 두고 높은 데일수록 많이 휜다. */
-const bend = (vertexShader: string): string =>
-  vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 uPusher;").replace("#include <project_vertex>", `
+/** 바람: x는 흐른 시간, y는 세기 (0이면 멎는다). */
+export const WIND = { value: new THREE.Vector2(0, 1) };
+/** 바람에 눕는 정도와 흔들리는 빠르기. 여기에 없는 것은 단단해서 꿈쩍하지 않는다. 새 풀이나 나무는 한 줄 더한다. */
+const SWAY: Record<string, [number, number]> = {
+  tuft: [0.3, 2.3], flower: [0.24, 2], bush: [0.045, 1.5], "tree-0": [0.026, 0.95], "tree-1": [0.026, 0.95], "tree-blossom": [0.03, 1.05],
+  carrot: [0.12, 2], tomato: [0.05, 1.6], sunflower: [0.075, 1.3], cabbage: [0.03, 1.8], sprout: [0.12, 2.2],
+};
+/** 셰이더 조각: 사람 곁에서 옆으로 눕고(push), 바람에 흔들린다(sway).
+ * 바람은 밑동에서부터 높이에 곧게 비례해 기울인다. 그래야 블록 사이가 벌어지거나 겹친 면이 새지 않는다. 돌풍은 자리마다 차례로 지나간다. 뿌리는 그대로 두고 높은 데일수록 많이 휜다. */
+const bend = (vertexShader: string, push: boolean, [sway, pace]: [number, number]): string =>
+  vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 uPusher;\nuniform vec2 uWind;").replace("#include <project_vertex>", `
     vec4 stand = instanceMatrix * vec4(transformed, 1.0), foot = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
     vec2 away = stand.xz - uPusher.xz;
-    float gap = length(foot.xz - uPusher.xz), lean = clamp(1.0 - gap / uPusher.w, 0.0, 1.0) * step(abs(foot.y - uPusher.y), 0.7);
+    float gap = length(foot.xz - uPusher.xz), lean = clamp(1.0 - gap / uPusher.w, 0.0, 1.0) * step(abs(foot.y - uPusher.y), 0.7) * ${push ? "1.0" : "0.0"};
     float tall = max(0.0, stand.y - foot.y);
     stand.xz += normalize(foot.xz - uPusher.xz + vec2(0.001)) * lean * min(tall, 1.2) * 0.62;
     stand.y -= lean * tall * 0.3;
+    float ph = dot(foot.xz, vec2(0.34, 0.21)), own = fract(foot.x * 3.7 + foot.z * 5.3) * 6.283, gust = 0.5 + 0.5 * sin(uWind.x * 0.62 - ph);
+    float blow = uWind.y * (1.0 - lean) * (0.22 + 0.78 * gust * gust) * (0.5 + 0.5 * sin(uWind.x * ${pace.toFixed(2)} - ph * 2.0 + own));
+    stand.xz += (vec2(0.86, 0.5) * blow + vec2(-0.5, 0.86) * 0.22 * uWind.y * sin(uWind.x * ${(pace * 0.73).toFixed(2)} + own)) * tall * ${sway.toFixed(3)};
     vec4 mvPosition = modelViewMatrix * stand;
     gl_Position = projectionMatrix * mvPosition;`);
 /**
@@ -319,20 +334,25 @@ export class Stand extends THREE.Group {
   private plain: THREE.Material[] = [];
   private burnt: THREE.Material[] = [];
   private depth: THREE.Material | null = null;
+  /** 타지 않을 때의 그림자 재질 (바람에 흔들리는 것만). */
+  private calm: THREE.Material | null = null;
   /** 탈 수 있게 한다. low는 타도 남는 밑동의 높이 (없으면 전부 사라진다). */
-  flammable(leaf: Float32Array[], burnt: THREE.Material[]): void {
+  flammable(leaf: Float32Array[], burnt: THREE.Material[], still: THREE.Material | null = null, moves?: (m: THREE.Material) => void): void {
     this.burn = new THREE.InstancedBufferAttribute(new Float32Array(this.meshes[0].count * 2), 2);
     this.burn.setUsage(THREE.DynamicDrawUsage);
     this.meshes.forEach((m, i) => (m.geometry.setAttribute("aBurn", this.burn!), m.geometry.setAttribute("aLeaf", new THREE.BufferAttribute(leaf[i], 1))));
     this.plain = this.meshes.map((m) => m.material as THREE.Material);
     this.burnt = burnt;
     this.depth = charred(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), true);
+    moves?.(this.depth);
+    this.calm = still;
     this.swap(true);
   }
   /** 불탄 것이 있을 때만 구멍 뚫리는 재질을 쓴다. 평소에는 가벼운 재질이다. */
   private swap(on: boolean): void {
     this.meshes.forEach((m, i) => (m.material = on ? this.burnt[i] : this.plain[i]));
     if (on) this.meshes[0].customDepthMaterial = this.depth!;
+    else if (this.calm) this.meshes[0].customDepthMaterial = this.calm;
     else delete this.meshes[0].customDepthMaterial;
   }
   /** gone: 0..1은 타서 사라진 정도, -1은 열매만, -2는 밑동만 남기고 벤 것. */
@@ -372,27 +392,32 @@ export async function scatter(name: string, at: [number, number, number, number,
   body.castShadow = body.receiveShadow = true;
   body.renderOrder = 1;
   const all: THREE.InstancedMesh[] = [body];
+  const sway = SWAY[name] ?? [0, 1], moves = soft || !!sway[0];
   const flexible = (mat: THREE.Material): void => {
     const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
     mat.onBeforeCompile = (sh, r) => {
       base.call(mat, sh, r);
       sh.uniforms.uPusher = PUSHER;
-      sh.vertexShader = bend(sh.vertexShader);
+      sh.uniforms.uWind = WIND;
+      sh.vertexShader = bend(sh.vertexShader, soft, sway);
     };
-    mat.customProgramCacheKey = () => key + " bend";
+    mat.customProgramCacheKey = () => key + ` bend${soft}${sway}`;
   };
-  if (soft) flexible(body.material);
+  if (moves) flexible(body.material);
+  // 그림자도 같이 흔들린다
+  const still = moves ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }) : null;
+  if (still) flexible(still), (body.customDepthMaterial = still);
   if (line) {
     const hull = new THREE.InstancedMesh(mergeGeometries(b), new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), at.length);
     hull.renderOrder = 1.5;
-    if (soft) flexible(hull.material);
+    if (moves) flexible(hull.material);
     all.push(hull);
   }
   if (burn) {
     const hot = [charred(toon({ map, ...bodyStencil(id) }, 0.25)), charred(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), true)].slice(0, all.length);
-    if (soft) hot.forEach(flexible);
+    if (moves) hot.forEach(flexible);
     g.meshes = all;
-    g.flammable(all.map(() => new Float32Array(leaf)), hot);
+    g.flammable(all.map(() => new Float32Array(leaf)), hot, still, moves ? flexible : undefined);
   }
   g.meshes = all;
   const o = new THREE.Object3D();

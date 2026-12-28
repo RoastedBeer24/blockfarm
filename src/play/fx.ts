@@ -85,14 +85,6 @@ const RING = sheet(6, 96, 96, 48, 48, (p, k) => p.shade(-48, -48, 48, 48, (x, y)
   return Math.abs(d) > w || noise2(x / 5, y / 5, 5) < k * 1.4 - 0.9 ? 0 : d > w * 0.2 ? DUST : DUST2;
 }));
 /** 물이 튀어 오르는 왕관. */
-const CROWN = sheet(7, 96, 64, 48, 56, (p, k) => {
-  for (let i = 0; i < 9; i++) {
-    const u = i / 4 - 1, d = u * (14 + k * 26), top = (30 + (i % 3) * 9) * Math.sin(Math.min(1, k * 1.15 + 0.12) * Math.PI) * (1 - Math.abs(u) * 0.35), w = (1 - k) * 4 + 0.8;
-    if (top < 1) continue;
-    for (let y = 0; y < top; y += 0.7) p.circle(d + u * y * 0.35, -y, Math.max(0.6, w * (1 - (y / top) * 0.6)), y > top * 0.72 ? hex("#e2f7ff") : y > top * 0.35 ? hex("#8fd0ec") : hex("#4f9fcd"));
-    p.circle(d + u * top * 0.5, -top - 3, 1.7 * (1 - k * 0.6), hex("#e2f7ff"));
-  }
-});
 /** 타고 남은 자리. */
 const SCORCH = veil(sheet(2, 64, 64, 32, 32, (p) => p.shade(-32, -32, 32, 32, (x, y) => {
   const r = Math.hypot(x, y) + noise2(x / 6, y / 6, 11) * 12;
@@ -110,7 +102,7 @@ const STAR = star(false), NEEDLE = star(true);
 
 interface Card { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; frames: THREE.Texture[]; t: number; life: number; face: boolean }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; spin: number; c: THREE.Color }
-const BITS = 200, WHITE = new THREE.Color(), BLUE2 = new THREE.Color("#a9e0f6"), BLACK = new THREE.Color("#5a3614");
+const BITS = 320, WHITE = new THREE.Color(), BLUE2 = new THREE.Color("#a9e0f6"), BLACK = new THREE.Color("#5a3614");
 /** 타고 있는 자리들을 한꺼번에 그린다. 세 박자로 나눠 저마다 다르게 일렁인다. */
 export class Flames {
   readonly group = new THREE.Group();
@@ -127,7 +119,7 @@ export class Flames {
     this.group.add(m);
     return m;
   }
-  update(dt: number, camera: THREE.Camera, at: { x: number; y: number; z: number; s: number }[]): void {
+  update(dt: number, camera: THREE.Camera, at: { x: number; y: number; z: number; s: number; /** 화면에서 옆으로 누운 각도. */ lean?: number }[]): void {
     this.t += dt;
     const o = new THREE.Object3D();
     this.sets.forEach((m, k) => {
@@ -136,6 +128,7 @@ export class Flames {
         o.position.set(f.x, f.y, f.z);
         // 옆으로만 카메라를 보게 세우면 위에서 볼 때 눌려 보인다. 카메라 쪽으로 눕힌다
         o.quaternion.copy(camera.quaternion);
+        if (f.lean) o.rotateZ(f.lean);
         o.scale.setScalar(f.s);
         o.updateMatrix();
         m.setMatrixAt(i, o.matrix);
@@ -275,8 +268,25 @@ export class Fx {
   }
   /** 물통이 깨져 쏟아진다. */
   splash(x: number, y: number, z: number, oil = false): void {
-    if (!oil) this.card(CROWN, 96, 64, 0.42, true).position.set(x, y + 0.5, z);
-    this.drip(x, y + 0.4, z, 34, oil ? 2.2 : 3.4, 1.3, oil);
+    this.drip(x, y + 0.08, z, oil ? 12 : 22, oil ? 1.2 : 1.9, 1.1, oil);
+  }
+  /** 무엇이 빠져 튀어 오른다: 둘레로 고르게 솟는 물방울 고리. */
+  plop(x: number, y: number, z: number, power: number, oil = false): void {
+    const n = Math.round(8 + power * 7);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 6.28 + this.rnd() * 0.3, v = (0.5 + this.rnd() * 0.5) * (0.5 + power * 0.45);
+      if (this.wet.length >= BITS) this.wet.shift();
+      this.wet.push({ x: x + Math.cos(a) * 0.2, y: y + 0.05, z: z + Math.sin(a) * 0.2, vx: Math.cos(a) * v, vy: (1.4 + this.rnd() * 1.6) * (oil ? 0.6 : 1) * (0.6 + power * 0.3), vz: Math.sin(a) * v, t: 0, life: 1.6, size: 0.025 + this.rnd() * 0.03, spin: 0, c: oil ? BLACK : BLUE2 });
+    }
+  }
+  /** 그릇의 주둥이에서 이어지는 줄기. 붓는 동안 장면마다 조금씩 보탠다. time은 날아가는 시간이다. */
+  stream(x: number, y: number, z: number, x1: number, y1: number, z1: number, time: number, n: number, oil: boolean): void {
+    const up = (y1 - y + 7.5 * time * time) / time;
+    for (let i = 0; i < n; i++) {
+      const r = () => (this.rnd() - 0.5) * 0.09, e = () => (this.rnd() - 0.5) * 0.35;
+      if (this.wet.length >= BITS) this.wet.shift();
+      this.wet.push({ x: x + r(), y: y + r(), z: z + r(), vx: (x1 - x) / time + e(), vy: up + e(), vz: (z1 - z) / time + e(), t: 0, life: 1.6, size: 0.035 + this.rnd() * 0.035, spin: 0, c: oil ? BLACK : BLUE2 });
+    }
   }
   /** 물방울 몇 개. */
   drip(x: number, y: number, z: number, n: number, power = 1, big = 1, oil = false): void {

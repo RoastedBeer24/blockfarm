@@ -14,22 +14,24 @@ export interface Nature {
   /** 불에 이만큼 닿으면 달궈지고, 이만큼 간다. */
   glow?: number;
   keep?: number;
+  /** 부딪혀 되튀는 정도와, 땅에 끌리는 정도 (1이 보통). */
+  bounce: number; grip: number;
   /** 받는 피해의 비율. */
   guard: Guard;
 }
 export const NATURE: Record<Matter, Nature> = {
-  wood: { ignite: 1.1, burn: 9, hurt: 4, guard: { slash: 1, pierce: 0.6, blunt: 1.2, fire: 1.2 } },
+  wood: { ignite: 1.1, burn: 9, hurt: 4, bounce: 0.3, grip: 1, guard: { slash: 1, pierce: 0.6, blunt: 1.2, fire: 1.2 } },
   // 살아 있는 나무는 속이 젖어 있어 더디게 붙지만, 한번 붙으면 오래 탄다
-  tree: { ignite: 1.9, burn: 13, hurt: 0, ash: true, guard: { slash: 0.5, pierce: 0.3, blunt: 0.4, fire: 1 } },
-  leaf: { ignite: 0.5, burn: 4.5, hurt: 0, ash: true, guard: { slash: 1, pierce: 0.6, blunt: 0.5, fire: 1 } },
-  grass: { ignite: 0.2, burn: 2.2, hurt: 0, ash: true, guard: { slash: 1, pierce: 1, blunt: 1, fire: 1 } },
-  straw: { ignite: 0.7, burn: 6, hurt: 5, guard: { slash: 1, pierce: 0.8, blunt: 0.6, fire: 1.3 } },
-  clay: { guard: { slash: 0.7, pierce: 0.9, blunt: 2, fire: 0 } },
-  stone: { guard: { slash: 0.12, pierce: 0.2, blunt: 0.4, fire: 0 } },
-  iron: { glow: 1.5, keep: 20, guard: { slash: 0.1, pierce: 0.1, blunt: 0.5, fire: 0 } },
+  tree: { ignite: 1.9, burn: 13, hurt: 0, ash: true, bounce: 0.2, grip: 1, guard: { slash: 0.5, pierce: 0.3, blunt: 0.4, fire: 1 } },
+  leaf: { ignite: 0.5, burn: 4.5, hurt: 0, ash: true, bounce: 0.1, grip: 1.4, guard: { slash: 1, pierce: 0.6, blunt: 0.5, fire: 1 } },
+  grass: { ignite: 0.2, burn: 2.2, hurt: 0, ash: true, bounce: 0.1, grip: 1.4, guard: { slash: 1, pierce: 1, blunt: 1, fire: 1 } },
+  straw: { ignite: 0.7, burn: 6, hurt: 5, bounce: 0.12, grip: 1.3, guard: { slash: 1, pierce: 0.8, blunt: 0.6, fire: 1.3 } },
+  clay: { bounce: 0.2, grip: 0.95, guard: { slash: 0.7, pierce: 0.9, blunt: 2, fire: 0 } },
+  stone: { bounce: 0.12, grip: 1.2, guard: { slash: 0.12, pierce: 0.2, blunt: 0.4, fire: 0 } },
+  iron: { glow: 1.5, keep: 20, bounce: 0.28, grip: 0.8, guard: { slash: 0.1, pierce: 0.1, blunt: 0.5, fire: 0 } },
   // 젤리는 물리 충격을 먹는다. 참격이 가장 안 듣고, 타격은 그나마 듣는다
-  gel: { ignite: 1.4, burn: 4, hurt: 4, guard: { slash: 0.2, pierce: 0.4, blunt: 0.75, fire: 1.1 } },
-  flesh: { ignite: 0.45, burn: 4, hurt: 4, guard: { slash: 1, pierce: 1, blunt: 1, fire: 1 } },
+  gel: { ignite: 1.4, burn: 4, hurt: 4, bounce: 0.3, grip: 1, guard: { slash: 0.2, pierce: 0.4, blunt: 0.75, fire: 1.1 } },
+  flesh: { ignite: 0.45, burn: 4, hurt: 4, bounce: 0.1, grip: 1.2, guard: { slash: 1, pierce: 1, blunt: 1, fire: 1 } },
 };
 /** 달궈진 날이 더하는 화염 피해의 몫. */
 export const HOT_EDGE = 0.25;

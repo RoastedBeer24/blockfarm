@@ -29,6 +29,8 @@ export class World {
   self = 1;
   bodies: Body[] = [];
   puddles: Puddle[] = [];
+  /** 쏟아지고 있는 줄기. */
+  streams: { who: number; x: number; z: number; x1: number; z1: number; fx: number; fz: number; kg: number; all: number; liquid: Liquid; t: number }[] = [];
   events: Happening[] = [];
   loot: Loot[] = [];
   zones: (Zone & { t: number })[] = [];
@@ -50,7 +52,7 @@ export class World {
   wells = 0;
   /** 물을 긷는 곳. */
   springs: { x: number; z: number; r: number }[] = [];
-  falls: { x: number; z: number; dx: number; dz: number; t: number; by: number; lying: boolean }[] = [];
+  falls: { x: number; z: number; dx: number; dz: number; t: number; by: number; lying: boolean; /** 널빤지 넷 가운데 숯이 되는 수. */ coal: number }[] = [];
   /** 방금 타고 있던 자리. 슬라임이 피한다. */
   flames: { x: number; z: number; r: number }[] = [];
   /** 한 칸보다 큰 붙박이 (집). 칸으로 찾지 않고 늘 본다. */
@@ -146,8 +148,10 @@ export class World {
     this.part();
     for (const b of this.busy) this.age(b);
     for (const p of this.players) this.feel(p);
+    this.stream();
     this.flow();
-    this.puddles = this.puddles.filter((q) => (q.t -= TICK) > 0);
+    // 얇게 떨어져 나간 물부터 마른다
+    this.puddles = this.puddles.filter((q) => (q.t -= TICK * (q.r < 0.36 && q.liquid !== "oil" && !q.spring ? 1.6 : 1)) > 0);
     // 불과 물은 1초에 열 번 번진다
     if (this.n % 6 === 0) this.spread(TICK * 6);
   }
@@ -355,7 +359,14 @@ export class World {
       for (const b of this.solid) {
         if (!this.blocks(b) || (p.id === b.thrower && b.fly > 0) || b.y + b.h <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
         const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
-        if (d < r - 1e-4) (hit = true), ([p.x, p.z] = this.fit(p, b.x + (d > 1e-6 ? dx / d : 1) * r, b.z + (d > 1e-6 ? dz / d : 0) * r));
+        if (d < r - 1e-4) {
+          // 가벼운 것은 걸어가는 몸에 밀려 조금씩 움직인다
+          if (round === 0 && !b.fixed && !b.foe && b.kind !== "torch" && b.mass <= 12 && !p.air && d > 1e-6 && p.act === "none") {
+            const v = (-(p.gx * dx + p.gz * dz) / d) * 0.6 * (1 - b.mass / 16), into = v + (b.vx * dx + b.vz * dz) / d;
+            if (v > 0.4 && into > 0) (b.vx -= (dx / d) * into), (b.vz -= (dz / d) * into), (b.thrower = p.id);
+          }
+          (hit = true), ([p.x, p.z] = this.fit(p, b.x + (d > 1e-6 ? dx / d : 1) * r, b.z + (d > 1e-6 ? dz / d : 0) * r));
+        }
       }
       // 사람끼리도 파고들지 않는다. 움직인 쪽이 비켜선다
       for (const o of this.players) {

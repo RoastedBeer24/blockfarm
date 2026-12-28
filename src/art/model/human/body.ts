@@ -55,7 +55,7 @@ const FACES: Record<string, Eyes> = {
   // 고양이 눈: 세로로 길쭉한 눈동자
   cat: { open: ["K....", "KKKK.", "KCPCK", "wCPCw", ".cPc.", NO], blink: [NO, NO, "K....", ".KKKK", NO, NO], dull: true },
   // 작은 눈: 점처럼 단순하다
-  small: { open: [NO, NO, ".DDD.", ".DPD.", ".CCC.", NO], blink: SHUT },
+  small: { open: [NO, NO, ".KKK.", ".DPD.", ".CCC.", NO], blink: SHUT, dull: true },
   // 지친 눈: 눈 밑이 어둡다
   tired: { open: [NO, ".KKK.", "KDPDK", "wCPCw", NO, ".lll."], blink: [NO, NO, NO, "KKKKK", NO, ".lll."], dull: true },
   // 아래 속눈썹
@@ -87,7 +87,7 @@ export const faces: ModelDef[] = Object.entries(FACES).map(([name, e]) => {
   const s = sculpt();
   for (const [bone, mode] of [["faceOpen", "open"], ["faceBlink", "blink"], ["faceSmile", "smile"]] as const) {
     const g = draw(e, mode);
-    const plate: Paint = (t) => COLOR[g[Math.floor((N + 10 - t.y) * 2)]?.[Math.floor((5.5 - t.x) * 2)]] ?? D.skin[t.y > N + 7.5 ? 1 : 2];
+    const plate: Paint = (t) => COLOR[g[Math.floor((N + 10 - t.y) * 2)]?.[Math.floor((5.5 - t.x) * 2)]] ?? D.skin[2];
     s.add(bone, [-5.5, N + 2, -5.12], [5.5, N + 10, -4.9], plate);
     s.add(bone, [-4.5, N + 1, -5.12], [4.5, N + 2, -4.9], plate);
     s.add(bone, [-3, N, -5.12], [3, N + 1, -4.9], plate);
@@ -122,11 +122,11 @@ export const brows = Object.entries({
 }).map(([n, rows]) => piece(`brow-${n}`, (h) => (dots(h, ["head"], rows, 4, 6, 5.3), dots(h, ["head"], back(rows), 13, 6, 5.3))));
 // 입은 웃을 때는 바뀌므로 눈을 뜬 얼굴과 감은 얼굴에만 붙인다
 export const mouths = Object.entries({
-  smile: ["m..m", ".mm."], line: ["....", "mmmm"], small: ["....", ".mm."], grin: ["mmmm", "mttm", ".mm."], frown: [".mm.", "m..m"], open: [".mm.", ".rr.", ".mm."], cat: ["m.m.m", ".m.m."], smirk: ["...m", "mmm."], fang: ["mmmm", "t..."], pout: [".mm.", ".ss."],
+  smile: ["m..m", ".mm."], line: ["....", "mmmm"], small: ["....", ".mm."], grin: ["mmmm", "mttm", ".mm."], frown: [".mm.", "m..m"], open: [".mm.", ".rr.", ".mm."], cat: ["m.m.m", ".m.m."], smirk: ["...m", "mmm."], fang: ["mmmm", ".t.."], pout: [".mm.", ".ss."],
 }).map(([n, rows]) => piece(`mouth-${n}`, (h) => dots(h, ["faceOpen", "faceBlink"], rows, 9, 16, 5.3)));
 export const marks = Object.entries({
-  freckle: [["f...f", "..f..", "....."], 4, 15, true], scar: [["..s", "..s", ".s."], 15, 5, false], cheek: [["s.s", "sss", "s.s"], 16, 14, false], mole: [["K"], 5, 15, false], beauty: [["K"], 13, 17, false], blush: [["rrrr", ".rr."], 1, 15, true],
-  paint: [["aaa", "...", "aaa"], 2, 14, true], tears: [["u", "u", "u"], 6, 15, true], rune: [[".a.", "a.a", ".a.", ".A."], 9.5, 4, false], stripe: [["ssssssss"], 7, 14.5, false], tape: [["tttt", "tftt"], 9, 13.5, false],
+  freckle: [["f...f", "..f..", "....."], 4, 15, true], scar: [["..s", "..s", ".s."], 15, 5, false], cheek: [["s...", ".s.s", "..s.", ".s.s"], 15, 13, false], mole: [["K"], 5, 15, false], beauty: [["K"], 13, 17, false], blush: [["rrrr", ".rr."], 1, 15, true],
+  paint: [["aaa", "...", "aaa"], 2, 14, true], tears: [["u.", "uu", ".u"], 5, 15, true], rune: [[".a.", "a.a", ".a.", ".A."], 9.5, 4, false], stripe: [["ss..ss", "..ss.."], 8, 14, false], tape: [["tttt", "tftt"], 9, 13.5, false],
 } as Record<string, [string[], number, number, boolean]>).map(([n, [rows, x, y, twin]]) => piece(`mark-${n}`, (h) => {
   dots(h, ["head"], rows, x, y, 5.22);
   // 흉터는 눈을 건너 뺨까지 이어진다

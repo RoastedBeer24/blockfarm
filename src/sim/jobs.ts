@@ -3,7 +3,7 @@
 import { soak } from "./matter";
 import { RECIPES } from "./craft";
 import { CROPS, type Crop, type Item, ITEM, RAW, FUELS } from "./items";
-import { CAN, FLAME_EDGE } from "./stuff";
+import { FLAME_EDGE } from "./stuff";
 import { type Body, type Deed, type Grip, nameOf, type Player } from "./types";
 import type { World } from "./world";
 
@@ -42,15 +42,18 @@ export const JOBS: Record<Deed, JobDef> = {
   light: { name: "불 붙이기", clip: "coat", time: 0.8, at: 0.5, near: 0.85, run: (w, p, b, j) => void w.events.push({ type: "spark", who: p.id, x: j.x, z: j.z, ok: w.strikeFire(j.x, j.z, b) }) },
   snuff: { name: "불 끄기", clip: "toss", time: 0.7, at: 0.36, near: 0.95, run: (w, _p, b) => w.snuff(b!) },
   shake: { name: "흔들기", clip: "shove", time: 0.5, at: 0.19, near: 0.85, run: (w, p, b) => w.shake(b!, -Math.sin(p.yaw), -Math.cos(p.yaw), p.y) },
-  fill: { name: "물뿌리개 채우기", needs: "can", clip: "dip", time: 1.05, at: 0.5, near: 1, run: (_w, p) => void (p.can = CAN) },
+  fill: { name: "물뿌리개 채우기", needs: "can", clip: "dip", time: 1.05, at: 0.5, near: 1, run: (w, p, b) => w.refill(p, b) },
   draw: { name: "뜨기", clip: "scoop", time: 1.25, at: 0.62, near: 1.02, held: true, run: (w, p) => w.scoopUp(p) },
-  wash: { name: "씻기", clip: "wash", time: 1.2, at: 0.45, near: 1, run: (w, p) => {
+  wash: { name: "씻기", clip: "wash", time: 1.2, at: 0.45, near: 1, run: (w, p, b) => {
+    // 그릇의 물은 씻은 만큼 줄고, 발치로 흐른다
+    if (b?.fill && b.fill.kg > 0) { const kg = Math.min(0.6, b.fill.kg); w.fillTo(b, b.fill.kg - kg), w.spill((p.x + b.x) / 2, (p.z + b.z) / 2, kg, "water"); }
     if (soak(p.state, 6)) w.events.push({ type: "change", what: "player", id: p.id, change: "out" });
     if (soak(p.blade, 3)) w.events.push({ type: "change", what: "blade", id: p.id, change: "hiss" });
   } },
   cook: { name: "굽기", clip: "cook", time: 1.9, at: 1.6, near: 0.95, fire: true, uses: RAW, run: (_w, p, _b, j) => p.bag[j.item!] > 0 && (p.bag[j.item!]--, p.bag.roast++) },
   stoke: { name: "땔감 넣기", clip: "toss", time: 0.7, at: 0.34, near: 0.95, uses: FUELS, run: (w, p, b, j) => w.stoke(p, b!, j.item!) },
-  coat: { name: "날에 기름 바르기", needs: "blade", clip: "coat", time: 1.05, at: 0.7, run: (w, p) => {
+  coat: { name: "날에 기름 바르기", needs: "blade", clip: "coat", time: 1.05, at: 0.7, run: (w, p, b) => {
+    if (b?.fill) w.fillTo(b, Math.max(0, b.fill.kg - 0.3));
     p.blade.wet = 0;
     if (p.blade.hot > 0) (p.blade.hot = 0), (p.blade.burn = FLAME_EDGE.keep), w.events.push({ type: "change", what: "blade", id: p.id, change: "ignite" });
     else p.blade.oil = 40;

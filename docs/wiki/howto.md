@@ -127,3 +127,9 @@ npm run build           # 타입 검사와 빌드
 - 게임은 입은 부품을 뼈대 있는 메시 하나로 합친다 (`src/render/actor.ts`). 몇 겹을 입어도 몸과 외곽선 두 번만 그린다.
 - 저장하고 주고받을 외형은 `Look` 하나다 (부품 이름과 색).
 - 표정은 `faceOpen`, `faceBlink`, `faceSmile` 뼈를 켜고 끈다. 모자를 쓰면 `hairTop`을 숨긴다.
+
+## 바람, 모자, 그릇을 더할 때
+- 바람에 흔들리는 것: `src/render/actor.ts`의 `SWAY`에 이름과 [눕는 정도, 빠르기]를 적는다. 없으면 흔들리지 않는다.
+- 새 모자: `src/render/fit.ts`의 `HATS`에 갈래(shell, cap, ring, perch)와 속의 크기를 적고 `tools/fit-shot.mjs`로 본다. 앞머리가 어울리지 않는 머리는 `src/looks.ts`의 `BARE`에 넣는다.
+- 새 그릇: `KINDS`에 `cap`을 주면 붓기, 뜨기, 채우기, 씻기가 저절로 된다. `tests/vessel.test.ts`에 한 줄 더한다.
+- 재질의 되튐과 끌림은 `NATURE`의 `bounce`, `grip`이다.

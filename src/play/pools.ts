@@ -7,19 +7,27 @@ import { NOISE, TINT } from "./water";
 
 /** 한 번에 그리는 넓이(칸)와 무게 판의 크기, 물결의 수, 덩이의 한도. */
 const SPAN = 30, GRID = 384, RIPPLES = 14, MOST = 110, WIDE = 1.55, EDGE = 0.341;
+/** 젖은 자국을 담는 넓이(칸)와 한 칸의 점 수. */
+const LAND: [number, number] = [42, 40], DOTS = 8;
 const SURFACE = `uniform float uTime;
 uniform vec2 uAt;
 uniform vec4 uRip[${RIPPLES}];
 uniform vec3 uSun, uTint;
-uniform sampler2D uField, uHigh;
+uniform sampler2D uField, uHigh, uDamp;
 uniform vec2 uLand;
 varying vec2 vAt;
 ${NOISE}
+// 물이 지나가거나 마른 자리의 젖은 흙. 가장자리는 점점이 옅어진다
+vec4 damp(vec2 p) {
+  vec2 d = texture2D(uDamp, vec2(p.x, -p.y) / vec2(${LAND[0]}.0, ${LAND[1]}.0)).rg;
+  float n = noise(p * 9.0) * 0.5 + noise(p * 21.0) * 0.5, w = step(0.12 + n * 0.45, d.r) * (0.12 + 0.2 * d.r), o = step(0.12 + n * 0.45, d.g) * (0.16 + 0.26 * d.g);
+  return o > w ? vec4(0.10, 0.07, 0.05, o) : vec4(0.08, 0.10, 0.07, w);
+}
 float high(vec2 p) {
   float h = (noise(p * 3.4 + vec2(uTime * 0.5, uTime * 0.32)) + noise(p * 5.2 - vec2(uTime * 0.42, -uTime * 0.6)) * 0.6) * 0.055;
   for (int i = 0; i < ${RIPPLES}; i++) {
     float t = uRip[i].z, d = length(p - uRip[i].xy) - t * 1.5;
-    if (t < 2.5) h += sin(d * 24.0) * exp(-d * d * 26.0) * exp(-t * 2.6) * uRip[i].w * 0.05;
+    if (t < 2.5) h += sin(d * 24.0) * exp(-d * d * 26.0) * exp(-t * 3.0) * uRip[i].w * 0.03;
   }
   return h;
 }
@@ -28,18 +36,19 @@ void main() {
   // 높은 땅에 고인 것은 턱 너머 허공에 그리지 않는다
   if (uLand.x > 0.0 && texture2D(uHigh, vec2(p.x, -p.y) / uLand).r < 0.5) discard;
   vec4 f = texture2D(uField, (p - uAt) / ${SPAN.toFixed(1)} + 0.5);
-  if (f.r + f.g < 0.2) discard;
+  vec4 soaked = damp(p);
+  if (f.r + f.g < 0.2) { if (soaked.a < 0.01) discard; gl_FragColor = soaked; return; }
   float ruffle = (noise(p * 2.3 + 7.0) - 0.5) * 0.13 + 0.012 * sin(uTime * 1.7 + p.x * 3.0 + p.y * 2.0);
   // 기름은 물 위에 뜬다
   float oil = step(${EDGE}, f.g + ruffle), v = mix(f.r, f.g, oil) + ruffle, in_ = (v - ${EDGE}) / 1.35;
-  if (in_ < -0.045) discard;
-  if (in_ < 0.0) { gl_FragColor = vec4(0.13, 0.12, 0.10, 0.22); return; }
+  if (in_ < 0.0) { gl_FragColor = in_ > -0.05 ? vec4(0.08, 0.10, 0.07, max(0.3, soaked.a)) : soaked; if (gl_FragColor.a < 0.01) discard; return; }
   float e = 0.03, h = high(p);
   vec2 g = vec2(high(p + vec2(e, 0.0)) - h, high(p + vec2(0.0, e)) - h) / e;
   vec3 n = normalize(vec3(-g, 1.0));
-  float deep = smoothstep(0.0, 0.42, in_);
-  vec3 c = mix(vec3(0.27, 0.66, 0.82), vec3(0.07, 0.38, 0.66), deep);
-  float al = mix(0.5, 0.78, deep);
+  // 얇은 데는 바닥이 비치고, 두껍게 고인 데만 푸르다
+  float deep = smoothstep(0.05, 0.85, in_);
+  vec3 c = mix(vec3(0.24, 0.58, 0.72), vec3(0.07, 0.38, 0.68), deep);
+  float al = mix(0.42, 0.74, deep);
   float sky = floor(clamp(0.5 + dot(n.xy, vec2(0.45, 0.8)) * 1.5, 0.0, 1.0) * 4.0 + 0.5) / 4.0;
   c = mix(c, vec3(0.70, 0.90, 0.97), max(0.0, sky - 0.5) * 1.1);
   c *= 0.86 + 0.28 * min(sky, 0.5);
@@ -66,10 +75,16 @@ void main() {
     c = mix(c, ice, frozen);
     al = mix(al, 0.92, frozen);
   }
-  float rim = 1.0 - step(0.075, in_);
-  c = mix(c, oil > 0.5 ? vec3(0.62, 0.42, 0.18) : vec3(0.86, 0.97, 1.0), rim * (0.45 + 0.4 * step(0.5, noise(p * 6.0 + uTime * 0.4))));
+  // 볼록한 가장자리: 해를 보는 쪽만 가늘게 빛나고 맞은쪽은 어둡다
+  float rim = 1.0 - step(0.06, in_), k2 = 0.06;
+  vec2 to = vec2(1.0, 0.0) * k2;
+  vec4 fx = texture2D(uField, (p + to.xy - uAt) / ${SPAN.toFixed(1)} + 0.5), fy = texture2D(uField, (p + to.yx - uAt) / ${SPAN.toFixed(1)} + 0.5);
+  vec2 slope = vec2(fx.r + fx.g - f.r - f.g, fy.r + fy.g - f.r - f.g);
+  float facing = dot(-slope / max(length(slope), 0.001), normalize(vec2(-0.45, 0.9)));
+  c = mix(c, oil > 0.5 ? vec3(0.55, 0.38, 0.18) : vec3(0.80, 0.94, 0.98), rim * step(0.25, facing) * 0.75);
+  c = mix(c, vec3(0.05, 0.16, 0.2), rim * step(facing, -0.3) * 0.4);
   c *= uTint;
-  gl_FragColor = vec4(c, max(max(al, shine * 0.95), rim * 0.8));
+  gl_FragColor = vec4(c, max(max(al, shine * 0.95), rim * step(0.25, facing) * 0.7));
   #include <colorspace_fragment>
 }`;
 export class Pools {
@@ -79,12 +94,20 @@ export class Pools {
   private stage = new THREE.Scene();
   private eye = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 0, 2);
   private next = 0;
+  private marks = new Uint8Array(LAND[0] * DOTS * LAND[1] * DOTS * 2);
+  private damp = new THREE.DataTexture(this.marks, LAND[0] * DOTS, LAND[1] * DOTS, THREE.RGFormat);
+  private wait = 0;
+  private beat = 0;
+  /** 젖은 자국이 남아 있는가. */
+  private moist = false;
   /** 덩이마다 화면에서의 크기. 쏟아지면 빠르게 퍼지고, 마를 때는 줄어든다. */
   private shown = new Map<number, number>();
   /** y는 물이 놓이는 땅의 높이, high는 높은 땅의 지도(칸마다 하나). 낮은 땅이면 주지 않는다. */
   constructor(readonly y = 0, high?: { w: number; h: number; at: (x: number, z: number) => boolean }) {
     const map = new THREE.DataTexture(Uint8Array.from({ length: (high?.w ?? 1) * (high?.h ?? 1) }, (_, i) => (high?.at((i % high.w) + 0.5, Math.floor(i / high.w) + 0.5) ? 255 : 0)), high?.w ?? 1, high?.h ?? 1, THREE.RedFormat);
     map.needsUpdate = true;
+    this.damp.magFilter = this.damp.minFilter = THREE.LinearFilter;
+    this.damp.needsUpdate = true;
     const geo = new THREE.PlaneGeometry(2, 2);
     geo.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3));
     geo.setAttribute("aRush", new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1));
@@ -97,14 +120,37 @@ export class Pools {
     this.stage.add(this.blobs);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(SPAN, SPAN), new THREE.ShaderMaterial({
       vertexShader: "varying vec2 vAt; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = vec2(w.x, -w.z); gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: SURFACE, transparent: true, depthWrite: false,
-      uniforms: { uTime: { value: 0 }, uAt: { value: new THREE.Vector2() }, uField: { value: this.field.texture }, uHigh: { value: map }, uLand: { value: new THREE.Vector2(high?.w ?? 0, high?.h ?? 0) }, uSun: { value: SUN }, uTint: TINT, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } },
+      uniforms: { uTime: { value: 0 }, uAt: { value: new THREE.Vector2() }, uField: { value: this.field.texture }, uHigh: { value: map }, uDamp: { value: this.damp }, uLand: { value: new THREE.Vector2(high?.w ?? 0, high?.h ?? 0) }, uSun: { value: SUN }, uTint: TINT, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } },
     }));
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.renderOrder = 4;
     this.mesh.frustumCulled = false;
   }
+  /** 젖은 자국: 고인 데마다 찍고, 물은 스무 남은 초, 기름은 한참에 걸쳐 바랜다. */
+  private soak(list: Puddle[], dt: number): void {
+    if ((this.wait -= dt) > 0 || dt <= 0) return;
+    this.wait = 0.125;
+    const w = LAND[0] * DOTS, h = LAND[1] * DOTS, m = this.marks, slow = this.beat++ % 4 === 0 ? 1 : 0;
+    const here = list.filter((q) => Math.abs((q.y ?? 0) - this.y) < 0.5 && !(q.ice! > 0));
+    if (!this.moist && !here.length) return;
+    let left = here.length > 0;
+    if (this.moist) for (let i = 0; i < m.length; i += 2) {
+      if (m[i]) (m[i] = m[i] > 1 ? m[i] - 1 : 0), (left = true);
+      if (slow && m[i + 1]) (m[i + 1] -= 1), (left = true);
+    }
+    for (const q of here) {
+      const r = (this.shown.get(q.id) ?? q.r) * 0.95, k = q.liquid === "oil" ? 1 : 0;
+      for (let z = Math.max(0, Math.floor((q.z - r) * DOTS)); z <= Math.min(h - 1, (q.z + r) * DOTS); z++) for (let x = Math.max(0, Math.floor((q.x - r) * DOTS)); x <= Math.min(w - 1, (q.x + r) * DOTS); x++)
+        if (Math.hypot((x + 0.5) / DOTS - q.x, (z + 0.5) / DOTS - q.z) < r) m[(z * w + x) * 2 + k] = 200;
+    }
+    this.moist = left;
+    this.damp.needsUpdate = true;
+  }
   clear(): void {
     this.shown.clear();
+    this.marks.fill(0);
+    this.damp.needsUpdate = true;
+    this.moist = false;
   }
   /** 물결 하나. */
   ripple(x: number, z: number, power = 1): void {
@@ -117,12 +163,13 @@ export class Pools {
     for (const q of u.uRip.value as THREE.Vector4[]) q.z += dt;
     // 판의 눈금에 맞춰 옮겨야 가장자리가 지글거리지 않는다
     const cx = Math.round(x / texel) * texel, cz = Math.round(z / texel) * texel;
+    this.soak(list, dt);
     let n = 0;
     const live = new Set<number>();
     for (const q of list) {
       if (Math.abs((q.y ?? 0) - this.y) > 0.5) continue;
       live.add(q.id);
-      const goal = q.r * (0.35 + 0.65 * Math.min(1, q.t / 5)), was = this.shown.get(q.id) ?? goal * 0.25, r = was + (goal - was) * Math.min(1, dt * 7);
+      const goal = q.r * (0.35 + 0.65 * Math.min(1, q.t / 8)), was = this.shown.get(q.id) ?? goal * 0.25, r = was + (goal - was) * Math.min(1, dt * 7);
       this.shown.set(q.id, r);
       if (n >= MOST || Math.abs(q.x - cx) > SPAN / 2 + r || Math.abs(q.z - cz) > SPAN / 2 + r) continue;
       const oil = q.liquid === "oil", v = Math.hypot(q.vx ?? 0, q.vz ?? 0), long = 1 + Math.min(0.35, v * 0.12);
@@ -136,8 +183,8 @@ export class Pools {
       kind.setXYZ(n++, oil ? 0 : 1, oil ? 1 : 0, oil ? 0 : Math.min(1, (q.ice ?? 0) / 1.5));
     }
     for (const id of this.shown.keys()) if (!live.has(id)) this.shown.delete(id);
-    this.mesh.visible = n > 0;
-    if (!n) return;
+    this.mesh.visible = n > 0 || this.moist;
+    if (!this.mesh.visible) return;
     this.blobs.count = n;
     this.blobs.instanceMatrix.needsUpdate = kind.needsUpdate = rush.needsUpdate = true;
     this.mesh.position.set(cx, this.y + 0.03, cz);

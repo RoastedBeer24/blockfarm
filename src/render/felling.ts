@@ -20,16 +20,24 @@ export class Felling {
   }
   private async make(name: string): Promise<Actor> {
     const a = new Actor();
-    await a.wear([name]);
+    const burnt = name.endsWith("!");
+    await a.wear([name.replace("!", "")]);
     this.group.add(a.group);
     // 밑동 아래는 잘린 자리로 모은다. 뿌리가 함께 뽑혀 올라오지 않는다
     a.group.traverse((o) => {
       const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
       const p = g?.attributes.position as THREE.BufferAttribute | undefined;
       if (!p) return;
+      // 숯이 된 나무는 잎이 없다. 밑동보다 높이 떠 있는 블록(꼭짓점 스물넷씩)을 접어 없앤다
+      if (burnt) for (let q = 0; q + 24 <= p.count; q += 24) {
+        let low = Infinity;
+        for (let i = q; i < q + 24; i++) low = Math.min(low, p.getY(i));
+        if (low > 0.72) for (let i = q; i < q + 24; i++) p.setXYZ(i, 0, CUT, 0);
+      }
       for (let i = 0; i < p.count; i++) if (p.getY(i) < CUT) p.setY(i, CUT), p.setX(i, Math.max(-0.19, Math.min(0.19, p.getX(i)))), p.setZ(i, Math.max(-0.19, Math.min(0.19, p.getZ(i))));
       p.needsUpdate = true;
     });
+    if (burnt) a.soot(0.95);
     return a;
   }
   start(name: string, x: number, y: number, z: number, turn: number, size: number, dx: number, dz: number): void {
@@ -43,7 +51,7 @@ export class Felling {
     this.live = [];
   }
   /** 넘어가는 동안 잎이 흩날릴 자리를 알려 준다. */
-  update(dt: number, shed: (x: number, y: number, z: number) => void): void {
+  update(dt: number, shed: (x: number, y: number, z: number, burnt: boolean) => void): void {
     const q = new THREE.Quaternion(), own = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), off = new THREE.Vector3();
     this.live = this.live.filter((f) => {
       f.t += dt;
@@ -67,7 +75,7 @@ export class Felling {
       f.actor.update(dt);
       if (after < 0 && k > 0.35) {
         const h = 1.6 + ((f.t * 977) % 1) * 1.6, w = ((f.t * 631) % 1) - 0.5;
-        if ((f.t * 60) % 3 < 1) shed(f.at.x + f.dir.x * Math.sin(a) * h - f.dir.z * w * 1.6, Math.cos(a) * h + 0.6, f.at.z + f.dir.z * Math.sin(a) * h + f.dir.x * w * 1.6);
+        if ((f.t * 60) % 3 < 1) shed(f.at.x + f.dir.x * Math.sin(a) * h - f.dir.z * w * 1.6, Math.cos(a) * h + 0.6, f.at.z + f.dir.z * Math.sin(a) * h + f.dir.x * w * 1.6, f.name.endsWith("!"));
       }
       return true;
     });

@@ -152,7 +152,7 @@ export const elements = {
     if (b.state.burn <= 0 && this.blazing() >= RULES.fires) return false;
     // 땔감이 다 된 것은 더 넣어야 붙는다
     if (b.fuel === 0) return false;
-    if (b.gem) return false;
+    if (b.gem || b.burnt) return false;
     if (b.foe?.soak === "water") b.foe.full = Math.max(0, b.foe.full - t * 0.25);
     // 물이 든 통은 속이 식혀 주어 더디게 붙는다
     const c = warm(b.state, b.mat, t / toughOf(b));
@@ -191,6 +191,7 @@ export const elements = {
         if (k) this.feed(b, (b.kind === "grass" ? dt : t) * k);
       }
       for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y > (q.y ?? 0) - 0.3 && f.y < (q.y ?? 0) + 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05) this.flare(q);
+      if (f.low) for (const q of this.puddles) if (q.liquid !== "oil" && !q.spring && !(q.ice! > 0) && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r * 0.6 + f.r + 0.35) q.t -= dt * 2;
       for (const q of this.puddles) if (q.ice! > 0 && f.low && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.2) q.ice! -= dt * 5;
       for (const p of this.players) {
         // 횃불은 들고 다니라고 만든 것이다. 다른 불타는 것을 들고 있으면 옮는다

@@ -2,7 +2,7 @@
 // 규칙: 관자놀이와 뒤통수에 맨살이 보이지 않는다. 가닥은 정수리에서 흘러내린다. 끝은 뭉툭하게 자르지 않고 좁힌다.
 // 정수리에서 튀어나온 것은 hairTop에 달아 모자를 쓰면 숨긴다.
 
-import { D, hash, on, type Paint, pick, sculpt } from "../kit";
+import { cel, D, hash, on, type Paint, pick, sculpt } from "../kit";
 import type { ModelDef, Texel, V3 } from "../types";
 import { bones, N } from "./rig";
 
@@ -72,10 +72,26 @@ const spike = (h: Hand, bone: string, pts: V3[], w: number) =>
 const make = (name: string, fn: (h: Hand) => void): ModelDef[] => {
   const h: Hand = { ...sculpt(), front: sculpt() };
   fn(h);
+  // 앞머리가 드리운 그늘. 이마를 드러낸 머리에는 없다
+  if (h.front.boxes.length > 4 && !["back", "lock"].includes(name)) h.front.add("head", [-5.45, N + 7.6, -5.2], [5.45, N + 9.8, -5.05], () => D.skin[1]);
   return ([["hair", h.boxes], ["bang", h.front.boxes]] as const).filter(([, b]) => b.length).map(([k, boxes]) => ({ name: `${k}-${name}`, bones, boxes, anims: [], density: 2 }));
 };
+/** 바짝 깎은 머리: 살갗에 붙은 얇은 한 겹. 이마와 귀 둘레의 선이 또렷하고, 정수리는 둥글다. side는 귀 위의 높이. */
+function buzz(h: { add: Hand["add"] }, side: number): void {
+  const fuzz: Paint = (t) => pick(D.hair, on(t).n === 1 && t.ny > 0 ? 0.5 : on(t).low < 0.5 ? 0.25 : hash(Math.floor(t.x) + Math.floor(t.z) * 7, Math.floor(t.y)) < 0.12 ? 0.25 : 0.4);
+  h.add("head", [-5.78, N + side, -2.6], [5.78, N + 9.4, 4.85], fuzz);
+  h.add("head", [-5.72, N + side + 2, -4.2], [5.72, N + 9.5, -2.2], fuzz);
+  h.add("head", [-5.4, N + side - 2, 3.4], [5.4, N + side + 0.4, 4.9], fuzz);
+  h.add("head", [-5.5, N + 9, -5.25], [5.5, N + 10.5, 4.7], fuzz);
+}
+/** 둥근 정수리. 머리 상자의 윗면이 그대로 보이면 네모나 보인다. */
+const dome = (h: { add: Hand["add"] }, paint: Paint, up = 0) => {
+  h.add("hairCrown", [-4.9, N + 9.9 + up, -4.5], [4.9, N + 11 + up, 4.1], paint);
+  h.add("hairCrown", [-5.3, N + 9.8 + up, -3.4], [5.3, N + 10.7 + up, 3.2], paint);
+  h.add("hairCrown", [-3.7, N + 10.8 + up, -3.3], [3.7, N + 11.7 + up, 3], paint);
+};
 /** 머리에 박힌 둥근 덩이 하나. */
-const curl = (h: { add: Hand["add"] }, bone: string, x: number, y: number, z: number, r: number, i: number) => h.add(bone, [x - r, N + y - r, z - r], [x + r, N + y + r, z + r], strand({ ring: false, lift: (i % 3) * 0.09 - 0.06 }), [0, i * 37, 0]);
+const curl = (h: { add: Hand["add"] }, bone: string, x: number, y: number, z: number, r: number, i: number) => h.add(bone, [x - r, N + y - r, z - r], [x + r, N + y + r, z + r], (t) => pick(D.hair, cel(t, { low: r * 0.5, lift: (i % 3) * 0.12 - 0.1 })), [0, i * 37, (i % 4) * 9 - 14]);
 /** 앞머리 한 줄: [자리, 끝, 기울기, 뜬 정도]. */
 const fringe = (h: Hand, w: number, taper: number, list: [number, number, number, number][]) => {
   for (const [at, tip, tilt, out] of list) clump(h, "F", { at, w, top: 10.7, tip, tilt, out, taper });
@@ -354,19 +370,26 @@ const made: ModelDef[] = [
   }),
   // 모히칸: 옆은 짧게 밀고 가운데만 세웠다
   ...make("mohawk", (h) => {
-    const shaved: Paint = (t) => D.hair[hash(Math.floor(t.x * 2) + Math.floor(t.z * 2) * 7, Math.floor(t.y * 2)) < 0.3 ? 0 : 1];
-    h.add("head", [-5.7, N + 5.4, -3], [5.7, N + 10.3, 4.9], shaved);
-    h.add("head", [-5.5, N + 3, 1.6], [5.5, N + 5.8, 4.95], shaved);
-    [[-4.4, 13.4, -14], [-2.4, 14.6, -6], [-0.2, 15, 4], [2, 14.4, 12], [4, 13, 22], [5.4, 11.8, 40]].forEach(([z, y, tilt], i) => {
-      h.add("hairTop", [-1.5 + (i % 2) * 0.12, N + 9.6, z - 1.5], [1.5 + (i % 2) * 0.12, N + y - 1.6, z + 1.5], strand({ ring: false }), [tilt, 0, 0]);
-      h.add("hairTop", [-0.9, N + y - 2, z - 1 + tilt * 0.03], [0.9, N + y + 0.6, z + 1 + tilt * 0.03], strand({ ring: false, lift: 0.1 }), [tilt, 0, 0]);
+    buzz(h, 5.2);
+    dome(h, (t) => pick(D.hair, t.ny > 0.5 ? 0.5 : 0.4));
+    [[-4.6, 13.2, -16], [-2.8, 14.6, -8], [-0.9, 15.4, 0], [1, 15.2, 8], [2.9, 14.2, 17], [4.5, 12.6, 28]].forEach(([z, y, tilt], i) => {
+      h.add("hairTop", [-1.4 + (i % 2) * 0.12, N + 9.8, z - 1.25], [1.4 + (i % 2) * 0.12, N + y - 1.4, z + 1.25], strand({ ring: false }), [tilt, 0, 0]);
+      h.add("hairTop", [-0.85, N + y - 1.9, z - 0.85 + tilt * 0.03], [0.85, N + y + 0.5, z + 0.85 + tilt * 0.03], strand({ ring: false, lift: 0.12 }), [tilt, 0, 0]);
     });
+    // 뒤통수까지 이어지는 갈기
+    h.add("head", [-1.3, N + 5, 4.4], [1.3, N + 10.4, 6.1], strand({ ring: false }), [-8, 0, 0]);
+    h.add("head", [-0.9, N + 2.6, 4.3], [0.9, N + 5.6, 5.5], strand({ tip: true }));
   }),
   // 밀어 버린: 그루터기만 남았다
   ...make("shaved", (h) => {
-    const stub: Paint = (t) => D.skin[hash(Math.floor(t.x * 2) + Math.floor(t.z * 2) * 7, Math.floor(t.y * 2)) < 0.4 ? 0 : 1];
-    h.add("head", [-5.62, N + 6, -4.2], [5.62, N + 10.4, 4.85], stub);
-    h.add("hairCrown", [-4.8, N + 10.2, -4], [4.8, N + 11.2, 4], stub);
+    buzz(h, 5);
+    dome(h, (t) => pick(D.hair, t.ny > 0.5 ? 0.5 : 0.4));
+  }),
+  // 민머리: 살갗 그대로. 정수리는 둥글고 빛이 한 점 맺힌다
+  ...make("bald", (h) => {
+    const scalp: Paint = (t) => (t.ny > 0.5 && t.y > N + 11.5 && Math.hypot(t.x + 1.4, t.z + 1.2) < 0.9 ? D.skin[3] : pick(D.skin, t.ny > 0.5 ? 0.6 : 0.5));
+    dome(h, scalp);
+    h.add("head", [-4.6, N + 3.4, 4.4], [4.6, N + 9.4, 5.2], scalp);
   }),
   // 늑대 갈기: 위는 짧고 목덜미만 길게 뻗쳤다
   ...make("wolf", (h) => {
@@ -398,9 +421,15 @@ const made: ModelDef[] = [
   // 부푼: 크게 부풀린 곱슬
   ...make("puff", (h) => {
     base(h, 4.6, 1.6);
-    for (const s of [-1, 1]) [[-2.8, 8.4, 2.6], [-0.4, 5, 2.7], [0.8, 9.6, 3.1], [3, 3, 2.6], [3.6, 7, 3.1]].forEach(([z, y, q], i) => curl(h, "head", s * 6.4, y, z, q, i));
-    [[-4, 8.6, 3.1], [0, 9, 3.3], [4, 8.4, 3.1], [-3.4, 4, 2.9], [0.3, 3.6, 3], [3.6, 4.2, 2.9]].forEach(([x, y, q], i) => curl(h, "head", x, y, 5.6, q, i));
-    [[-4, 11.6, -2.4, 3], [0.2, 12.4, -3, 3.2], [4.2, 11.7, -2, 3], [-4.2, 12, 2, 3.2], [0, 13.2, 1.4, 3.5], [4.2, 12.2, 2.4, 3.1], [0, 11.8, 5, 3]].forEach(([x, y, z, q], i) => curl(h, "hairTop", x, y, z, q, i));
+    // 공 모양으로 고르게 박은 덩이. 얼굴 앞은 비운다
+    let k = 0;
+    for (let i = 0; i < 46; i++) {
+      const y = 1 - (i + 0.5) / 30, a = i * 2.39996;
+      if (y < -0.62) break;
+      const q = Math.sqrt(1 - y * y), x = Math.cos(a) * q, z = Math.sin(a) * q;
+      if (z < -0.35 && y < 0.35) continue;
+      curl(h, y > 0.42 ? "hairTop" : "head", x * 6.1, 7.2 + y * 5.6, 0.6 + z * 5.7, 2.05 + (k % 3) * 0.2, k++);
+    }
   }),
   // ---- 앞머리만
   // 일자: 눈썹 위에서 가지런히 잘랐다

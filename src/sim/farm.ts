@@ -1,7 +1,7 @@
 // 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
 import { calm } from "./matter";
 import { type Bag, type Crop, CROPS, isCrop, type Item, ITEM } from "./items";
-import { DAY } from "./stuff";
+import { CAN, DASH, DAY, type Liquid } from "./stuff";
 import { type Body, fold, nameOf, type Night, type Player, RULES, type Save, TICK } from "./types";
 import type { World } from "./world";
 
@@ -71,15 +71,21 @@ export const farm = {
     if (p.can <= 0) return;
     p.can--;
     const b = this.vesselAt(x, z);
-    if (b) return this.fillTo(b, Math.min(b.cap!, b.fill!.kg + 1.5), "water");
+    if (b) return this.fillTo(b, Math.min(b.cap!, b.fill!.kg + DASH), "water");
     this.drench(x, z, 0.35, "water", p.id);
     const plot = this.plotAt(x, z);
     if (plot) plot.moist = true;
     else this.spill(x, z, 0.5, "water");
   },
-  /** 그 자리에 있는, 물을 더 담을 수 있는 그릇. */
-  vesselAt(this: World, x: number, z: number): Body | undefined {
-    return this.solid.find((b) => b.fill && b.gone <= 0 && !b.by && !b.lying && b.fill.kg < b.cap! - 0.2 && (b.fill.kg < 0.3 || b.fill.liquid === "water") && Math.hypot(b.x - x, b.z - z) < b.r + 0.15);
+  /** 물뿌리개를 채운다. 우물과 샘에서는 가득, 그릇에서는 담긴 만큼만 옮겨 담는다. */
+  refill(this: World, p: Player, b: Body | null): void {
+    const n = b?.fill ? Math.min(CAN - p.can, Math.floor(b.fill.kg / DASH + 1e-6)) : CAN - p.can;
+    if (b?.fill) this.fillTo(b, Math.max(0, b.fill.kg - n * DASH));
+    p.can += n;
+  },
+  /** 그 자리에 있는, 그 액체를 더 담을 수 있는 그릇. */
+  vesselAt(this: World, x: number, z: number, liquid: Liquid = "water"): Body | undefined {
+    return this.solid.find((b) => b.fill && b.gone <= 0 && !b.by && !b.lying && b.fill.kg < b.cap! - 0.2 && (b.fill.kg < 0.3 || b.fill.liquid === liquid) && !(b.state.ice! > 0) && Math.hypot(b.x - x, b.z - z) < b.r + 0.15);
   },
   /** 작물이 손에 들어온다. */
   gather(this: World, p: Player, b: Body): void {
@@ -118,10 +124,12 @@ export const farm = {
       }
       if (b.made && b.gone > 0) continue;
       if (b.gone > 1e8 && (b.until ?? 0) <= this.day) b.fix || ((b.x = b.homeX), (b.y = b.homeY), (b.z = b.homeZ)), this.restore(b);
+      else if (b.burnt && b.gone <= 0) (b.until ?? 0) <= this.day && this.restore(b);
       else if (b.gone <= 0 && b.fire) this.overnight(b);
       else if (b.gone <= 0) b.state = calm();
     }
     for (const q of this.zones) q.t = 1;
+    this.streams = [];
     this.puddles = this.puddles.filter((q) => q.spring);
     for (const q of this.puddles) (q.burn = q.ice = 0), (q.r = q.spring!);
     for (const f of this.falls) this.logs(f);
@@ -150,7 +158,7 @@ export const farm = {
       loot: this.loot.filter((l) => l.t < 1e8).map((l) => [l.kind, n3(l.x), n3(l.z)]),
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
       v: 3, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, clock: n3(this.clock), who: { x: n3(p.x), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
-      fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left]),
+      fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, b.burnt && b.gone <= 0 ? 1 : 0]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), b.moist ? 1 : 0]),
       made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state } })),
       worn: Object.fromEntries(Object.entries(p.worn).map(([k, l]) => [k, l!.map((v) => [...v])])),
@@ -171,9 +179,10 @@ export const farm = {
     (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered });
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;
     this.rooted().forEach((b, i) => {
-      const [gone, until, left] = q.fixed[i] ?? [0, 0];
+      const [gone, until, left, burnt] = q.fixed[i] ?? [0, 0];
       if (gone) this.lose(b, b.fix!.stump ? "felled" : "harvest"), (b.until = until);
       else if (left) b.left = left;
+      if (!gone && burnt) (b.burnt = true), (b.until = until);
     });
     for (const b of this.plots) this.lose(b, "harvest");
     this.plots = [];

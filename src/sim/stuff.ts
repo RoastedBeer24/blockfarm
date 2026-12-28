@@ -68,3 +68,5 @@ export const POOL = 1.7;
 export const DAY = { from: 360, to: 1560, pace: 10 / 7 };
 /** 물뿌리개에 담기는 횟수. */
 export const CAN = 20;
+/** 한 번 뿌리는 물의 무게 (kg). 그릇에 붓고 그릇에서 다시 담을 때 이만큼씩 오간다. */
+export const DASH = 1.5;

@@ -1,14 +1,15 @@
 // 첫 시험판: 농장을 걸어 다니며 구르고, 롱소드로 허수아비를 때린다.
 import * as THREE from "three";
 import { hidden, type Look, partsOf, PRESETS, SLOTS } from "../looks";
-import { Actor, PUSHER } from "../render/actor";
+import { Actor, PUSHER, WIND } from "../render/actor";
 import { Farm, FIELD, FIXED, H, high, onPath, SOFT, W } from "../render/farm";
 import { makeStage } from "../render/stage";
 import { ALL, CROPS, isCrop, type Item, ITEM } from "../sim/items";
 import { isItem, JOBS, timing } from "../sim/jobs";
 import { MAX_PLOTS } from "../sim/farm";
 import { lastOf, toughOf } from "../sim/elements";
-import { DAY, LIQUIDS, POOL, POUR } from "../sim/stuff";
+import { LAG, RUN } from "../sim/liquid";
+import { CAN, DAY, LIQUIDS, POOL, POUR } from "../sim/stuff";
 import { Felling } from "../render/felling";
 import { Plants, type Sprig } from "../render/plants";
 import { ABOUT, NATURE, throwFar } from "../sim/matter";
@@ -213,6 +214,7 @@ let order: { deed: Deed; item: Item; mark: string } | null = null, ringMark: str
 let aiming: { yaw: number; far: number; pour: boolean } | null = null;
 const kg = (n: number) => `${Math.round(n * 10) / 10}kg`;
 function nameOf(b: Body): string {
+  if (b.burnt) return "불탄 나무";
   if (b.foe?.soak && b.foe.full > 0.15) return `${LIQUIDS[b.foe.soak].into.name} 슬라임`;
   if (b.kind === "jar") return b.fill!.kg > 0.5 ? `${LIQUIDS[b.fill!.liquid].name} 항아리` : "항아리";
   if (b.fill) return b.kind === "pail" ? `${b.fill.kg > 0.5 ? LIQUIDS[b.fill.liquid].name + " 든 " : "빈 "}양동이` : b.fill.kg > 0.5 ? `${LIQUIDS[b.fill.liquid].name}통` : "빈 통";
@@ -241,6 +243,7 @@ function describe(b: Body): string[] {
   if ((s.oil ?? 0) > 0 && !b.foe) out.push("기름이 묻어 불이 쉽게 붙는다");
   if (b.fix && isCrop(b.fix.name) && (b.grown ?? 1) < 1) out.push(`물 준 날로 ${Math.ceil((1 - b.grown!) * CROPS[b.fix.name].days - 1e-6)}일 더 자라야 한다${b.moist ? ". 오늘은 물을 주었다" : ". 땅이 말랐다"}`);
   const tool = b.mat === "tree" ? "도끼" : b.mat === "stone" && !b.gem ? "곡괭이" : b.fix?.name === "bush" ? "낫" : "";
+  if (b.burnt) out[1] = "다 타서 숯이 되었다. 베면 숯이 나온다";
   if (tool) out.push(`${tool}를 들면 이어서 ${b.mat === "tree" ? "벨" : b.mat === "stone" ? "캘" : "베어 낼"} 수 있다`.replace("낫를", "낫을"));
   if (b.hp < 1e6 && b.left < b.hp * 0.6 && !b.foe) out.push("금이 갔다");
   return out;
@@ -552,7 +555,7 @@ const clear = [{ name: "사람", ...START, r: 0.6, h: 1.8 }, ...[...YARD.campfir
 // 기름통은 물통과 같은 모델이다
 const { oil: tar, ...YARD2 } = YARD;
 const extra = Object.fromEntries(Object.entries({ ...YARD2, water: [...YARD.water, ...tar] }).map(([k, v]) => [k, v.map(([x, z, r]) => [x, 0, z, r] as [number, number, number, number])]));
-const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(["tree-0", "tree-1", "tree-blossom"]), dress(), ...props.map((d) => d.actor.wear([d.kind === "oil" ? "water" : d.kind])), ...gels.map((g) => g.actor.wear(["slime", "gel-slime"]))]).then(() => {
+const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(["tree-0", "tree-1", "tree-blossom", "tree-0!", "tree-1!", "tree-blossom!"]), dress(), ...props.map((d) => d.actor.wear([d.kind === "oil" ? "water" : d.kind])), ...gels.map((g) => g.actor.wear(["slime", "gel-slime"]))]).then(() => {
   adopt();
   // 물건과 연장의 그림은 모델에서 찍는다. 한꺼번에 준비하고, 못 찍으면 그려 둔 그림을 쓴다
   void shoot(renderer, PHOTOS).then((l) => (usePhotos(l), bag.refresh()), (err) => console.warn("아이콘", err));
@@ -781,6 +784,7 @@ const scarOf = (n: number) => {
   if (!v) scar.set(n, (v = { char: 0, gone: 0, shake: 0, sx: 0, sz: 0, back: 1 }));
   return v;
 };
+const SOOT = ["#3a3034", "#5a4a4c", "#2a2226"];
 const LEAVES: Record<string, string[]> = { "tree-0": ["#63b257", "#4b9a4c", "#8cc653"], "tree-1": ["#8cc653", "#6daa5c", "#c4e08a"], "tree-blossom": ["#f7b3c8", "#fbd3de", "#e88fae"], bush: ["#8cc653", "#6daa5c", "#e2504d"] };
 /** 그 자리에 서 있던 나무의 잎 빛깔. */
 const treeAt = (x: number, z: number): string[] => LEAVES[farm.fixed.find((f) => f.thing.name.startsWith("tree") && Math.hypot(f.thing.spot[0] - x, f.thing.spot[2] - z) < 0.6)?.thing.name ?? "tree-0"];
@@ -828,7 +832,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
       const v = scarOf(fix);
       const { thing } = farm.fixed[fix], [x0, y0, z0, turn0, size0] = thing.spot;
       (v.cut = true), (v.shake = 0);
-      felling.start(thing.name, x0, y0, z0, turn0, size0 ?? 1, e.dx, e.dz);
+      felling.start(thing.name + (e.burnt ? "!" : ""), x0, y0, z0, turn0, size0 ?? 1, e.dx, e.dz);
       fx.shards(e.x, e.y + 0.3, e.z, "wood");
       sound.fall();
       continue;
@@ -882,10 +886,10 @@ function advance(w: World, inputs: Map<number, Input>): void {
     }
     if (e.type === "timber") {
       sound.land(true), sound.smash(false), (shake = 0.12), (shakeX = 0.3), (shakeZ = 1);
-      for (let k = 1; k < 4; k++) fx.dust(e.x + e.dx * k - e.dz * 0.7, e.z + e.dz * k + e.dx * 0.7), fx.dust(e.x + e.dx * k + e.dz * 0.7, e.z + e.dz * k - e.dx * 0.7), fx.leaves(e.x + e.dx * (k + 0.6), 0.5, e.z + e.dz * (k + 0.6), 12, treeAt(e.x, e.z));
+      for (let k = 1; k < 4; k++) fx.dust(e.x + e.dx * k - e.dz * 0.7, e.z + e.dz * k + e.dx * 0.7), fx.dust(e.x + e.dx * k + e.dz * 0.7, e.z + e.dz * k - e.dx * 0.7), fx.leaves(e.x + e.dx * (k + 0.6), 0.5, e.z + e.dz * (k + 0.6), e.coal ? 6 : 12, e.coal ? SOOT : treeAt(e.x, e.z));
     } else if (e.type === "logs") {
       sound.smash(false), fx.shards(e.x + e.dx * 1.4, 0.2, e.z + e.dz * 1.4, "wood");
-      for (let k = 1; k < 4; k++) fx.leaves(e.x + e.dx * (k + 0.4), 0.3, e.z + e.dz * (k + 0.4), 10, treeAt(e.x, e.z));
+      for (let k = 1; k < 4; k++) fx.leaves(e.x + e.dx * (k + 0.4), 0.3, e.z + e.dz * (k + 0.4), 10, e.coal ? SOOT : treeAt(e.x, e.z));
     } else if (e.type === "cascade") fx.pour(e.x, RISE, e.z, e.x1, e.z1, e.liquid === "oil", 14), ripple(e.x1, 0, e.z1, 1.4), Math.hypot(e.x - p.x, e.z - p.z) < 9 && sound.drip();
     else if (e.type === "made") sound.got(1), number(p.x, p.z, `${ITEM[e.item].name} +${e.amount}`, "heal", p.y), fx.dust(p.x - Math.sin(p.yaw) * 0.6, p.z - Math.cos(p.yaw) * 0.6, p.y);
     else if (e.type === "built") (sooty[e.target] = 0), sound.bump(5), fx.dust(body(e.target).x, body(e.target).z, body(e.target).y);
@@ -902,7 +906,8 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "lack") say(e.need === "씨앗" ? "심을 씨앗이 없다" : e.need);
     else if (e.type === "swap") {
       sound.lift(), muted || void dress();
-    } else if (e.type === "pour") sound.splash(), fx.pour(e.x, p.y + 1.5, e.z, e.x1, e.z1, e.liquid === "oil");
+    } else if (e.type === "pour") sound.splash();
+    else if (e.type === "plop") fx.plop(e.x, e.y, e.z, e.power, e.liquid === "oil"), ripple(e.x, e.y, e.z, 1.2 + e.power * 0.4), Math.hypot(e.x - p.x, e.z - p.z) < 9 && (e.power > 1.2 ? sound.splash() : sound.drip());
     else if (e.type === "drip") fx.drip(e.x, e.y + 0.9, e.z, 5, 0.9, 1, e.liquid === "oil");
     else if (e.type === "flare") {
       sound.flare(), fx.sparks(e.x, fx.land(e.x, e.z) + 0.3, e.z, 22), fx.scorch(e.x, fx.land(e.x, e.z), e.z, e.r * 0.9);
@@ -1121,9 +1126,9 @@ function jobDone(deed: keyof typeof JOBS, target: number, w: World, p: Player): 
     if (name === "carrot") fx.dust(b.x, b.z, 0), fx.leaves(b.x, 0.15, b.z, 14, ["#7d5240", "#5e3a2e", "#a9744c"]);
     else fx.leaves(b.x, name === "sunflower" ? 1.2 : 0.4, b.z, 8, ["#63b257", "#8cc653", name === "sunflower" ? "#f4c24a" : "#9fd76c"]);
     number(b.x, b.z, "+1", "heal", 0.2);
-  } else if (deed === "fill") sound.splash(), fx.drip(fx0, 0.9, fz0, 12, 0.8), say("물뿌리개를 가득 채웠다");
+  } else if (deed === "fill") sound.splash(), fx.drip(fx0, 0.9, fz0, 12, 0.8), say(p.can >= CAN ? "물뿌리개를 가득 채웠다" : `물뿌리개에 ${p.can}번 뿌릴 물을 담았다`);
   else if (deed === "draw") {
-    const oil = w.canDraw(p) === "oil";
+    const oil = w.bodies[p.hold]?.fill?.liquid === "oil";
     sound.splash(), fx.drip(fx0, 0.8, fz0, 18, 1, 1, oil);
   } else if (deed === "wash") sound.splash(), fx.drip(p.x, p.y + 1.6, p.z, 16, 0.9);
   else if (deed === "ship") sound.work(), muted || bag.show("ship");
@@ -1145,7 +1150,8 @@ const carried = (p: Player): Thing | null => (hero === myself ? bag.now : p.grip
 const BLADES = (Object.entries(WIELD) as [Thing, number][]).sort((a, b) => a[1] - b[1]).map(([k]) => k);
 function dipping(p: World["players"][0], u: number, from: THREE.Vector3, tall: number, out: THREE.Vector3): void {
   const { x, y, z } = me.group.position, j = p.job!, sx = -Math.sin(p.yaw), sz = -Math.cos(p.yaw), well = PLACES.some((q) => q.kind === "well" && Math.hypot(q.x - j.x, q.z - j.z) < 0.1);
-  const reach = well ? Math.max(0.6, Math.hypot(j.x - x, j.z - z) - 0.3) : 0.62, over = well ? 0.92 : 0.45, low = well ? 0.42 : -tall * 0.3;
+  const tub = world.now!.solid.find((b) => b.fill && !b.by && b.gone <= 0 && Math.hypot(b.x - j.x, b.z - j.z) < 0.02);
+  const reach = tub ? Math.max(0.55, Math.hypot(tub.x - x, tub.z - z)) : well ? Math.max(0.6, Math.hypot(j.x - x, j.z - z) - 0.3) : 0.62, over = tub ? tub.h + 0.12 : well ? 0.92 : 0.45, low = tub ? Math.max(0.05, tub.h - 0.35) : well ? 0.42 : -tall * 0.3;
   const ease = (a: number, c: number) => { const k = Math.max(0, Math.min(1, (u - a) / (c - a))); return k * k * (3 - 2 * k); };
   const down = ease(0.28, 0.46) - ease(0.54, 0.72);
   out.copy(from).lerp(reachAt.set(x + sx * reach, y + over + (low - over) * down, z + sz * reach), Math.min(ease(0, 0.28), 1 - ease(0.72, 1)));
@@ -1285,7 +1291,7 @@ function fixtures(dt: number, w: World, burning: { x: number; y: number; z: numb
   const first = props.length + farm.wild.length;
   farm.fixed.forEach(({ thing, stand, i }, n) => {
     const b = w.bodies[first + n], lit = b.state.burn > 0 && b.gone <= 0;
-    if (!lit && !scar.has(n) && !(b.gone <= 0 && (b.grown ?? 1) < 1)) return;
+    if (!lit && !scar.has(n) && !(b.burnt && b.gone <= 0) && !(b.gone <= 0 && (b.grown ?? 1) < 1)) return;
     const v = scarOf(n), tree = b.mat === "tree";
     if (lit) {
       const k = 1 - b.state.burn / lastOf(b), house = thing.name === "house";
@@ -1302,7 +1308,8 @@ function fixtures(dt: number, w: World, burning: { x: number; y: number; z: numb
         }
         burning.push({ x: thing.name === "fence" ? b.x + (thing.spot[3] ? 0 : (q - 1) * 0.36) : b.x + Math.cos(a) * d, y: b.y + (tree ? 1.7 + (q % 4) * 0.42 : high * (0.25 + 0.3 * (q % 3))), z: thing.name === "fence" ? b.z + (thing.spot[3] ? (q - 1) * 0.36 : 0.05) : b.z + Math.sin(a) * d, s: (tree ? 1.05 : 0.6) * (1 - v.gone * 0.45) });
       }
-    } else if (b.gone <= 0 && v.back >= 1) (v.char = Math.max(0, v.char - dt / 14)), (v.gone = Math.max(0, v.gone - dt / 14));
+    } else if (b.burnt && b.gone <= 0) (v.char = 1), (v.gone = 1);
+    else if (b.gone <= 0 && v.back >= 1) (v.char = Math.max(0, v.char - dt / 14)), (v.gone = Math.max(0, v.gone - dt / 14));
   let size = 1;
     if (v.back >= 0 && v.back < 1) {
       v.back = Math.min(1, v.back + dt * (tree ? 0.5 : 1.4));
@@ -1336,6 +1343,8 @@ function foreseen(w: World, b: Body, yaw: number): [number, number, number][] {
   ahead.set(b.id, { key, path });
   return path;
 }
+/** 횃불마다 불꽃의 앞 자리와 누운 정도, 물건마다 기우뚱한 정도. 화면에서만 쓴다. */
+const tips = new Map<number, { x: number; z: number; lean: number }>(), sways: Record<number, { x: number; z: number; wx: number; wz: number; vx: number; vz: number }> = {};
 /** 횃불을 든 왼팔의 각도 (위팔, 아래팔). */
 const TORCH: [number, number, number][] = [[58, 0, -10], [34, 0, 0]];
 /** 사람마다 지금 그려진 자리. */
@@ -1417,7 +1426,7 @@ function draw(dt: number, k: number): void {
   for (const h of [myself, ...others.values()]) pose(h, w, dt, k);
   (hero = myself), (me = myself.me);
   tags(w);
-  const burning: { x: number; y: number; z: number; s: number }[] = [];
+  const burning: { x: number; y: number; z: number; s: number; lean?: number }[] = [];
   yard(w);
   const stands: [Prop, number][] = [...props.map((d, i) => [d, i] as [Prop, number]), ...[...builds].map(([i, d]) => [d, i] as [Prop, number])];
   for (const [d, i] of stands) {
@@ -1439,9 +1448,9 @@ function draw(dt: number, k: number): void {
     } else if (b.by && b.mass < 3) {
       // 가벼운 것은 왼손에 쥔다
       me.group.updateMatrixWorld(true);
-      d.stand.position.copy(me.spot("foreL", hand.set(0, -0.26, 0))).y -= b.kind === "torch" ? 0.2 : 0.22;
+      d.stand.position.copy(me.spot("foreL", hand.set(0, -0.26, 0))).y -= b.kind === "torch" ? 0.19 : 0.22;
       // 횃불은 바깥으로 조금 기울여 든다
-      b.kind === "torch" ? d.stand.rotation.set(-0.22, me.group.rotation.y, 0, "YXZ") : d.stand.rotation.set(0, 0, 0, "XYZ");
+      b.kind === "torch" ? d.stand.rotation.set(-0.3, me.group.rotation.y, 0.1, "YXZ") : d.stand.rotation.set(0, 0, 0, "XYZ");
     } else {
       d.stand.position.set(b.by ? at0.x : b.x, b.by ? at0.y + 1.92 : b.y, b.by ? at0.z : b.z);
       if (b.by && by.bed) d.stand.visible = false;
@@ -1452,15 +1461,39 @@ function draw(dt: number, k: number): void {
       if (b.lying) {
         // 누운 통은 제 축으로 구른다
         d.stand.position.y += thick;
-        rolled[i] = (rolled[i] ?? 0) - (Math.hypot(b.vx, b.vz) * dt) / thick;
+        // 가는 쪽과 구르는 쪽이 맞는다. 누워서 끌리는 횃불과 양동이는 구르지 않는다
+        rolled[i] = (rolled[i] ?? 0) - (b.rolls ? ((-Math.sin(b.face ?? 0) * b.vx - Math.cos(b.face ?? 0) * b.vz) * dt) / thick : 0);
         d.stand.quaternion.setFromEuler(new THREE.Euler(0, b.face ?? 0, 0)).multiply(QX.setFromAxisAngle(AX, rolled[i])).multiply(QZ);
-      } else if (spin) d.stand.rotation.set(d.stand.rotation.x + b.vz * dt * 1.6, 0, d.stand.rotation.z - b.vx * dt * 1.6);
+      } else if (spin) {
+        // 무거운 것은 느리게 돈다
+        const k = dt * 2.6 / Math.max(1, b.mass ** 0.3);
+        d.stand.rotation.set(d.stand.rotation.x + b.vz * k, 0, d.stand.rotation.z - b.vx * k);
+      }
       else if (b.kind === "dummy") d.stand.rotation.set(b.tz * 0.5 + jolt, 0, -b.tx * 0.5 + jolt);
       else {
-        const q = Math.min(1, dt * 18);
-        d.stand.rotation.set(d.stand.rotation.x * (1 - q) + jolt, 0, d.stand.rotation.z * (1 - q));
+        // 밀리거나 부딪히면 관성으로 기우뚱했다가 가라앉는다. 땅에 닿으면 가까운 쪽으로 바로 선다
+        const s = (sways[i] ??= { x: 0, z: 0, wx: 0, wz: 0, vx: 0, vz: 0 }), h = Math.min(1 / 30, dt), near = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+        if (Math.abs(d.stand.rotation.x - s.x) + Math.abs(d.stand.rotation.z - s.z) > 0.3) (s.x = near(d.stand.rotation.x)), (s.z = near(d.stand.rotation.z)), (s.wx = s.wz = 0);
+        const loose = 0.16 / Math.max(1, b.mass ** 0.35), top = 0.16;
+        (s.wx += (b.vz - s.vz) * -loose * 3 - (s.x * 150 + s.wx * 11) * h), (s.wz += (b.vx - s.vx) * loose * 3 - (s.z * 150 + s.wz * 11) * h);
+        (s.x += s.wx * h), (s.z += s.wz * h), (s.vx = b.vx), (s.vz = b.vz);
+        const cap = (a: number) => (Math.abs(a) > 0.5 ? a : Math.max(-top, Math.min(top, a)));
+        d.stand.rotation.set((s.x = cap(s.x)) + jolt, 0, (s.z = cap(s.z)));
+        // 모서리로 서므로 기운 만큼 들린다
+        d.stand.position.y += Math.min(0.12, (Math.abs(Math.sin(s.x)) + Math.abs(Math.sin(s.z))) * b.r);
       }
     }
+    // 끼얹는 동안: 그릇을 앞으로 기울이고, 주둥이에서 줄기가 뻗는다
+    const flow = b.by ? w.streams.find((q) => q.who === b.by) : undefined;
+    if (flow) {
+      const k = Math.min(1, flow.t / 0.12) * Math.min(1, Math.max(0, (LAG + RUN - flow.t) / 0.1)), px = d.stand.position, u = flow.fx, v = flow.fz, big = b.mass >= 3 || b.h > 0.6;
+      px.lerp(hand.set(at0.x + u * (big ? 0.62 : 0.5), at0.y + (big ? 1.15 : 0.95), at0.z + v * (big ? 0.62 : 0.5)), k);
+      d.stand.rotation.set(-1.75 * k, yawOf(u, v), 0, "YXZ");
+      if (flow.t < RUN && !frozen()) {
+        const n = flow.t / RUN, land = fx.land(flow.x1, flow.z1);
+        fx.stream(px.x + u * b.h * 0.85, px.y + 0.08, px.z + v * b.h * 0.85, flow.x + (flow.x1 - flow.x) * n, land, flow.z + (flow.z1 - flow.z) * n, LAG + 0.14, Math.max(2, Math.round(dt * 420)), flow.liquid === "oil");
+      }
+    } else if (d.stand.rotation.order === "YXZ" && !b.by) d.stand.rotation.set(0, 0, 0, "XYZ");
     d.actor.update(dt);
     const total = b.fire ? 0 : lastOf(b);
     sooty[i] = b.state.burn > 0 && total ? Math.max(sooty[i] ?? 0, Math.min(1, b.hp < 1e6 ? 1 - b.left / b.hp : 1 - b.state.burn / total)) : Math.max(0, (sooty[i] ?? 0) - dt / 20);
@@ -1485,8 +1518,14 @@ function draw(dt: number, k: number): void {
     if (b.kind === "campfire") b.state.burn > 0 && burning.push({ x: s.x, y: 0.12, z: s.z, s: 0.95 }, { x: s.x + 0.16, y: 0.1, z: s.z + 0.14, s: 0.6 });
     else if (b.kind === "torch") {
       // 불꽃은 구르거나 날 때도 횃불 끝에 붙어 있다
-      const tip = hand.set(0, 0.52 - (b.lying ? KINDS.torch.h / 2 : 0), 0).applyQuaternion(d.stand.quaternion);
-      if (b.state.burn > 0) burning.push({ x: s.x + tip.x, y: s.y + tip.y + (b.by ? 0.06 : -0.04), z: s.z + tip.z, s: 0.46 });
+      const tip = hand.set(0, 0.58 - (b.lying ? KINDS.torch.h / 2 : 0), 0).applyQuaternion(d.stand.quaternion), was = tips.get(i) ?? { x: s.x + tip.x, z: s.z + tip.z, lean: 0 };
+      // 불꽃이 머리를 감싸게 카메라 쪽으로 곧게 당기고 (화면에서의 자리는 그대로다), 움직이면 뒤로 눕힌다
+      const fx0 = s.x + tip.x, fz0 = s.z + tip.z, side = dt > 0 ? ((fx0 - was.x) * Math.cos(YAW) - (fz0 - was.z) * Math.sin(YAW)) / dt : 0, want = Math.max(-0.75, Math.min(0.75, side * 0.16)) - 0.05 * Math.sin(WIND.value.x * 2.1 + i);
+      tips.set(i, { x: fx0, z: fz0, lean: was.lean + (want - was.lean) * Math.min(1, dt * 10) });
+      if (b.state.burn > 0) {
+        const lean = tips.get(i)!.lean, y = s.y + tip.y - 0.09, to = hand.copy(camera.position).sub(at.set(fx0, y, fz0)).normalize().multiplyScalar(0.34);
+        burning.push({ x: fx0 + to.x, y: y + to.y, z: fz0 + to.z, s: 0.52, lean });
+      }
     }
     else if (b.state.burn > 0) {
       // 겉을 타고 오른다. 카메라 쪽 면과 꼭대기에 두어 속에 묻히지 않게 한다. 번질수록 커진다
@@ -1512,7 +1551,7 @@ function draw(dt: number, k: number): void {
   jelly(dt, w, burning, marks);
   fixtures(dt, w, burning);
   loot(w);
-  felling.update(p.still > 0 ? 0 : dt, (a, b, c) => fx.leaves(a, b, c, 1, treeAt(a, c)));
+  felling.update(p.still > 0 ? 0 : dt, (a, b, c, burnt) => fx.leaves(a, b, c, 1, burnt ? SOOT : treeAt(a, c)));
   let path: [number, number, number][] = [];
   if (aiming && held) {
     const v = w.preview(p, aiming.yaw, aiming.far), end = v.path.at(-1);
@@ -1566,6 +1605,7 @@ function draw(dt: number, k: number): void {
   fx.aim(marks, path, every);
   const aim = !paused() && controls.ready >= 0 && p.hold < 0 && !p.air && bag.now === "sword" ? p.weapon.skills[controls.ready] : null;
   fx.zone(!paused() && controls.shoving && p.hold < 0 ? { x, y, z, yaw: shoveYaw(w), step: 0, reach: RULES.shove.reach, arc: RULES.shove.arc } : aim ? { x, y, z, yaw: aimYaw ?? p.yaw, step: aim.step, reach: aim.reach, arc: aim.arc } : null);
+  if (!frozen()) WIND.value.x += dt;
   wellWater.update(dt);
   for (const q of w.puddles) if ((q.burn ?? 0) > 0) for (let k = 0, n = Math.min(10, 1 + Math.round(q.r * 4)); k < n; k++) burning.push({ x: q.x + Math.cos(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), y: (q.y ?? 0) + 0.03, z: q.z + Math.sin(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), s: 0.55 + (k % 3) * 0.14 });
   // 불이 붙기 전에 먼저 김과 연기가 오른다
@@ -1654,4 +1694,4 @@ function sunk(): [number, string] {
   for (const b of w.bodies) if (b.kind !== "grass" && b.kind !== "dummy" && !b.fix && b.gone <= 0 && !b.by && b.fly <= 0 && b.y + b.h > p.y + 0.27 && b.y < p.y + 1.8) note(RULES.radius + b.r - Math.hypot(b.x - p.x, b.z - p.z), b.kind);
   return [worst, who];
 }
-Object.assign(window, { __play: { sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, get me() { return myself.me; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (playing = false)), hold: (h: boolean) => (held = h), set dist(v: number) { dist = v; }, clashes: () => farm.clashes() } });
+Object.assign(window, { __play: { sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, get me() { return myself.me; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { dist = v; }, clashes: () => farm.clashes() } });

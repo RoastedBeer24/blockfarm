@@ -1,0 +1,78 @@
+// 모자와 머리의 어울림: 조합마다 손으로 맞추지 않고 입힐 때 잰다.
+// 머리카락의 부피를 재서 모자는 거기에 맞춰 크기와 높이를 바꾸고, 모자 속에 들어갈 머리카락은 그 안으로 눌러 넣는다.
+// 그래서 민머리에서는 작고 낮게 앉고, 부푼 머리도 모자를 뚫고 나오지 않는다. 새 머리나 모자를 더하면 HATS에 한 줄이면 된다.
+import * as THREE from "three";
+import { OUTLINE } from "./models";
+
+/** 목의 높이 (단위. 16이 한 칸). 몸의 뼈대와 같다. */
+const N = 18, U = 16;
+interface Hat {
+  /** shell은 뒤통수까지 감싸는 것, cap은 정수리에 얹는 것, ring은 두르는 띠, perch는 머리 위로 솟은 것. */
+  kind: "shell" | "cap" | "ring" | "perch";
+  /** 이 높이(목에서)부터 위의 머리카락은 속으로 들어간다. */
+  from: number;
+  /** 속의 반폭: 옆, 앞, 뒤, 위. */
+  x: number; front: number; back: number; top: number;
+}
+const CAP: Hat = { kind: "cap", from: 9.4, x: 5.9, front: 6.1, back: 5.9, top: 11.6 };
+export const HATS: Record<string, Hat> = {
+  "hat-hood": { kind: "shell", from: 0.8, x: 6.7, front: 6.6, back: 6.5, top: 11.8 },
+  "hat-helm": { kind: "shell", from: 3, x: 6.6, front: 6.4, back: 6.4, top: 11.8 },
+  "hat-straw": CAP, "hat-witch": CAP, "hat-feather": CAP, "hat-beret": CAP, "hat-tricorn": CAP, "hat-elf": CAP, "hat-scarf": { ...CAP, from: 8.8 },
+  "hat-band": { kind: "ring", from: 0, x: 0, front: 0, back: 0, top: 0 }, "hat-flowers": { kind: "ring", from: 0, x: 0, front: 0, back: 0, top: 0 }, "hat-circlet": { kind: "ring", from: 0, x: 0, front: 0, back: 0, top: 0 },
+  "hat-crown": { kind: "perch", from: 0, x: 0, front: 0, back: 0, top: 0 }, "hat-cat": { kind: "perch", from: 0, x: 0, front: 0, back: 0, top: 0 }, "hat-rabbit": { kind: "perch", from: 0, x: 0, front: 0, back: 0, top: 0 }, "hat-horns": { kind: "perch", from: 0, x: 0, front: 0, back: 0, top: 0 },
+};
+/** 모자를 그릴 때 본으로 삼은 머리의 부피: 옆 반폭, 앞뒤 반폭, 정수리의 높이. */
+const MODEL = { x: 6.55, z: 6, top: 11.6 };
+export interface Piece { name: string; bone: string; skin: THREE.BufferGeometry; hull: THREE.BufferGeometry }
+const spots = (g: THREE.BufferGeometry) => g.attributes.position as THREE.BufferAttribute;
+const mid = (l: number[], k: number) => l.sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))];
+
+export function fit(pieces: Piece[], hide: string[]): void {
+  const hat = pieces.filter((p) => p.name.startsWith("hat-")), ears = pieces.filter((p) => p.name.startsWith("ear-")), hair = pieces.filter((p) => /^(hair|bang)-/.test(p.name) && !hide.includes(p.bone));
+  if (!hat.length && !ears.length) return;
+  // 모자가 닿는 높이에서 머리의 반폭을 잰다. 삐친 가닥 하나에 끌려가지 않게 거의 바깥쪽 값을 쓴다
+  const xs = [5.55], zs = [5.05], tops = [10.05], sides = [5.6];
+  for (const p of hair) {
+    const a = spots(p.skin);
+    for (let i = 0; i < a.count; i++) {
+      const x = Math.abs(a.getX(i)) * U, y = a.getY(i) * U - N, z = Math.abs(a.getZ(i)) * U;
+      if (y > 7.6 && y < 11) xs.push(x), zs.push(z);
+      if (y > 9.5 && x < 5 && p.bone !== "hairTop") tops.push(y);
+      if (y > 2 && y < 7 && z < 2.5) sides.push(x);
+    }
+  }
+  const bare = xs.length < 40, wide = bare ? Math.max(...xs) : mid(xs, 0.93), deep = bare ? Math.max(...zs) : mid(zs, 0.93), top = bare ? Math.max(...tops) : mid(tops, 0.9), side = sides.length < 12 ? 5.6 : mid(sides, 0.9);
+  if (hat.length) {
+    const h = HATS[hat[0].name] ?? CAP, big = h.kind === "ring" ? 1.32 : 1.04;
+    const sx = Math.min(big, Math.max(0.86, wide / MODEL.x)), sz = Math.min(big, Math.max(0.86, deep / MODEL.z));
+    // 머리가 낮으면 내려앉고, 솟은 것은 정수리를 따라 오르내린다
+    const dy = h.kind === "perch" ? Math.max(-1.7, Math.min(3.4, top - MODEL.top)) : Math.min(0, Math.max(-1.15, (top - MODEL.top) * 0.8));
+    for (const p of hat) for (const g of [p.skin, p.hull]) {
+      const a = spots(g);
+      for (let i = 0; i < a.count; i++) a.setXYZ(i, a.getX(i) * sx, a.getY(i) + dy / U, a.getZ(i) * sz);
+    }
+    if (h.kind === "shell" || h.kind === "cap") hair.forEach((p, n) => {
+      // 같은 자리에 눌린 면끼리 다투지 않게 덩이마다 조금씩 다른 깊이로 넣는다
+      const slack = (n % 9) * 0.022, flare = h.kind === "shell" ? 0.3 : 0.75;
+      for (const [g, out] of [[p.skin, 0], [p.hull, OUTLINE * U]] as const) {
+        const a = spots(g);
+        for (let i = 0; i < a.count; i++) {
+          const y = a.getY(i) * U - N, below = Math.max(0, h.from + dy - y), open = below * flare + out - slack;
+          // 아래로 갈수록 풀려나 자연스레 퍼진다. 충분히 내려오면 제 모양 그대로다
+          if (below > (h.kind === "shell" ? 9 : 5)) continue;
+          let x = a.getX(i) * U, z = a.getZ(i) * U;
+          x = Math.max(-h.x * sx - open, Math.min(h.x * sx + open, x));
+          z = Math.max(-h.front * sz - open - (h.kind === "shell" ? 0 : 0.6), Math.min(h.back * sz + open, z));
+          a.setXYZ(i, x / U, below ? a.getY(i) : (N + Math.min(y, h.top + dy + out - slack)) / U, z / U);
+        }
+      }
+    });
+  }
+  // 귀는 머리카락 밖으로 나온다
+  const push = Math.max(0, Math.min(2.4, side - 6.6)) / U;
+  if (push) for (const p of ears) for (const g of [p.skin, p.hull]) {
+    const a = spots(g);
+    for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) + Math.sign(a.getX(i)) * push);
+  }
+}
