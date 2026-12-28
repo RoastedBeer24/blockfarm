@@ -279,7 +279,7 @@ export const fold = (x: number, z: number) => Math.floor(z) * 1000 + Math.floor(
 /** 저장. fixed는 [없는가, 돌아올 날, 남은 튼튼함], plots는 [칸, 칸, 작물, 자란 정도, 젖었는가], props는 놓인 물건의 자리와 상태다. */
 export interface Save {
   v: 2 | 3; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?][];
-  clock?: number; who?: { x: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
+  clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */
   made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State }[];

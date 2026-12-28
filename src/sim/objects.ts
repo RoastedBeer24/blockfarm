@@ -1,5 +1,5 @@
 // 물건: 들고 던지기, 구르고 부딪히기, 부서지고 돌아오기. World에 붙는 함수들이다 (world.ts가 모은다).
-import { calm, canLift, flightTime, impact, NATURE, pass, THROW, throwFar } from "./matter";
+import { calm, canLift, flightTime, impact, NATURE, THROW, throwFar } from "./matter";
 import { pushOut } from "./shape";
 import { LEAVE } from "./stuff";
 import { type Item, isCrop } from "./items";
@@ -45,6 +45,8 @@ export const objects = {
   },
   kick(this: World, b: Body, dx: number, dz: number, v: number, who: number): void {
     if (b.rolls && v > 3.2) this.topple(b, dx, dz), (v = Math.min(v, 5.4));
+    // 양동이는 세게 차면 엎어져 쏟는다
+    else if (b.kind === "pail" && v > 3.2 && !b.lying) (b.lying = true), (b.h = b.r * 2), (b.face = yawOf(dx, dz)), b.fill?.kg && (b.fill.leak = 1);
     const l = Math.hypot(dx, dz) || 1;
     (b.vx = (dx / l) * v), (b.vz = (dz / l) * v), (b.thrower = who), (b.fly = 0.25);
   },
@@ -52,6 +54,9 @@ export const objects = {
   lose(this: World, b: Body, how: "cut" | "broke" | "ash" | "harvest"): void {
     if (b.gone > 0) return;
     if (how === "ash" && b.mat === "tree" && b.fix && !b.burnt) return this.sear(b);
+    // 들고 있던 것이 없어지면 손이 빈다
+    const bearer = b.by ? this.players.find((q) => q.hold === b.id) : undefined;
+    if (bearer) this.free(bearer, b);
     const leave = LEAVE[nameOf(b)], { vx, vz } = b;
     if (how === "cut" || how === "broke" || how === "ash") this.events.push({ type: how, target: b.id, x: b.x, y: b.y, z: b.z });
     // 풀은 곧 자란다. 심는 것은 다시 심을 때까지 없고, 나머지는 며칠 뒤 아침에 돌아온다
@@ -191,7 +196,7 @@ export const objects = {
   rub(this: World, b: Body): void {
     const on = this.restsOn(b), sx = on?.vx ?? 0, sz = on?.vz ?? 0;
     let vx = b.vx - sx, vz = b.vz - sz;
-    const v = Math.hypot(vx, vz), slick = (b.foe?.soak === "oil" && b.foe.full > 0.3) || this.slippery(b.x, b.z);
+    const v = Math.hypot(vx, vz), slick = (b.foe?.soak === "oil" && b.foe.full > 0.3) || this.slippery(b.x, b.z, b.y);
     if (on) {
       // 가장자리에 걸친 것은 기울어 떨어진다
       const dx = b.x - on.x, dz = b.z - on.z, d = Math.hypot(dx, dz);
@@ -223,7 +228,8 @@ export const objects = {
   },
   drift(this: World, b: Body): void {
     if (b.gone > 0) return this.back(b);
-    if (b.by) return void (pass(b.state, TICK) === "out" && ((b.fuel = 0), this.events.push({ type: "change", what: "body", id: b.id, change: "out" })));
+    // 들고 있어도 타고, 상하고, 터진다
+    if (b.by) return this.age(b);
     if (b.still > 0) return void (b.still -= TICK);
     if (b.kind === "dummy") {
       // 용수철처럼 기울었다 돌아온다
@@ -270,7 +276,7 @@ export const objects = {
       const back = 1 + (bounce + NATURE[o.mat].bounce) / 2;
       (b.vx -= ux * into * m * back), (b.vz -= uz * into * m * back);
       if (o.fixed) (o.wx += ux * into * Math.min(1.4, b.mass / 16)), (o.wz += uz * into * Math.min(1.4, b.mass / 16));
-      else (o.vx += ux * into * (1 - m) * back), (o.vz += uz * into * (1 - m) * back), (o.thrower = b.thrower), (o.fly = 0.2);
+      else (o.vx += ux * into * (1 - m) * back), (o.vz += uz * into * (1 - m) * back), (o.thrower = b.thrower), (o.fly = 0.2), o.rolls && !o.lying && b.mass > 5 && into > 2.8 && this.topple(o, ux, uz);
       if (o.foe && !b.foe && into > 1.5) this.stagger(o, 0.5, null);
       if (n > 0 && !(o.foe && b.foe)) {
         const got = Math.max(1, Math.round(n * NATURE[o.mat].guard.blunt));

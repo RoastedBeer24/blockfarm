@@ -89,7 +89,7 @@ export const liquid = {
   /** 넘어진 통은 주둥이로 콸콸 쏟고, 금이 간 통은 조금씩 샌다. */
   gush(this: World, b: Body): void {
     const f = b.fill!, cracked = b.hp < 1e6 && b.left < b.hp * 0.6 && f.kg > b.cap! * 0.2;
-    if (f.kg <= 0 || b.gone > 0 || (!b.lying && !cracked)) return;
+    if (f.kg <= 0 || b.gone > 0 || b.state.ice! > 0 || (!b.lying && !cracked)) return;
     // 가득할수록 세게 나온다
     f.leak += TICK * (b.lying ? 3 + f.kg * 0.8 : 0.45);
     if (f.leak < 1 && f.leak < f.kg) return;

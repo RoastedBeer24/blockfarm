@@ -31,6 +31,8 @@ export const BURN: Record<string, { last: number; tough?: number }> = {
   sign: { last: 16, tough: 1.2 }, pail: { last: 13 }, post: { last: 22, tough: 1.5 }, crate: { last: 22, tough: 1.1 }, fence: { last: 26, tough: 1.4 }, bench: { last: 38, tough: 1.4 }, barrel: { last: 32, tough: 1.1 }, water: { last: 32 }, oil: { last: 32 }, bin: { last: 42, tough: 1.8 },
   "tree-0": { last: 60, tough: 2 }, "tree-1": { last: 50, tough: 2 }, "tree-blossom": { last: 45, tough: 1.8 }, house: { last: 120, tough: 3.5 },
 };
+/** 바람이 부는 쪽. 풀과 나무가 흔들리는 쪽과 불이 번지는 쪽이 같다. */
+export const BREEZE: [number, number] = [0.86, 0.5];
 /** 물 준 밭의 작물은 이만큼 더디 붙는다. 그래서 물을 주면 불이 번지는 것을 막는다. */
 export const DAMP = 2;
 /** 기름 바른 검에 불을 붙이면 더해지는 화염 피해의 몫과, 타는 시간. */

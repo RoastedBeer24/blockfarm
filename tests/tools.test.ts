@@ -70,3 +70,54 @@ describe("밑동", () => {
     expect(again(() => {}, true).t.stump).toBe(true);
   });
 });
+describe("들고, 밟고, 부딪히고", () => {
+  const field = (map: Partial<ConstructorParameters<typeof World>[0]> = {}) => { const w = new World({ w: 40, h: 30, high: () => false, blocks: [], ...map }), p = w.join(1, 10, 15); p.yaw = E; return { w, p }; };
+  const grab = (w: World, kind: "crate" | "oil") => { const b = w.add(kind, 0, 0); (w.players[0].hold = b.id), (b.by = 1); return b; };
+  it("불타는 것은 들고 있어도 타 없어지고, 불붙은 기름통은 손에서 터진다", () => {
+    const a = field(), b = grab(a.w, "crate");
+    b.state.burn = 5, run(a.w, 6);
+    expect([b.gone > 0, a.p.hold, b.by]).toEqual([true, -1, 0]);
+    const c = field(), d = grab(c.w, "oil");
+    d.state.burn = 8;
+    expect(run(c.w, 2).some((e) => e.type === "boom")).toBe(true);
+    expect(c.p.hold).toBe(-1);
+  });
+  it("상자 위에 있으면 바닥의 기름에 미끄러지지 않고, 상자가 밀리면 함께 실려 간다", () => {
+    const { w, p } = field(), c = w.add("crate", 10, 15);
+    p.y = 0.72, w.spill(10, 15, 8, "oil"), run(w, 0.5);
+    expect([w.slippery(p.x, p.z, p.y), w.slippery(p.x, p.z)]).toEqual([false, true]);
+    w.puddles = [], (c.vz = 2.4), run(w, 0.4);
+    expect(c.z).toBeGreaterThan(15.1);
+    expect(Math.abs(p.z - c.z)).toBeLessThan(0.1);
+    expect(p.speed).toBeLessThan(0.1);
+  });
+  it("구르는 통에 받힌 통은 넘어지고, 세게 찬 양동이는 쏟아지고, 언 통은 새지 않는다", () => {
+    const { w, p } = field();
+    p.x = 3;
+    const a = w.add("barrel", 20, 15), b = w.add("barrel", 21.2, 15);
+    Object.assign(a, { lying: true, h: 0.72, face: E, vx: 5 }), run(w, 1);
+    expect(b.lying).toBe(true);
+    const c = w.add("pail", 25, 15), d = w.add("water", 30, 15);
+    w.fillTo(c, 8, "water"), w.kick(c, 1, 0, 5, 1), Object.assign(d, { lying: true, h: 0.72 }), (d.state.ice = 9), run(w, 2);
+    expect(c.fill!.kg).toBeLessThan(0.5);
+    expect(d.fill!.kg).toBe(24);
+  });
+  it("높은 땅에서 저장하면 높은 땅에서 깨어난다", () => {
+    const high = { high: (x: number) => x > 12 }, a = field(high), b = field(high);
+    (a.p.x = 14), (a.p.y = 1.5), run(a.w, 0.1);
+    const q = structuredClone(a.w.save());
+    for (const old of [false, true]) {
+      if (old) delete q.who!.y;
+      b.w.load(q), run(b.w, 0.1);
+      expect([b.p.x, b.p.y]).toEqual([14, 1.5]);
+    }
+  });
+  it("풀불은 바람을 타고 간다", () => {
+    const { w, p } = field();
+    p.x = 3;
+    const l = Array.from({ length: 400 }, (_, i) => w.add("grass", 15 + (i % 20) * 0.5, 10 + Math.floor(i / 20) * 0.5));
+    w.kindle(l[210]), run(w, 3);
+    const lit = l.filter((b) => b.gone > 0 || b.state.burn > 0).map((b) => b.x - 20);
+    expect(Math.max(...lit)).toBeGreaterThan(-Math.min(...lit) + 0.5);
+  });
+});

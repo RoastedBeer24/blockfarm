@@ -1,6 +1,6 @@
 // 속성: 불, 물, 기름, 번개, 얼음, 폭발. World에 붙는 함수들이다 (world.ts가 모은다).
 import { calm, type Change, chill, NATURE, pass, smear, soak, warm } from "./matter";
-import { BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
+import { BREEZE, BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { type Body, nameOf, level, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
 import type { World } from "./world";
@@ -104,8 +104,9 @@ export const elements = {
     for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r) this.wound(p, 30, x, z);
   },
   /** 기름이 고였거나 언 자리는 미끄럽다. */
-  slippery(this: World, x: number, z: number): boolean {
-    return this.puddles.some((q) => (q.liquid === "oil" || q.ice! > 0) && level(q, this.walls.land(x, z)) && Math.hypot(q.x - x, q.z - z) < q.r);
+  slippery(this: World, x: number, z: number, at?: number): boolean {
+    const y = at ?? this.walls.land(x, z);
+    return this.puddles.some((q) => (q.liquid === "oil" || q.ice! > 0) && level(q, y) && Math.hypot(q.x - x, q.z - z) < q.r);
   },
   /** 상태가 흐른다. 타는 것은 상하고, 다 타면 재가 된다. */
   age(this: World, b: Body): void {
@@ -187,7 +188,9 @@ export const elements = {
       }
       for (const b of this.around(f.x, f.z, f.r > 1 ? 3 : 2)) {
         if (b === me || b.gone > 0 || f.y > b.y + b.h + (b.kind === "grass" ? 0.35 : 0.75) || b.y > f.y + 1.6 || (b.kind === "grass" && !f.low)) continue;
-        const k = heat(Math.hypot(b.x - f.x, b.z - f.z) - b.r - f.r, f.far);
+        // 풀의 불은 바람을 타고 간다. 바람이 부는 쪽으로는 빨리, 거스르는 쪽으로는 더디게
+        const dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), blow = b.kind === "grass" ? 1 + (0.4 * (dx * BREEZE[0] + dz * BREEZE[1])) / (d || 1) : 1;
+        const k = heat(d - b.r - f.r, f.far * blow) * blow;
         if (k) this.feed(b, (b.kind === "grass" ? dt : t) * k);
       }
       for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y > (q.y ?? 0) - 0.3 && f.y < (q.y ?? 0) + 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05) this.flare(q);

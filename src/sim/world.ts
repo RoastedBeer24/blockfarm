@@ -295,7 +295,7 @@ export class World {
     } else {
       const slow = (held ? 1 - 0.55 * Math.min(1, held.mass / (p.strength * 4)) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null ? 0.55 : 1), v = (p.air ? p.airV : i.run && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
       // 출발과 멈춤이 뚝뚝 끊기지 않게 잠깐에 걸쳐 바뀐다. 공중에서는 더 둔하다
-      const slick = !p.air && this.slippery(p.x, p.z), k = p.air ? 0.1 : slick ? 0.035 : go ? RULES.gain : RULES.slip;
+      const slick = !p.air && this.slippery(p.x, p.z, p.y), k = p.air ? 0.1 : slick ? 0.035 : go ? RULES.gain : RULES.slip;
       (p.gx += (wx * v - p.gx) * k), (p.gz += (wz * v - p.gz) * k);
       if (!go && Math.hypot(p.gx, p.gz) < 0.15) p.gx = p.gz = 0;
       (vx = p.gx), (vz = p.gz);
@@ -307,9 +307,11 @@ export class World {
     for (const t of this.thick.get(fold(p.x, p.z)) ?? []) if (!t.off && p.y < t.h * 0.7 && Math.hypot(p.x - t.x, p.z - t.z) < t.r + 0.2) p.brush = Math.min(p.brush, t.slow);
     (vx *= p.brush), (vz *= p.brush);
     const ox = p.x, oz = p.z;
-    [p.x, p.z] = this.fit(p, p.x + vx * TICK, p.z + vz * TICK);
+    // 밟고 선 물건이 움직이면 함께 실려 간다
+    const under = !p.air && p.y > 0.05 ? this.solid.find((b) => b.gone <= 0 && !b.by && (b.vx || b.vz) && Math.abs(b.y + b.h - p.y) < 0.05 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.06) : undefined;
+    [p.x, p.z] = this.fit(p, p.x + (vx + (under?.vx ?? 0)) * TICK, p.z + (vz + (under?.vz ?? 0)) * TICK);
     this.clear(p);
-    p.speed = Math.hypot(p.x - ox, p.z - oz) / TICK;
+    p.speed = Math.hypot(p.x - ox - (under?.vx ?? 0) * TICK, p.z - oz - (under?.vz ?? 0) * TICK) / TICK;
 
     // 위아래 움직임
     const ground = this.under(p.x, p.z, p.y);

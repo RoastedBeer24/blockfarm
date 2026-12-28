@@ -1,7 +1,7 @@
 // 부품을 모아 한 몸으로 세운다. 부품마다 따로 뽑은 모델을 공용 뼈대에 붙이고, 텍스처를 한 장으로 모아 염색한 뒤
 // 뼈대 있는 메시 하나로 합친다. 옷을 아무리 겹쳐 입어도 몸과 외곽선, 두 번만 그린다 (넷이 함께 하기 위해서다).
 
-import { FALL } from "../sim/stuff";
+import { BREEZE, FALL } from "../sim/stuff";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { type Channel, dye } from "../art/dye";
@@ -300,7 +300,7 @@ const bend = (vertexShader: string, push: boolean, [sway, pace]: [number, number
     stand.y -= lean * tall * 0.3;
     float ph = dot(foot.xz, vec2(0.34, 0.21)), own = fract(foot.x * 3.7 + foot.z * 5.3) * 6.283, gust = 0.5 + 0.5 * sin(uWind.x * 0.62 - ph);
     float blow = uWind.y * (1.0 - lean) * (0.22 + 0.78 * gust * gust) * (0.5 + 0.5 * sin(uWind.x * ${pace.toFixed(2)} - ph * 2.0 + own));
-    stand.xz += (vec2(0.86, 0.5) * blow + vec2(-0.5, 0.86) * 0.22 * uWind.y * sin(uWind.x * ${(pace * 0.73).toFixed(2)} + own)) * tall * ${sway.toFixed(3)};
+    stand.xz += (vec2(${BREEZE.join(", ")}) * blow + vec2(${-BREEZE[1]}, ${BREEZE[0]}) * 0.22 * uWind.y * sin(uWind.x * ${(pace * 0.73).toFixed(2)} + own)) * tall * ${sway.toFixed(3)};
     vec4 mvPosition = modelViewMatrix * stand;
     gl_Position = projectionMatrix * mvPosition;`);
 /**
