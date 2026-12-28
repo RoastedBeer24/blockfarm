@@ -17,6 +17,7 @@ export const bones: BoneDef[] = [
   { name: "faceBlink", parent: "head", pivot: [0, N + 4, -5] },
   { name: "faceSmile", parent: "head", pivot: [0, N + 4, -5] },
   // 머리카락: 모자를 쓰면 숨는 윗머리, 흔들리는 옆과 뒤
+  { name: "hairCrown", parent: "head", pivot: [0, N + 10, 0] },
   { name: "hairTop", parent: "head", pivot: [0, N + 11, 0] },
   { name: "hairR", parent: "head", pivot: [6, N + 8, 1] },
   { name: "hairL", parent: "head", pivot: [-6, N + 8, 1] },

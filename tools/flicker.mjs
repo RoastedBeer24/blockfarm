@@ -27,8 +27,8 @@ const out = await Promise.all(jobs.map(async (job) => {
       return d;
     };
     const far = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
-    v.burrs[1].play("idle");
-    for (let k = 0; k < 20; k++) v.burrs[1].update(0.05);
+    v.slimes[1].play("idle");
+    for (let k = 0; k < 20; k++) v.slimes[1].update(0.05);
     const near0 = cam.near, res = [];
     const fight = () => {
       v.renderer.shadowMap.autoUpdate = false;
@@ -52,7 +52,7 @@ const out = await Promise.all(jobs.map(async (job) => {
     };
     const shake = () => {
       const f = [];
-      for (let k = 0; k < 3; k++) { for (const a of [v.hero, ...v.friends, ...v.burrs]) if (a.group.visible) a.update(1 / 60); f.push(grab()); }
+      for (let k = 0; k < 3; k++) { for (const a of [v.hero, ...v.friends, ...v.slimes]) if (a.group.visible) a.update(1 / 60); f.push(grab()); }
       let n = 0;
       for (let i = 0; i < f[0].length; i += 4) if (far(f[0], f[1], i) > 60 && far(f[1], f[2], i) > 60 && far(f[0], f[2], i) < 20) n++;
       return n;
@@ -60,8 +60,8 @@ const out = await Promise.all(jobs.map(async (job) => {
     const L = v.PRESETS.map((q) => q.look), looks = [];
     const mix = (i, o) => { const l = structuredClone(L[i]); Object.assign(l.parts, o); return l; };
     if (job === "preset") L.forEach((l, i) => looks.push([`예시${i + 1}`, l]));
-    if (job === "top") for (const t of ["hoodie", "sailor", "overall"]) for (const w of ["shorts", "skirt", "pants"]) looks.push([`${t}+${w}`, mix(looks.length % 2, { top: "top-" + t, bottom: "bottom-" + w, shoes: looks.length % 2 ? "shoes-boots" : "shoes-sneakers" })]);
-    if (job === "hair") for (const h of ["short", "bob", "twin", "long"]) for (const q of ["", "hat-straw", "hat-cat"]) looks.push([`${h}+${q || "없음"}`, mix(0, { hair: "hair-" + h, hat: q, held: looks.length % 2 ? "held-hoe" : "held-sword" })]);
+    if (job === "top") for (const t of ["tunic", "robe", "overall"]) for (const w of ["shorts", "skirt", "pants"]) looks.push([`${t}+${w}`, mix(looks.length % 2, { top: "top-" + t, bottom: "bottom-" + w, shoes: looks.length % 2 ? "shoes-boots" : "shoes-sneakers" })]);
+    if (job === "hair") for (const h of ["short", "bob", "twin", "long"]) for (const q of ["", "hat-witch", "hat-cat"]) looks.push([`${h}+${q || "없음"}`, mix(0, { hair: "hair-" + h, hat: q, held: looks.length % 2 ? "held-hoe" : "held-sword" })]);
     const many = job === "scene";
     for (const [name, l] of looks) {
       await v.wear(l);
@@ -78,7 +78,7 @@ const out = await Promise.all(jobs.map(async (job) => {
       }
       res.push([name, a, s]);
     }
-    if (many) for (const [name, view, dist, dy] of [["농장 멀리", "farm", 1, 0], ["농장 가까이", "farm", 0.5, 0], ["밤송이", "burr", 1, 0], ["집", "farm", 0.5, 1]]) {
+    if (many) for (const [name, view, dist, dy] of [["농장 멀리", "farm", 1, 0], ["농장 가까이", "farm", 0.5, 0], ["슬라임", "slime", 1, 0], ["집", "farm", 0.5, 1]]) {
       v.look(view);
       if (dy) v.orbit.target.set(8, 1.5, 8);
       const base = cam.position.clone().sub(v.orbit.target);

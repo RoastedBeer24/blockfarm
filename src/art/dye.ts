@@ -27,10 +27,12 @@ export const parse = (s: string): RGB => [parseInt(s.slice(1, 3), 16), parseInt(
 export function band(base: string, shade = 268): RGB[] {
   const [h, s, l] = toHsl(parse(base)), deep = shade === 268 ? 1 : 0.6;
   // 아주 밝은 색을 그대로 어둡게 하면 형광으로 뜬다. 밝을수록 그림자의 채도를 낮춘다
+  // 노랑은 보라로 기울이면 붉은 주황이 되므로 조금만 기울인다
+  const tilt = h > 28 && h < 75 ? 0.4 : 1;
   const q = s * Math.min(1, 0.36 + (1 - l) * 1.5);
   return [
-    toRgb([lean(h, shade, 0.24), Math.min(1, q * 0.95 + 0.05), l * (1 - 0.46 * deep)]),
-    toRgb([lean(h, shade, 0.13), Math.min(1, q + 0.03), l * (1 - 0.2 * deep)]),
+    toRgb([lean(h, shade, 0.24 * tilt), Math.min(1, q * 0.95 + 0.05), l * (1 - 0.46 * deep)]),
+    toRgb([lean(h, shade, 0.13 * tilt), Math.min(1, q + 0.03), l * (1 - 0.2 * deep)]),
     parse(base),
     toRgb([lean(h, 50, 0.08), Math.min(1, s * 1.02), l + (1 - l) * 0.3]),
     toRgb([lean(h, 50, 0.14), s, l + (1 - l) * 0.64]),

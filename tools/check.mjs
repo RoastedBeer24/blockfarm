@@ -1,4 +1,4 @@
-// 시안의 단추를 모두 눌러 보며 오류가 없는지 본다 (먼저 빌드한다). 아티팩트처럼 바깥 요청을 막고 돌린다.
+// 시안의 단추를 모두 눌러 보며 오류가 없는지, 놓인 물건이 서로 겹치지 않는지 본다 (먼저 빌드한다). 아티팩트처럼 바깥 요청을 막고 돌린다.
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -23,7 +23,7 @@ const n = await p.evaluate(async () => {
   let n = 0;
   for (const view of [2, 0, 1]) {
     document.querySelectorAll("#views button")[view].click();
-    const box = ["#none", "#hero-box", "#burr-box"][view];
+    const box = ["#none", "#hero-box", "#slime-box"][view];
     for (const k of document.querySelectorAll(box + " button")) {
       k.click();
       n++;
@@ -35,6 +35,9 @@ const n = await p.evaluate(async () => {
   v.frame(0.05);
   return `${n}개, 그리기 ${v.renderer.info.render.calls}회, 삼각형 ${v.renderer.info.render.triangles}, 텍스처 ${v.renderer.info.memory.textures}`;
 });
+const hit = await p.evaluate(() => window.__view.clashes());
+console.log(hit.length ? `겹친 물건 ${hit.length}쌍:\n  ` + hit.join("\n  ") : "겹친 물건 없음");
+if (hit.length) bad.push("물건이 겹친다");
 console.log("단추", n, bad.length ? "오류: " + [...new Set(bad)].join(" / ") : "오류 없음");
 await b.close();
 process.exit(bad.length ? 1 : 0);

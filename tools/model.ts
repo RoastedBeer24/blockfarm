@@ -199,7 +199,7 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
         const anim = new w.Animation({ name: a.name, loop: a.loop, length: a.length, snapping: 24 }).add(false);
         for (const bone in a.tracks) {
           const an = anim.getBoneAnimator(w.__groups[bone]);
-          for (const [channel, key] of [["rotation", "rot"], ["position", "pos"]])
+          for (const [channel, key] of [["rotation", "rot"], ["position", "pos"], ["scale", "scale"]])
             for (const k of a.tracks[bone][key] ?? []) an.addKeyframe({ channel, time: k[0], data_points: [{ x: k[1], y: k[2], z: k[3] }], interpolation: "catmullrom" });
         }
       }

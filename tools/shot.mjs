@@ -18,9 +18,13 @@ const SHOTS = [
   { name: "hero-smile", view: "hero", preset: 0, smile: true, size: [560, 720] },
   { name: "move-walk", view: "hero", preset: 0, clip: "walk", t: 0.18, turn: 0.7, size: [560, 720] },
   { name: "move-run", view: "hero", preset: 1, clip: "run", t: 0.12, turn: 0.7, size: [560, 720] },
+  { name: "move-run-back", view: "hero", preset: 1, clip: "run", t: 0.3, turn: 2.3, size: [560, 720] },
+  { name: "move-run-long", view: "hero", preset: 3, clip: "run", t: 0.3, turn: 2.3, size: [560, 720] },
   { name: "move-lift", view: "hero", preset: 0, clip: "swing", t: 0.18, turn: 0.7, size: [560, 720] },
   { name: "move-hit", view: "hero", preset: 0, clip: "swing", t: 0.32, turn: 0.7, size: [560, 720] },
-  { name: "burr", view: "burr" },
+  // 머리는 게임 시점처럼 위에서도, 옆과 뒤에서도 본다
+  ...["short", "bob", "twin", "long"].flatMap((q) => [[0.3, 0.2], [1.5, 0.3], [2.7, 0.35], [-0.9, 0.85]].map(([turn, pitch], i) => ({ name: `cut-${q}-${i}`, view: "hero", preset: 0, hair: "hair-" + q, turn, pitch, zoom: 0.8, size: [480, 560] }))),
+  { name: "slime", view: "slime" },
   { name: "ui-phone", view: "hero", preset: 1, phone: [390, 844] },
   { name: "ui-wide", view: "farm", phone: [844, 390] },
 ];
@@ -50,9 +54,17 @@ const work = async (phone) => {
     await page.waitForTimeout(60);
     await page.evaluate(async (s) => {
       const v = window.__view;
-      if (s.preset !== undefined) await v.wear(structuredClone(v.PRESETS[s.preset].look));
+      if (s.preset !== undefined) {
+        const l = structuredClone(v.PRESETS[s.preset].look);
+        if (s.hair) l.parts.hair = s.hair;
+        await v.wear(l);
+      }
       v.look(s.view);
       if (s.zoom) v.camera.position.sub(v.orbit.target).multiplyScalar(s.zoom).add(v.orbit.target);
+      if (s.pitch) {
+        const d = v.camera.position.distanceTo(v.orbit.target), a = 0.35;
+        v.camera.position.set(Math.sin(a) * Math.cos(s.pitch), Math.sin(s.pitch), Math.cos(a) * Math.cos(s.pitch)).multiplyScalar(d).add(v.orbit.target);
+      }
       if (s.turn) v.hero.group.rotation.y += s.turn;
       v.smile(!!s.smile);
       v.hero.play("idle");

@@ -14,6 +14,38 @@ const top = cloth(D.top), trim = cloth(D.trim), bottom = cloth(D.bottom), accent
 const dark = from("#3b3550"), steel = from("#b9cbe0"), straw = from("#ecc874"), grip = from("#7a4a34");
 
 export const wears: ModelDef[] = [
+  // 모험가: 허리띠를 맨 튜닉, 한쪽 어깨 갑옷, 짧은 망토
+  make("top-tunic", (h) => {
+    h.add("body", [-3.5, HIP + 0.4, -2.1], [3.5, N - 0.4, 2.1], (t) => (t.nz < -0.5 && Math.abs(t.x) < 1 && t.y > N - 3 ? D.trim[Math.abs(t.x) < 0.5 ? 1 : 2] : top(t)));
+    h.add("skirtF", [-3.7, HIP - 1.8, -2.5], [3.7, HIP + 1.2, -1.5], (t) => (on(t).n !== 1 && on(t).low < 0.5 ? D.trim[2] : top(t)), [-6, 0, 0], [0, HIP + 1, -2]);
+    h.add("skirtB", [-3.7, HIP - 1.8, 1.5], [3.7, HIP + 1.2, 2.5], (t) => (on(t).n !== 1 && on(t).low < 0.5 ? D.trim[2] : top(t)), [6, 0, 0], [0, HIP + 1, 2]);
+    h.add("body", [-3.8, HIP + 0.9, -2.4], [3.8, HIP + 2.3, 2.4], mat(D.shoe));
+    h.add("body", [-1, HIP + 0.7, -2.8], [1, HIP + 2.5, -2.2], accent);
+    h.add("body", [2, HIP - 0.8, -2.9], [3.8, HIP + 1.2, -1.9], mat(D.shoe, { lift: 0.1 }));
+    h.pair("armR", [2.8, 13.4, -1.7], [5.8, N - 0.2, 1.7], (t) => (t.y < 14.2 ? D.trim[2] : top(t)));
+    h.pair("foreR", [2.8, 10.2, -1.5], [5.5, 12.8, 1.5], mat(D.shoe));
+    // 왼쪽 어깨 갑옷
+    h.add("armL", [-6.6, N - 2.4, -2.2], [-2.8, N + 0.2, 2.2], mat(steel));
+    h.add("armL", [-6.9, N - 3.2, -1.8], [-4.6, N - 1.8, 1.8], mat(steel, { lift: -0.15 }));
+    // 망토: 목을 두르고 등으로 떨어진다
+    const cape: Paint = (t) => (on(t).n !== 1 && on(t).low > 0.4 && on(t).low < 1 ? D.accent[3] : cloth(D.accent, { fold: 0.2 })(t));
+    h.add("body", [-4, N - 1.6, -2.7], [4, N + 0.5, 2.9], cloth(D.accent));
+    h.add("back", [-4, N - 9.4, 2.4], [4, N - 0.6, 3.3], cape, [5, 0, 0], [0, N - 1, 2.8]);
+    h.add("body", [-0.9, N - 1.8, -3.2], [0.9, N - 0.2, -2.6], mat(D.trim));
+  }),
+  // 마법사 로브: 넓은 소매와 금빛 단, 가슴의 보석
+  make("top-robe", (h) => {
+    const hem: Paint = (t) => (on(t).n !== 1 && on(t).low > 0.4 && on(t).low < 1 ? D.accent[2] : top(t));
+    h.add("body", [-3.5, HIP + 0.2, -2.1], [3.5, N - 0.4, 2.1], (t) => (t.nz < -0.5 && Math.abs(t.x) < 1 ? D.trim[2] : t.nz < -0.5 && Math.abs(t.x) < 1.5 ? D.accent[2] : top(t)));
+    h.add("skirtF", [-4, HIP - 3, -2.7], [4, HIP + 1, -1.7], hem, [-9, 0, 0], [0, HIP + 1, -2]);
+    h.add("skirtB", [-4, HIP - 4.6, 1.7], [4, HIP + 1, 2.7], hem, [9, 0, 0], [0, HIP + 1, 2]);
+    h.pair("body", [2.8, HIP - 3.6, -2.5], [3.8, HIP + 1, 2.5], hem, [0, 0, 9], [3.3, HIP + 1, 0]);
+    h.add("body", [-3.8, HIP + 0.8, -2.35], [3.8, HIP + 1.9, 2.35], mat(D.accent));
+    h.add("body", [-4.1, N - 2.6, -2.7], [4.1, N + 0.3, 2.8], (t) => (on(t).n !== 1 && on(t).low < 0.5 ? D.accent[2] : top(t)));
+    h.add("body", [-0.8, N - 3, -3.3], [0.8, N - 1.4, -2.6], mat(D.eye, { lift: 0.15 }));
+    h.pair("armR", [2.8, 12.8, -1.8], [6, N - 0.3, 1.8], top);
+    h.pair("foreR", [2.5, 9.8, -2.4], [6.3, 13.4, 2.4], (t) => (t.ny < -0.5 ? D.trim[0] : on(t).low < 0.5 ? D.accent[2] : top(t)));
+  }),
   // 후드 집업: 큼직한 소매, 등에 걸친 모자, 앞은 열어 흰 옷이 보인다
   make("top-hoodie", (h) => {
     const front: Paint = (t) => (t.nz < -0.5 && Math.abs(t.x) < 1.5 ? (Math.abs(t.x) > 1 ? D.trim[1] : D.trim[2]) : t.y < HIP + 1.4 ? D.trim[on(t).n === 1 ? 1 : 2] : top(t));
@@ -92,12 +124,24 @@ export const wears: ModelDef[] = [
     h.add("head", [-6.1, N + 11.6, -5.6], [6.1, N + 13.6, 5.8], weave, rot, pivot);
     h.add("head", [-4.6, N + 13.5, -4.2], [4.6, N + 14.4, 4.4], weave, rot, pivot);
   }),
+  // 마법사 모자: 넓은 챙과 뒤로 꺾인 고깔
+  make("hat-witch", (h) => {
+    const rot: [number, number, number] = [13, 0, 0], pivot: [number, number, number] = [0, N + 9.8, 5], felt: Paint = (t) => pick(D.top, t.ny > 0.3 ? 0.6 : on(t).n !== 1 && on(t).low < 0.5 ? 0.25 : 0.5);
+    h.add("head", [-9.2, N + 9.8, -7.8], [9.2, N + 10.7, 8.8], felt, rot, pivot);
+    h.add("head", [-7.6, N + 9.85, -9], [7.6, N + 10.65, 10], felt, rot, pivot);
+    h.add("head", [-6.3, N + 10.4, -5.9], [6.3, N + 12.2, 6.1], accent, rot, pivot);
+    h.add("head", [-1.5, N + 10.6, -6.5], [1.5, N + 12.8, -5.7], mat(D.trim), rot, pivot);
+    h.add("head", [-6, N + 12, -5.6], [6, N + 14.4, 5.8], felt, rot, pivot);
+    h.add("head", [-4.4, N + 14.2, -3.6], [4.4, N + 17.2, 5], felt, [20, 0, 0], [0, N + 14, 3]);
+    h.add("head", [-2.9, N + 16.8, -1.2], [2.9, N + 20, 4.4], felt, [34, 0, 0], [0, N + 16, 3]);
+    h.add("head", [-1.6, N + 19.4, 0.6], [1.6, N + 22.6, 3.8], felt, [52, 0, 0], [0, N + 18, 3]);
+  }),
   // 고양이 귀 머리띠
   make("hat-cat", (h) => {
     const ear: Paint = (t) => (t.nz < -0.5 && on(t).side > 0.6 && on(t).low > 0.4 ? hex("#ffb9c2") : pick(D.hair, cel(t)));
-    h.pair("head", [1.8, N + 10.6, -2.4], [5.6, N + 13, -0.6], ear, [0, 0, -12]);
-    h.pair("head", [3, N + 12.6, -2.3], [5.6, N + 14.6, -0.7], ear, [0, 0, -12]);
-    h.add("head", [-6.4, N + 9, -1.9], [6.4, N + 11.9, -1.1], accent);
+    h.pair("head", [1.8, N + 11, -2.4], [5.6, N + 13.6, -0.6], ear, [0, 0, -12]);
+    h.pair("head", [3, N + 13.2, -2.3], [5.6, N + 15.2, -0.7], ear, [0, 0, -12]);
+    h.add("head", [-5.9, N + 10.8, -3], [-3.4, N + 12.2, -0.2], accent, [0, 0, 12]);
   }),
   make("held-sword", (h) => {
     const G = 9.3;

@@ -4,6 +4,7 @@ import { type Land, paintCliff, paintGround, TILE } from "../art/ground";
 import type { Pix } from "../art/pix";
 import { scatter } from "./actor";
 import { pixelTexture } from "./models";
+import { clash, post, type Spot, thing, type Thing } from "./place";
 
 export const W = 28, H = 26;
 const cells: [number, number][] = [];
@@ -26,6 +27,8 @@ const texture = (p: Pix, steps: number) => pixelTexture(new ImageData(new Uint8C
 
 export class Farm {
   readonly group = new THREE.Group();
+  /** 놓인 물건과 그 자리. */
+  things: Thing[] = [];
 
   constructor() {
     const pos: number[] = [], uv: number[] = [], side: number[] = [], suv: number[] = [];
@@ -64,46 +67,77 @@ export class Farm {
     }
   }
 
-  async fill(): Promise<void> {
+  /** 높은 땅의 벽이나 가장자리와 어긋나는가: 낮은 물건이 벽에 박히거나, 높은 물건의 밑동이 허공에 걸린다. */
+  private offGround(t: Thing): boolean {
+    const y = t.spot[1];
+    return t.solids.some((s) => {
+      if (y < 0.1 && s.lo >= RISE) return false;
+      if (y > 0.1 && s.lo > y + 0.1) return false;
+      const c = s.p.reduce((a, q) => [a[0] + q[0] / s.p.length, a[1] + q[1] / s.p.length], [0, 0]);
+      return [...s.p, c].some(([x, z]) => high(x, z) * RISE !== y);
+    });
+  }
+  /** 겹친 물건들. 비어 있어야 한다 (tools/check.mjs가 본다). 이어 붙이는 울타리끼리는 뺀다. */
+  clashes(extra: Thing[] = []): string[] {
+    const all = [...this.things, ...extra], out: string[] = [], tag = (t: Thing) => `${t.name}(${t.x.toFixed(1)}, ${t.z.toFixed(1)})`;
+    const rail = (t: Thing) => t.name === "fence" || t.name === "post";
+    all.forEach((a, i) => {
+      if (this.offGround(a)) out.push(`${tag(a)} 땅과 어긋남`);
+      for (const b of all.slice(i + 1)) {
+        const d = rail(a) && rail(b) ? 0 : clash(a, b);
+        if (d > 0.005) out.push(`${tag(a)} - ${tag(b)} ${d.toFixed(2)}칸`);
+      }
+    });
+    return out;
+  }
+
+  /** actors는 서 있을 사람과 몬스터의 자리. 풀과 꽃이 그 발밑에 나지 않게 한다. */
+  async fill(actors: { name: string; x: number; z: number; r: number; h: number }[] = []): Promise<void> {
     const r = (i: number, s = 0) => {
       const v = Math.sin(i * 91.7 + s * 33.1) * 43758.5453;
       return v - Math.floor(v);
     };
-    const crop = (row: number, from = 12, to = 18) => cells.filter(([x, y]) => y === row && x >= from && x <= to).map(([x, y]) => [x + 0.5, 0, y + 0.5, r(x * 7 + y) * 6, 0.92 + r(x + y * 3) * 0.16] as [number, number, number, number, number]);
-    const posts: [number, number, number, number][] = [];
-    for (let x = 11; x < 20; x++) posts.push([x, 0, 11.2, 0]);
-    for (let z = 0; z < 6; z++) posts.push([20, 0, 11.2 + z, -Math.PI / 2]);
-    const free: [number, number, number, number, number][] = [], flowers: typeof free = [];
-    for (let i = 0; i < 420; i++) {
-      const x = r(i, 1) * W, z = r(i, 2) * H, y = high(x, z) * RISE;
-      const road = land.path.some((l) => l.some((p, k) => k && (() => {
+    // 작물은 제 칸 안에 머물도록 조금씩만 돌린다
+    const crop = (row: number, turn = 0.3, size = 1) => cells.filter(([, y]) => y === row).map(([x, y]) => [x + 0.5, 0, y + 0.5, (r(x * 7 + y) - 0.5) * turn, size * (0.94 + r(x + y * 3) * 0.1)] as Spot);
+    const rails: Spot[] = [];
+    for (let x = 11; x < 20; x++) rails.push([x, 0, 11.2, 0]);
+    for (let z = 0; z < 6; z++) rails.push([20, 0, 11.2 + z, -Math.PI / 2]);
+    const R = RISE;
+    const set: Record<string, Spot[]> = {
+      house: [[8, 0, 6.9, 0]],
+      "tree-0": [[13.4, 0, 6, 0.4], [0.5, R, 9, 1], [20.6, R, 2.6, 2], [3.6, 0, 19.6, 1.2, 1.05]],
+      "tree-1": [[23.8, 0, 7.4, 0.2, 1.05], [11.6, R, 0.6, 2], [1, R, 14, 0], [17, R, 1.6, 1, 0.9]],
+      "tree-blossom": [[17.8, 0, 7, 0.9], [2.4, R, 2, 0.3], [26.4, 0, 14.6, 0.5, 0.95]],
+      rock: [[20.8, 0, 9.4, 0.4], [4.9, 0, 14.6, 1.6, 0.8], [15.8, 0, 4.4, 2.4, 0.7], [23, 0, 17.8, 0.9, 0.7]],
+      fence: rails,
+      post: [[20, 0, 17.2, 0]],
+      sunflower: crop(12).map(([x, y, z, a, s]) => [x, y, z, 0.35 + a, s]),
+      tomato: crop(13), carrot: crop(14), cabbage: crop(15, 0.16, 0.9), sprout: crop(16, 3),
+      scarecrow: [[18.6, 0, 12.45, 0.3, 0.9]],
+      crate: [[10.1, 0, 11.9, 0.3], [11.2, 0, 17.6, -0.2]],
+      sign: [[10.4, 0, 10.2, 0.3]],
+      well: [[4.2, 0, 11.6, 0.3]],
+      ruin: [[23, 0, 11, -0.35]],
+    };
+    const put = async (name: string, spots: Spot[]) => Promise.all(spots.map((q) => thing(name, q)));
+    this.things = (await Promise.all(Object.entries(set).map(([n, q]) => put(n, q)))).flat();
+
+    // 풀과 꽃: 자리를 하나씩 대어 보고, 무엇과도 겹치지 않을 때만 심는다
+    const fixed = [...this.things, ...actors.map((a) => post(a.name, a.x, 0, a.z, a.r, a.h))], wild: Record<string, Spot[]> = { tuft: [], flower: [] };
+    for (let i = 0; i < 520; i++) {
+      const x = r(i, 1) * W, z = r(i, 2) * H;
+      const road = land.path.some((l) => l.some((p, k) => {
+        if (!k) return false;
         const [ax, ay] = l[k - 1], dx = p[0] - ax, dy = p[1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - ay) * dy) / (dx * dx + dy * dy)));
         return Math.hypot(x - ax - dx * t, z - ay - dy * t) < 1;
-      })()));
-      if (road || (x > 11.6 && x < 19.4 && z > 11.6 && z < 17.4) || (x > 5 && x < 11 && z > 5 && z < 10)) continue;
-      (i % 6 ? free : flowers).push([x, y, z, r(i, 3) * 6, 0.8 + r(i, 4) * 0.5]);
+      }));
+      if (road || cells.some(([cx, cy]) => x > cx - 0.35 && x < cx + 1.35 && z > cy - 0.35 && z < cy + 1.35)) continue;
+      const name = i % 6 ? "tuft" : "flower", spot: Spot = [x, high(x, z) * RISE, z, r(i, 3) * 6, 0.8 + r(i, 4) * 0.5], t = await thing(name, spot);
+      if (this.offGround(t) || fixed.some((o) => clash(t, o, 0.06))) continue;
+      fixed.push(t);
+      this.things.push(t);
+      wild[name].push(spot);
     }
-    const R = RISE;
-    this.group.add(
-      ...(await Promise.all([
-        scatter("house", [[8, 0, 6.9, 0]]),
-        scatter("tree-0", [[13.4, 0, 6, 0.4], [1, R, 9, 1], [20.6, R, 2.6, 2], [3.6, 0, 19.6, 1.2, 1.05]]),
-        scatter("tree-1", [[23.8, 0, 7.4, 0.2, 1.05], [11.6, R, 0.6, 2], [1, R, 14, 0], [17, R, 1.6, 1, 0.9]]),
-        scatter("tree-blossom", [[17.8, 0, 7, 0.9], [2.4, R, 2, 0.3], [24.8, 0, 13.4, 0.5, 0.95]]),
-        scatter("rock", [[21.6, 0, 9.4, 0.4], [4.9, 0, 14.6, 1.6, 0.8], [15, 0, 5, 2.4, 0.7], [23, 0, 17.4, 0.9, 0.7]]),
-        scatter("fence", posts),
-        scatter("post", [[20, 0, 17.2, 0]]),
-        scatter("carrot", crop(14)),
-        scatter("cabbage", crop(15)),
-        scatter("tomato", crop(13)),
-        scatter("sunflower", crop(12).map(([x, y, z, r, s]) => [x, y, z, 0.35 + (r / 6 - 0.5) * 0.6, s])),
-        scatter("sprout", crop(16)),
-        scatter("scarecrow", [[18.5, 0, 12.3, 0.5]]),
-        scatter("crate", [[10.4, 0, 11.6, 0.3], [11.4, 0, 18, -0.2]]),
-        scatter("mailbox", [[10.2, 0, 10.2, 0]]),
-        scatter("tuft", free, false),
-        scatter("flower", flowers, false),
-      ])),
-    );
+    this.group.add(...(await Promise.all([...Object.entries(set).map(([n, q]) => scatter(n, q)), ...Object.entries(wild).map(([n, q]) => scatter(n, q, false))])));
   }
 }

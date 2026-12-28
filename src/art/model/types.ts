@@ -53,8 +53,8 @@ export interface AnimDef {
   name: string;
   length: number;
   loop: "loop" | "once" | "hold";
-  /** 뼈 이름 → 그 뼈의 회전과 이동. */
-  tracks: Record<string, { rot?: Key[]; pos?: Key[] }>;
+  /** 뼈 이름 → 그 뼈의 회전, 이동, 크기(1이 본디 크기). */
+  tracks: Record<string, { rot?: Key[]; pos?: Key[]; scale?: Key[] }>;
 }
 
 export interface ModelDef {

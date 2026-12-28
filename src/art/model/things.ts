@@ -10,7 +10,7 @@ const make = (name: string, fn: (h: Hand) => void): ModelDef => {
 };
 const C = {
   wood: from("#a9744c"), pale: from("#d9ab74"), plaster: from("#f6e8cf"), roof: from("#d9665a"), stone: from("#a7a6b8"), leaf: from("#63b257"), leaf2: from("#8cc653"),
-  blossom: from("#f7b3c8"), carrot: from("#f28a3c"), red: from("#e2504d"), cabbage: from("#9fd76c"), straw: from("#ecc874"), denim: from("#5d7fc0"), glass: from("#8fd3ea"), gold: from("#f4c24a"), soil: from("#7d5240"),
+  blossom: from("#f7b3c8"), carrot: from("#f28a3c"), red: from("#e2504d"), cabbage: from("#9fd76c"), straw: from("#ecc874"), denim: from("#5d7fc0"), glass: from("#8fd3ea"), gold: from("#f4c24a"), soil: from("#7d5240"), iron: from("#5b5f74"), moss: from("#7fae54"), crystal: from("#6fd6e8"),
 };
 const leafy = (r = C.leaf): Paint => (t) => pick(r, cel(t, { low: Math.min(3, on(t).h * 0.3) }) - (hash(Math.floor(t.x / 1.5), Math.floor(t.y / 1.5), Math.floor(t.z / 1.5)) < 0.13 ? 0.25 : 0));
 const rock: Paint = (t) => pick(C.stone, cel(t, { low: on(t).h * 0.3 }) - (hash(Math.floor(t.x / 2), Math.floor(t.y / 2), Math.floor(t.z / 2)) < 0.12 ? 0.25 : 0));
@@ -52,6 +52,14 @@ export const things: ModelDef[] = [
     const beam = wood(C.wood);
     h.add("root", [-37, 0, -29], [37, 5, 29], rock);
     h.add("root", [-35, 5, -27], [35, 38, 27], wall);
+    // 허리 높이까지 쌓은 돌벽과 모서리 돌
+    h.add("root", [-35.8, 4, -27.8], [35.8, 11, 27.8], (t) => {
+      const p = on(t), row = Math.floor(p.v / 2.4), x = p.u + (row & 1) * 2.6, id = Math.floor(x / 5.2);
+      if (p.n === 1) return C.stone[3];
+      return pick(C.stone, 0.5 + (hash(id, row, t.nx) - 0.5) * 0.5 + (p.v % 2.4 < 0.5 ? -0.4 : p.v % 2.4 > 1.9 ? 0.2 : 0) - (x % 5.2 < 0.5 ? 0.4 : 0));
+    });
+    // 벽의 빗댄 나무
+    for (const s of [-1, 1]) h.add("root", [s * 33 - 1, 11, 26.8], [s * 33 + 1, 37, 27.9], beam, [0, 0, s * 9], [s * 33, 24, 27]);
     for (const x of [-35.5, 32]) for (const z of [-27.5, 24]) h.add("root", [x, 4, z], [x + 3.5, 38, z + 3.5], beam);
     h.add("root", [-36, 35, 26.6], [36, 38, 28], beam);
     h.add("root", [34.6, 35, -27], [36, 38, 27], beam);
@@ -69,12 +77,20 @@ export const things: ModelDef[] = [
     h.add("root", [-42, 64, -3], [42, 68.4, 3], mat(C.roof, { lift: -0.15 }));
     h.add("root", [18, 50, -16], [28, 76, -6], (t) => pick(C.stone, 0.5 + (Math.floor(t.y) % 4 === 0 ? -0.25 : 0) + (t.ny > 0 ? 0.25 : 0)));
     h.add("root", [16.5, 74, -17.5], [29.5, 77, -4.5], rock);
-    // 문과 계단, 차양
+    // 박공에 단 깃발과 문 위의 등불
+    h.add("root", [35.4, 30, -3.4], [36.6, 44, 3.4], (t) => (Math.abs(t.z) + Math.abs(t.y - 38) * 0.8 < 1.8 ? C.gold[3] : on(t).low < 1 ? C.gold[2] : cloth(from("#4a6fb5"))(t)));
+    h.add("root", [34.8, 43.4, -4.2], [37.4, 44.8, 4.2], beam);
+    for (const x of [-11.5, 11.5]) {
+      h.add("root", [x - 0.6, 27, 27.5], [x + 0.6, 28.2, 31.4], flat(C.iron[1]));
+      h.add("root", [x - 1.5, 22.6, 29], [x + 1.5, 26.4, 32], (t) => (on(t).side < 0.5 || t.ny ? C.iron[1] : C.gold[4]));
+      h.add("root", [x - 1.9, 26.2, 28.6], [x + 1.9, 27.1, 32.4], flat(C.iron[1]));
+    }
+    // 문과 계단
     h.add("root", [-9, 4, 26.5], [9, 31, 28.4], beam);
-    h.add("root", [-7, 4, 27.8], [7, 29, 29], (t) => (Math.abs(t.x) < 3.5 && t.y > 18 && t.y < 25 ? C.glass[Math.abs(t.x) < 0.5 ? 1 : t.y - t.x > 22 ? 3 : 2] : wood(from("#5a9a9a"))(t)));
+    h.add("root", [-7, 4, 27.8], [7, 29, 29], (t) => (Math.abs(t.x) < 3.5 && t.y > 18 && t.y < 25 ? C.glass[Math.abs(t.x) < 0.5 ? 1 : t.y - t.x > 22 ? 3 : 2] : (Math.abs(t.y - 9) < 0.8 || Math.abs(t.y - 26.6) < 0.8 ? C.iron[2] : wood(C.wood, 0.1)(t))));
     h.add("root", [4, 14, 28.8], [5.4, 16, 30], flat(C.gold[3]));
     h.add("root", [-11, 0, 28], [11, 3.4, 36], rock);
-    h.add("root", [-12, 32, 26], [12, 34, 38], (t) => (Math.floor((t.x + 12) / 4) % 2 ? cloth(C.plaster)(t) : cloth(C.roof)(t)), [16, 0, 0], [0, 33, 27]);
+    h.add("root", [-10.5, 31, 26.4], [10.5, 33.4, 31], wood(C.wood, -0.1), [14, 0, 0], [0, 32, 27]);
     // 창: 앞 둘, 옆 하나. 화분을 달았다
     const pane = (a: number, y: number) => C.glass[Math.abs(a) < 0.6 || Math.abs(y - 21) < 0.6 ? 0 : a + y > 23 && a + y < 26 ? 4 : y > 21 ? 3 : 2];
     for (const x of [-22, 22]) {
@@ -158,13 +174,41 @@ export const things: ModelDef[] = [
     for (const [x, z, i] of [[-3.6, -3.4, 0], [0.4, -3.8, 1], [3.8, -2.6, 0], [-3.4, 0.8, 1], [0.8, 0.4, 0], [4, 1.8, 1], [-1.6, 4, 0], [2.6, 4.4, 1]])
       h.add("root", [x - 1.9, 8, z - 1.9], [x + 1.9, 11.4 + i, z + 1.9], mat(i ? C.red : C.carrot), [0, x * 14, 0]);
   }),
-  make("mailbox", (h) => {
-    h.add("root", [-1.2, 0, -1.2], [1.2, 12, 1.2], wood(C.wood));
-    h.add("root", [-3.6, 11.4, -5], [3.6, 17, 5], mat(C.roof));
-    h.add("root", [-2.6, 16.8, -5], [2.6, 18.4, 5], mat(C.roof));
-    h.add("root", [-2.4, 13, 4.8], [2.4, 15, 5.4], flat(C.plaster[2]));
-    h.add("root", [3.5, 14, 0], [4.4, 20, 1], flat(C.gold[2]));
-    h.add("root", [3.5, 18, 0], [4.4, 20.4, 3.4], flat(C.gold[2]));
+  // 길잡이 팻말과 등불
+  make("sign", (h) => {
+    h.add("root", [-1.3, 0, -1.3], [1.3, 24, 1.3], wood(C.wood));
+    h.add("root", [-7, 15, 1.2], [6, 19.4, 2.4], wood(C.pale));
+    h.add("root", [-4.6, 9.4, 1.2], [7.4, 13.4, 2.4], wood(C.pale, -0.1), [0, 0, -4]);
+    h.add("root", [0.6, 21.4, -0.5], [7, 22.6, 0.5], wood(C.wood));
+    h.add("root", [4.2, 15.8, -1.5], [7.2, 20.2, 1.5], (t) => (on(t).side < 0.5 || t.ny ? C.iron[1] : C.gold[4]));
+    h.add("root", [3.8, 20, -1.9], [7.6, 21, 1.9], flat(C.iron[1]));
+  }),
+  // 지붕 얹은 돌우물
+  make("well", (h) => {
+    for (const a of [0, 45, 90, 135]) h.add("root", [-9, 0, -3.8], [9, 9, 3.8], rock, [0, a, 0], [0, 0, 0]);
+    h.add("root", [-6, 8.2, -6], [6, 9.4, 6], (t) => (Math.max(Math.abs(t.x), Math.abs(t.z)) > 5 ? C.stone[1] : from("#3f8fc0")[Math.abs(t.x + t.z) < 1 ? 3 : 2]));
+    h.pair("root", [7.2, 0, -1], [9.2, 27, 1], wood(C.wood));
+    h.add("root", [-9, 20, -0.8], [9, 21.6, 0.8], wood(C.pale));
+    h.add("root", [-0.3, 13, -0.3], [0.3, 20.4, 0.3], flat(C.straw[1]));
+    h.add("root", [-2, 9.8, -2], [2, 13.4, 2], (t) => (Math.abs(on(t).low - 2.4) < 0.4 ? C.iron[2] : wood(C.pale)(t)));
+    const slab: Paint = (t) => pick(C.roof, (t.ny > 0 ? 0.55 : 0.2) - (Math.floor(on(t).v / 2.4) % 2 ? 0.15 : 0) - (Math.floor(on(t).u / 3 + Math.floor(on(t).v / 2.4) * 0.5) % 3 === 0 ? 0.2 : 0));
+    h.add("root", [-11, 28, -0.6], [11, 29.6, 10.6], slab, [34, 0, 0], [0, 29.6, 0]);
+    h.add("root", [-11, 28, -10.6], [11, 29.6, 0.6], slab, [-34, 0, 0], [0, 29.6, 0]);
+    h.add("root", [-11.6, 28.8, -1.2], [11.6, 30.8, 1.2], wood(C.wood));
+  }),
+  // 이끼 낀 유적: 부러진 기둥과 떠 있는 수정. 던전 지역의 들머리에 세운다
+  make("ruin", (h) => {
+    const old: Paint = (t) => (t.ny > 0 && hash(Math.floor(t.x / 2), Math.floor(t.z / 2)) < 0.6) || (t.y < 5 && hash(Math.floor(t.x), Math.floor(t.z), Math.floor(t.y / 2)) < 0.3) ? pick(C.moss, t.ny > 0 ? 0.6 : 0.4) : rock(t);
+    h.add("root", [-14, 0, -7], [14, 3, 7], old);
+    for (const [x, y] of [[-10, 30], [10, 19]] as const) {
+      h.add("root", [x - 4, 2.6, -4], [x + 4, 6, 4], old);
+      h.add("root", [x - 2.8, 5.6, -2.8], [x + 2.8, y, 2.8], (t) => (on(t).n !== 1 && Math.floor(on(t).u * 2) % 4 === 1 ? C.stone[1] : old(t)));
+    }
+    h.add("root", [-14, 29.6, -4], [-6, 33, 4], old);
+    h.add("root", [-13.4, 32.6, -3.4], [0.5, 36, 3.4], old, [0, 0, -5], [-10, 33, 0]);
+    h.add("root", [7.4, 18.6, -1.8], [11.6, 21.4, 2.2], old, [0, 0, 16]);
+    h.add("root", [-2.2, 10, -2.2], [2.2, 19, 2.2], mat(C.crystal), [0, 45, 0]);
+    h.add("root", [-1.4, 8, -1.4], [1.4, 21, 1.4], mat(C.crystal, { lift: 0.25 }), [0, 45, 0]);
   }),
   make("rock", (h) => {
     h.add("root", [-7, 0, -5.6], [7, 7, 5.6], rock, [0, 16, 0]);
