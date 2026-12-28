@@ -249,15 +249,7 @@ export class World {
     (vx *= p.brush), (vz *= p.brush);
     const ox = p.x, oz = p.z;
     [p.x, p.z] = this.fit(p, p.x + vx * TICK, p.z + vz * TICK);
-    for (let round = 0; round < 3; round++) {
-      let hit = false;
-      for (const b of this.solid) {
-        if (!this.blocks(b) || b.y + b.h <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
-        const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
-        if (d < r - 1e-4) (hit = true), ([p.x, p.z] = this.fit(p, b.x + (d > 1e-6 ? dx / d : 1) * r, b.z + (d > 1e-6 ? dz / d : 0) * r));
-      }
-      if (!hit) break;
-    }
+    this.clear(p);
     p.speed = Math.hypot(p.x - ox, p.z - oz) / TICK;
 
     // 위아래 움직임
@@ -283,6 +275,7 @@ export class World {
       }
       // 떨어지며 옆에 걸린 것에서 비켜선다
       [p.x, p.z] = this.fit(p, p.x, p.z);
+      this.clear(p);
     } else p.y = ground;
 
     if (held && p.hold >= 0) this.carry(p, held);
@@ -292,6 +285,18 @@ export class World {
   /** 사람이 설 수 있는 자리로 맞춘다. */
   private fit(p: Player, x: number, z: number): [number, number] {
     return this.walls.settle(x, z, RULES.radius, p.y, RULES.tall, RULES.head);
+  }
+  /** 물건에서 비켜선다. 둘 사이에 끼였을 수 있으므로 몇 번 되풀이한다. */
+  private clear(p: Player): void {
+    for (let round = 0; round < 6; round++) {
+      let hit = false;
+      for (const b of this.solid) {
+        if (!this.blocks(b) || b.y + b.h <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
+        const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
+        if (d < r - 1e-4) (hit = true), ([p.x, p.z] = this.fit(p, b.x + (d > 1e-6 ? dx / d : 1) * r, b.z + (d > 1e-6 ? dz / d : 0) * r));
+      }
+      if (!hit) break;
+    }
   }
   /** 몸으로 부딪히는 물건인가. 허수아비는 팔과 방패까지 모델의 모양대로 벽이 막는다. */
   private blocks(b: Body): boolean {
