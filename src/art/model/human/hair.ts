@@ -357,7 +357,7 @@ const made: ModelDef[] = [
     const shaved: Paint = (t) => D.hair[hash(Math.floor(t.x * 2) + Math.floor(t.z * 2) * 7, Math.floor(t.y * 2)) < 0.3 ? 0 : 1];
     h.add("head", [-5.7, N + 5.4, -3], [5.7, N + 10.3, 4.9], shaved);
     h.add("head", [-5.5, N + 3, 1.6], [5.5, N + 5.8, 4.95], shaved);
-    [[-4.4, 13.4, -14], [-2.4, 14.6, -6], [-0.2, 15, 4], [2, 14.4, 12], [4, 13, 22], [5.4, 10.6, 40]].forEach(([z, y, tilt], i) => {
+    [[-4.4, 13.4, -14], [-2.4, 14.6, -6], [-0.2, 15, 4], [2, 14.4, 12], [4, 13, 22], [5.4, 11.8, 40]].forEach(([z, y, tilt], i) => {
       h.add("hairTop", [-1.5 + (i % 2) * 0.12, N + 9.6, z - 1.5], [1.5 + (i % 2) * 0.12, N + y - 1.6, z + 1.5], strand({ ring: false }), [tilt, 0, 0]);
       h.add("hairTop", [-0.9, N + y - 2, z - 1 + tilt * 0.03], [0.9, N + y + 0.6, z + 1 + tilt * 0.03], strand({ ring: false, lift: 0.1 }), [tilt, 0, 0]);
     });
