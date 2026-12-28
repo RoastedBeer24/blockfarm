@@ -167,3 +167,11 @@ export const dropEdgeOn = (vertexShader: string): string =>
 
 /** 해가 있는 쪽 (장면의 해와 같아야 한다). */
 export const SUN = new THREE.Vector3(-7, 26, 12).normalize();
+/** 셰이더 조각: 그림자를 재는 자리를 해 쪽으로 k칸 옮겨, 제 몸이 드리운 그림자를 건너뛴다. */
+export const skipOwnShadow = (vertexShader: string, k: number): string => {
+  const s = SUN.clone().multiplyScalar(k);
+  return vertexShader.replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+      vDirectionalShadowCoord[ 0 ] += directionalShadowMatrix[ 0 ] * vec4( ${s.x.toFixed(4)}, ${s.y.toFixed(4)}, ${s.z.toFixed(4)}, 0.0 );
+    #endif`);
+};

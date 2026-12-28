@@ -3,7 +3,7 @@
 // 가장자리로 갈수록 두꺼워 짙고, 해의 반대편 아래로 빛이 새어 나오며, 해 쪽에 끊어진 윤기가 맺힌다. 무늬는 텍스처와 같은 픽셀 칸에 맞춘다.
 
 import * as THREE from "three";
-import { lineStencil, SUN } from "./models";
+import { lineStencil, skipOwnShadow, SUN } from "./models";
 
 export interface Gel { line: string; deep: string; body: string; glow: string; /** 가운데의 높이와 반지름 (칸). */ mid: number; r: THREE.Vector3Tuple }
 export const GREEN: Gel = { line: "#124a3c", deep: "#0f8f5e", body: "#2fce74", glow: "#b4ff9a", mid: 0.26, r: [0.5, 0.54, 0.5] };
@@ -20,7 +20,8 @@ export function gelMaterials(look: Gel, id: number, time: { value: number }) {
   const col = (c: string) => ({ value: new THREE.Color(c) });
   const patch = (sh: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(sh.uniforms, { uTime: time, uDeep: col(look.deep), uBody: col(look.body), uGlow: col(look.glow), uMid: { value: look.mid }, uR: { value: new THREE.Vector3(...look.r) }, uSun: { value: SUN } });
-    sh.vertexShader = wobble(sh.vertexShader).replace("#include <common>", "#include <common>\nvarying vec3 vRest;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
+    // 면이 픽셀 칸의 경계에 놓이면 칸이 오락가락해 점점이 지글거린다. 그래서 조금 안쪽에서 잰다 (vRest)
+    sh.vertexShader = skipOwnShadow(wobble(sh.vertexShader), 2.2).replace("#include <common>", "#include <common>\nvarying vec3 vRest;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position - normal * 0.012;");
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>
         varying vec3 vRest;

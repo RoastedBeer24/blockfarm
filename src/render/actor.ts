@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { type Channel, dye } from "../art/dye";
 import { GREEN, gelMaterials, wobble } from "./gel";
-import { bodyStencil, dropEdgeOn, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelsOf, pixelTexture, SUN } from "./models";
+import { bodyStencil, dropEdgeOn, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelsOf, pixelTexture, skipOwnShadow } from "./models";
 
 const FILES = import.meta.glob("../art/model/out/*.gltf", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const cache = new Map<string, Promise<Model>>();
@@ -26,12 +26,8 @@ const plain = (n: string) => n.replace(/_\d+$/, "");
 export const toon = (o: THREE.MeshLambertMaterialParameters, even = 0.45, selfless = 0): THREE.MeshLambertMaterial => {
   const m = new THREE.MeshLambertMaterial(o);
   m.onBeforeCompile = (sh) => {
-    const s = SUN.clone().multiplyScalar(selfless);
     sh.vertexShader = dropEdgeOn(evenLight(sh.vertexShader, even));
-    if (selfless) sh.vertexShader = sh.vertexShader.replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>
-      #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-        vDirectionalShadowCoord[ 0 ] += directionalShadowMatrix[ 0 ] * vec4( ${s.x.toFixed(4)}, ${s.y.toFixed(4)}, ${s.z.toFixed(4)}, 0.0 );
-      #endif`);
+    if (selfless) sh.vertexShader = skipOwnShadow(sh.vertexShader, selfless);
   };
   m.customProgramCacheKey = () => `toon ${even} ${selfless}`;
   return m;
