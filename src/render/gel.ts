@@ -6,6 +6,11 @@ import * as THREE from "three";
 import { lineStencil, skipOwnShadow, SUN } from "./models";
 
 export interface Gel { line: string; deep: string; body: string; glow: string; /** 가운데의 높이와 반지름 (칸). */ mid: number; r: THREE.Vector3Tuple }
+/** 빨아들인 액체의 빛깔. */
+export const TINT: Record<"water" | "oil", Pick<Gel, "line" | "deep" | "body" | "glow">> = {
+  water: { line: "#143e6a", deep: "#1468ae", body: "#43aee6", glow: "#c4f4ff" },
+  oil: { line: "#241510", deep: "#4a2c12", body: "#9a6426", glow: "#ffd070" },
+};
 export const GREEN: Gel = { line: "#124a3c", deep: "#0f8f5e", body: "#2fce74", glow: "#b4ff9a", mid: 0.26, r: [0.5, 0.54, 0.5] };
 
 /** 출렁임: 높은 데일수록 크게, 물결이 타고 오르듯. 껍질, 외곽선, 속에 똑같이 넣는다. */
@@ -18,8 +23,9 @@ export const wobble = (vertexShader: string): string =>
 
 export function gelMaterials(look: Gel, id: number, time: { value: number }) {
   const col = (c: string) => ({ value: new THREE.Color(c) });
+  const hue = { deep: col(look.deep), body: col(look.body), glow: col(look.glow) };
   const patch = (sh: THREE.WebGLProgramParametersWithUniforms) => {
-    Object.assign(sh.uniforms, { uTime: time, uDeep: col(look.deep), uBody: col(look.body), uGlow: col(look.glow), uMid: { value: look.mid }, uR: { value: new THREE.Vector3(...look.r) }, uSun: { value: SUN } });
+    Object.assign(sh.uniforms, { uTime: time, uDeep: hue.deep, uBody: hue.body, uGlow: hue.glow, uMid: { value: look.mid }, uR: { value: new THREE.Vector3(...look.r) }, uSun: { value: SUN } });
     // 면이 픽셀 칸의 경계에 놓이면 칸이 오락가락해 점점이 지글거린다. 그래서 조금 안쪽에서 잰다 (vRest)
     sh.vertexShader = skipOwnShadow(wobble(sh.vertexShader), 2.2).replace("#include <common>", "#include <common>\nvarying vec3 vRest;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position - normal * 0.012;");
     sh.fragmentShader = sh.fragmentShader
@@ -69,7 +75,13 @@ export function gelMaterials(look: Gel, id: number, time: { value: number }) {
     sh.vertexShader = wobble(sh.vertexShader);
   };
   line.customProgramCacheKey = () => "gel line";
+  const to = new THREE.Color();
   return {
+    /** 액체를 빨아들인 만큼 물든다. */
+    tint(soak: "water" | "oil" | null, k: number) {
+      for (const n of ["deep", "body", "glow"] as const) hue[n].value.set(look[n]), soak && hue[n].value.lerp(to.set(TINT[soak][n]), k);
+      line.color.set(look.line), soak && line.color.lerp(to.set(TINT[soak].line), k);
+    },
     /** 깊이와 번호만 적는다. */
     front: make({ colorWrite: false, stencilWrite: true, stencilRef: id, stencilZPass: THREE.ReplaceStencilOp }),
     skin: make({ depthWrite: false }),

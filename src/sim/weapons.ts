@@ -30,9 +30,9 @@ export interface Blow {
   stun?: number;
   name?: string;
 }
-export interface Weapon { name: string; blows: Blow[]; air: Blow[]; /** 장착한 스킬 (셋까지). */ skills: Blow[] }
+export interface Weapon { name: string; /** 연장이면 무엇을 캐거나 베는가. */ tool?: "axe" | "pick"; model: string; blows: Blow[]; air: Blow[]; /** 장착한 스킬 (셋까지). */ skills: Blow[] }
 export const LONGSWORD: Weapon = {
-  name: "롱소드",
+  name: "롱소드", model: "held-sword",
   // 무거운 쇠를 휘두르는 만큼 준비와 거두는 데 시간이 든다. 닿는 순간만 빠르다
   blows: [
     { kind: "slash", power: 10, cost: 9, time: 0.78, from: 0.3, to: 0.41, free: 0.54, reach: 1.75, arc: 2.5, step: 0.45, stop: 0.07, push: 0.6, clip: "cut1" },
@@ -53,3 +53,15 @@ export const LONGSWORD: Weapon = {
 export type Guard = Record<Hurt, number>;
 /** 약점을 정밀하게 맞히면 저항을 무시하고 이만큼 곱한다. */
 export const CRIT = 2;
+
+const AIR = LONGSWORD.air;
+/** 연장도 휘두르면 무기다. 다만 느리고 스킬이 없다. */
+export const AXE: Weapon = {
+  name: "도끼", model: "held-axe", tool: "axe", air: AIR, skills: [],
+  blows: [{ kind: "slash", power: 13, cost: 10, time: 0.86, from: 0.36, to: 0.45, free: 0.62, reach: 1.45, arc: 1.5, step: 0.2, stop: 0.09, push: 0.5, clip: "swing" }],
+};
+export const PICK: Weapon = {
+  name: "곡괭이", model: "held-pick", tool: "pick", air: AIR, skills: [],
+  blows: [{ kind: "pierce", power: 12, cost: 10, time: 0.9, from: 0.38, to: 0.47, free: 0.66, reach: 1.45, arc: 1.2, step: 0.2, stop: 0.09, push: 0.4, clip: "swing" }],
+};
+export const TOOLS = [LONGSWORD, AXE, PICK];

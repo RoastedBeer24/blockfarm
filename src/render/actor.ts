@@ -68,6 +68,8 @@ export class Actor {
   private ember: THREE.MeshBasicMaterial | null = null;
   /** 달궈진 정도 (0..1). */
   hot = 0;
+  /** 젤리의 빛깔을 물들인다. */
+  tint: (soak: "water" | "oil" | null, k: number) => void = () => {};
   /** 손에 든 무기를 감춘다 (다른 것을 두 손으로 들 때). */
   sheathed = false;
   private skin: THREE.MeshLambertMaterial | null = null;
@@ -170,6 +172,7 @@ export class Actor {
     if (!jelly) mesh(mergeGeometries(solid.hull), new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), 10.5);
     else {
       const m = gelMaterials(GREEN, id, this.time), geo = mergeGeometries(gel.skin);
+      this.tint = m.tint;
       mesh(geo, m.front, 20, true);
       mesh(geo, m.skin, 20.1).receiveShadow = true;
       mesh(mergeGeometries(gel.hull), m.line, 20.2);

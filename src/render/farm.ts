@@ -28,9 +28,10 @@ const RISE = 1.5;
 export const SOFT: Record<string, { r: number; slow: number }> = {
   bush: { r: 0.62, slow: 0.4 }, tomato: { r: 0.36, slow: 0.55 }, sunflower: { r: 0.22, slow: 0.7 }, cabbage: { r: 0.4, slow: 0.6 }, carrot: { r: 0.26, slow: 0.75 }, sprout: { r: 0.1, slow: 0.95 },
 };
-/** 타거나 부서지는 붙박이: 재질과 튼튼함. 돌로 된 것과 집은 없다 (타지 않는다). */
-export const FIXED: Record<string, { mat: Matter; hp: number; name: string; safe?: boolean; stump?: number; wide?: number }> = {
-  "tree-0": { mat: "tree", hp: 200, name: "나무", stump: 0.7, wide: 0.75 }, "tree-1": { mat: "tree", hp: 200, name: "나무", stump: 0.7, wide: 0.75 }, "tree-blossom": { mat: "tree", hp: 200, name: "꽃나무", stump: 0.7, wide: 0.75 },
+/** 타거나 부서지는 붙박이: 재질과 튼튼함. 예외는 없다. 집도 탄다. 돌은 재질 때문에 타지 않는다. */
+export const FIXED: Record<string, { mat: Matter; hp: number; name: string; safe?: boolean; stump?: number; wide?: number; tough?: number; fuel?: number }> = {
+  house: { mat: "wood", hp: 600, name: "집", stump: 0.29, tough: 3.5, fuel: 34 }, rock: { mat: "stone", hp: 90, name: "바위" },
+  "tree-0": { mat: "tree", hp: 150, name: "나무", stump: 0.7, wide: 0.75 }, "tree-1": { mat: "tree", hp: 150, name: "나무", stump: 0.7, wide: 0.75 }, "tree-blossom": { mat: "tree", hp: 150, name: "꽃나무", stump: 0.7, wide: 0.75 },
   fence: { mat: "wood", hp: 30, name: "울타리" }, post: { mat: "wood", hp: 30, name: "말뚝" }, crate: { mat: "wood", hp: 34, name: "상자" }, sign: { mat: "wood", hp: 34, name: "팻말" },
   scarecrow: { mat: "straw", hp: 24, name: "밭 허수아비" }, bush: { mat: "leaf", hp: 1, name: "덤불" },
   sunflower: { mat: "leaf", hp: 1, name: "해바라기", safe: true }, tomato: { mat: "leaf", hp: 1, name: "토마토", safe: true }, cabbage: { mat: "leaf", hp: 1, name: "양배추", safe: true }, carrot: { mat: "leaf", hp: 1, name: "당근", safe: true }, sprout: { mat: "leaf", hp: 1, name: "새싹", safe: true },

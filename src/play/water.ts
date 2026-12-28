@@ -8,7 +8,7 @@ void main() {
   vAt = position.xy;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
-const FRAG = `uniform float uTime, uR, uK, uDeep, uSeed;
+const FRAG = `uniform float uTime, uR, uK, uDeep, uSeed, uOil;
 uniform vec4 uRip[${RIPPLES}];
 uniform vec3 uSun;
 varying vec2 vAt;
@@ -47,9 +47,18 @@ void main() {
   // 해의 반짝임
   float shine = step(0.985, dot(n, normalize(vec3(uSun.x, -uSun.z, uSun.y) + vec3(0.42, -0.42, 0.62))));
   c = mix(c, vec3(1.0), shine * 0.9);
+  if (uOil > 0.5) {
+    // 기름: 검누렇고 걸쭉하다. 빛이 닿는 데에 무지갯빛 띠가 흐른다
+    float band = floor(fract(noise(p * 1.7 + uTime * 0.08 + uSeed) * 3.0 + n.x * 0.6) * 5.0) / 5.0;
+    vec3 film = 0.5 + 0.5 * cos(6.2832 * (band + vec3(0.0, 0.33, 0.67)));
+    c = mix(vec3(0.16, 0.10, 0.05), vec3(0.38, 0.23, 0.08), max(0.0, sky - 0.4));
+    c = mix(c, film * vec3(0.75, 0.6, 0.5), step(0.62, sky) * 0.35);
+    c = mix(c, vec3(1.0, 0.92, 0.7), shine * 0.8);
+    al = uDeep > 0.5 ? 0.94 : mix(0.6, 0.86, deep);
+  }
   // 얇은 물의 가장자리: 빛이 한 줄 맺힌다
   float rim = 1.0 - step(0.045, in_);
-  c = mix(c, vec3(0.86, 0.97, 1.0), rim * (0.35 + 0.4 * step(0.5, noise(p * 6.0 + uTime * 0.4))));
+  c = mix(c, uOil > 0.5 ? vec3(0.62, 0.42, 0.18) : vec3(0.86, 0.97, 1.0), rim * (0.35 + 0.4 * step(0.5, noise(p * 6.0 + uTime * 0.4))));
   gl_FragColor = vec4(c, max(max(al, shine * 0.95), rim * 0.6) * uK);
   #include <colorspace_fragment>
 }`;
@@ -62,11 +71,14 @@ export class Water {
   private next = 0;
   private drip = 0;
   constructor(readonly r: number, private deep: boolean, seed = 0) {
-    const u = { uTime: { value: seed * 7 }, uR: { value: r }, uK: { value: 1 }, uDeep: { value: deep ? 1 : 0 }, uSeed: { value: seed * 3.7 }, uSun: { value: SUN }, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } };
+    const u = { uTime: { value: seed * 7 }, uR: { value: r }, uK: { value: 1 }, uDeep: { value: deep ? 1 : 0 }, uSeed: { value: seed * 3.7 }, uOil: { value: 0 }, uSun: { value: SUN }, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } };
     const w = r * 2 + (deep ? 0 : 0.8);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false }));
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.renderOrder = deep ? 12 : 4;
+  }
+  set oil(on: boolean) {
+    this.mesh.material.uniforms.uOil.value = on ? 1 : 0;
   }
   /** 물결 하나. x, z는 물의 가운데에서 잰 자리. */
   ripple(x: number, z: number, power = 1): void {

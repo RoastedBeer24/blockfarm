@@ -165,6 +165,24 @@ export const wears: ModelDef[] = [
     h.add("held", [3.7, G - 0.9, -17], [4.5, G + 0.9, -14.8], blade);
     h.add("held", [3.4, G - 0.7, -4.4], [4.8, G + 0.7, -3.2], mat(D.eye, { lift: 0.2 }));
   }),
+  make("held-axe", (h) => {
+    const G = 9.3;
+    h.add("held", [3.6, G - 0.5, -13], [4.6, G + 0.5, 5], wood(from("#a9744c")));
+    h.add("held", [3.3, G - 0.9, -13.6], [4.9, G + 0.9, -9.4], mat(steel, { lift: -0.2 }));
+    h.add("held", [3.6, G - 3.4, -13.2], [4.6, G - 0.6, -9.6], mat(steel));
+    h.add("held", [3.8, G - 5, -14.4], [4.4, G - 3, -8.4], mat(steel, { lift: 0.25 }));
+    h.add("held", [3.5, G - 0.7, 3], [4.7, G + 0.7, 4.6], accent);
+  }),
+  make("held-pick", (h) => {
+    const G = 9.3;
+    h.add("held", [3.6, G - 0.5, -13], [4.6, G + 0.5, 5], wood(from("#a9744c")));
+    h.add("held", [3.2, G - 1.6, -13.8], [5, G + 1.6, -11.4], mat(steel, { lift: -0.2 }));
+    for (const s of [-1, 1]) {
+      h.add("held", [3.5, G + (s > 0 ? 1.4 : -4.8), -13.4], [4.7, G + (s > 0 ? 4.8 : -1.4), -11.8], mat(steel));
+      h.add("held", [3.7, G + (s > 0 ? 4.6 : -6.8), -13], [4.5, G + (s > 0 ? 6.8 : -4.6), -11.4], mat(steel, { lift: 0.25 }));
+    }
+    h.add("held", [3.5, G - 0.7, 3], [4.7, G + 0.7, 4.6], accent);
+  }),
   make("held-hoe", (h) => {
     const G = 9.3;
     h.add("held", [3.6, G - 0.5, -13], [4.6, G + 0.5, 6], wood(from("#b07a4a")));

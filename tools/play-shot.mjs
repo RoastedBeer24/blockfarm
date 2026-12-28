@@ -34,6 +34,14 @@ const RUNS = [
   { name: "dash", at: OPEN, aim: CAM, keys: { skill0: [0] }, shots: [6, 13, 17, 21, 28, 40], near: true },
   { name: "spin", at: OPEN, aim: CAM, keys: { skill1: [0] }, shots: [10, 18, 23, 28, 34, 44], near: true },
   { name: "pommel", at: OPEN, aim: CAM, keys: { skill2: [0] }, shots: [5, 10, 13, 17, 23, 30], near: true },
+  { name: "house", at: [12.4, 10.4], aim: E, fire: ["house"], keys: {}, look: [9, 9], shots: [2150], dist: 17, near: true },
+  { name: "pour", at: [26.9, 17.2], yaw: Math.PI / 2, set: { pail: 8 }, keys: { grab: [2], use: [40] }, tip: 1.6, aim: -2.2, shots: [30, 54, 60, 72], near: true, dist: 9 },
+  { name: "roll", at: [24.5, 18.2], aim: E, keys: { shove: [0] }, shots: [14, 24, 40, 70], near: true, dist: 11 },
+  { name: "chop", at: [24.9, 14.7], aim: E, keys: { swap: [0], use: [60, 125, 190, 255] }, shots: [300, 420, 424], near: true, dist: 17 },
+  { name: "soakw", at: [33, 28.2], foe: [31.8, 30], keys: {}, shots: [1, 60, 200], near: true, dist: 10 },
+  { name: "soako", at: [36.6, 30.6], foe: [34.8, 32], keys: {}, shots: [1, 60, 200], near: true, dist: 10 },
+  { name: "flare", at: [36.6, 31.6], light: true, keys: {}, shots: [20, 80, 300], near: true, dist: 14 },
+  { name: "oily", at: [36.6, 31.6], foe: [35.4, 32.6], soak: "oil", keys: {}, shots: [30, 60, 90, 130], near: true, dist: 9 },
   { name: "slime", at: [33, 29.4], foe: [34.6, 29.4], keys: {}, shots: [1, 30, 70, 85, 100, 115, 130, 160], near: true },
   { name: "core", at: [33, 29.4], foe: [34.6, 29.4, "stun"], aim: E, keys: { use: [2], skill0: [70] }, shots: [1, 26, 30, 88, 92, 100, 120, 150], near: true },
   { name: "brush", at: [31.6, 21.9], move: [0, -1], keys: {}, shots: [4, 30, 60, 90, 120, 150], near: true },
@@ -69,6 +77,9 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
           Object.assign(f.foe, { mood: r.foe[2] ?? "idle", t: 0, wait: r.foe[2] ? 2.2 : 0.4, cool: 0 });
           [me.x, me.z] = r.at;
         }
+        if (r.set?.pail) w0.fillTo(w0.bodies.filter((b) => b.kind === "pail").at(-1), r.set.pail, "water");
+        if (r.soak) Object.assign(w0.bodies.find((b) => b.foe && b.gone <= 0).foe, { soak: r.soak, full: 1 });
+        if (r.light) w0.puddles.find((q) => q.liquid === "oil").burn = 5;
         for (const name of r.fire ?? []) w0.kindle(w0.bodies.filter((b) => b.fix?.name === name).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);
         if (r.state) Object.assign(me, { bag: { gel: 3, core: 1 }, health: 62, stamina: 70 }), (me.state.wet = 5), (me.blade.hot = 9);
         if (r.near) (g.dist = r.dist ?? 7), document.querySelectorAll(r.ui ? "#help, #menu" : "#help, #menu, #bars, #offer, #skills, #say").forEach((e) => (e.style.display = "none"));
@@ -79,11 +90,15 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         if (r.break === n) Object.assign(w.bodies.find((b) => b.kind === "water"), { left: 0.1, ache: 9, state: { burn: 5, hot: 0, wet: 0, heat: 0 } });
         if (r.grip?.[0] === n) g.controls.hold = { x: innerWidth / 2, y: innerHeight / 2, dx: r.grip[1], dy: r.grip[2], t: performance.now() - 900, touch: false, by: "" };
         const on = !r.walk || (n >= r.walk[0] && n < r.walk[1]), i = { mx: on ? r.move?.[0] ?? 0 : 0, mz: on ? r.move?.[1] ?? 0 : 0, run: false, aim: r.aim ?? null, far: null };
+        i.pour = !!r.tip;
+        if (r.tip) i.far = r.tip;
+        i.swap = r.keys.swap?.includes(n) ? 1 : 0;
         for (const k of ["use", "roll", "jump", "shove", "grab"]) i[k] = !!r.keys[k]?.includes(n);
         i.skill = [0, 1, 2].find((k) => r.keys[`skill${k}`]?.includes(n)) ?? -1;
         if (r.grip) delete i.aim, delete i.far;
         i.heat = !!r.hold && n >= r.hold.heat[0] && n < r.hold.heat[1];
         g.tick(i);
+        if (r.look) (me.x = r.look[0]), (me.z = r.look[1]), (me.health = 100), (me.mercy = 0), (g.me.group.scale.x = 1e-4);
         // 찍을 때가 멀면 드문드문 그린다
         if (s - n < 30) g.draw(1 / 60, 1);
         else if (n % 10 === 0) g.draw(1 / 6, 1);

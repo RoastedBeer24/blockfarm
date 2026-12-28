@@ -1,7 +1,7 @@
 import type { Block } from "../src/sim/shape";
 import { describe, expect, it } from "vitest";
 import { shoveFar, throwFar } from "../src/sim/matter";
-import { type Body, IDLE, type Input, type Kind, RULES, safe, TICK, World, yawOf } from "../src/sim/world";
+import { type Body, IDLE, type Input, type Kind, KINDS, RULES, safe, TICK, World, yawOf } from "../src/sim/world";
 
 const make = (blocks: ConstructorParameters<typeof World>[0]["blocks"] = [], high = (_x: number, _z: number) => false) => new World({ w: 30, h: 30, high, blocks });
 const run = (w: World, s: number, f: (n: number) => Partial<Input> = () => ({})) => {
@@ -98,7 +98,8 @@ describe("무게와 힘", () => {
   };
   it("밀치는 거리는 근력과 무게를 따른다", () => {
     expect(shoved("jar")).toBeCloseTo(4, 0);
-    expect(shoved("barrel")).toBeCloseTo(shoveFar(10, 20), 0);
+    // 세워 둔 통은 넘어져 구르므로 미끄러지는 거리보다 멀리 간다
+    expect(shoved("barrel")).toBeGreaterThan(shoveFar(10, 20) + 1);
     expect(shoved("boulder")).toBeCloseTo(1, 0);
   });
   it("들 수 없는 것은 들지 못한다", () => {
@@ -313,6 +314,165 @@ it("던지기의 미리 보기가 실제로 떨어지는 자리와 같다", () =
   });
   expect(y).toBeLessThan(0.5);
   expect(Math.abs((at || b.x) - x)).toBeLessThan(0.4);
+});
+describe("현실성", () => {
+  it("횃불을 들고 풀밭을 걸어도 타지 않는다", () => {
+    const w = make(), p = w.join(1, 15, 15);
+    p.yaw = Math.PI;
+    w.add("torch", 15, 15.7);
+    for (let i = 0; i < 60; i++) w.add("grass", 14 + (i % 10) * 0.5, 16 + Math.floor(i / 10) * 0.5);
+    const e = run(w, 6, (n) => ({ grab: n === 2, mx: n > 40 ? Math.sin(n / 40) : 0, mz: n > 40 ? 0.5 : 0 }));
+    expect(p.hold).toBeGreaterThanOrEqual(0);
+    expect(e.filter((q) => q.type === "change")).toEqual([]);
+    expect(p.health).toBe(100);
+  });
+  it("모닥불을 물로 끄고, 횃불로 다시 붙인다", () => {
+    const w = make(), p = w.join(1, 15, 15), c = w.add("campfire", 16.6, 15), b = w.add("water", 15, 15.7);
+    p.yaw = Math.PI;
+    const e = run(w, 2, (n) => ({ grab: n === 0, use: n === 40, pour: n === 40, aim: n >= 40 ? E : null, far: 1.6 }));
+    expect(e.some((q) => q.type === "pour")).toBe(true);
+    expect(c.state.burn).toBe(0);
+    expect(b.fill!.kg).toBeCloseTo(14);
+    run(w, 30);
+    expect(c.state.burn).toBe(0);
+    w.add("torch", 17.2, 15);
+    run(w, 20);
+    expect(c.state.burn).toBeGreaterThan(100);
+  });
+  it("우물에서 길으면 들 수 있는 만큼 무거워진다", () => {
+    const w = new World({ w: 30, h: 30, high: () => false, blocks: [], wells: [{ x: 15, z: 16.4, r: 0.6 }] }), p = w.join(1, 15, 15), b = w.add("pail", 15.6, 15);
+    p.yaw = E;
+    run(w, 1, (n) => ({ grab: n === 0, deed: n === 30 ? "draw" : null }));
+    expect(b.fill).toMatchObject({ liquid: "water", kg: 8 });
+    expect(b.mass).toBe(10);
+  });
+  it("밀친 통은 굴러가 슬라임을 치고, 뚜껑 없는 통은 쏟아진다", () => {
+    const w = make(), p = w.join(1, 15, 15), b = w.add("water", 15.8, 15);
+    p.yaw = E;
+    const e = run(w, 2, (n) => ({ shove: n === 0, aim: E }));
+    expect(b.lying).toBe(true);
+    expect(b.fill!.kg).toBe(0);
+    expect(e.some((q) => q.type === "splash")).toBe(true);
+  });
+  it("부순 상자는 널빤지를 남기고, 저절로 돌아오지 않고, 널빤지로 고친다", () => {
+    const w = make(), p = w.join(1, 15, 15), b = w.addFixture(16, 15, 0, 0.35, 0.6, "wood", 10, { name: "crate", blocks: [] });
+    run(w, 2.5, (n) => ({ use: n === 0, aim: E }));
+    expect(b.gone).toBeGreaterThan(0);
+    run(w, 100);
+    expect(b.gone).toBeGreaterThan(0);
+    p.bag.plank = 2;
+    p.yaw = E;
+    run(w, 1, (n) => ({ deed: n === 0 ? "mend" : null }));
+    expect(b.gone).toBe(0);
+    expect(p.bag.plank).toBeLessThan(2);
+  });
+  it("나무는 도끼로만 쓰러지고, 널빤지를 남기고, 쓰러지며 깔아뭉갠다", () => {
+    const w = make(), p = w.join(1, 15, 15), t = w.addFixture(16, 15, 0, 0.3, 3, "tree", 150, { name: "tree-0", blocks: [], stump: true }), c = w.addFixture(18, 15, 0, 0.35, 0.6, "wood", 30, { name: "crate", blocks: [] });
+    run(w, 6, (n) => ({ use: n % 60 === 0, aim: E }));
+    expect(t.gone).toBe(0);
+    p.x = 15;
+    const e = run(w, 8, (n) => ({ swap: n === 50 ? 1 : 0, use: n > 60 && n % 60 === 0, aim: E }));
+    expect(e.some((q) => q.type === "felled")).toBe(true);
+    expect(c.gone).toBeGreaterThan(0);
+    expect(w.loot.length + p.bag.plank).toBeGreaterThan(3);
+  });
+  it("작물은 거두고 다시 심으면 자란다. 젖어 있으면 더 빨리", () => {
+    const w = make(), p = w.join(1, 15, 15), c = w.addFixture(15.8, 15, 0, 0.3, 0.6, "leaf", 1, { name: "carrot", blocks: [], safe: true });
+    p.yaw = E;
+    run(w, 1, (n) => ({ deed: n === 0 ? "harvest" : null }));
+    expect(p.bag.carrot).toBe(1);
+    run(w, 1, (n) => ({ deed: n === 0 ? "plant" : null }));
+    expect(c.gone).toBe(0);
+    expect(c.grown).toBeLessThan(0.3);
+    run(w, RULES.crop);
+    expect(c.grown).toBe(1);
+  });
+  it("집도 타고, 고칠 수 있다", () => {
+    const w = make(), p = w.join(1, 15, 15), h = w.addFixture(18, 15, 0, 2, 3, "wood", 400, { name: "house", blocks: [], stump: true, tough: 3, fuel: 30 });
+    const t = w.add("torch", 15.9, 15);
+    run(w, 60);
+    Object.assign(t, { x: 3, z: 3 });
+    expect(h.gone).toBeGreaterThan(0);
+    p.bag.plank = 8;
+    p.yaw = E;
+    run(w, 1, (n) => ({ deed: n === 0 ? "mend" : null }));
+    expect(h.gone).toBe(0);
+  });
+  it("던진 것에 맞으면 사람도 다친다", () => {
+    const w = make(), p = w.join(1, 15, 15), b = w.add("boulder", 13.4, 15);
+    Object.assign(b, { vx: 8, thrower: 2 });
+    run(w, 1);
+    expect(p.health).toBeLessThan(95);
+  });
+});
+describe("슬라임과 액체", () => {
+  const field = (liquid?: "water" | "oil") => {
+    const w = new World({ w: 30, h: 30, high: () => false, blocks: [], zones: [{ name: "들", x0: 10, z0: 10, x1: 20, z1: 20, foe: "slime", max: 1, every: 99 }] });
+    w.join(1, 3, 3);
+    run(w, 1);
+    const b = w.bodies.find((q) => q.foe)!;
+    Object.assign(b, { x: 15, z: 15 });
+    if (liquid) w.puddles.push({ id: 99, x: 15.6, z: 15, r: 1.5, t: 60, liquid });
+    return { w, b };
+  };
+  it("물을 마시면 튼튼해지고 불이 붙지 않는다", () => {
+    const { w, b } = field("water");
+    const e = run(w, 6);
+    expect(e.some((q) => q.type === "drink")).toBe(true);
+    expect(b.foe!.soak).toBe("water");
+    expect(b.hp).toBeGreaterThan(50);
+    expect(w.guardOf(b).fire).toBeLessThan(0.7);
+  });
+  it("기름을 마시면 타격이 헛돌고 불에 약해진다", () => {
+    const { w, b } = field("oil");
+    run(w, 6);
+    const g = w.guardOf(b);
+    expect(b.foe!.soak).toBe("oil");
+    expect(g.blunt).toBeLessThan(0.45);
+    expect(g.fire).toBeGreaterThan(1.8);
+  });
+  it("불을 피해 다닌다", () => {
+    const { w, b } = field();
+    for (let i = 0; i < 5; i++) w.add("campfire", 17.5, 11 + i * 2);
+    let burnt = 0;
+    run(w, 60, () => ((burnt += b.state.burn > 0 ? 1 : 0), {}));
+    expect(burnt).toBe(0);
+  });
+  it("기름 웅덩이는 불이 닿으면 확 타오른다", () => {
+    const w = make();
+    w.join(1, 3, 3);
+    w.puddles.push({ id: 5, x: 15, z: 15, r: 1.2, t: 60, liquid: "oil" });
+    const g = w.add("grass", 16.1, 15);
+    w.add("torch", 14, 15);
+    const e = run(w, 12);
+    expect(e.some((q) => q.type === "flare")).toBe(true);
+    expect(g.gone).toBeGreaterThan(0);
+    expect(w.puddles).toHaveLength(0);
+  });
+});
+it("모든 물건이 모든 작용을 견딘다 (숫자가 깨지지 않는다)", () => {
+  for (const kind of Object.keys(KINDS) as Kind[]) for (const liquid of ["water", "oil"] as const) {
+    if (kind === "fixture" || kind === "slime") continue;
+    const w = make(), p = w.join(1, 15, 15), b = w.add(kind, 15.8, 15);
+    p.yaw = E;
+    w.puddles.push({ id: 7, x: 16.6, z: 15, r: 0.9, t: 20, liquid });
+    w.add("torch", 17.4, 15.6);
+    run(w, 14, (n) => ({ shove: n === 5, use: n % 50 === 49, grab: n % 120 === 60, pour: n % 100 === 49, aim: E, far: 2 }));
+    for (const v of [b.x, b.y, b.z, b.mass, b.left, p.x, p.z, p.health]) expect(Number.isNaN(v), `${kind} ${liquid}`).toBe(false);
+    expect(b.mass).toBeGreaterThan(0);
+  }
+});
+it("들판에 불을 크게 놓아도 한도 안에서 돈다", () => {
+  const w = make();
+  w.join(1, 3, 3);
+  for (let i = 0; i < 900; i++) w.add("grass", 8 + (i % 30) * 0.5, 8 + Math.floor(i / 30) * 0.5);
+  for (let i = 0; i < 6; i++) w.add("torch", 9 + i * 2.4, 14);
+  let most = 0;
+  const t = performance.now();
+  run(w, 20, () => ((most = Math.max(most, w.bodies.filter((b) => b.kind === "grass" && b.state.burn > 0).length)), {}));
+  expect(most).toBeLessThanOrEqual(RULES.fires);
+  // 한 틱에 16.7밀리초가 주어진다. 이 계산은 그 일부만 써야 한다
+  expect((performance.now() - t) / 1200).toBeLessThan(4);
 });
 it("같은 입력이면 같은 결과다", () => {
   const go = () => {

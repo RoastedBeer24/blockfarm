@@ -109,7 +109,7 @@ const STAR = star(false), NEEDLE = star(true);
 
 interface Card { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; frames: THREE.Texture[]; t: number; life: number; face: boolean }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; spin: number; c: THREE.Color }
-const BITS = 200, WHITE = new THREE.Color();
+const BITS = 200, WHITE = new THREE.Color(), BLUE2 = new THREE.Color("#a9e0f6"), BLACK = new THREE.Color("#5a3614");
 /** 타고 있는 자리들을 한꺼번에 그린다. 세 박자로 나눠 저마다 다르게 일렁인다. */
 export class Flames {
   readonly group = new THREE.Group();
@@ -163,7 +163,7 @@ export class Fx {
   private cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), BITS);
   /** 물방울은 비쳐 보이고, 나는 쪽으로 길어진다. */
   private wet: Bit[] = [];
-  private beads = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: "#a9e0f6", emissive: "#2a6f96", transparent: true, opacity: 0.72, depthWrite: false }), BITS);
+  private beads = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ emissive: "#1c3c4c", transparent: true, opacity: 0.72, depthWrite: false }), BITS);
   /** 방울이 땅에 닿은 자리. */
   onDrop: (x: number, z: number) => void = () => {};
   private marks: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -174,6 +174,7 @@ export class Fx {
     this.beads.frustumCulled = this.dots.frustumCulled = false;
     this.beads.count = this.dots.count = 0;
     this.beads.renderOrder = 28;
+    this.beads.setColorAt(0, WHITE);
     this.group.add(this.beads, this.dots);
     this.cubes.frustumCulled = false;
     this.cubes.count = 0;
@@ -219,8 +220,10 @@ export class Fx {
   steam(x: number, y: number, z: number): void {
     this.card(STEAM, 48, 56, 0.7, true).position.set(x, y + 0.3, z);
   }
-  smoke(x: number, y: number, z: number): void {
-    this.card(SMOKE, 48, 56, 0.9, true).position.set(x, y + 0.3, z);
+  smoke(x: number, y: number, z: number, k = 0.75): void {
+    const m = this.card(SMOKE, 48, 56, 1.1, true);
+    m.material.opacity = k;
+    m.position.set(x, y + 0.3, z);
   }
   /** 바닥에 퍼지는 고리. */
   slam(x: number, y: number, z: number): void {
@@ -233,21 +236,30 @@ export class Fx {
     this.scatter(x, y + 0.4, z, 0, 0, of === "wood" ? 22 : 14, of === "wood" ? ["#a9744c", "#7a4a34", "#d9ab74", "#5b5f74"] : of === "clay" ? ["#c9764f", "#a5573a", "#f6e8cf"] : ["#a7a6b8", "#8a8898"], 2.4, 1.7);
   }
   /** 물통이 깨져 쏟아진다. */
-  splash(x: number, y: number, z: number): void {
-    this.card(CROWN, 96, 64, 0.42, true).position.set(x, y + 0.5, z);
-    this.drip(x, y + 0.4, z, 34, 3.4, 1.3);
+  splash(x: number, y: number, z: number, oil = false): void {
+    if (!oil) this.card(CROWN, 96, 64, 0.42, true).position.set(x, y + 0.5, z);
+    this.drip(x, y + 0.4, z, 34, oil ? 2.2 : 3.4, 1.3, oil);
   }
   /** 물방울 몇 개. */
-  drip(x: number, y: number, z: number, n: number, power = 1, big = 1): void {
+  drip(x: number, y: number, z: number, n: number, power = 1, big = 1, oil = false): void {
     for (let i = 0; i < n; i++) {
       const a = this.rnd() * 6.28, v = power * (0.3 + this.rnd() * 0.8);
       if (this.wet.length >= BITS) this.wet.shift();
-      this.wet.push({ x, y, z, vx: Math.cos(a) * v, vy: (1 + this.rnd() * 1.5) * Math.min(2.6, 0.8 + power * 0.6), vz: Math.sin(a) * v, t: 0, life: 1.6, size: (0.03 + this.rnd() * 0.035) * big, spin: 0, c: WHITE });
+      this.wet.push({ x, y, z, vx: Math.cos(a) * v, vy: (1 + this.rnd() * 1.5) * Math.min(2.6, 0.8 + power * 0.6), vz: Math.sin(a) * v, t: 0, life: 1.6, size: (0.03 + this.rnd() * 0.035) * big, spin: 0, c: oil ? BLACK : BLUE2 });
+    }
+  }
+  /** 그릇에서 땅으로 쏟아지는 줄기. */
+  pour(x: number, y: number, z: number, x1: number, z1: number, oil: boolean): void {
+    const t = (3 + Math.sqrt(9 + 30 * y)) / 15;
+    for (let i = 0; i < 46; i++) {
+      const k = 0.55 + this.rnd() * 0.6;
+      if (this.wet.length >= BITS) this.wet.shift();
+      this.wet.push({ x, y: y + this.rnd() * 0.2, z, vx: ((x1 - x) / t) * k + (this.rnd() - 0.5) * 0.7, vy: 3 + (this.rnd() - 0.5) * 0.9, vz: ((z1 - z) / t) * k + (this.rnd() - 0.5) * 0.7, t: 0, life: 1.6, size: 0.05 + this.rnd() * 0.06, spin: 0, c: oil ? BLACK : BLUE2 });
     }
   }
   /** 젤리가 튄다. */
-  goo(x: number, y: number, z: number, dx: number, dz: number, n: number): void {
-    this.scatter(x, y, z, dx, dz, n, ["#2fce74", "#58e08a", "#b4ff9a", "#17a864"], 2.2, 1.5);
+  goo(x: number, y: number, z: number, dx: number, dz: number, n: number, soak: "water" | "oil" | null = null): void {
+    this.scatter(x, y, z, dx, dz, n, soak === "oil" ? ["#9a6426", "#4a2c12", "#ffd070"] : soak ? ["#43aee6", "#c4f4ff", "#1468ae"] : ["#2fce74", "#58e08a", "#b4ff9a", "#17a864"], 2.2, 1.5);
   }
   leaves(x: number, y: number, z: number, n: number, colors: string[]): void {
     for (let i = 0; i < n; i++) this.scatter(x + (this.rnd() - 0.5) * 1.6, y + this.rnd() * 0.6, z + (this.rnd() - 0.5) * 1.6, 0, 0, 1, colors, 0.4, 1.1);
@@ -352,9 +364,11 @@ export class Fx {
       o.scale.set(b.size, b.size, b.size * (1 + Math.min(2.2, Math.hypot(b.vx, b.vy, b.vz) * 0.35)));
       o.updateMatrix();
       this.beads.setMatrixAt(i, o.matrix);
+      this.beads.setColorAt(i, b.c);
     });
     this.beads.count = this.wet.length;
     this.beads.instanceMatrix.needsUpdate = true;
+    if (this.beads.instanceColor) this.beads.instanceColor.needsUpdate = true;
     this.cubes.count = this.bits.length;
     this.cubes.instanceMatrix.needsUpdate = true;
     if (this.cubes.instanceColor) this.cubes.instanceColor.needsUpdate = true;

@@ -204,6 +204,15 @@ export const things: ModelDef[] = [
   // 들고 던질 수 있는 것들
   make("barrel", (h) => barrel(h, false)),
   make("water", (h) => barrel(h, true)),
+  make("pail", (h) => {
+    const stave = wood(C.pale, -0.05), hoop = mat(C.iron, { lift: 0.1 });
+    h.add("root", [-2.7, 0, -2.7], [2.7, 1, 2.7], flat(from("#2d6f9e")[0]), [0, 22.5, 0]);
+    ring(h, 3.4, 2.5, 0, 6.4, stave);
+    ring(h, 3.7, 3.3, 1, 1.9, hoop);
+    ring(h, 3.7, 3.3, 4.6, 5.5, hoop);
+    h.pair("root", [3.2, 6, -0.5], [3.9, 9, 0.5], mat(C.iron));
+    h.add("root", [-3.9, 8.6, -0.5], [3.9, 9.4, 0.5], mat(C.iron, { lift: 0.2 }));
+  }),
   make("jar", (h) => {
     const clay: Paint = (t) => (on(t).n !== 1 && t.y > 4.6 && t.y < 5.4 ? C.plaster[2] : mat(from("#c9764f"))(t));
     h.add("root", [-2.4, 0, -2.4], [2.4, 1, 2.4], clay);
@@ -272,6 +281,26 @@ export const things: ModelDef[] = [
   make("loot-core", (h) => {
     const g = from("#d6f04e");
     for (const [r, lo, hi] of [[0.8, 0, 1], [1.7, 0.9, 4], [1, 3.9, 5.2]]) h.add("root", [-r, lo, -r], [r, hi, r], mat(g, { lift: 0.15 }), [0, 30, 0]);
+  }),
+  make("loot-plank", (h) => {
+    h.add("root", [-4, 0, -1.4], [4, 1, 1], wood(C.pale), [0, 14, 0]);
+    h.add("root", [-3.6, 0.9, -1], [3.8, 1.8, 1.4], wood(C.wood), [0, -20, 0]);
+  }),
+  make("loot-coal", (h) => {
+    const k = from("#4a4250");
+    h.add("root", [-2, 0, -1.6], [1.4, 2.4, 1.6], mat(k), [0, 20, 0]);
+    h.add("root", [0.4, 0, -0.6], [2.8, 1.7, 2], mat(k, { lift: 0.15 }), [0, -14, 0]);
+  }),
+  make("loot-shard", (h) => {
+    h.add("root", [-2.4, 0, -1], [0.6, 0.8, 1.6], mat(from("#c9764f")), [0, 24, 0]);
+    h.add("root", [0.4, 0, -1.8], [2.6, 1.6, -0.9], mat(from("#c9764f"), { lift: 0.15 }), [0, -30, 0]);
+  }),
+  make("loot-stone", (h) => {
+    h.add("root", [-2.4, 0, -1.8], [1.6, 2.6, 1.8], rock, [0, 18, 0]);
+    h.add("root", [0.6, 0, -0.4], [2.8, 1.8, 2.2], rock, [0, -22, 0]);
+  }),
+  make("loot-straw", (h) => {
+    for (const a of [-16, 8, 30]) h.add("root", [-3.6, 0.2 + (a + 16) * 0.018, -0.6], [3.6, 1.2 + (a + 16) * 0.018, 0.6], mat(C.straw, { grain: 0.3 }), [0, a, 0]);
   }),
   // 이끼 낀 유적: 부러진 기둥과 떠 있는 수정. 던전 지역의 들머리에 세운다
   make("ruin", (h) => {

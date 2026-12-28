@@ -85,6 +85,21 @@ export class Sound {
   drip(): void {
     this.tone(0.07, 900, 1500, 0.1);
   }
+  chop(stone: boolean): void {
+    this.tone(0.09, stone ? 520 : 210, stone ? 260 : 80, 0.7, "triangle");
+    this.air(0.07, stone ? 5200 : 1800, stone ? 2600 : 500, 0.5, 1.4);
+  }
+  fall(): void {
+    this.air(0.9, 300, 1300, 0.4, 0.7);
+  }
+  work(): void {
+    this.tone(0.08, 260, 180, 0.35, "triangle");
+    this.air(0.08, 1500, 700, 0.25, 1.2, 0.12);
+  }
+  flare(): void {
+    this.air(0.7, 180, 1500, 0.8, 0.5);
+    this.tone(0.4, 90, 45, 0.6);
+  }
   cut(): void {
     this.air(0.12, 3200, 1800, 0.22, 1.6);
   }
