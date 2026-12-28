@@ -62,10 +62,10 @@ const pc = async () => {
   await p.waitForTimeout(700);
   await p.mouse.click(320, 160, { button: "right", delay: 50 });
   ok("오른쪽 클릭을 톡 하면 든다", await hold(true));
-  await p.mouse.move(420, 260);
+  await p.mouse.move(420, 200);
   await p.mouse.down({ button: "right" });
   await p.waitForTimeout(420);
-  await p.mouse.move(500, 240, { steps: 3 });
+  await p.mouse.move(500, 180, { steps: 3 });
   await p.waitForTimeout(100);
   ok("누르고 있으면 던질 자리가 보인다", (await p.textContent("#offer")).includes("떼면 던진다"), await p.textContent("#offer"));
   await p.mouse.up({ button: "right" });
@@ -74,16 +74,36 @@ const pc = async () => {
   await p.mouse.down({ button: "right" });
   await p.waitForTimeout(260);
   ok("빈손으로 누르고 있으면 고르는 판이 뜬다", await p.waitForFunction(() => !document.querySelector("#ring").hidden, null, { timeout: 1500 }).then(() => true, () => false));
-  await p.mouse.move(500, 160, { steps: 3 });
+  await p.mouse.move(500, 100, { steps: 3 });
   await p.mouse.up({ button: "right" });
   await p.waitForTimeout(80);
   ok("위로 끌어 떼면 밀친다", (await me()).act === "shove", (await me()).act);
   await p.waitForTimeout(600);
-  await p.keyboard.press("Digit2");
+  await p.keyboard.press("KeyX");
   await p.waitForTimeout(80);
-  ok("2를 누르면 회전 베기", await p.evaluate(() => window.__play.world.now.players[0].move?.name === "회전 베기"));
+  ok("X를 누르면 회전 베기", await p.evaluate(() => window.__play.world.now.players[0].move?.name === "회전 베기"));
   await p.waitForTimeout(900);
+  // 툴바와 가방
+  await p.keyboard.press("Digit2");
+  ok("2를 누르면 도끼를 든다", await p.waitForFunction(() => window.__play.world.now.players[0].weapon.tool === "axe", null, { timeout: 1500 }).then(() => true, () => false));
+  await p.mouse.wheel(0, -120);
+  ok("휠을 올리면 앞 칸으로 간다", await p.waitForFunction(() => window.__play.bag.at === 0, null, { timeout: 1500 }).then(() => true, () => false));
+  const t0 = await p.evaluate(() => window.__play.world.now.clock);
+  await p.waitForTimeout(700);
+  ok("시간이 흐른다", (await p.evaluate(() => window.__play.world.now.clock)) > t0);
+  await p.keyboard.press("KeyE");
+  await p.waitForTimeout(200);
+  const t1 = await p.evaluate(() => window.__play.world.now.clock);
+  await p.waitForTimeout(400);
+  ok("E를 누르면 가방이 열리고 시간이 멈춘다", (await p.isVisible("#grid")) && (await p.evaluate(() => window.__play.world.now.clock)) === t1);
   for (let i = 0; i < 4; i++) await p.click("#look");
+  await p.click("#close");
+  // 자고 나서 다시 열면 이어진다
+  await p.evaluate(() => (window.__play.world.now.money = 777, window.__play.world.now.dawn("sleep"), window.__play.tick()));
+  await p.evaluate(() => { const g = window.__play; g.world.now.clock = 1559.999; g.tick(); });
+  await p.reload();
+  await p.evaluate(() => window.__play.ready);
+  ok("저장한 날로 이어진다", (await p.evaluate(() => window.__play.world.now.day)) === 3, await p.evaluate(() => `${window.__play.world.now.day}일, ${window.__play.world.now.money}골드`));
   await p.waitForTimeout(400);
   const hit = await p.evaluate(() => window.__play.clashes());
   ok("겹친 물건 없음", !hit.length, hit.slice(0, 6).join(" / "));
@@ -91,12 +111,13 @@ const pc = async () => {
   const sunk = await p.evaluate(() => {
     const g = window.__play, w = g.world.now, me = w.players[0];
     g.hold(true);
+    w.flowing = false;
     let worst = [0, ""], stuck = 0;
     for (const [x, z] of [[22.6, 19], [10, 10.6], [5.6, 11], [8, 20], [15, 7], [26, 12], [30, 18], [19, 10], [34, 26], [12, 30], [17, 14], [24, 24]]) {
       Object.assign(me, { x, z, y: 0, vy: 0, air: false });
       for (let n = 0; n < 900; n++) {
         const a = Math.floor(n / 45) * 2.4 + x;
-        g.tick({ mx: Math.cos(a), mz: Math.sin(a), run: n % 300 < 150, use: n % 67 === 0, roll: n % 101 === 0, jump: n % 83 === 0, shove: n % 59 === 0, grab: n % 149 === 0, heat: false, skill: n % 211 === 0 ? n % 3 : -1, high: true, deed: ["cook","harvest","plant","stoke"][n % 97] ?? null, pour: n % 2 === 0, eat: n % 311 === 0, swap: n % 257 === 0 ? 1 : 0, face: null, aim: null, far: null });
+        g.tick({ mx: Math.cos(a), mz: Math.sin(a), run: n % 300 < 150, use: n % 67 === 0, roll: n % 101 === 0, jump: n % 83 === 0, shove: n % 59 === 0, grab: n % 149 === 0, heat: false, skill: n % 211 === 0 ? n % 3 : -1, high: true, deed: ["cook","harvest","plant","stoke","chop","water","clear","mine"][n % 97] ?? null, pour: n % 2 === 0, eat: n % 311 === 0, wield: Math.floor(n / 257) % 4, trade: null, swap: n % 257 === 0 ? 1 : 0, face: null, aim: null, far: null });
         const d = g.sunk();
         if (n > 5 && d[0] > worst[0]) worst = [d[0], `${d[1]} 출발 ${x},${z} 틱 ${n} ${me.act} ${me.move?.name ?? ""} 사람 ${me.x.toFixed(1)}, ${me.z.toFixed(1)}, ${me.y.toFixed(1)}`];
       }
@@ -128,7 +149,7 @@ const pc = async () => {
   });
   ok("깜빡임", Math.max(...flick) <= 20, flick.join(", ") + "픽셀");
   const draw = await p.evaluate(() => ({ calls: window.__play.renderer.info.render.calls, tris: window.__play.renderer.info.render.triangles }));
-  ok("그리기 횟수", draw.calls < 170, `${draw.calls}회, 삼각형 ${draw.tris}`);
+  ok("그리기 횟수", draw.calls < 190, `${draw.calls}회, 삼각형 ${draw.tris}`);
   ok("PC 오류 없음", !errs.length, [...new Set(errs)].join(" / "));
 };
 const phone = async () => {
@@ -158,18 +179,18 @@ const phone = async () => {
   ok("점프 단추", (await p.evaluate(() => window.__play.world.now.players[0].y)) > 0.2);
   await touch("touchEnd", []);
   await p.waitForTimeout(700);
-  // 행동 단추: 왼쪽으로 끌면 들고, 든 채 끌면 던질 자리를 고른다
+  // 행동 단추: 위로 끌면 들고, 든 채 끌면 던질 자리를 고른다
   await p.evaluate(() => Object.assign(window.__play.world.now.players[0], { x: 20.8, z: 19.1, yaw: 0, stamina: 100 }));
   await p.waitForTimeout(200);
   const q = await p.locator("#act").boundingBox(), [ax, ay] = [q.x + q.width / 2, q.y + q.height / 2];
   await touch("touchStart", [[ax, ay, 5]]);
   await p.waitForTimeout(250);
-  await touch("touchMove", [[ax - 60, ay + 4, 5]]);
+  await touch("touchMove", [[ax + 4, ay - 60, 5]]);
   await p.waitForTimeout(80);
   await p.screenshot({ path: "records/play/phone-ring.png" });
   ok("행동 단추를 누르면 고르는 판이 뜬다", await p.waitForFunction(() => !document.querySelector("#ring").hidden, null, { timeout: 1500 }).then(() => true, () => false));
   await touch("touchEnd", []);
-  ok("왼쪽으로 끌면 든다", await p.waitForFunction(() => window.__play.world.now.players[0].hold >= 0, null, { timeout: 1500 }).then(() => true, () => false));
+  ok("위로 끌면 첫째 일(들기)을 한다", await p.waitForFunction(() => window.__play.world.now.players[0].hold >= 0, null, { timeout: 1500 }).then(() => true, () => false));
   await touch("touchStart", [[ax, ay, 6]]);
   await touch("touchMove", [[ax + 20, ay + 60, 6]]);
   await p.waitForTimeout(250);

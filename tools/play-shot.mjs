@@ -47,7 +47,13 @@ const RUNS = [
   { name: "house", at: [12.4, 10.4], aim: E, fire: ["house"], keys: {}, look: [9, 9], shots: [2150], dist: 17, near: true },
   { name: "pour", at: [26.9, 17.2], yaw: Math.PI / 2, set: { pail: 8 }, keys: { grab: [2], use: [40] }, tip: 1.6, aim: -2.2, shots: [30, 54, 60, 72], near: true, dist: 9 },
   { name: "roll", at: [24.5, 18.2], aim: E, keys: { shove: [0] }, shots: [14, 24, 40, 70], near: true, dist: 11 },
-  { name: "chop", at: [24.9, 14.7], aim: E, keys: { swap: [0], use: [60, 125, 190, 255] }, shots: [300, 420, 424], near: true, dist: 17 },
+  { name: "chop", at: [25.3, 14.7], yaw: E, keys: {}, deed: "chop", shots: [30, 200, 260], near: true, dist: 14 },
+  { name: "water", at: [14.5, 14.1], yaw: Math.PI, keys: {}, can: true, deed: "water", shots: [20, 50], near: true, dist: 9 },
+  ...[370, 600, 1080, 1170, 1290, 1500].map((clock) => ({ name: `sky-${clock}`, at: [10.4, 12.6], yaw: 0, keys: {}, clock, shots: [3], ui: true })),
+  { name: "bag", at: [12.6, 9.7], yaw: 0, keys: {}, open: "bag", shots: [3], ui: true },
+  { name: "ship", at: [12.6, 9.7], yaw: 0, keys: {}, open: "ship", shots: [3], ui: true },
+  { name: "night", at: [8, 9.8], yaw: 0, keys: {}, dawn: true, shots: [2], ui: true },
+  { name: "pbag", at: [12.6, 9.7], yaw: 0, keys: {}, open: "bag", shots: [3], phone: [390, 844] },
   { name: "soakw", at: [33, 28.2], foe: [31.8, 30], keys: {}, shots: [1, 60, 200], near: true, dist: 10 },
   { name: "soako", at: [36.6, 30.6], foe: [34.8, 32], keys: {}, shots: [1, 60, 200], near: true, dist: 10 },
   { name: "flare", at: [36.6, 31.6], light: true, keys: {}, shots: [20, 80, 300], near: true, dist: 14 },
@@ -93,8 +99,12 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         if (r.ignite) w0.bodies.find((b) => b.kind === r.ignite).state.burn = 9;
         if (r.light) w0.puddles.find((q) => q.liquid === "oil").burn = 5;
         for (const name of r.fire ?? []) w0.kindle(w0.bodies.filter((b) => b.fix?.name === name).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);
+        if (r.clock) w0.clock = r.clock;
+        if (r.can) { for (const b of w0.bodies) if (b.fix?.name === "carrot") b.grown = 0.5; g.bag.pick(4); }
+        if (r.open || r.dawn) Object.assign(me.bag, { carrot: 6, tomato: 2, gel: 4, core: 1, plank: 9, roast: 1 }), Object.assign(w0.shipped, { cabbage: 3, sunflower: 2 });
+        if (r.dawn) w0.ordered = 2;
         if (r.state) Object.assign(me, { bag: { gel: 3, core: 1 }, health: 62, stamina: 70 }), (me.state.wet = 5), (me.blade.hot = 9);
-        if (r.near) (g.dist = r.dist ?? 7), document.querySelectorAll(r.ui ? "#help, #menu" : "#help, #menu, #bars, #offer, #skills, #say").forEach((e) => (e.style.display = "none"));
+        if (r.near) (g.dist = r.dist ?? 7), document.querySelectorAll(r.ui ? "#help" : "#help, #bars, #offer, #skills, #say, #toolbar, #clock, #focus, #bagbtn, #chips").forEach((e) => (e.style.display = "none"));
         for (let k = 0; k < 40; k++) g.draw(0.05, 1);
       }
       for (; n < s; n++) {
@@ -113,7 +123,9 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         i.skill = [0, 1, 2].find((k) => r.keys[`skill${k}`]?.includes(n)) ?? -1;
         if (r.grip) delete i.aim, delete i.far;
         i.heat = !!r.hold && n >= r.hold.heat[0] && n < r.hold.heat[1];
+        if (r.dawn && n === 1) i.deed = "sleep";
         g.tick(i);
+        if (r.open && n === 1) g.bag.show(r.open);
         if (r.look) (me.x = r.look[0]), (me.z = r.look[1]), (me.health = 100), (me.mercy = 0), (g.me.group.scale.x = 1e-4);
         // 찍을 때가 멀면 드문드문 그린다
         if (s - n < 30) g.draw(1 / 60, 1);
@@ -121,6 +133,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
       }
     }, { r, n, s });
     n = s;
+    if (r.dawn) await p.waitForFunction(() => getComputedStyle(document.querySelector("#night")).opacity > 0.98, null, { timeout: 9000 }).catch(() => console.log("밤의 막이 다 덮이지 않았다"));
     await p.screenshot({ path: `records/play/${r.name}-${String(s).padStart(2, "0")}.png` });
   }
   await p.close();

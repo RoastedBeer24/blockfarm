@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { SUN } from "../render/models";
 
 const RIPPLES = 6;
+/** 하루의 빛 (sky.ts가 바꾼다). */
+export const TINT = { value: new THREE.Color("#ffffff") };
 const VERT = `varying vec2 vAt;
 void main() {
   vAt = position.xy;
@@ -10,7 +12,7 @@ void main() {
 }`;
 const FRAG = `uniform float uTime, uR, uK, uDeep, uSeed, uOil, uIce;
 uniform vec4 uRip[${RIPPLES}];
-uniform vec3 uSun;
+uniform vec3 uSun, uTint;
 varying vec2 vAt;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
 float noise(vec2 p) {
@@ -67,6 +69,7 @@ void main() {
   // 얇은 물의 가장자리: 빛이 한 줄 맺힌다
   float rim = 1.0 - step(0.045, in_);
   c = mix(c, uOil > 0.5 ? vec3(0.62, 0.42, 0.18) : vec3(0.86, 0.97, 1.0), rim * (0.35 + 0.4 * step(0.5, noise(p * 6.0 + uTime * 0.4))));
+  c *= uTint;
   gl_FragColor = vec4(c, max(max(al, shine * 0.95), rim * 0.6) * uK);
   #include <colorspace_fragment>
 }`;
@@ -79,7 +82,7 @@ export class Water {
   private next = 0;
   private drip = 0;
   constructor(readonly r: number, private deep: boolean, seed = 0) {
-    const u = { uTime: { value: seed * 7 }, uR: { value: r }, uK: { value: 1 }, uDeep: { value: deep ? 1 : 0 }, uSeed: { value: seed * 3.7 }, uOil: { value: 0 }, uIce: { value: 0 }, uSun: { value: SUN }, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } };
+    const u = { uTime: { value: seed * 7 }, uR: { value: r }, uK: { value: 1 }, uDeep: { value: deep ? 1 : 0 }, uSeed: { value: seed * 3.7 }, uOil: { value: 0 }, uIce: { value: 0 }, uSun: { value: SUN }, uTint: TINT, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } };
     const w = r * 2 + (deep ? 0 : 0.8);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false }));
     this.mesh.rotation.x = -Math.PI / 2;

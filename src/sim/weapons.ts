@@ -30,7 +30,7 @@ export interface Blow {
   stun?: number;
   name?: string;
 }
-export interface Weapon { name: string; /** 연장이면 무엇을 캐거나 베는가. */ tool?: "axe" | "pick"; model: string; blows: Blow[]; air: Blow[]; /** 장착한 스킬 (셋까지). */ skills: Blow[] }
+export interface Weapon { name: string; /** 연장이면 무엇을 캐거나 베는가. */ tool?: "axe" | "pick" | "sickle"; model: string; blows: Blow[]; air: Blow[]; /** 장착한 스킬 (셋까지). */ skills: Blow[] }
 export const LONGSWORD: Weapon = {
   name: "롱소드", model: "held-sword",
   // 무거운 쇠를 휘두르는 만큼 준비와 거두는 데 시간이 든다. 닿는 순간만 빠르다
@@ -64,4 +64,8 @@ export const PICK: Weapon = {
   name: "곡괭이", model: "held-pick", tool: "pick", air: AIR, skills: [],
   blows: [{ kind: "pierce", power: 12, cost: 10, time: 0.9, from: 0.38, to: 0.47, free: 0.66, reach: 1.45, arc: 1.2, step: 0.2, stop: 0.09, push: 0.4, clip: "swing" }],
 };
-export const TOOLS = [LONGSWORD, AXE, PICK];
+export const SICKLE: Weapon = {
+  name: "낫", model: "held-sickle", tool: "sickle", air: AIR, skills: [],
+  blows: [{ kind: "slash", power: 5, cost: 5, time: 0.56, from: 0.2, to: 0.31, free: 0.38, reach: 1.6, arc: 3, step: 0.15, stop: 0.03, push: 0.3, clip: "cut1" }],
+};
+export const TOOLS = [LONGSWORD, AXE, PICK, SICKLE];

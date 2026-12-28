@@ -3,7 +3,7 @@
 import { calm, canLift, chill, type Change, flightTime, HOT_EDGE, impact, type Matter, NATURE, pass, shoveFar, smear, soak, type State, THROW, throwFar, warm } from "./matter";
 import { type Block, pushOut, Walls } from "./shape";
 import { type Blow, CRIT, type Hurt, LONGSWORD, TOOLS, type Weapon } from "./weapons";
-import { BACK, type Bag, emptyBag, FLAME_EDGE, FOOD, FUEL, GEM, HARVEST, type Item, ITEMS, LEAVE, type Liquid, LIQUIDS, POOL, POUR, RAW } from "./stuff";
+import { type Bag, CAN, DAY, emptyBag, FLAME_EDGE, FOOD, FUEL, GEM, GROW, HARVEST, type Item, ITEMS, LEAVE, type Liquid, LIQUIDS, POOL, POUR, PRICE, RAW, SEED_COST } from "./stuff";
 
 /** 한 번 계산하는 시간. */
 export const TICK = 1 / 60;
@@ -22,8 +22,8 @@ export const RULES = {
   buffer: 0.26, chain: 0.5,
   /** 발이 떨어진 뒤에도 뛸 수 있는 틈, 빨라지고 느려지는 정도. */
   coyote: 0.09, gain: 0.24, slip: 0.3,
-  /** 풀이 다시 자라는 시간, 심은 작물이 다 자라는 시간. 부서진 물건은 저절로 돌아오지 않는다. */
-  grow: 40, crop: 60,
+  /** 풀이 다시 자라는 시간. 나머지는 아침에 돌아온다. */
+  grow: 40,
   work: 0.4,
   /** 굴러가는 것이 느려지는 힘. */
   roll2: 2.6,
@@ -46,8 +46,12 @@ export interface Input {
   deed: Deed | null;
   /** 담긴 것을 끼얹는다 (use와 함께). */
   pour: boolean;
-  /** 가진 음식을 먹는다. */
-  eat: boolean;
+  /** 가진 음식을 먹는다. 이름을 주면 그것을, true면 알아서 고른다. */
+  eat: Item | boolean;
+  /** 손에 든 연장 (TOOLS의 차례). null이면 그대로. */
+  wield: number | null;
+  /** 출하하거나 살 것. */
+  trade: { sell?: Item; buy?: number } | null;
   /** 연장을 바꾼다: 다음(1)이나 앞(-1). */
   swap: number;
   /** 던질 곳을 고르는 동안 바라볼 쪽. */
@@ -55,9 +59,9 @@ export interface Input {
   /** 겨눈 방향과 거리. 없으면 저절로 겨눈다. */
   aim: number | null; far: number | null;
 }
-export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, pour: false, eat: false, swap: 0, face: null, aim: null, far: null };
+export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "shove" | "lift" | "heat" | "look" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat";
+export type Deed = "shove" | "lift" | "heat" | "look" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "sleep" | "ship" | "read";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
 export type Act = "harvest" | "work" | "none" | "blow" | "roll" | "shove" | "throw" | "heat" | "hurt";
 
@@ -87,6 +91,10 @@ export interface Player {
   /** 지금 든 연장의 차례. */
   tool: number; pouring: boolean;
   /** 잠깐 기억해 둔 상호작용과 연장 바꾸기. */
+  /** 물뿌리개에 남은 물. */
+  can: number;
+  /** 이어서 하는 일: 나무 베기처럼 끝날 때까지 되풀이한다. back은 들고 있던 연장. */
+  chore: { target: number; back: number } | null;
   /** 하고 있는 일과 그 대상. */
   doing: Deed; task: number;
   later: { deed: Deed | null; swap: number; t: number };
@@ -143,6 +151,8 @@ export interface Body extends Make {
   fuel?: number;
   /** 작물이 자란 정도 (0..1). */
   grown?: number;
+  /** 오늘 물을 주었는가. 돌아올 날. */
+  moist?: boolean; until?: number;
   /** 수정이 다시 차거나, 나무에 열매가 다시 열릴 때까지. */
   cool?: number;
 }
@@ -180,6 +190,8 @@ export type Happening =
   | { type: "knock"; target: number; x: number; y: number; z: number }
   | { type: "crouch" | "leap" | "splat" | "hop" | "slain" | "spawn"; target: number }
   | { type: "got"; who: number; loot: Loot["kind"] }
+  | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; seeds: number }
+  | { type: "late" }
   | { type: "work"; who: number; deed: Deed; target: number }
   | { type: "arc"; path: [number, number][] }
   | { type: "frost" | "boom"; x: number; z: number; r: number }
@@ -206,12 +218,16 @@ export type Happening =
   | { type: "change"; what: "body" | "player" | "blade"; id: number; change: Exclude<Change, null> }
   | { type: "splash"; x: number; z: number; puddle: number };
 
+/** 하루가 끝난 까닭: 잠, 새벽 2시, 쓰러짐. */
+export type Night = "sleep" | "late" | "fell";
+export interface Place { kind: "well" | "door"; x: number; z: number; r: number }
 /** 방향과 각도: 모델은 -Z를 보므로 yaw가 0이면 -Z를 본다. */
 export const dirOf = (yaw: number): [number, number] => [-Math.sin(yaw), -Math.cos(yaw)];
 export const yawOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 export const turnTo = (a: number, b: number): number => ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
 const fold = (x: number, z: number) => Math.floor(z) * 1000 + Math.floor(x);
 
+export interface Save { v: 1; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number][] }
 /** 번개가 지나간 자리. */
 interface Spot { x: number; z: number; from: Spot | null }
 export class World {
@@ -221,6 +237,13 @@ export class World {
   events: Happening[] = [];
   loot: Loot[] = [];
   zones: (Zone & { t: number })[] = [];
+  /** 며칠째인가, 지금 몇 분인가, 가진 돈, 출하 상자에 든 것, 주문한 씨앗. */
+  day = 1; clock = DAY.from; money = 300;
+  shipped: Partial<Bag> = {}; ordered = 0;
+  /** 시간이 흐르는가 (시험할 때 멈춘다). */
+  flowing = true;
+  places: Place[] = [];
+  private bed: { x: number; z: number } | null = null;
   private seed = 7;
   private drops = 0;
   private walls: Walls;
@@ -241,8 +264,11 @@ export class World {
   /** 시간이 흐르면 달라지는 풀 (타거나, 젖었거나, 다시 자라는). */
   private busy = new Set<Body>();
 
-  constructor(map: { w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
-    this.springs = map.wells ?? [];
+  constructor(map: { w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
+    this.places = map.places ?? [];
+    this.springs = [...(map.wells ?? []), ...this.places.filter((q) => q.kind === "well")];
+    const door = this.places.find((q) => q.kind === "door");
+    if (door) this.bed = { x: door.x, z: door.z + 0.7 };
     for (const q of map.springs ?? []) this.puddles.push({ id: ++this.wells, ...q, t: 1e9, spring: q.r });
     this.zones = (map.zones ?? []).map((q) => ({ ...q, t: 0.5 }));
     this.walls = new Walls(map.blocks, map.w, map.h, map.high);
@@ -255,7 +281,7 @@ export class World {
     const p: Player = {
       id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, strength: 10, still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
-      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), seed: 3 }, tool: 0, pouring: false, later: { deed: null, swap: 0, t: 0 }, doing: "look", task: -1,
+      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), seed: 3 }, tool: 0, pouring: false, later: { deed: null, swap: 0, t: 0 }, doing: "look", task: -1, can: CAN, chore: null,
     };
     p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
     this.players.push(p);
@@ -291,6 +317,62 @@ export class World {
     for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) for (const b of this.lawn.get((cz + j) * 1000 + cx + i) ?? []) if (b.r <= 1) yield b;
     yield* this.big;
   }
+  /** 밤인가. */
+  get dark(): boolean {
+    return this.clock > 1200;
+  }
+  /** 밤이 지나 아침이 된다: 판 것은 돈이 되고, 물 준 작물은 자라고, 부서진 것은 돌아온다. */
+  dawn(why: Night): void {
+    const sold: [Item, number, number][] = (Object.entries(this.shipped) as [Item, number][]).filter((q) => q[1] > 0).map(([k, n]) => [k, n, n * PRICE[k]]);
+    const lost = why === "sleep" ? 0 : Math.min(500, Math.floor(this.money * 0.1));
+    this.money += sold.reduce((a, q) => a + q[2], 0) - lost;
+    this.shipped = {};
+    this.day++;
+    this.clock = DAY.from;
+    for (const b of this.bodies) {
+      if (b.foe) {
+        b.gone = 1e9;
+        continue;
+      }
+      const leave = LEAVE[nameOf(b)];
+      if (b.gone <= 0 && leave?.sown && b.grown !== undefined && b.grown < 1 && b.moist) b.grown = Math.min(1, b.grown + (HARVEST[leave.crop!]?.again ? GROW.again : GROW.step));
+      b.moist = false;
+      if (b.gone > 1e8 && !leave?.sown && (b.until ?? 0) <= this.day) b.fix || ((b.x = b.homeX), (b.y = b.homeY), (b.z = b.homeZ)), this.restore(b);
+      else if (b.gone <= 0 && b.fire) (b.state = calm()), (b.state.burn = b.fuel = b.fire);
+      else if (b.gone <= 0) b.state = calm();
+    }
+    for (const q of this.zones) q.t = 1;
+    this.puddles = this.puddles.filter((q) => q.spring);
+    for (const q of this.puddles) (q.burn = q.ice = 0), (q.r = q.spring!);
+    const seeds = this.ordered;
+    this.ordered = 0;
+    for (const p of this.players) {
+      if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
+      this.end(p);
+      p.chore = null;
+      Object.assign(p, { health: why === "sleep" ? 100 : 60, stamina: RULES.stamina, tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
+      p.bag.seed += seeds;
+      if (this.bed) (p.x = this.bed.x), (p.z = this.bed.z), this.clear(p);
+    }
+    this.events.push({ type: "dawn", day: this.day, why, sold, lost, seeds });
+  }
+  /** 저장할 것만 뽑는다. */
+  save(): Save {
+    const p = this.players[0];
+    return { v: 1, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, fixed: this.bodies.filter((b) => b.fix).map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, Math.round((b.grown ?? 1) * 100) / 100]) };
+  }
+  load(q: Save): void {
+    const p = this.players[0];
+    (this.day = q.day), (this.money = q.money), (p.can = q.can), Object.assign(p.bag, q.bag);
+    this.bodies.filter((b) => b.fix).forEach((b, i) => {
+      const [gone, until, grown] = q.fixed[i] ?? [0, 0, 1];
+      if (LEAVE[nameOf(b)]?.crop) b.grown = grown;
+      if (!gone) return;
+      this.lose(b, "harvest");
+      b.until = until;
+    });
+    this.events = [];
+  }
   private dice(): number {
     this.seed = (this.seed * 48271) % 2147483647;
     return this.seed / 2147483647;
@@ -299,6 +381,12 @@ export class World {
   tick(inputs: Map<number, Input>): void {
     this.events = [];
     this.n++;
+    if (this.flowing) {
+      const was = this.clock;
+      this.clock += TICK * DAY.pace;
+      if (was < DAY.to - 60 && this.clock >= DAY.to - 60) this.events.push({ type: "late" });
+      if (this.clock >= DAY.to) this.dawn("late");
+    }
     for (const p of this.players) this.step(p, inputs.get(p.id) ?? IDLE);
     for (const b of this.solid) b.foe && b.gone <= 0 && this.mind(b, b.foe), this.drift(b);
     for (const q of this.zones) this.stock(q);
@@ -332,11 +420,27 @@ export class World {
     const m = p.move;
     // 내리꽂는 동안은 땅에 닿을 때까지 동작을 붙들어 둔다
     if (p.act === "blow" && m!.plunge && p.air && p.t > m!.to) p.t = m!.to;
-    const span = p.act === "blow" ? m!.time : p.act === "roll" ? RULES.roll.time : p.act === "shove" ? RULES.shove.time : p.act === "throw" ? RULES.throw.time : p.act === "hurt" ? RULES.hurt.time : p.act === "work" ? (p.doing === "plant" ? 0.8 : RULES.work) : p.act === "harvest" ? this.reaping(p).time : Infinity;
+    const span = p.act === "blow" ? m!.time : p.act === "roll" ? RULES.roll.time : p.act === "shove" ? RULES.shove.time : p.act === "throw" ? RULES.throw.time : p.act === "hurt" ? RULES.hurt.time : p.act === "work" ? (p.doing === "plant" ? 0.8 : p.doing === "water" ? 0.75 : RULES.work) : p.act === "harvest" ? this.reaping(p).time : Infinity;
     if (p.t >= span || (p.act === "heat" && !(i.heat && this.fireNear(p)))) this.end(p);
     const loose = p.act === "none" || p.act === "heat" || (p.act === "blow" && p.t >= m!.free) || (p.act === "roll" && p.t >= RULES.roll.free) || (p.act === "shove" && p.t >= RULES.shove.free) || (p.act === "throw" && p.t >= RULES.throw.free);
     // 구르기는 휘두르기 전의 준비 동작도 끊을 수 있다
     const early = (p.act === "blow" && !p.air && p.t < m!.from * 0.7) || (p.act === "harvest" && p.t < this.reaping(p).at);
+
+    if (i.trade) this.trade(p, i.trade);
+    // 베기나 캐기는 끝날 때까지 이어진다. 움직이거나 다른 것을 하면 그친다
+    if (p.chore) {
+      const b = this.bodies[p.chore.target], stop = b.gone > 0 || go || held || p.want.roll > 0 || p.want.use > 0 || p.want.jump > 0 || p.act === "hurt" || p.tired > 0;
+      if (loose && stop) {
+        const back = p.chore.back;
+        p.chore = null;
+        if (p.act === "none" || go) this.equip(p, back);
+        else p.chore = { target: b.id, back };
+      }
+      if (p.chore && !stop && loose && p.act === "none") {
+        const m2 = p.weapon.blows[0];
+        if (this.spend(p, m2.cost * 0.6)) this.strike(p, m2, 0, { ...i, aim: yawOf(b.x - p.x, b.z - p.z) }, p.yaw), (p.combo = 0);
+      }
+    } else if (i.wield !== null && loose && !held && i.wield !== p.tool) this.equip(p, i.wield);
 
     if (p.want.roll > 0 && !p.air && (loose || early) && !(held && held.mass > 3) && this.spend(p, RULES.roll.cost)) {
       this.begin(p, "roll");
@@ -360,15 +464,13 @@ export class World {
       p.want.grab = 0;
       held ? this.put(p, held) : this.pick(p);
     } else if (p.later.swap && loose && !held) {
-      p.tool = (p.tool + p.later.swap + TOOLS.length) % TOOLS.length;
-      (p.weapon = TOOLS[p.tool]), (p.combo = 0), (p.blade = p.blades[p.tool]);
-      p.later.swap = 0;
       this.end(p);
-      this.events.push({ type: "swap", who: p.id });
-    } else if (i.eat && loose && !p.air && !held && this.eat(p)) {
+      this.equip(p, (p.tool + p.later.swap + TOOLS.length) % TOOLS.length);
+      p.later.swap = 0;
+    } else if (i.eat && loose && !p.air && !held && this.eat(p, i.eat)) {
       this.begin(p, "work");
     } else if (p.later.deed && loose && !p.air && this.tryDeed(p)) {
-      this.begin(p, p.doing === "harvest" ? "harvest" : "work");
+      if (!p.chore) this.begin(p, p.doing === "harvest" ? "harvest" : p.doing === "shake" ? "shove" : "work");
     } else if (p.want.use > 0 && loose && held) {
       if (this.spend(p, Math.min(40, 6 + held.mass * 0.5))) {
         this.begin(p, "throw");
@@ -789,8 +891,8 @@ export class World {
     }
     for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r) this.wound(p, 30, x, z);
   }
-  private eat(p: Player): boolean {
-    const k = (Object.keys(FOOD) as Item[]).reverse().find((q) => p.bag[q] > 0);
+  private eat(p: Player, what: Item | true): boolean {
+    const k = what !== true ? (FOOD[what] && p.bag[what] > 0 ? what : undefined) : (Object.keys(FOOD) as Item[]).reverse().find((q) => p.bag[q] > 0);
     if (!k || p.health >= 100) return false;
     p.bag[k]--;
     p.health = Math.min(100, p.health + FOOD[k]!);
@@ -837,8 +939,9 @@ export class World {
     if (b.gone > 0) return;
     const leave = LEAVE[nameOf(b)];
     if (how === "cut" || how === "broke" || how === "ash") this.events.push({ type: how, target: b.id, x: b.x, y: b.y, z: b.z });
-    // 심는 것은 다시 심을 때까지 없다. 나머지는 때가 되면 돌아온다
-    b.gone = b.foe || leave?.sown ? 1e9 : b.kind === "grass" ? RULES.grow : leave?.wild ?? BACK;
+    // 풀은 곧 자란다. 심는 것은 다시 심을 때까지 없고, 나머지는 며칠 뒤 아침에 돌아온다
+    b.gone = b.kind === "grass" ? RULES.grow : 1e9;
+    b.until = this.day + (leave?.days ?? 1);
     b.state = calm();
     if (b.kind === "grass" || b.fix) b.gone < 1e8 ? this.busy.add(b) : this.busy.delete(b);
     for (const q of b.shape ?? []) q.off = true;
@@ -906,33 +1009,65 @@ export class World {
     }
     return best;
   }
-  /** 지금 자리에서 할 수 있는 일: 위, 왼쪽, 오른쪽, 아래. */
-  offers(p: Player): [Offer, Offer, Offer, Offer] {
-    const near = this.nearest(p), fire = this.fireNear(p), wood = (Object.keys(FUEL) as Item[]).filter((k) => p.bag[k] > 0), [fx, fz] = dirOf(p.yaw);
-    let site: Body | null = null, crop: Body | null = null, a = 1.9, c = 1.5, seen: Body | null = null, s = 2.6;
-    const every = (b: Body) => {
-      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) - b.r, turn = d > 0.05 ? 1 - (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1) : 0, v = d + turn * 0.5;
-      if (b.gone > 0) {
-        if (LEAVE[nameOf(b)]?.sown && v < a) (a = v), (site = b);
-        return;
-      }
-      if (b.by || b.kind === "grass") return;
-      if (LEAVE[nameOf(b)]?.crop && (b.grown ?? 1) >= 1 && v < c) (c = v), (crop = b);
-      if (v < s) (s = v), (seen = b);
+  /**
+   * 앞에 있는 것과, 그것으로 할 수 있는 일. 첫째가 톡 눌렀을 때 하는 일이다.
+   * want를 주면 그 일을 할 수 있는 가장 가까운 것을 고른다.
+   */
+  offers(p: Player, want?: Deed): { target: Body | null; place: Place | null; list: Offer[] } {
+    const [fx, fz] = dirOf(p.yaw), found: { v: number; target: Body | null; place: Place | null; list: Offer[] }[] = [];
+    const near = (x: number, z: number, r: number, reach: number): number => {
+      const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz), d = l - r;
+      return d > reach ? Infinity : Math.max(0, d) + (l > 0.05 ? 1 - (dx * fx + dz * fz) / l : 0) * 0.45;
     };
-    for (const b of this.solid) every(b);
-    for (const b of this.around(p.x, p.z, 2)) every(b);
-    const hearth = this.solid.find((b) => b.kind === "campfire" && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 1.4) ?? null;
-    const well = this.springs.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1);
-    const heavy = !!near && !canLift(p.strength, near.mass), t = site as Body | null;
-    const food = RAW.find((k) => p.bag[k] > 0), cook = hearth && hearth.state.burn > 0 && food;
-    const left: Offer = near && !heavy ? { deed: "lift", ok: true, target: near, note: "" } : crop ? { deed: "harvest", ok: true, target: crop, note: "" } : cook ? { deed: "cook", ok: true, target: hearth, note: ITEMS[food!] } : hearth && wood.length ? { deed: "stoke", ok: true, target: hearth, note: ITEMS[wood[0]] } : { deed: "lift", ok: false, target: near, note: heavy ? "너무 무겁다" : "들 것이 없다" };
-    let right: Offer = t ? { deed: "plant", ok: p.bag.seed > 0, target: t, note: `${ITEMS.seed} 1개` } : fire ? { deed: "heat", ok: true, target: fire, note: "" } : well ? { deed: "wash", ok: true, target: null, note: "" } : { deed: "heat", ok: false, target: null, note: "불이 없다" };
-    const slick = this.puddles.some((q) => q.liquid === "oil" && !(q.burn! > 0) && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.4);
-    if (slick && !t && !fire) right = { deed: "coat", ok: true, target: null, note: "" };
-    // 왼쪽 자리를 다른 일이 쓰면 땔감은 위로 간다
-    const up: Offer = hearth && wood.length && left.deed !== "stoke" ? { deed: "stoke", ok: true, target: hearth, note: ITEMS[wood[0]] } : { deed: "shove", ok: true, target: null, note: "" };
-    return [up, left, right, { deed: "look", ok: !!seen, target: seen, note: "" }];
+    const put = (v: number, target: Body | null, list: (Offer | false | null | undefined)[], place: Place | null = null) => {
+      const l = list.filter(Boolean) as Offer[];
+      if (v < Infinity && l.length) found.push({ v, target, place, list: l });
+    };
+    const o = (deed: Deed, target: Body | null, ok = true, note = ""): Offer => ({ deed, ok, target, note });
+    const wood = (Object.keys(FUEL) as Item[]).filter((k) => p.bag[k] > 0), food = RAW.find((k) => p.bag[k] > 0);
+    for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
+      if (b.by || b.kind === "grass" || b.foe || Math.abs(b.y - p.y) > 1.1) continue;
+      const name = nameOf(b), leave = LEAVE[name];
+      if (leave?.sown) {
+        const v = near(b.x, b.z, 0.25, 1.15), dry = !b.moist && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
+        if (b.gone > 0) put(v + 0.12, b, [o("plant", b, p.bag.seed > 0, `${ITEMS.seed} 1개`), dry]);
+        else if (leave.crop && (b.grown ?? 1) >= 1) put(v, b, [o("harvest", b), o("look", b)]);
+        // 물까지 준 것은 볼일이 없으니 뒤로 물린다
+        else put(v + (dry ? 0.05 : 1.5), b, [dry, o("look", b)]);
+        continue;
+      }
+      if (b.gone > 0) continue;
+      const look = o("look", b);
+      if (b.kind === "campfire" || b.kind === "torch") {
+        const lit = b.state.burn > 0, v = near(b.x, b.z, b.r, b.kind === "torch" ? 0.9 : 1.4);
+        if (b.kind === "torch") put(v, b, [o("lift", b), lit && o("heat", b), look]);
+        else put(v, b, [lit && food && o("cook", b, true, ITEMS[food]), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEMS[wood[0]]), look]);
+      } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), o("shake", b), look]);
+      else if (name === "rock") put(near(b.x, b.z, b.r, 1), b, [o("mine", b), look]);
+      else if (name === "bush") put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b), look]);
+      else if (name === "bin") put(near(b.x, b.z, b.r, 1.1), b, [o("ship", b), look]);
+      else if (name === "sign") put(near(b.x, b.z, b.r, 1.1), b, [o("read", b), o("chop", b)]);
+      else if (b.fix && b.r < 1) put(near(b.x, b.z, b.r, 0.8) + 0.35, b, [o("shove", b), o("chop", b), look]);
+      else if (b.gem || b.kind === "dummy") put(near(b.x, b.z, b.r, 0.9) + 0.2, b, [o("shove", b), look]);
+      else if (!b.fixed) {
+        const heavy = !canLift(p.strength, b.mass);
+        put(near(b.x, b.z, b.r, 0.8), b, [!heavy && o("lift", b, true, `${Math.round(b.mass * 10) / 10}kg`), o("shove", b), b.mat === "stone" && o("mine", b), look]);
+      }
+    }
+    for (const q of this.places) {
+      const v = near(q.x, q.z, q.r, q.kind === "door" ? 0.8 : 1);
+      if (q.kind === "well") put(v, null, [p.can < CAN && o("fill", null), o("wash", null)], q);
+      else {
+        const house = this.big.find((b) => nameOf(b) === "house"), gone = !!house && house.gone > 0;
+        put(v, house ?? null, [o("sleep", null, !gone, gone ? "집이 타 버렸다" : ""), house && o("look", house)], q);
+      }
+    }
+    if (!this.places.length) for (const q of this.springs) put(near(q.x, q.z, q.r, 1), null, [p.can < CAN && o("fill", null), o("wash", null)]);
+    const pool = this.pool(p);
+    if (pool) put(0.7, null, pool.liquid === "oil" ? [o("coat", null)] : [p.can < CAN && o("fill", null), o("wash", null)]);
+    found.sort((a, b) => a.v - b.v);
+    const best = want ? found.find((q) => q.list.some((k) => k.deed === want && k.ok)) ?? found.find((q) => q.list.some((k) => k.deed === want)) : found[0];
+    return best ?? { target: null, place: null, list: [o("shove", null)] };
   }
   /** 우물이나 고인 물, 기름에서 그릇을 채울 수 있는가. 채울 액체를 준다. */
   canDraw(p: Player): Liquid | null {
@@ -954,9 +1089,14 @@ export class World {
     const crop = LEAVE[nameOf(b)].crop!;
     p.bag[crop]++;
     p.bag.seed += 1 + (this.dice() < 0.4 ? 1 : 0);
-    if (HARVEST[crop]!.again) (b.grown = 0.35), this.busy.add(b);
+    if (HARVEST[crop]!.again) (b.grown = 0.3);
     else this.lose(b, "harvest");
     this.events.push({ type: "work", who: p.id, deed: "harvest", target: b.id });
+  }
+  private equip(p: Player, i: number): void {
+    if (p.tool === i) return;
+    (p.tool = i), (p.weapon = TOOLS[i]), (p.combo = 0), (p.blade = p.blades[i]);
+    this.events.push({ type: "swap", who: p.id });
   }
   private tryDeed(p: Player): boolean {
     const d = p.later.deed!;
@@ -978,10 +1118,29 @@ export class World {
       return done(b.id);
     }
     if (p.hold >= 0) return false;
-    const o = this.offers(p).find((q) => q.deed === deed), b = o?.target;
+    const o = this.offers(p, deed).list.find((q) => q.deed === deed), b = o?.target;
     if (!o) return false;
     if (!o.ok) return this.events.push({ type: "lack", who: p.id, need: o.note }), false;
-    if (deed === "wash") {
+    if (deed === "chop" || deed === "mine" || deed === "clear") {
+      // 알맞은 연장을 꺼내 끝날 때까지 한다. 끝나면 들고 있던 것으로 돌아간다
+      p.chore = { target: b!.id, back: p.tool };
+      p.doing = deed;
+      this.equip(p, deed === "chop" ? 1 : deed === "mine" ? 2 : 3);
+      return true;
+    }
+    if (deed === "shake") {
+      p.doing = deed;
+      p.yaw = yawOf(b!.x - p.x, b!.z - p.z);
+      return true;
+    }
+    if (deed === "sleep") return this.dawn("sleep"), false;
+    if (deed === "ship" || deed === "read") return done(b!.id), false;
+    if (deed === "water") {
+      p.can--;
+      this.drench(b!.x, b!.z, 0.25, "water", p.id);
+      b!.moist = true;
+    } else if (deed === "fill") p.can = CAN;
+    else if (deed === "wash") {
       if (soak(p.state, 6)) this.events.push({ type: "change", what: "player", id: p.id, change: "out" });
       if (soak(p.blade, 3)) this.events.push({ type: "change", what: "blade", id: p.id, change: "hiss" });
     } else if (deed === "coat") {
@@ -1004,13 +1163,18 @@ export class World {
       if (this.crowd(b!, b!.x, b!.z, b!.y)) return this.events.push({ type: "full", who: p.id }), false;
       p.bag.seed--;
       this.restore(b!);
-      (b!.grown = 0.15), this.busy.add(b!);
+      (b!.grown = 0.1);
       this.clear(p);
       [p.x, p.z] = this.fit(p, p.x, p.z);
     } else return false;
     (p.doing = deed), (p.task = b?.id ?? -1);
     if (b) p.yaw = yawOf(b.x - p.x, b.z - p.z);
     return done(b?.id ?? -1);
+  }
+  /** 출하 상자에 넣거나 씨앗을 주문한다. 값은 다음 날 아침에 셈한다. */
+  private trade(p: Player, t: { sell?: Item; buy?: number }): void {
+    if (t.sell && p.bag[t.sell] > 0) (this.shipped[t.sell] = (this.shipped[t.sell] ?? 0) + p.bag[t.sell]), (p.bag[t.sell] = 0);
+    if (t.buy && this.money >= SEED_COST * t.buy) (this.money -= SEED_COST * t.buy), (this.ordered += t.buy);
   }
   private pick(p: Player): void {
     const b = this.nearest(p);
@@ -1262,9 +1426,8 @@ export class World {
         if (b.gone > 0) return;
       }
     }
-    if (b.grown !== undefined && b.grown < 1) b.grown = Math.min(1, b.grown + (TICK / RULES.crop) * (b.state.wet > 0 ? 2.5 : 1));
     if (pass(b.state, TICK) === "out") n.ash || b.fix || (!b.fire && !b.foe) || b.kind === "torch" ? this.lose(b, "ash") : (b.fuel = b.fire ? 0 : b.fuel), b.gone <= 0 && b.state.burn <= 0 && was && this.events.push({ type: "change", what: "body", id: b.id, change: "out" });
-    if ((b.kind === "grass" || b.fix) && b.gone <= 0 && !b.state.burn && !b.state.wet && !b.state.heat && !b.state.oil && !b.state.ice && (b.grown ?? 1) >= 1) this.busy.delete(b);
+    if ((b.kind === "grass" || b.fix) && b.gone <= 0 && !b.state.burn && !b.state.wet && !b.state.heat && !b.state.oil && !b.state.ice) this.busy.delete(b);
   }
   private feel(p: Player): void {
     const was = p.state.burn > 0;
@@ -1278,10 +1441,10 @@ export class World {
       if (this.n % 30 === 0) this.events.push({ type: "hurt", who: p.id, amount: Math.round(NATURE.flesh.hurt! / 2) });
     } else if (p.hurtT > 5) p.health = Math.min(100, p.health + 2 * TICK);
     if (p.health <= 0) {
-      p.health = 100;
-      p.mercy = 3;
-      p.state = calm();
       this.events.push({ type: "fell", who: p.id });
+      // 함께 할 때는 모두 쓰러져야 날이 넘어간다. 지금은 혼자다
+      if (this.bed) this.dawn("fell");
+      else (p.health = 100), (p.mercy = 3), (p.state = calm());
     }
   }
   private feed(b: Body, t: number): boolean {
@@ -1365,6 +1528,8 @@ export class World {
       if (was > 0 && (b.fix || b.fire)) b.fuel = was;
       tell("body", b.id, c);
     };
+    // 물이 닿은 밭은 그날 젖어 있다
+    if (liquid === "water") for (const b of this.around(x, z, 2)) if (LEAVE[nameOf(b)]?.sown && Math.hypot(b.x - x, b.z - z) < r + 0.3) b.moist = true;
     for (const b of this.solid) if (b.gone <= 0 && !b.by && b.y < 0.5 && Math.hypot(b.x - x, b.z - z) < r + b.r * 0.5) wet(b);
     for (const b of this.around(x, z, 2)) if (b.gone <= 0 && Math.hypot(b.x - x, b.z - z) < r + (b.fix ? b.r * 0.7 : 0)) wet(b), this.busy.add(b);
     for (const p of this.players) if (p.id !== but && p.y < 0.4 && Math.hypot(p.x - x, p.z - z) < r) {
@@ -1379,7 +1544,7 @@ export class World {
     if ((q.t -= TICK) > 0) return;
     q.t = q.every;
     const n = this.zones.indexOf(q);
-    if (this.solid.filter((b) => b.foe?.zone === n && b.gone <= 0).length >= q.max) return;
+    if (this.solid.filter((b) => b.foe?.zone === n && b.gone <= 0).length >= q.max + (this.dark ? 2 : 0)) return;
     for (let k = 0; k < 12; k++) {
       const x = q.x0 + 1 + this.dice() * (q.x1 - q.x0 - 2), z = q.z0 + 1 + this.dice() * (q.z1 - q.z0 - 2), [sx, sz] = this.walls.settle(x, z, 0.6, 0, 0.9);
       if (Math.hypot(sx - x, sz - z) > 0.01 || this.players.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue;

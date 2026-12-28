@@ -4,28 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>blockfarm 시험판</title>
-<meta name="claude:search" content="블록형 판타지 생활 RPG의 첫 시험판. 농장을 걷고 달리고 뛰고 구르며, 롱소드로 훈련용 허수아비를 때리고 풀을 벤다. 통과 항아리를 겨누어 던지고, 불에 검을 달구고, 초록 슬라임의 코어를 찌른다. 키보드와 마우스, 터치로 한다.">
+<meta name="claude:search" content="블록형 판타지 생활 RPG의 첫 시험판. 농장을 걷고 달리고 뛰고 구르며, 롱소드로 훈련용 허수아비를 때리고 풀을 벤다. 작물에 물을 주고 거두어 출하하고, 나무를 베고, 초록 슬라임의 코어를 찌른다. 키보드와 마우스, 터치로 한다.">
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="pain"></div>
 <div id="nums"></div>
-<div id="bars"><div class="bar" id="health"><i></i><span class="ic" style="background-image:var(--i-heart)"></span></div><div class="bar" id="stamina"><i></i><span class="ic" style="background-image:var(--i-bolt)"></span></div></div>
-<div id="menu"><button id="look"></button><button id="mute">소리 켬</button></div>
+<div id="bars"><div class="bar" id="stamina"><span class="ic" style="background-image:var(--i-bolt)"></span><i></i></div><div class="bar" id="health"><span class="ic" style="background-image:var(--i-heart)"></span><i></i></div></div>
+<div id="clock"><div id="dial"><div id="orb"></div></div><div id="date"></div><div id="time"></div><div id="money"></div></div>
 <div id="chips"></div>
-<div id="say"></div>
 <div id="foes"></div>
+<div id="focus" hidden></div>
+<div id="say"></div>
 <div id="offer" hidden></div>
 <div id="help">
-  <span class="pc"><b>WASD</b> 이동</span><span class="pc"><b>Shift</b> 누르면 달리기, 톡 치면 구르기</span><span class="pc"><b>Space</b> 점프</span><span class="pc"><b>왼쪽 클릭</b> 공격</span><span class="pc"><b>오른쪽 클릭</b>(또는 E) 누른 채 끌어 밀치기, 들기, 던지기</span><span class="pc"><b>1 2 3</b> 스킬</span><span class="pc"><b>Q</b>(또는 휠) 연장</span><span class="pc"><b>R</b> 먹기</span>
+  <span class="pc"><b>WASD</b> 이동</span><span class="pc"><b>Shift</b> 달리기, 톡 치면 구르기</span><span class="pc"><b>Space</b> 점프</span><span class="pc"><b>왼쪽 클릭</b> 손에 든 것 쓰기</span><span class="pc"><b>오른쪽 클릭</b>(또는 F) 상호작용, 누른 채 끌면 고르기</span><span class="pc"><b>1~=, 휠</b> 툴바</span><span class="pc"><b>E</b> 가방</span>
   <span class="hand">왼쪽을 끌어 이동, <b>끝까지 밀면</b> 달리기. <b>행동</b>은 누른 채 끌어 고른다</span>
 </div>
+<div id="toolbar"></div>
+<button id="bagbtn" aria-label="가방"></button>
 <div id="stick" hidden><i></i></div>
-<div id="skills"><button><b>1</b><span></span></button><button><b>2</b><span></span></button><button><b>3</b><span></span></button></div>
-<button id="tool" aria-label="연장 바꾸기"></button>
-<button id="eat" aria-label="먹기" hidden></button>
+<div id="skills"><button><b>Z</b><span></span></button><button><b>X</b><span></span></button><button><b>C</b><span></span></button></div>
 <div id="pad"><button id="roll"></button><button id="use"></button><button id="jump"></button><button id="act"></button></div>
 <div id="ring" hidden><i></i></div>
+<div id="bagwin" hidden><div class="win">
+  <header><h2 id="bagname">가방</h2><button id="close" aria-label="닫기">닫기</button></header>
+  <div id="grid"></div>
+  <p id="about"></p>
+  <div id="ship"><span id="sum"></span><button id="buy">씨앗 주문 (20골드, 내일 도착)</button></div>
+  <div id="own"><button id="look"></button><button id="mute"></button><button id="reset">새로 시작</button></div>
+</div></div>
+<div id="night" hidden><div class="win"><div id="nightsum"></div><button>하루를 시작한다</button></div></div>
 <div id="wait">불러오는 중</div>
 <script type="module" src="/src/play/main.ts"></script>
 </body>

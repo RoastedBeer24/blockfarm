@@ -165,6 +165,14 @@ export const wears: ModelDef[] = [
     h.add("held", [3.7, G - 0.9, -17], [4.5, G + 0.9, -14.8], blade);
     h.add("held", [3.4, G - 0.7, -4.4], [4.8, G + 0.7, -3.2], mat(D.eye, { lift: 0.2 }));
   }),
+  make("held-sickle", (h) => {
+    const G = 9.3;
+    h.add("held", [3.6, G - 0.5, -3], [4.6, G + 0.5, 3], wood(from("#a9744c")));
+    h.add("held", [3.8, G - 0.8, -6.4], [4.4, G + 0.8, -2.8], mat(steel));
+    h.add("held", [3.8, G - 0.7, -8], [4.4, G + 2.4, -6.2], mat(steel, { lift: 0.1 }));
+    h.add("held", [3.8, G + 2, -7.4], [4.4, G + 5, -5.8], mat(steel, { lift: 0.2 }));
+    h.add("held", [3.5, G - 0.7, 2.6], [4.7, G + 0.7, 3.8], accent);
+  }),
   make("held-axe", (h) => {
     const G = 9.3;
     h.add("held", [3.6, G - 0.5, -13], [4.6, G + 0.5, 5], wood(from("#a9744c")));

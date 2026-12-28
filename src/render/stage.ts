@@ -9,7 +9,8 @@ export function makeStage(canvas: HTMLCanvasElement) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#a9dcee");
   scene.fog = new THREE.Fog("#a9dcee", 48, 78);
-  scene.add(new THREE.HemisphereLight("#fff4e6", "#a9a4d8", 2.1));
+  const hemi = new THREE.HemisphereLight("#fff4e6", "#a9a4d8", 2.1);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight("#fff0d2", 2.2);
   sun.target.position.set(13, 0, 12);
   sun.position.copy(sun.target.position).addScaledVector(SUN, 32);
@@ -26,5 +27,5 @@ export function makeStage(canvas: HTMLCanvasElement) {
     sun.target.position.copy(right).multiplyScalar(a).addScaledVector(up, b).addScaledVector(SUN, p.dot(SUN));
     sun.position.copy(sun.target.position).addScaledVector(SUN, 32);
   };
-  return { follow, renderer, scene, camera: new THREE.PerspectiveCamera(26, 1, 2, 160) };
+  return { sun, hemi, follow, renderer, scene, camera: new THREE.PerspectiveCamera(26, 1, 2, 160) };
 }

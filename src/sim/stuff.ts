@@ -13,22 +13,21 @@ interface Leave {
   broke?: Item[]; ash?: Item[];
   /** 씨앗으로 다시 심는다. */
   sown?: boolean;
-  /** 돌아오는 데 걸리는 시간 (초). 적지 않으면 BACK이다. 심는 것은 저절로 돌아오지 않는다. */
-  wild?: number;
+  /** 며칠 뒤 아침에 돌아오는가. 적지 않으면 다음 날이다. 심는 것은 저절로 돌아오지 않는다. */
+  days?: number;
   /** 거두면 얻는 것. */
   crop?: Item;
 }
-/** 부서지거나 탄 물건이 제자리에 돌아오는 시간. 시험판이라 짧다. */
-export const BACK = 120;
-const TREE: Leave = { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"], wild: 90 };
+const TREE: Leave = { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"], days: 3 };
 /** 이름(붙박이의 모델 이름이나 물건의 종류)마다 남는 것. */
 export const LEAVE: Record<string, Leave> = {
-  "tree-0": TREE, "tree-1": TREE, "tree-blossom": TREE, bush: { wild: 45 },
+  "tree-0": TREE, "tree-1": TREE, "tree-blossom": TREE, bush: { days: 2 },
   house: { ash: ["coal", "coal", "coal"] },
   fence: { broke: ["plank"], ash: ["coal"] }, post: { broke: ["plank"], ash: ["coal"] },
   crate: { broke: ["plank", "plank"], ash: ["coal"] }, sign: { broke: ["plank"], ash: ["coal"] },
   scarecrow: { broke: ["plank", "straw"], ash: ["coal"] },
-  rock: { broke: ["stone", "stone", "stone"] }, boulder: { broke: ["stone", "stone"] },
+  rock: { broke: ["stone", "stone", "stone"], days: 2 }, boulder: { broke: ["stone", "stone"] },
+  bin: { broke: ["plank", "plank"], ash: ["coal"] },
   sunflower: { crop: "sunflower", sown: true }, tomato: { crop: "tomato", sown: true }, carrot: { crop: "carrot", sown: true }, cabbage: { crop: "cabbage", sown: true }, sprout: { sown: true },
 barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", "plank"], ash: ["coal"] }, oil: { broke: ["plank", "plank"], ash: ["coal"] },
   pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { ash: ["coal"] },
@@ -73,3 +72,15 @@ export const LIQUIDS: Record<Liquid, { name: string; keep: number; into: Infusio
 /** 이만한 무게(kg)를 쏟으면 넓이가 POOL칸이 된다. */
 export const POUR = 24;
 export const POOL = 1.7;
+
+// ---- 하루와 돈
+/** 하루는 오전 6시에 시작해 새벽 2시에 끝난다 (분). 게임의 10분이 실제 7초라 하루가 14분쯤이다. */
+export const DAY = { from: 360, to: 1560, pace: 10 / 7 };
+/** 물 준 날 밤마다 자라는 정도. 다시 열리는 것은 더 빠르다. */
+export const GROW = { step: 0.25, again: 0.35 };
+/** 물뿌리개에 담기는 횟수. */
+export const CAN = 20;
+export const PRICE: Record<Item, number> = {
+  carrot: 35, tomato: 40, cabbage: 60, sunflower: 50, apple: 20, roast: 50, gel: 8, core: 45, plank: 4, coal: 10, stone: 3, straw: 2, shard: 1, seed: 10,
+};
+export const SEED_COST = 20;

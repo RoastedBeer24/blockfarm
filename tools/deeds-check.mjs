@@ -41,6 +41,7 @@ const out = await p.evaluate(async () => {
   /** 그 일이 실제로 일어났는가. */
   const deed = (d, n = 90) => {
     let hit = false;
+    w.flowing = false;
     step(n, (i) => ((hit ||= w.events.some((e) => e.type === "work" && e.deed === d)), { deed: i === 0 ? d : null }));
     return hit;
   };
@@ -66,7 +67,19 @@ const out = await p.evaluate(async () => {
   for (const k of ["straw", "plank", "coal"]) test(`땔감 ${k}`, () => { beside(one("campfire")); for (const q in me.bag) me.bag[q] = q === k ? 2 : 0; return deed("stoke"); });
   test("우물에서 씻기", () => (reset(5.4, 12.6), deed("wash")));
   for (const k of Object.keys(me.bag)) test(`먹기 ${k}`, () => { reset(); for (const q in me.bag) me.bag[q] = q === k ? 2 : 0; me.health = 40; step(40, (i) => ({ eat: i === 0 })); });
-  test("연장 바꾸기", () => (reset(), step(40, (i) => ({ swap: i % 10 === 0 ? 1 : 0 }))));
+  for (const [d, n] of [["chop", "tree-0"], ["shake", "tree-1"], ["mine", "rock"], ["clear", "bush"], ["chop", "sign"]]) test(`${n} ${d}`, () => {
+    const q = beside(fix(n), 0.3);
+    step(d === "shake" ? 60 : 420, (i) => ({ deed: i === 0 ? d : null }));
+    return d === "shake" ? w.loot.some((l) => l.kind === "apple") || me.bag.apple > 5 : q.gone > 0;
+  });
+  for (const n of ["carrot", "tomato"]) test(`물 주기 ${n}`, () => { const q = beside(fix(n), 0.1); (q.grown = 0.5), (q.moist = false), (me.can = 5); return deed("water") && q.moist; });
+  test("물뿌리개 채우기", () => (reset(5.4, 12.6), (me.can = 0), deed("fill") && me.can > 0));
+  test("팻말 읽기", () => (beside(fix("sign"), 0.2), deed("read")));
+  test("출하하기", () => { beside(fix("bin"), 0.2); const ok = deed("ship"); if (g.bag.open !== "ship") return false; const m = me.bag.carrot; g.bag.onTrade({ sell: "carrot" }), g.bag.onTrade({ buy: 1 }); g.draw(0.1, 1); g.bag.show(""); return ok && m > 0 && w.shipped.carrot === m; });
+  for (const why of ["sleep", "late", "fell"]) test(`밤 ${why}`, () => { reset(); const d = w.day; why === "sleep" ? (reset(8, 9.8), step(20, (i) => ({ deed: i === 0 ? "sleep" : null }))) : why === "late" ? ((w.flowing = true), (w.clock = 1559.99), step(3), (w.flowing = false)) : ((me.health = 0.1), (me.state.burn = 4), step(20)); const ok = w.day === d + 1 && g.paused(); g.draw(0.1, 1); g.endNight(); return ok; });
+  test("하루의 빛", () => { for (let c = 360; c < 1560; c += 45) (w.clock = c), g.draw(0.1, 1); w.clock = 600; });
+  test("가방 열고 옮기기", () => { reset(); step(2); g.bag.show("bag"); g.draw(0.1, 1); const c = document.querySelectorAll("#grid .slot"); for (const i of [0, 14, 14, 0]) c[i].dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), g.draw(0.1, 1); g.bag.show(""); return g.bag.slots[0] === "sword"; });
+  test("툴바의 모든 것 쓰기", () => { for (let k = 0; k < 24; k++) { reset(fix("carrot").x + 0.6, fix("carrot").z); for (const q in me.bag) me.bag[q] = 3; me.health = 50; step(1); if (!g.bag.slots[k]) continue; const old = g.bag.at; [g.bag.slots[5], g.bag.slots[k]] = [g.bag.slots[k], g.bag.slots[5]]; g.bag.pick(5); g.controls.holdUse = true; for (let i = 0; i < 50; i++) g.tick(), i % 5 === 0 && g.draw(0.1, 1); g.controls.holdUse = false; [g.bag.slots[5], g.bag.slots[k]] = [g.bag.slots[k], g.bag.slots[5]]; g.bag.pick(old); } });
   // ---- 물건마다
   for (const k of kinds) {
     test(`${k} 밀치기`, () => (beside(one(k)), step(60, (i) => ({ shove: i === 0, aim: Math.PI / 2 }))));
@@ -83,13 +96,11 @@ const out = await p.evaluate(async () => {
   }
   for (const s of [water(), oil()]) for (const k of ["pail", "jar"]) test(`${s.liquid} 샘에서 ${k}로 뜨기`, () => { at(s); Object.assign(s, { r: s.spring, ice: 0, burn: 0 }); const q = w.bodies.find((q) => q.kind === k); (q.gone = 0), (me.hold = q.id), (q.by = 1), (q.fill.kg = 0); return deed("draw", 30); });
   // ---- 때리기: 연장과 스킬마다
-  for (const tool of [0, 1, 2]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {
+  for (const tool of [0, 1, 2, 3]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {
     const q = fix(n) ?? one(n);
     if (!q) return;
     beside(q, 0.2);
-    step(5, (i) => ({ swap: i === 0 && tool ? 1 : 0 }));
-    if (tool === 2) step(20, (i) => ({ swap: i === 0 ? 1 : 0 }));
-    step(80, (i) => ({ use: i % 40 === 0, skill: !tool && i === 60 ? 1 : -1, aim: Math.PI / 2 }));
+    step(80, (i) => ({ wield: tool,  use: i % 40 === 0, skill: !tool && i === 60 ? 1 : -1, aim: Math.PI / 2 }));
   });
   for (const s of [0, 1, 2]) test(`스킬 ${s}`, () => (reset(), step(70, (i) => ({ skill: i === 0 ? s : -1 }))));
   test("공중 공격", () => (reset(), step(90, (i) => ({ jump: i === 0, use: i === 8 || i === 28 }))));

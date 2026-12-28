@@ -412,6 +412,21 @@ const snip: AnimDef = {
     hairBack: { rot: [[0, 0, 0, 0], [0.34, 0, 14, 0], [0.54, -8, -18, 0], [1, 0, 0, 0]] },
   },
 };
+/** 물 주기: 물뿌리개를 앞으로 들어 기울이고 좌우로 조금 흔든다. */
+const sprinkle: AnimDef = {
+  name: "water", length: 1, loop: "once",
+  tracks: {
+    tumble: { pos: [[0, 0, 0, 0], [0.25, 0, -0.6, -0.4], [0.8, 0, -0.6, -0.4], [1, 0, 0, 0]] },
+    body: { rot: [[0, 0, 0, 0], [0.25, -14, 8, 0], [0.5, -16, -4, 0], [0.8, -14, 8, 0], [1, 0, 0, 0]] },
+    head: { rot: [[0, 0, 0, 0], [0.25, 2, -6, 0], [0.8, 2, -6, 0], [1, 0, 0, 0]] },
+    armR: { rot: [[0, 10, 0, 5], [0.25, 74, 6, 0], [0.4, 78, 20, 0], [0.6, 78, -6, 0], [0.8, 76, 12, 0], [1, 0, 0, 5]] },
+    foreR: { rot: [[0, 14, 0, 0], [0.25, -10, 0, 0], [0.8, -10, 0, 0], [1, 14, 0, 0]] },
+    armL: { rot: [[0, 0, 0, -5], [0.25, 20, 0, -20], [0.8, 20, 0, -20], [1, 0, 0, -5]] },
+    legR: { rot: [[0, 0, 0, 0], [0.25, -10, 0, 0], [0.8, -10, 0, 0], [1, 0, 0, 0]] },
+    legL: { rot: [[0, 0, 0, 0], [0.25, 14, 0, 0], [0.8, 14, 0, 0], [1, 0, 0, 0]] },
+    shinL: { rot: [[0, 0, 0, 0], [0.25, -16, 0, 0], [0.8, -16, 0, 0], [1, 0, 0, 0]] },
+  },
+};
 /** 심기: 쪼그려 앉아 씨를 넣고 흙을 두 번 토닥인다. */
 const sow: AnimDef = {
   name: "sow", length: 1, loop: "once",
@@ -448,4 +463,4 @@ const laden = (a: AnimDef, name: string): AnimDef => ({
   ...a, name,
   tracks: { ...a.tracks, armR: { rot: [[0, 164, 0, -30], [a.length, 164, 0, -30]] }, armL: { rot: [[0, 164, 0, 30], [a.length, 164, 0, 30]] }, foreR: { rot: [[0, 10, 0, 0], [a.length, 10, 0, 0]] }, foreL: { rot: [[0, 10, 0, 0], [a.length, 10, 0, 0]] } },
 });
-export const anims: AnimDef[] = [idle, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, sow, hurl, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];
+export const anims: AnimDef[] = [idle, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, sprinkle, sow, hurl, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];

@@ -54,7 +54,8 @@ const drop = (p: Painter, col: number, light: number) => {
 };
 const horn = (p: Painter) => (p.rect(-9, -3, 4, 6, STEEL2), p.poly([[-5, -3], [1, -8], [1, 8], [-5, 3]], STEEL));
 
-const DRAW = {
+export type Icon = "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "shirt";
+const DRAW: Record<Icon, (p: Painter) => void> = {
   sword: (p) => sword(p, -8, 8, -Math.PI / 4, 23),
   hot: (p) => sword(p, -8, 8, -Math.PI / 4, 23, c("#ffe27a"), c("#f5792a")),
   roll: (p) => curl(p, 7, -2.4, 2.1, 3.4, LEAF),
@@ -92,6 +93,21 @@ const DRAW = {
   core: (p) => (p.poly([[0, -10], [6, -2], [4, 7], [0, 10], [-4, 7], [-6, -2]], c("#b9d234")), p.poly([[0, -10], [1, 1], [-1, 9], [-4, 7], [-6, -2]], c("#eef98a"))),
   axe: (p) => (p.beam(-8, 9, 5, -6, 3, WOOD), p.poly([[1, -10], [10, -3], [8, 3], [4, -1], [0, -5]], STEEL), p.line(9, -3, 7, 2, WHITE)),
   pick: (p) => (p.beam(-8, 9, 4, -5, 3, WOOD), p.beam(-4, -9, 4, -6, 3.4, STEEL2), p.beam(4, -6, 9, 4, 3.4, STEEL), p.circle(4, -6, 2.2, STEEL2)),
+  chop: (p) => DRAW.axe(p),
+  mine: (p) => DRAW.pick(p),
+  clear: (p) => DRAW.sickle(p),
+  sickle: (p) => { p.beam(-8, 9, -2, 2, 3.4, WOOD); for (let a = -2.7; a < 0.7; a += 0.05) p.circle(1 + Math.cos(a) * 7, -2 + Math.sin(a) * 6.4, 1.9 - Math.abs(a + 1.2) * 0.45, STEEL); },
+  can: (p) => (p.rect(-4, -3, 10, 11, c("#8fa6bd")), p.rect(-4, -3, 10, 2, STEEL), p.beam(-4, 4, -10, -3, 2.4, STEEL2), p.circle(-10, -4, 2, GOLD), arc(p, 3, -4, 5, 1.8, Math.PI * 1.05, Math.PI * 1.95, STEEL2)),
+  water: (p) => DRAW.can(p),
+  fill: (p) => (DRAW.can(p), p.tri(1, -11, 4, -6, -2, -6, SKY)),
+  shake: (p) => (p.rect(-1.5, 1, 3, 9, WOOD2), p.circle(0, -3, 7, LEAF), p.circle(-3, -2, 1.8, RED), p.circle(4, -5, 1.8, RED), p.line(-10, -4, -10, 2, WHITE), p.line(10, -4, 10, 2, WHITE)),
+  sleep: (p) => (p.rect(-10, 1, 20, 5, c("#5d7fc0")), p.rect(-10, -2, 6, 4, WHITE), p.rect(-10, 6, 2, 4, WOOD2), p.rect(8, 6, 2, 4, WOOD2), p.beam(2, -9, 8, -9, 1.8, GOLD), p.beam(8, -9, 2, -3, 1.8, GOLD), p.beam(2, -3, 8, -3, 1.8, GOLD)),
+  ship: (p) => (p.rect(-9, -2, 18, 11, WOOD), p.rect(-10, -6, 20, 5, PALE), p.circle(0, 2, 3, GOLD)),
+  read: (p) => (p.rect(-1.5, -2, 3, 12, WOOD2), p.rect(-9, -9, 18, 9, PALE), p.line(-6, -6, 6, -6, WOOD2), p.line(-6, -3, 3, -3, WOOD2)),
+  bag: (p) => (p.circle(0, 3, 8, WOOD), p.rect(-6, -7, 12, 5, WOOD), p.rect(-8, -3, 16, 3, PALE), p.rect(-1.5, -2, 3, 5, GOLD), arc(p, 0, -7, 3.4, 1.6, Math.PI, Math.PI * 2, WOOD2)),
+  coin: (p) => (p.circle(0, 0, 8.6, c("#c98a34")), p.circle(0, -0.6, 7, GOLD), p.rect(-1.4, -4.4, 2.8, 8, c("#c98a34"))),
+  sun: (p) => { for (let a = 0; a < 6.28; a += 0.785) p.beam(Math.cos(a) * 7, Math.sin(a) * 7, Math.cos(a) * 10, Math.sin(a) * 10, 1.8, GOLD); p.circle(0, 0, 6, c("#ffe27a")); },
+  moon: (p) => p.shade(-10, -10, 10, 10, (x, y) => (Math.hypot(x, y) < 8.6 && Math.hypot(x - 4.5, y + 3) > 7.4 ? c("#e6ecff") : 0)),
   harvest: (p) => (p.poly([[-3, -2], [5, -2], [2, 10], [0, 10]], c("#f28a3c")), p.beam(1, -2, -4, -9, 2.6, LEAF), p.beam(1, -2, 1, -10, 2.6, LEAF), p.beam(1, -2, 7, -8, 2.6, LEAF)),
   plant: (p) => (p.rect(-8, 6, 16, 4, WOOD2), p.beam(0, 6, 0, -2, 2.4, LEAF), p.ellipse(-4, -4, 4, 2.6, LEAF), p.ellipse(4, -6, 4, 2.6, c("#a7dc55"))),
   stoke: (p) => (p.beam(-9, 8, 8, 4, 3.6, WOOD), p.beam(-8, 4, 9, 8, 3.6, WOOD2), p.circle(0, -2, 4.6, c("#f5792a")), p.tri(0, -11, 4, -2, -4, -2, c("#f5792a")), p.circle(0, -1, 2.4, c("#ffe27a"))),
@@ -122,8 +138,7 @@ const DRAW = {
   sound: (p) => (horn(p), arc(p, 1, 0, 5, 2, -0.9, 0.9, GOLD), arc(p, 1, 0, 9, 2, -0.8, 0.8, GOLD)),
   quiet: (p) => (horn(p), p.beam(4, -4, 10, 4, 2, RED), p.beam(10, -4, 4, 4, 2, RED)),
   shirt: (p) => (p.poly([[-4, -8], [4, -8], [10, -3], [7, 2], [5, 0], [5, 9], [-5, 9], [-5, 0], [-7, 2], [-10, -3]], c("#5d7fc0")), p.poly([[-3, -8], [3, -8], [0, -3]], SKIN), p.rect(-5, 4, 10, 2, WOOD2)),
-} satisfies Record<string, (p: Painter) => void>;
-export type Icon = keyof typeof DRAW;
+};
 /** 아이콘 하나의 글월. 크기는 1배(24)나 2배(48). */
 export const icon = (n: Icon, k: 1 | 2 = 1): string => `<i class="ic${k === 2 ? " big" : ""}" style="background-image:var(--i-${n})"></i>`;
 
@@ -150,6 +165,8 @@ const fill = (a: string, b: string, d: string) => paint(8, 8, 0, 0, (p) => p.sha
 export function dressUi(): void {
   const s = document.documentElement.style, set = (k: string, p: Pix) => s.setProperty(`--${k}`, url(p));
   for (const [k, f] of Object.entries(DRAW)) set(`i-${k}`, outline(paint(24, 24, 12, 12, f), c(INK)));
+  set("slot", panel("#e9d3a8", "#c9ad7c", c("#8a5a3c"), c("#a9744c")));
+  set("slot-on", panel("#fff0c0", "#ffd98a", c("#d9485a"), c("#e2604f")));
   for (const d of [28, 32, 40, 48]) set(`coin${d}`, coin(d, false)), set(`coin${d}on`, coin(d, true));
   set("panel", panel("#fff4d8", "#ead6ae", PALE, WOOD));
   set("panel-on", panel("#ffd98a", "#eeb458", GOLD, c("#c98a34")));

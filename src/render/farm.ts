@@ -14,7 +14,7 @@ const land: Land = {
   w: W, h: H,
   path: [[[8, 9.6], [8.1, 12], [9.2, 15], [9.6, 18.6], [13, 19.6], [19, 19.2], [28, 20.4], [35, 19.4], [42, 20.8]], [[9.6, 18.6], [8, 22], [8.4, 26], [10.4, 31], [9.6, 40]]],
   field: cells,
-  wet: (x) => x < 15.4,
+  wet: () => false,
 };
 /** 높은 땅: 뒤쪽 두 변을 따라 계단처럼 물러난다. */
 export const high = (x: number, z: number): number => {
@@ -33,8 +33,9 @@ export const FIXED: Record<string, { mat: Matter; hp: number; name: string; safe
   house: { mat: "wood", hp: 600, name: "집", stump: 0.29, tough: 3.5, fuel: 34 }, rock: { mat: "stone", hp: 90, name: "바위" },
   "tree-0": { mat: "tree", hp: 150, name: "나무", stump: 0.7, wide: 0.75 }, "tree-1": { mat: "tree", hp: 150, name: "나무", stump: 0.7, wide: 0.75 }, "tree-blossom": { mat: "tree", hp: 150, name: "꽃나무", stump: 0.7, wide: 0.75 },
   fence: { mat: "wood", hp: 30, name: "울타리" }, post: { mat: "wood", hp: 30, name: "말뚝" }, crate: { mat: "wood", hp: 34, name: "상자" }, sign: { mat: "wood", hp: 34, name: "팻말" },
+  bin: { mat: "wood", hp: 80, name: "출하 상자" },
   scarecrow: { mat: "straw", hp: 24, name: "밭 허수아비" }, bush: { mat: "leaf", hp: 1, name: "덤불" },
-  sunflower: { mat: "leaf", hp: 1, name: "해바라기", safe: true }, tomato: { mat: "leaf", hp: 1, name: "토마토", safe: true }, cabbage: { mat: "leaf", hp: 1, name: "양배추", safe: true }, carrot: { mat: "leaf", hp: 1, name: "당근", safe: true }, sprout: { mat: "leaf", hp: 1, name: "새싹", safe: true },
+  sunflower: { mat: "leaf", hp: 1, name: "해바라기", safe: true }, tomato: { mat: "leaf", hp: 1, name: "토마토", safe: true }, cabbage: { mat: "leaf", hp: 1, name: "양배추", safe: true }, carrot: { mat: "leaf", hp: 1, name: "당근", safe: true },
 };
 const texture = (p: Pix, steps: number) => pixelTexture(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), steps);
 
@@ -130,11 +131,12 @@ export class Farm {
       fence: rails,
       post: [[20, 0, 17.2, 0]],
       sunflower: crop(12).map(([x, y, z, a, s]) => [x, y, z, 0.35 + a, s]),
-      tomato: crop(13), carrot: crop(14), cabbage: crop(15, 0.16, 0.9), sprout: crop(16, 3),
+      tomato: crop(13), carrot: [...crop(14), ...crop(16)], cabbage: crop(15, 0.16, 0.9),
       scarecrow: [[18.6, 0, 12.45, 0.3, 0.9]],
       crate: [[10.1, 0, 11.9, 0.3], [11.2, 0, 17.6, -0.2]],
       bush: [[25.6, 0, 11.2, 0.3], [31.6, 0, 20.4, 1.2], [14.2, 0, 22.4, 2], [6.2, 0, 12.6, 0.8], [18.4, 0, 9.2, 2.6], [29, 0, 24.6, 0.4], [22.4, 0, 23.4, 1.7]],
       sign: [[10.4, 0, 10.2, 0.3]],
+      bin: [[11.9, 0, 8.7, 0]],
       well: [[4.2, 0, 11.6, 0.3]],
       ruin: [[23, 0, 11, -0.35]],
     };
