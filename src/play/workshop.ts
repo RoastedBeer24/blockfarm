@@ -32,7 +32,7 @@ export class Workshop {
   draw(w: World): void {
     const at = this.at;
     if (!at) return;
-    const p = w.players[0], near = w.benches(p), key = JSON.stringify([at, this.pick, [...near], p.bag]);
+    const p = w.me, near = w.benches(p), key = JSON.stringify([at, this.pick, [...near], p.bag]);
     if (key === this.last) return;
     this.last = key;
     const r = RECIPES.find((q) => q.make === this.pick)!, most = near.has(at) ? w.canMake(p, r) : 0, d = ITEM[r.make];

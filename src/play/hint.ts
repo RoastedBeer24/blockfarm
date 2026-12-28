@@ -13,7 +13,7 @@ const KIND = { slash: "참격", pierce: "관통", blunt: "타격", fire: "화염
 const MAT: Record<string, string> = { tree: "나무", wood: "나무 물건", stone: "바위", clay: "항아리", straw: "짚과 풀" };
 /** 물건 하나의 설명: 이름, 한 줄 설명, 알아 둘 숫자들. */
 export function tell(t: Thing, w: World): { name: string; about: string; facts: [string, string][] } {
-  const p = w.players[0], facts: [string, string][] = [];
+  const p = w.me, facts: [string, string][] = [];
   if (isTool(t)) {
     const n = WIELD[t];
     if (t === "can") facts.push(["남은 물", `${p.can} / ${CAN}`]);

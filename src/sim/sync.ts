@@ -1,0 +1,87 @@
+// 함께하기의 계산 쪽: 들어오고 나가기, 세상을 통째로 옮겨 적기, 서로 같은지 견주기. World에 붙는 함수들이다.
+// 모두가 같은 입력으로 같은 계산을 돌린다. 그래서 오가는 것은 입력뿐이고, 처음 들어올 때와 어긋났을 때만 세상을 통째로 보낸다.
+import type { Block } from "./shape";
+import { isCrop } from "./items";
+import type { Body, Player } from "./types";
+import { type Blow, TOOLS } from "./weapons";
+import type { World } from "./world";
+
+const FLAT = ["day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "loot", "puddles", "zones", "falls", "flames"] as const;
+type Edge = Pick<Block, "off" | "hi" | "full">;
+/** 세상을 옮겨 적은 것. 그대로 보내거나(structuredClone) 다른 세상에 덮어쓸 수 있다. */
+export interface Snapshot { flat: Record<string, unknown>; players: Player[]; bodies: (Omit<Body, "fix" | "shape"> & { fix?: { name: string; edges: Edge[]; soft?: { r: number; h: number; slow: number; off?: boolean } }; shape?: Edge[] })[]; plots: number[]; busy: number[] }
+
+const edges = (l: Block[]): Edge[] => l.map(({ off, hi, full }) => ({ off, hi, full }));
+/** 동작 하나하나는 표에 있는 것이어야 한다. 이름과 몸짓으로 되찾는다. */
+const MOVES = TOOLS.flatMap((w, t) => [...w.blows, ...w.air, ...w.skills].map((m) => [t, m] as [number, Blow]));
+export const sync = {
+  leave(this: World, id: number): void {
+    const p = this.players.find((q) => q.id === id);
+    if (!p) return;
+    if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
+    this.players = this.players.filter((q) => q !== p);
+    this.gather0();
+  },
+  /** 모두 자리에 누웠거나 쓰러졌으면 날이 넘어간다. */
+  gather0(this: World): void {
+    if (this.players.length && this.players.every((q) => q.bed || q.down)) this.dawn(this.players.some((q) => q.bed) ? "sleep" : "fell");
+  },
+  /** 잠자리에 든다. 여럿이면 모두 누울 때까지 기다린다. */
+  rest(this: World, p: Player): void {
+    p.bed = true;
+    this.gather0();
+    if (p.bed) this.events.push({ type: "waiting", who: p.id });
+  },
+  /** 쓰러진다. 남은 사람이 있으면 그 자리에 누워 기다린다. */
+  fall(this: World, p: Player): void {
+    if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
+    this.endChore(p), this.end(p);
+    (p.down = true), (p.health = 0), (p.bed = false), (p.gx = p.gz = 0);
+    this.gather0();
+  },
+  snapshot(this: World): Snapshot {
+    const flat = Object.fromEntries(FLAT.map((k) => [k, this[k]]));
+    return structuredClone({
+      flat, players: this.players, plots: this.plots.map((b) => b.id), busy: [...this.busy].map((b) => b.id),
+      bodies: this.bodies.map(({ fix, shape, ...b }) => ({ ...b, shape: shape && edges(shape), fix: fix && { name: fix.name, edges: edges(fix.blocks), soft: fix.thicket && { r: fix.thicket.r, h: fix.thicket.h, slow: fix.thicket.slow, off: fix.thicket.off } } })),
+    }) as Snapshot;
+  },
+  /** 갓 지은 세상에 옮겨 적은 것을 덮어쓴다. 벽과 덤불은 이 세상의 것을 그대로 쓰고 상태만 맞춘다. */
+  restoreAll(this: World, s: Snapshot): void {
+    const q = structuredClone(s);
+    q.bodies.forEach((o, i) => {
+      const { fix, shape, ...plain } = o, b = this.bodies[i] ?? (fix && isCrop(fix.name) ? this.addPlot(o.x, o.z) : this.add(o.kind, o.x, o.z, o.y));
+      if (b.id !== i) throw new Error(`몸의 차례가 어긋난다: ${i} ${o.kind}`);
+      for (const k of Object.keys(b) as (keyof Body)[]) if (k !== "fix" && k !== "shape" && !(k in plain)) delete b[k];
+      Object.assign(b, plain);
+      if (fix && b.fix) {
+        b.fix.name = fix.name;
+        fix.edges.forEach((e, k) => Object.assign(b.fix!.blocks[k], e));
+        if (fix.soft && b.fix.thicket) Object.assign(b.fix.thicket, fix.soft);
+      }
+      shape?.forEach((e, k) => b.shape && Object.assign(b.shape[k], e));
+    });
+    Object.assign(this, q.flat);
+    this.plots = q.plots.map((i) => this.bodies[i]);
+    this.busy = new Set(q.busy.map((i) => this.bodies[i]));
+    this.players = q.players;
+    for (const p of this.players) {
+      p.weapon = TOOLS[p.tool];
+      p.move = p.move && (MOVES.find(([t, m]) => t === p.tool && m.clip === p.move!.clip && m.name === p.move!.name && m.cost === p.move!.cost)?.[1] ?? p.move);
+    }
+    this.events = [];
+  },
+  /** 세상의 지문. 같은 계산을 했으면 같다. */
+  print(this: World): string {
+    let h = 2166136261;
+    const put = (v: number) => {
+      const n = Math.round(v * 1e5) | 0;
+      h = Math.imul(h ^ (n & 0xffff), 16777619), (h = Math.imul(h ^ (n >>> 16), 16777619));
+    };
+    [this.n, this.seed, this.clock, this.money, this.puddles.length, this.loot.length].forEach(put);
+    for (const p of this.players) [p.id, p.x, p.y, p.z, p.health, p.hold, p.stamina].forEach(put);
+    for (const b of this.bodies) if (b.kind !== "grass" || b.gone > 0 || b.state.burn > 0) [b.id, b.x, b.y, b.z, b.left === Infinity ? 0 : b.left, b.gone > 1e8 ? 1 : b.gone, b.state.burn].forEach(put);
+    for (const q of this.puddles) [q.x, q.z, q.r].forEach(put);
+    return (h >>> 0).toString(36);
+  },
+};

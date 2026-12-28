@@ -63,7 +63,7 @@ export const JOBS: Record<Deed, JobDef> = {
   } },
   ship: { name: "출하하기", clip: "open", time: 0.4, at: 0.22, near: 0.8 },
   read: { name: "읽기", clip: "open", time: 0.4, at: 0.1, near: 0.8 },
-  sleep: { name: "잠자기", clip: "open", time: 0.7, at: 0.45, near: 0.8, run: (w) => w.dawn("sleep") },
+  sleep: { name: "잠자기", clip: "open", time: 0.7, at: 0.45, near: 0.8, run: (w, p) => w.rest(p) },
 };
 /** 그 일의 동작과 시간. 거두기는 작물마다 다르다. */
 export function timing(w: World, j: Job): { clip: string; time: number; at: number } {

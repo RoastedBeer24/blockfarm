@@ -130,9 +130,9 @@ export const farm = {
       if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
       this.endChore(p);
       this.end(p);
-      Object.assign(p, { health: why === "sleep" ? 100 : 60, stamina: RULES.stamina, tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
+      Object.assign(p, { health: why === "sleep" && !p.down ? 100 : 60, down: false, bed: false, stamina: RULES.stamina, tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
       for (const [k, n] of came) p.bag[k] += n;
-      if (this.bed) (p.x = this.bed.x), (p.z = this.bed.z), this.clear(p);
+      if (this.bed) (p.x = this.bed.x + (this.players.indexOf(p) % 2) * 0.95), (p.z = this.bed.z + Math.floor(this.players.indexOf(p) / 2) * 0.95), this.clear(p);
     }
     this.events.push({ type: "dawn", day: this.day, why, sold, lost, came });
   },

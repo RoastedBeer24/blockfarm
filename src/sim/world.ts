@@ -14,16 +14,19 @@ import { liquid } from "./liquid";
 import { objects } from "./objects";
 import { slime } from "./slime";
 import { craft, RECIPES } from "./craft";
+import { sync } from "./sync";
 import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...combat, ...craft, ...elements, ...farm, ...liquid, ...objects, ...slime, ...work };
+const SYSTEMS = { ...combat, ...craft, ...elements, ...farm, ...liquid, ...objects, ...slime, ...sync, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
 export class World {
   players: Player[] = [];
+  /** 이 화면의 주인. 계산에는 쓰지 않는다. */
+  self = 1;
   bodies: Body[] = [];
   puddles: Puddle[] = [];
   events: Happening[] = [];
@@ -113,6 +116,9 @@ export class World {
     for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) for (const b of this.lawn.get((cz + j) * 1000 + cx + i) ?? []) if (b.r <= 1) yield b;
     yield* this.big;
   }
+  get me(): Player {
+    return this.players.find((p) => p.id === this.self) ?? this.players[0];
+  }
   /** 밤인가. */
   get dark(): boolean {
     return this.clock > 1200;
@@ -148,6 +154,9 @@ export class World {
 
   // ------------------------------------------------------------------ 사람
   step(p: Player, i: Input): void {
+    if (p.down) return void (p.speed = 0);
+    // 자리에서 일어난다
+    if (p.bed && (Math.hypot(i.mx, i.mz) > 0.3 || i.use || i.roll || i.jump)) p.bed = false;
     // 누른 것은 멈춘 동안에도 기억한다
     p.grip = i.item;
     if (i.grab) p.mark = i.mark;
@@ -347,6 +356,12 @@ export class World {
         if (!this.blocks(b) || (p.id === b.thrower && b.fly > 0) || b.y + b.h <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
         const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
         if (d < r - 1e-4) (hit = true), ([p.x, p.z] = this.fit(p, b.x + (d > 1e-6 ? dx / d : 1) * r, b.z + (d > 1e-6 ? dz / d : 0) * r));
+      }
+      // 사람끼리도 파고들지 않는다. 움직인 쪽이 비켜선다
+      for (const o of this.players) {
+        const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), r = RULES.head * 2;
+        if (o === p || Math.abs(o.y - p.y) > RULES.tall || d >= r - 1e-4) continue;
+        (hit = true), ([p.x, p.z] = this.fit(p, o.x + (d > 1e-6 ? dx / d : 1) * r, o.z + (d > 1e-6 ? dz / d : 0) * r));
       }
       if (!hit) break;
     }

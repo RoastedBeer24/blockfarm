@@ -57,6 +57,13 @@ npm run build           # 타입 검사와 빌드
 
 - **올리기 전에 `node tools/deeds-check.mjs`를 돌린다.** 모든 동작을 진짜 화면에서 해 보고, 끝에는 1분 반을 아무 순서로 섞어 한다. 계산만은 `tests/chaos.test.ts`가 24번 섞어 본다.
 
+### 함께하기
+- 방장이 모두의 입력을 모아 순간마다 나누고, 저마다 같은 계산을 돌린다 (`src/play/net.ts`, `src/sim/sync.ts`). 그래서 `src/sim`에는 시계와 난수와 화면의 값을 들이지 않는다. `w.self`와 `w.me`는 화면만 쓴다.
+- `World`에 새 상태를 더하면 `sync.ts`의 `FLAT`이나 `snapshot`에도 더한다. 빠뜨리면 `tests/sync.test.ts`가 어긋난다고 알려 준다.
+- 화면의 사건은 `who`로 누구의 일인지 가린다. 다른 사람의 일이면 말과 흔들림은 저절로 막힌다 (`muted`).
+- 올리기 전에 `node tools/together-check.mjs`를 돌린다. 두 창을 이어 15초를 마구 놀아 본다.
+- 다른 기기와 이으려면 `Wire` 하나를 새로 만들면 된다.
+
 ### 하루와 툴바
 - 빛깔은 `sky.ts`의 `KEYS`에 시각마다 한 줄. 빛을 셈하지 않는 재질은 `TINT`를 곱해야 밤에 혼자 밝지 않다.
 - 앞의 것으로 할 수 있는 일은 `World.offers`. 첫째가 톡 눌렀을 때 하는 일이다.

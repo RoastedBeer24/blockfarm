@@ -130,6 +130,7 @@ export const elements = {
     if ((b.kind === "grass" || b.fix) && b.gone <= 0 && !b.state.burn && !b.state.wet && !b.state.heat && !b.state.oil && !b.state.ice) this.busy.delete(b);
   },
   feel(this: World, p: Player): void {
+    if (p.down) return;
     const was = p.state.burn > 0;
     for (const b of p.blades) pass(b, b === p.blade && p.act === "heat" ? 0 : TICK);
     if (pass(p.state, TICK) === "out") this.events.push({ type: "change", what: "player", id: p.id, change: "out" });
@@ -143,7 +144,7 @@ export const elements = {
     if (p.health <= 0) {
       this.events.push({ type: "fell", who: p.id });
       // 함께 할 때는 모두 쓰러져야 날이 넘어간다. 지금은 혼자다
-      if (this.bed) this.dawn("fell");
+      if (this.bed) this.fall(p);
       else (p.health = 100), (p.mercy = 3), (p.state = calm());
     }
   },

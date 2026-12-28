@@ -71,7 +71,7 @@ export const slime = {
     let prey: Player | null = null, near = f.alert > 0 ? 11 : 7.5;
     for (const p of this.players) {
       const d = Math.hypot(p.x - b.x, p.z - b.z);
-      if (d < near && inside(p.x, p.z, 1.2)) (near = d), (prey = p);
+      if (!p.down && d < near && inside(p.x, p.z, 1.2)) (near = d), (prey = p);
     }
     f.prey = prey?.id ?? 0;
     const go = (m: Mood, wait = 0) => ((f.mood = m), (f.t = 0), (f.wait = wait));

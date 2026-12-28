@@ -307,3 +307,5 @@ body:not(.touch) #help { top: 12px; bottom: auto; max-width: calc(100vw - 380px)
 #bagwin [hidden] { display: none !important; }
 #turn { right: calc(var(--r) + 190px); bottom: 96px; width: 52px; height: 52px; background-image: var(--coin28) !important; }
 #turn[hidden] { display: none; }
+.tag { position: fixed; left: 0; top: 0; padding: 1px 7px; background: #fff4d8e6; border: 2px solid var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.tag[hidden] { display: none; }

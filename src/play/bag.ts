@@ -152,7 +152,7 @@ export class BagView {
     }
   }
   draw(w: World): void {
-    const p = w.players[0];
+    const p = w.me;
     this.sync(p);
     const look = JSON.stringify([this.slots, this.at, this.open, this.held, this.over, this.seen, this.bulk, p.can, p.bag, w.money, w.shipped, w.ordered]);
     if (look === this.last) return;

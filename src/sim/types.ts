@@ -117,6 +117,8 @@ export interface Player {
   later: { deed: Deed | null; item: Grip; mark: string | null; at: [number, number] | null; turn?: number; swap: number; t: number };
   /** 지금 손에 들고 있는 물건과, 들려고 고른 대상. */
   grip: Grip; mark: string | null;
+  /** 잠자리에 들어 다른 사람을 기다린다. 쓰러져 아침을 기다린다. */
+  bed?: boolean; down?: boolean;
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
   ox?: number; oz?: number;
 }
@@ -243,6 +245,7 @@ export type Happening =
   | { type: "topple"; target: number }
   | { type: "lack"; who: number; need: string }
   | { type: "swap"; who: number }
+  | { type: "waiting"; who: number }
   | { type: "roll" | "jump" | "land" | "spent" | "slam" | "shove" | "throw" | "full"; who: number }
   | { type: "hit"; who: number; target: number; kind: Hurt; precise: boolean; crit: boolean; weak: boolean; amount: number; fire: number; x: number; y: number; z: number; dx: number; dz: number }
   | { type: "cut" | "grow" | "broke" | "ash"; target: number; x: number; y: number; z: number }

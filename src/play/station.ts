@@ -30,7 +30,7 @@ export class Station {
   draw(w: World): void {
     const q = this.at;
     if (!q) return;
-    const p = w.players[0], lit = q.target.state.burn, have = JOBS[q.tab].uses!.filter((k) => p.bag[k] > 0).sort((a, b) => +(b === q.first) - +(a === q.first)), key = JSON.stringify([q.tab, q.tabs, have.map((k) => p.bag[k]), Math.ceil(lit)]);
+    const p = w.me, lit = q.target.state.burn, have = JOBS[q.tab].uses!.filter((k) => p.bag[k] > 0).sort((a, b) => +(b === q.first) - +(a === q.first)), key = JSON.stringify([q.tab, q.tabs, have.map((k) => p.bag[k]), Math.ceil(lit)]);
     if (key === this.last) return;
     this.last = key;
     $("#station .win").innerHTML = `<header><h2>${q.name}</h2><button data-close>닫기</button></header><p>${lit > 0 ? `${Math.ceil(lit)}초쯤 더 탄다` : `꺼져 있다. 땔감 ${Math.ceil(q.target.fuel ?? 0)}초치`}</p>`

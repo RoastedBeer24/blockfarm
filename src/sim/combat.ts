@@ -186,7 +186,7 @@ export const combat = {
   },
   /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */
   wound(this: World, p: Player, n: number, x: number, z: number): void {
-    if (safe(p) || p.mercy > 0) return;
+    if (safe(p) || p.mercy > 0 || p.down) return;
     p.health -= n;
     p.hurtT = 0;
     p.mercy = RULES.hurt.mercy;
