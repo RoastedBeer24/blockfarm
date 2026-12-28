@@ -620,7 +620,7 @@ const ripple = (x: number, y: number, z: number, power: number) => (y > RISE / 2
 
 // ---- 저장과 시작
 const host = {
-  look: look0, name: "", slot: -1,
+  look: look0, name: PRESETS[0].who, slot: -1,
   save: (i: number) => {
     if (net.role === "guest") return;
     const w = world.now!;
@@ -635,7 +635,7 @@ const host = {
   start: (i: number) => (enter(i, null), i >= 0 && host.save(i)),
   title: () => (autosave(), title()),
   room: () => net.role,
-  mates: () => [...net.mates.values()].map((m) => m.name || "이름 없음"),
+  mates: () => [...net.mates.values()].map((m) => m.name || PRESETS[0].who),
   open: () => (net.on ? net.stop() : net.host(windows("room"), { name: host.name, look: copyLook(look0) }, () => world.now!)),
   join: () => net.join(windows("room"), { name: host.name, look: copyLook(look0) }),
   resume: () => controls.drop(),
@@ -712,7 +712,7 @@ function title(): void {
   (playing = false), (myself.id = 1);
   build().clock = 600;
   host.slot = -1;
-  Object.assign(look0, copyLook(PRESETS[0].look));
+  Object.assign(look0, copyLook(PRESETS[0].look)), (host.name = PRESETS[0].who);
   front.go("title", false);
 }
 /** 이미 없어진 붙박이를 화면에서도 걷는다. */
@@ -1397,7 +1397,7 @@ function tags(w: World): void {
     if (!h.tag) $("#foes").append((h.tag = document.createElement("span"))), (h.tag.className = "tag");
     h.tag.hidden = !p || !v;
     if (!p || !v) continue;
-    h.tag.textContent = `${net.mates.get(h.id)?.name || "이름 없음"}${p.down ? " (쓰러짐)" : p.bed ? " (잠자리)" : ""}`;
+    h.tag.textContent = `${net.mates.get(h.id)?.name || PRESETS[0].who}${p.down ? " (쓰러짐)" : p.bed ? " (잠자리)" : ""}`;
     at.set(v.x, v.y + (p.down ? 1.8 : 2.25), v.z).project(camera);
     h.tag.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
   }

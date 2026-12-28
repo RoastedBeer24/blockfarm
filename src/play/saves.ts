@@ -14,7 +14,7 @@ export function peek(i: number): Kept | null {
   try {
     const q = JSON.parse(store.get(key(i)) ?? "null");
     if (q?.w?.v !== 2 && q?.w?.v !== 3) return null;
-    return { ...q, name: q.name || "이름 없음", look: upgrade(q.look) };
+    return { ...q, name: !q.name || q.name === "이름 없음" ? PRESETS[0].who : q.name, look: upgrade(q.look) };
   } catch {
     return null;
   }
