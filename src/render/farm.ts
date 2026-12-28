@@ -23,6 +23,10 @@ export const high = (x: number, z: number): number => {
 };
 const RISE = 1.5;
 
+/** 헤치고 지나가는 것: 둘레와 그 안에서 걷는 빠르기의 몫. */
+export const SOFT: Record<string, { r: number; slow: number }> = {
+  bush: { r: 0.62, slow: 0.4 }, tomato: { r: 0.36, slow: 0.55 }, sunflower: { r: 0.22, slow: 0.7 }, cabbage: { r: 0.4, slow: 0.6 }, carrot: { r: 0.26, slow: 0.75 }, sprout: { r: 0.1, slow: 0.95 },
+};
 const texture = (p: Pix, steps: number) => pixelTexture(new ImageData(new Uint8ClampedArray(p.data), p.w, p.h), steps);
 
 export class Farm {
@@ -117,6 +121,7 @@ export class Farm {
       tomato: crop(13), carrot: crop(14), cabbage: crop(15, 0.16, 0.9), sprout: crop(16, 3),
       scarecrow: [[18.6, 0, 12.45, 0.3, 0.9]],
       crate: [[10.1, 0, 11.9, 0.3], [11.2, 0, 17.6, -0.2]],
+      bush: [[25.6, 0, 11.2, 0.3], [31.6, 0, 20.4, 1.2], [14.2, 0, 22.4, 2], [6.2, 0, 12.6, 0.8], [18.4, 0, 9.2, 2.6], [29, 0, 24.6, 0.4], [22.4, 0, 23.4, 1.7]],
       sign: [[10.4, 0, 10.2, 0.3]],
       well: [[4.2, 0, 11.6, 0.3]],
       ruin: [[23, 0, 11, -0.35]],
@@ -141,8 +146,8 @@ export class Farm {
       this.things.push(t);
       wild[name].push(spot);
     }
-    this.group.add(...(await Promise.all([...Object.entries(set).map(([n, q]) => scatter(n, q)), ...Object.entries(wild).map(async ([n, q]) => {
-      const g = await scatter(n, q, false);
+    this.group.add(...(await Promise.all([...Object.entries(set).map(([n, q]) => scatter(n, q, true, n in SOFT)), ...Object.entries(wild).map(async ([n, q]) => {
+      const g = await scatter(n, q, false, true);
       q.forEach((spot, i) => this.wild.push({ spot, mesh: g.children[0] as THREE.InstancedMesh, i }));
       return g;
     })])));

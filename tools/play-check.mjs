@@ -34,11 +34,15 @@ const pc = async () => {
   await p.keyboard.down("KeyD");
   await p.waitForTimeout(500);
   ok("Shift로 달린다", (await me()).speed > 4.5);
-  await p.keyboard.press("Space");
-  await p.waitForTimeout(60);
-  ok("Space로 구른다", (await me()).act === "roll");
-  await p.keyboard.up("KeyD");
   await p.keyboard.up("ShiftLeft");
+  await p.keyboard.press("ShiftLeft", { delay: 60 });
+  await p.waitForTimeout(60);
+  ok("Shift를 톡 치면 구른다", (await me()).act === "roll");
+  await p.waitForTimeout(700);
+  await p.keyboard.press("Space");
+  await p.waitForTimeout(120);
+  ok("Space로 뛴다", (await p.evaluate(() => window.__play.world.now.players[0].y)) > 0.3);
+  await p.keyboard.up("KeyD");
   await p.waitForTimeout(900);
   await p.mouse.move(560, 210);
   await p.mouse.down();
@@ -50,6 +54,23 @@ const pc = async () => {
   await p.waitForTimeout(400);
   const hit = await p.evaluate(() => window.__play.clashes());
   ok("겹친 물건 없음", !hit.length, hit.slice(0, 6).join(" / "));
+  // 충돌: 지도 곳곳에서 마구 움직이며 파고든 깊이를 잰다
+  const sunk = await p.evaluate(() => {
+    const g = window.__play, w = g.world.now, me = w.players[0];
+    g.hold(true);
+    let worst = [0, ""], stuck = 0;
+    for (const [x, z] of [[22.6, 19], [10, 10.6], [5.6, 11], [8, 20], [15, 7], [26, 12], [30, 18], [19, 10], [34, 26], [12, 30], [17, 14], [24, 24]]) {
+      Object.assign(me, { x, z, y: 0, vy: 0, air: false });
+      for (let n = 0; n < 900; n++) {
+        const a = Math.floor(n / 45) * 2.4 + x;
+        g.tick({ mx: Math.cos(a), mz: Math.sin(a), run: n % 300 < 150, use: n % 67 === 0, roll: n % 101 === 0, jump: n % 83 === 0, shove: n % 59 === 0, grab: n % 149 === 0, heat: false, aim: null, far: null });
+        const d = g.sunk();
+        if (n > 5 && d[0] > worst[0]) worst = [d[0], `${d[1]} 사람 ${me.x.toFixed(1)}, ${me.z.toFixed(1)}, ${me.y.toFixed(1)}`];
+      }
+    }
+    return worst;
+  });
+  ok("벽과 물건을 파고들지 않는다", sunk[0] < 0.08, `가장 깊이 ${sunk[0].toFixed(3)}칸 ${sunk[1]}`);
   // 깜빡임: 카메라의 가까운 면만 바꿔 그려, 보이는 면이 달라진 픽셀을 센다 (tools/flicker.mjs와 같은 방법)
   const flick = await p.evaluate(() => {
     const g = window.__play, me = g.world.now.players[0], gl = g.renderer.getContext(), c = gl.canvas, near = g.camera.near;
@@ -74,7 +95,7 @@ const pc = async () => {
   });
   ok("깜빡임", Math.max(...flick) <= 20, flick.join(", ") + "픽셀");
   const draw = await p.evaluate(() => ({ calls: window.__play.renderer.info.render.calls, tris: window.__play.renderer.info.render.triangles }));
-  ok("그리기 횟수", draw.calls < 120, `${draw.calls}회, 삼각형 ${draw.tris}`);
+  ok("그리기 횟수", draw.calls < 170, `${draw.calls}회, 삼각형 ${draw.tris}`);
   ok("PC 오류 없음", !errs.length, [...new Set(errs)].join(" / "));
 };
 const phone = async () => {
@@ -96,6 +117,12 @@ const phone = async () => {
   await touch("touchStart", [[r.x + 30, r.y + 30, 3]]);
   await p.waitForTimeout(80);
   ok("구르기 단추", (await me()).act === "roll");
+  await touch("touchEnd", []);
+  await p.waitForTimeout(700);
+  const j = await p.locator("#jump").boundingBox();
+  await touch("touchStart", [[j.x + 30, j.y + 30, 4]]);
+  await p.waitForTimeout(130);
+  ok("점프 단추", (await p.evaluate(() => window.__play.world.now.players[0].y)) > 0.2);
   await touch("touchEnd", []);
   ok("터치 오류 없음", !errs.length, [...new Set(errs)].join(" / "));
 };

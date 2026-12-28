@@ -48,11 +48,91 @@ const PUFF = sheet(6, 48, 48, 24, 24, (p, k) => {
     if (r > 0.6) (p.circle(Math.cos(a) * d, Math.sin(a) * d * 0.55 - k * 5, r, DUST2), p.circle(Math.cos(a) * d - 0.8, Math.sin(a) * d * 0.55 - k * 5 - 1, r * 0.7, DUST));
   }
 });
+/** 불꽃 한 송이. 아래는 희고 노랗고 위로 갈수록 붉게 갈라진다. 처음과 끝이 이어진다. */
+const HOT = ["#fff6c8", "#ffe27a", "#ffb23e", "#f5792a", "#cf4326"].map((c) => hex(c));
+const FLAME = sheet(12, 32, 48, 16, 46, (p, q) => {
+  const w = q * (11 / 12) * Math.PI * 2;
+  p.shade(-16, -46, 16, 2, (x, y) => {
+    const h = -y / 44;
+    if (h < 0 || h > 1) return 0;
+    const sway = Math.sin(h * 5 - w) * 3.4 * h + Math.sin(h * 11 - w * 2 + 1) * 1.6 * h, d = Math.abs(x - sway);
+    const wide = 11 * Math.sin(Math.min(1, h * 1.25 + 0.22) * Math.PI) ** 0.8 * (1 - h * 0.35) + Math.sin(h * 17 - w * 3) * 1.7;
+    if (d > wide) return 0;
+    const v = d / wide + h * 1.05;
+    return HOT[Math.min(4, Math.floor(v * 3.1))];
+  });
+});
+const GLOW = sheet(2, 64, 64, 32, 32, (p) => p.shade(-32, -32, 32, 32, (x, y) => {
+  const r = Math.hypot(x, y);
+  return r < 13 ? hex("#ffe2a0") : r < 22 ? hex("#ffc266") : r < 31 && noise2(x / 4, y / 4, 6) > (r - 26) / 5 ? hex("#ffab4a") : 0;
+}));
+const cloud = (a: string, b: string) => sheet(7, 48, 56, 24, 40, (p, k) => {
+  for (let i = 0; i < 5; i++) {
+    const s = Math.sin(i * 2.4) * (4 + k * 7), r = (3 + (i % 3) * 1.8) * Math.sin(Math.min(1, k * 1.4 + 0.25) * Math.PI) ** 0.7;
+    if (r > 0.6) (p.circle(s, -k * 26 - i * 2, r, hex(b)), p.circle(s - 0.8, -k * 26 - i * 2 - 1, r * 0.7, hex(a)));
+  }
+});
+const STEAM = cloud("#ffffff", "#dbe8f0"), SMOKE = cloud("#8d8490", "#6a6270");
+/** 내리꽂은 자리의 고리와, 바닥에 고인 물. */
+const RING = sheet(6, 96, 96, 48, 48, (p, k) => p.shade(-48, -48, 48, 48, (x, y) => {
+  const d = Math.hypot(x, y) - (12 + k * 32), w = 7 * (1 - k) + 0.6;
+  return Math.abs(d) > w || noise2(x / 5, y / 5, 5) < k * 1.4 - 0.9 ? 0 : d > w * 0.2 ? DUST : DUST2;
+}));
+const POOL = sheet(2, 128, 128, 64, 64, (p) => p.shade(-64, -64, 64, 64, (x, y) => {
+  const a = Math.atan2(y, x), r = Math.hypot(x, y) + noise2(Math.cos(a) * 2.2 + 5, Math.sin(a) * 2.2 + 5, 9) * 9;
+  if (r > 55) return 0;
+  return r > 52 ? hex("#3a78a8cc") : noise2(x / 13, y / 5, 4) > 0.42 ? hex("#c4ecffcc") : r > 40 ? hex("#5fa8d6b8") : hex("#4a92c6b0");
+}));
 const STAR = star(false), NEEDLE = star(true);
 
 interface Card { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; frames: THREE.Texture[]; t: number; life: number; face: boolean }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; spin: number; c: THREE.Color }
-const BITS = 160;
+const BITS = 200;
+/** 타고 있는 자리들을 한꺼번에 그린다. 세 박자로 나눠 저마다 다르게 일렁인다. */
+export class Flames {
+  readonly group = new THREE.Group();
+  private sets = [0, 1, 2].map(() => this.make(FLAME, 1, 1.5, 0.75, 45));
+  private glow = this.make(GLOW, 2, 2, 0, 60);
+  private t = 0;
+  private make(f: THREE.Texture[], w: number, h: number, up: number, n: number): THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+    const g = new THREE.PlaneGeometry(w, h).translate(0, up, 0), uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+    const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: f[0], transparent: true, depthWrite: false, ...(up ? { alphaTest: 0.5 } : { opacity: 0.17 }) }), n);
+    m.frustumCulled = false;
+    m.count = 0;
+    m.renderOrder = up ? 26 : 5;
+    this.group.add(m);
+    return m;
+  }
+  update(dt: number, camera: THREE.Camera, at: { x: number; y: number; z: number; s: number }[]): void {
+    this.t += dt;
+    const o = new THREE.Object3D();
+    this.sets.forEach((m, k) => {
+      const mine = at.filter((_, i) => i % 3 === k).slice(0, 45);
+      mine.forEach((f, i) => {
+        o.position.set(f.x, f.y, f.z);
+        // 옆으로만 카메라를 보게 세우면 위에서 볼 때 눌려 보인다. 카메라 쪽으로 눕힌다
+        o.quaternion.copy(camera.quaternion);
+        o.scale.setScalar(f.s);
+        o.updateMatrix();
+        m.setMatrixAt(i, o.matrix);
+      });
+      m.count = mine.length;
+      m.instanceMatrix.needsUpdate = true;
+      m.material.map = FLAME[Math.floor(this.t * 14 + k * 4) % FLAME.length];
+    });
+    const low = at.filter((f) => f.y < 1).slice(0, 60);
+    low.forEach((f, i) => {
+      o.position.set(f.x, 0.03 + (i % 7) * 0.002, f.z);
+      o.rotation.set(-Math.PI / 2, 0, 0);
+      o.scale.setScalar(f.s * 1.5);
+      o.updateMatrix();
+      this.glow.setMatrixAt(i, o.matrix);
+    });
+    this.glow.count = low.length;
+    this.glow.instanceMatrix.needsUpdate = true;
+  }
+}
 
 export class Fx {
   readonly group = new THREE.Group();
@@ -81,35 +161,69 @@ export class Fx {
     return m;
   }
   /** 바닥과 나란한 베기 자국. */
-  slash(x: number, z: number, yaw: number, flip: boolean): void {
+  slash(x: number, y: number, z: number, yaw: number, flip: boolean): void {
     const m = this.card(ARC, 128, 128, 0.2, false);
     m.rotation.order = "YXZ";
     m.rotation.set(-Math.PI / 2 + 0.06, yaw, 0);
     m.scale.x = flip ? -1 : 1;
-    m.position.set(x, 0.78, z);
+    m.position.set(x, y + 0.78, z);
   }
-  thrust(x: number, z: number, yaw: number): void {
+  thrust(x: number, y: number, z: number, yaw: number): void {
     const m = this.card(LINE, 48, 112, 0.18, false);
     m.geometry.translate(0, 1.5, 0);
     m.rotation.order = "YXZ";
     m.rotation.set(-Math.PI / 2, yaw, 0);
-    m.position.set(x, 0.86, z);
+    m.position.set(x, y + 0.86, z);
   }
-  hit(x: number, z: number, dx: number, dz: number, precise: boolean): void {
-    this.card(precise ? NEEDLE : STAR, 64, 64, 0.16, true).position.set(x, 0.95, z);
-    this.scatter(x, 0.95, z, dx, dz, precise ? 9 : 12, ["#f0cf7e", "#d9a94e", "#fbe6ad", "#d9b988"], 2.6);
+  hit(x: number, y: number, z: number, dx: number, dz: number, precise: boolean): void {
+    this.card(precise ? NEEDLE : STAR, 64, 64, 0.16, true).position.set(x, y + 0.95, z);
+    this.scatter(x, y + 0.95, z, dx, dz, precise ? 9 : 12, ["#f0cf7e", "#d9a94e", "#fbe6ad", "#d9b988"], 2.6);
   }
-  cut(x: number, z: number, dx: number, dz: number): void {
-    this.scatter(x, 0.2, z, dx, dz, 7, ["#8cc653", "#a5d177", "#6daa5c", "#c4e08a"], 1.7);
+  cut(x: number, y: number, z: number, dx: number, dz: number): void {
+    this.scatter(x, y + 0.2, z, dx, dz, 7, ["#8cc653", "#a5d177", "#6daa5c", "#c4e08a"], 1.7);
   }
-  dust(x: number, z: number): void {
-    this.card(PUFF, 48, 48, 0.32, true).position.set(x, 0.22, z);
+  steam(x: number, y: number, z: number): void {
+    this.card(STEAM, 48, 56, 0.7, true).position.set(x, y + 0.3, z);
   }
-  private scatter(x: number, y: number, z: number, dx: number, dz: number, n: number, colors: string[], power: number): void {
+  smoke(x: number, y: number, z: number): void {
+    this.card(SMOKE, 48, 56, 0.9, true).position.set(x, y + 0.3, z);
+  }
+  /** 바닥에 퍼지는 고리. */
+  slam(x: number, y: number, z: number): void {
+    const m = this.card(RING, 96, 96, 0.3, false);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y + 0.05, z);
+    this.scatter(x, y + 0.1, z, 0, 0, 10, ["#8cc653", "#c9ae82", "#6daa5c", "#e6d3ae"], 2);
+  }
+  shards(x: number, y: number, z: number, of: "wood" | "clay" | "stone"): void {
+    this.scatter(x, y + 0.4, z, 0, 0, of === "wood" ? 22 : 14, of === "wood" ? ["#a9744c", "#7a4a34", "#d9ab74", "#5b5f74"] : of === "clay" ? ["#c9764f", "#a5573a", "#f6e8cf"] : ["#a7a6b8", "#8a8898"], 2.4, 1.7);
+  }
+  drops(x: number, z: number): void {
+    this.scatter(x, 0.5, z, 0, 0, 26, ["#8fd3ea", "#c4ecff", "#5fa8d6"], 3, 1.1);
+  }
+  sparks(x: number, y: number, z: number, n: number): void {
+    this.scatter(x, y, z, 0, 0, n, ["#ffe27a", "#ffb23e", "#f5792a"], 1.6, 0.6);
+  }
+  ash(x: number, y: number, z: number): void {
+    this.scatter(x, y + 0.1, z, 0, 0, 3, ["#5a4a48", "#3d3436"], 0.7, 0.7);
+  }
+  /** 고인 물. 사라질 때까지 남는다. */
+  pool(x: number, z: number, r: number): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.3, r * 2.3), new THREE.MeshBasicMaterial({ map: POOL[0], transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, 0.025, z);
+    m.renderOrder = 4;
+    this.group.add(m);
+    return m;
+  }
+  dust(x: number, z: number, y = 0): void {
+    this.card(PUFF, 48, 48, 0.32, true).position.set(x, y + 0.22, z);
+  }
+  private scatter(x: number, y: number, z: number, dx: number, dz: number, n: number, colors: string[], power: number, big = 1): void {
     for (let i = 0; i < n; i++) {
       const a = this.rnd() * Math.PI * 2, v = power * (0.4 + this.rnd() * 0.8);
       if (this.bits.length >= BITS) this.bits.shift();
-      this.bits.push({ x, y: y + this.rnd() * 0.2, z, vx: dx * v + Math.cos(a) * 1.1, vy: 1.6 + this.rnd() * 2.4, vz: dz * v + Math.sin(a) * 1.1, t: 0, life: 0.5 + this.rnd() * 0.45, size: 0.045 + this.rnd() * 0.05, spin: this.rnd() * 6, c: new THREE.Color(colors[Math.floor(this.rnd() * colors.length)]) });
+      this.bits.push({ x, y: y + this.rnd() * 0.2, z, vx: dx * v + Math.cos(a) * 1.1, vy: 1.6 + this.rnd() * 2.4, vz: dz * v + Math.sin(a) * 1.1, t: 0, life: 0.5 + this.rnd() * 0.45, size: (0.045 + this.rnd() * 0.05) * big, spin: this.rnd() * 6, c: new THREE.Color(colors[Math.floor(this.rnd() * colors.length)]) });
     }
   }
   update(dt: number, camera: THREE.Camera): void {

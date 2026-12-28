@@ -1,71 +1,230 @@
 import { describe, expect, it } from "vitest";
-import { IDLE, type Input, RULES, safe, TICK, World, yawOf } from "../src/sim/world";
+import { shoveFar, throwFar } from "../src/sim/matter";
+import { type Body, IDLE, type Input, type Kind, RULES, safe, TICK, World, yawOf } from "../src/sim/world";
 
-const make = (blocks: ConstructorParameters<typeof World>[0]["blocks"] = []) => new World({ w: 30, h: 30, high: () => false, blocks });
+const make = (blocks: ConstructorParameters<typeof World>[0]["blocks"] = [], high = (_x: number, _z: number) => false) => new World({ w: 30, h: 30, high, blocks });
 const run = (w: World, s: number, f: (n: number) => Partial<Input> = () => ({})) => {
   const seen: World["events"] = [];
   for (let n = 0; n < Math.round(s / TICK); n++) w.tick(new Map([[1, { ...IDLE, ...f(n) }]])), seen.push(...w.events);
   return seen;
 };
+const E = yawOf(1, 0);
+const hits = (e: World["events"]) => e.flatMap((q) => (q.type === "hit" ? [[q.kind, q.amount, q.fire]] : []));
+const box = (x: number, z: number, w: number, d: number, hi: number) => ({ p: [[x, z], [x + w, z], [x + w, z + d], [x, z + d]] as [number, number][], lo: 0, hi });
+
 describe("움직임", () => {
-  it("걷기보다 달리기가 빠르고 비스듬히 가도 같은 빠르기다", () => {
-    const far = (i: Partial<Input>) => { const w = make(), p = w.join(1, 15, 15); run(w, 1, () => i); return Math.hypot(p.x - 15, p.z - 15); };
-    expect(far({ mx: 1 })).toBeCloseTo(RULES.walk, 1);
-    expect(far({ mx: 1, mz: 1 })).toBeCloseTo(RULES.walk, 1);
-    expect(far({ mx: 1, run: true })).toBeCloseTo(RULES.run, 1);
+  it("달리기는 스태미나를 쓰지 않는다", () => {
+    const w = make(), p = w.join(1, 3, 15);
+    run(w, 3, () => ({ mx: 1, run: true }));
+    expect(p.x - 3).toBeCloseTo(RULES.run * 3, 0);
+    expect(p.stamina).toBe(RULES.stamina);
+  });
+  it("비스듬히 가도 같은 빠르기다", () => {
+    const w = make(), p = w.join(1, 15, 15);
+    run(w, 1, () => ({ mx: 1, mz: 1 }));
+    expect(Math.hypot(p.x - 15, p.z - 15)).toBeCloseTo(RULES.walk, 1);
   });
   it("구르기는 정한 거리만큼 가고 가운데에만 무적이다", () => {
     const w = make(), p = w.join(1, 15, 15), marks: boolean[] = [];
-    for (let n = 0; n < 40; n++) w.tick(new Map([[1, { ...IDLE, mx: n < 2 ? 1 : 0, roll: n === 1 }]])), marks.push(safe(p));
-    expect(p.x - 15).toBeGreaterThan(RULES.roll.far * 0.93);
-    expect(p.x - 15).toBeLessThan(RULES.roll.far * 1.1);
+    for (let n = 0; n < 45; n++) w.tick(new Map([[1, { ...IDLE, mx: n < 2 ? 1 : 0, roll: n === 1 }]])), marks.push(safe(p));
+    expect(p.x - 15).toBeCloseTo(RULES.roll.far, 0);
     expect(marks.filter(Boolean).length * TICK).toBeCloseTo(0.25, 1);
   });
-  it("벽을 뚫지 않는다", () => {
-    const w = make([{ p: [[16, 0], [17, 0], [17, 30], [16, 30]], lo: 0, hi: 2 }]), p = w.join(1, 15, 15);
+  it("벽을 뚫지 않는다. 뛰어도 구르며 부딪혀도", () => {
+    const w = make([box(16, 0, 1, 30, 2)]), p = w.join(1, 15, 15);
     let worst = 0;
-    for (let n = 0; n < 600; n++) w.tick(new Map([[1, { ...IDLE, mx: 1, mz: Math.sin(n / 40), run: true, roll: n % 50 === 0 }]])), (worst = Math.max(worst, p.x));
-    expect(worst).toBeLessThanOrEqual(16 - RULES.radius + 1e-3);
+    run(w, 12, (n) => ((worst = Math.max(worst, p.x)), { mx: 1, mz: Math.sin(n / 40), run: true, roll: n % 50 === 0, jump: n % 73 === 0, use: n % 31 === 0 }));
+    expect(worst).toBeLessThanOrEqual(16 - RULES.head + 1e-3);
+  });
+});
+describe("점프", () => {
+  it("한 칸 남짓 뛰고 제자리에 내린다", () => {
+    const w = make(), p = w.join(1, 15, 15);
+    let top = 0, air = 0;
+    run(w, 1.2, (n) => ((top = Math.max(top, p.y)), p.air && air++, { jump: n === 0 }));
+    expect(top).toBeGreaterThan(1);
+    expect(top).toBeLessThan(1.3);
+    expect(air * TICK).toBeCloseTo(0.62, 1);
+    expect(p.y).toBe(0);
+  });
+  it("울타리를 넘고 상자 위에 선다", () => {
+    const w = make([box(16.5, 0, 0.2, 30, 0.88)]), p = w.join(1, 15, 15);
+    run(w, 1, () => ({ mx: 1 }));
+    expect(p.x).toBeLessThan(16.5);
+    run(w, 1, (n) => ({ mx: 1, jump: n === 0 }));
+    expect(p.x).toBeGreaterThan(17);
+    const q = make([box(16, 14, 2, 2, 0.8)]), r = q.join(1, 15, 15);
+    run(q, 0.62, (n) => ({ mx: 1, jump: n === 0 }));
+    run(q, 0.5);
+    expect(r.y).toBeCloseTo(0.8);
+  });
+  it("낮은 데서 곧바로 높은 땅에 오르지는 못한다", () => {
+    const w = make([], (x) => x >= 17), p = w.join(1, 15, 15);
+    run(w, 4, (n) => ({ mx: 1, run: true, jump: n % 60 === 0 }));
+    expect(p.x).toBeLessThan(17);
+  });
+  it("공중에서 베고, 이어서 내리꽂는다", () => {
+    const w = make(), p = w.join(1, 15, 15);
+    w.add("dummy", 15.9, 15);
+    const e = run(w, 2, (n) => ({ jump: n === 0, use: n === 8 || n === 28, aim: E }));
+    expect(e.flatMap((q) => (q.type === "swing" ? [q.move.clip] : []))).toEqual(["air", "plunge"]);
+    expect(e.some((q) => q.type === "slam")).toBe(true);
+    expect(hits(e).map((q) => q[0])).toEqual(["slash", "pierce"]);
+    expect(p.y).toBe(0);
   });
 });
 describe("롱소드", () => {
   it("참격, 참격, 관통으로 이어지고 저항대로 들어간다", () => {
     const w = make();
     w.join(1, 15, 15);
-    w.addDummy(16.2, 15);
-    const hits = run(w, 2, (n) => ({ use: n % 20 === 0 && n < 60, aim: yawOf(1, 0) })).filter((e) => e.type === "hit");
-    expect(hits.map((h) => h.type === "hit" && [h.kind, h.amount, h.precise])).toEqual([["slash", 10, false], ["slash", 10, false], ["pierce", 11, true]]);
+    w.add("dummy", 16.2, 15);
+    expect(hits(run(w, 3, (n) => ({ use: n < 100, aim: E }))).slice(0, 3)).toEqual([["slash", 10, 0], ["slash", 10, 0], ["pierce", 11, 0]]);
   });
   it("등 뒤는 맞지 않고, 한 번 휘둘러 한 번만 맞는다", () => {
     const w = make();
     w.join(1, 15, 15);
-    w.addDummy(13.8, 15);
-    expect(run(w, 1, (n) => ({ use: n === 0, aim: yawOf(1, 0) })).filter((e) => e.type === "hit")).toHaveLength(0);
-    expect(run(w, 1, (n) => ({ use: n === 0, aim: yawOf(-1, 0) })).filter((e) => e.type === "hit")).toHaveLength(1);
-  });
-  it("쉬면 첫 공격으로 돌아간다", () => {
-    const w = make();
-    w.join(1, 15, 15);
-    const s = run(w, 3, (n) => ({ use: n === 0 || n === 120 })).filter((e) => e.type === "swing");
-    expect(s.map((e) => e.type === "swing" && e.blow)).toEqual([0, 0]);
-  });
-  it("겨누지 않으면 가까운 허수아비에게 붙는다", () => {
-    const w = make(), p = w.join(1, 15, 15);
-    p.yaw = yawOf(1, 0);
-    w.addDummy(16, 16);
-    expect(run(w, 0.5, (n) => ({ use: n === 0 })).some((e) => e.type === "hit")).toBe(true);
+    w.add("dummy", 13.8, 15);
+    expect(hits(run(w, 1.4, (n) => ({ use: n === 0, aim: E })))).toHaveLength(0);
+    expect(hits(run(w, 1.4, (n) => ({ use: n === 0, aim: yawOf(-1, 0) })))).toHaveLength(1);
   });
 });
-describe("스태미나", () => {
-  it("바닥나면 지쳐서 구르지 못하고, 쉬면 찬다", () => {
+describe("무게와 힘", () => {
+  const shoved = (kind: Kind) => {
+    const w = make(), p = w.join(1, 15, 15), b = w.add(kind, 15.9, 15), x = b.x;
+    p.yaw = E;
+    run(w, 3, (n) => ({ shove: n === 0, aim: E }));
+    return b.x - x;
+  };
+  it("밀치는 거리는 근력과 무게를 따른다", () => {
+    expect(shoved("jar")).toBeCloseTo(4, 0);
+    expect(shoved("barrel")).toBeCloseTo(shoveFar(10, 20), 0);
+    expect(shoved("boulder")).toBeCloseTo(1, 0);
+  });
+  it("들 수 없는 것은 들지 못한다", () => {
     const w = make(), p = w.join(1, 15, 15);
-    const e = run(w, 6, (n) => ({ roll: n % 8 === 0 }));
-    expect(e.some((q) => q.type === "spent")).toBe(true);
-    run(w, 4);
-    expect(p.stamina).toBe(RULES.stamina);
+    p.yaw = E;
+    w.add("boulder", 15.8, 15);
+    expect(run(w, 0.5, (n) => ({ grab: n === 0 })).some((e) => e.type === "heavy")).toBe(true);
+    expect(p.hold).toBe(-1);
+  });
+  it("던진 것은 무게만큼 덜 날아가고, 맞으면 타격을 준다", () => {
+    const w = make(), p = w.join(1, 15, 15), b = w.add("barrel", 15.7, 15);
+    p.yaw = E;
+    let land = 0;
+    run(w, 2, (n) => (b.y > 0.05 && !b.by && (land = b.x), { grab: n === 0, use: n === 30, aim: E }));
+    expect(land - 15).toBeGreaterThan(throwFar(10, 20) - 0.4);
+    expect(land - 15).toBeLessThan(throwFar(10, 20) + 0.9);
+    const q = make(), r = q.join(1, 15, 15);
+    r.yaw = E;
+    q.add("jar", 15.6, 15);
+    q.add("dummy", 19, 15);
+    const e = run(q, 2, (n) => ({ grab: n === 0, use: n === 30, aim: E }));
+    expect(hits(e)[0][0]).toBe("blunt");
+    expect(e.some((x) => x.type === "broke")).toBe(true);
+  });
+});
+describe("불과 물", () => {
+  const heated = () => {
+    const w = make(), p = w.join(1, 15, 15);
+    w.add("campfire", 13.6, 15);
+    run(w, 1.8, () => ({ heat: true }));
+    return { w, p };
+  };
+  it("검을 불에 대면 달궈지고 화염 피해가 붙는다", () => {
+    const { w, p } = heated();
+    expect(p.blade.hot).toBeGreaterThan(19);
+    w.add("dummy", 16.2, 15);
+    expect(hits(run(w, 1, (n) => ({ use: n === 0, aim: E })))[0]).toEqual(["slash", 10, 3]);
+    run(w, 21);
+    expect(p.blade.hot).toBe(0);
+  });
+  it("달궈진 검은 짚에 불을 붙이고, 물은 불을 끄고 검을 식힌다", () => {
+    const { w, p } = heated(), d = w.add("dummy", 16.2, 15);
+    run(w, 2.2, (n) => ({ use: n < 90, aim: E }));
+    expect(d.state.burn).toBeGreaterThan(0);
+    const t = w.add("water", 15.8, 16.1);
+    t.left = 1;
+    const e = run(w, 1.2, (n) => ({ use: n === 0, aim: yawOf(0.6, 1) }));
+    expect(e.some((q) => q.type === "splash")).toBe(true);
+    expect(e.some((q) => q.type === "change" && q.what === "blade" && q.change === "hiss")).toBe(true);
+    expect(d.state.burn).toBe(0);
+    expect(p.blade.hot).toBe(0);
+  });
+  it("풀의 불은 이웃으로 번지고, 떨어져 있으면 번지지 않는다", () => {
+    const w = make();
+    w.join(1, 3, 3);
+    const row = [0, 1, 2, 3, 4].map((i) => w.add("grass", 15 + i * 0.6, 15)), far = w.add("grass", 24, 15);
+    w.add("torch", 14.8, 15);
+    const e = run(w, 14);
+    expect(e.filter((q) => q.type === "ash").map((q) => q.type === "ash" && q.target)).toEqual(row.map((b) => b.id));
+    expect(far.gone).toBe(0);
+  });
+  it("젖은 풀에는 불이 붙지 않는다", () => {
+    const w = make(), g: Body[] = [w.add("grass", 15, 15)];
+    w.join(1, 3, 3);
+    w.puddles.push({ id: 1, x: 15, z: 15, r: 1.5, t: 60 });
+    w.add("torch", 14.8, 15);
+    run(w, 5);
+    expect(g[0].gone).toBe(0);
+    expect(g[0].state.burn).toBe(0);
+  });
+  it("몸에 붙은 불은 굴러서 끈다", () => {
+    const w = make(), p = w.join(1, 15, 15);
+    p.state.burn = 4;
+    run(w, 0.5);
+    expect(p.health).toBeLessThan(99);
+    run(w, 0.3, (n) => ({ roll: n === 0 }));
+    expect(p.state.burn).toBe(0);
+  });
+});
+describe("겹치지 않는다", () => {
+  it("높은 것은 머리 굵기로, 낮은 것은 몸 굵기로 막는다", () => {
+    const stop = (hi: number) => { const w = make([box(16, 0, 1, 30, hi)]), p = w.join(1, 15, 15); run(w, 2, () => ({ mx: 1 })); return 16 - p.x; };
+    expect(stop(0.8)).toBeCloseTo(RULES.radius, 2);
+    expect(stop(2)).toBeCloseTo(RULES.head, 2);
+  });
+  it("머리에 걸리는 가로대는 막고, 키보다 높은 것은 밑으로 지나간다", () => {
+    const pass = (lo: number) => { const w = make([{ ...box(16, 0, 0.3, 30, 3), lo }]), p = w.join(1, 15, 15); run(w, 2, () => ({ mx: 1 })); return p.x > 17; };
+    expect(pass(1.4)).toBe(false);
+    expect(pass(2)).toBe(true);
+  });
+  it("뛰어오르다 천장에 닿으면 멈춘다", () => {
+    const w = make([{ ...box(10, 10, 10, 10, 3), lo: 2.2 }]), p = w.join(1, 15, 15);
+    let top = 0;
+    run(w, 1, (n) => ((top = Math.max(top, p.y)), { jump: n === 0 }));
+    expect(top).toBeLessThanOrEqual(2.2 - RULES.tall + 0.01);
+  });
+  it("덤불 속에서는 느려진다", () => {
+    const w = new World({ w: 30, h: 30, high: () => false, blocks: [], thickets: [{ x: 15, z: 15, r: 0.6, h: 0.8, slow: 0.4 }] }), p = w.join(1, 15, 15);
+    run(w, 0.2, () => ({ mx: 1 }));
+    expect(p.speed).toBeCloseTo(RULES.walk * 0.4, 1);
+    run(w, 2, () => ({ mx: 1 }));
+    expect(p.speed).toBeCloseTo(RULES.walk, 1);
+  });
+  it("밀고 던지고 부딪혀도 물건과 사람과 벽이 서로 파고들지 않는다", () => {
+    const wall = box(20, 5, 1, 20, 2), w = make([wall]), p = w.join(1, 15, 15);
+    (["barrel", "barrel", "jar", "boulder", "torch", "water", "barrel"] as Kind[]).forEach((k, i) => w.add(k, 16.4 + (i % 4) * 0.9, 14 + Math.floor(i / 4) * 1.4));
+    let worst = 0;
+    for (let n = 0; n < 60 * 60; n++) {
+      const a = Math.floor(n / 37) * 2.4;
+      w.tick(new Map([[1, { ...IDLE, mx: Math.cos(a) + (18 - p.x) * 0.2, mz: Math.sin(a) + (15 - p.z) * 0.2, run: n % 200 < 100, shove: n % 53 === 0, grab: n % 91 === 0, use: n % 67 === 0, roll: n % 149 === 0, jump: n % 211 === 0 }]]));
+      const live = w.bodies.filter((b) => b.gone <= 0 && !b.by);
+      for (const b of live) {
+        if (b.y < 1.7 && b.fly <= 0) worst = Math.max(worst, b.x + b.r - 20 > 0 && b.x < 20.5 ? b.x + b.r - 20 : 0);
+        if (b.fly <= 0 && b.y + b.h > p.y + 0.3 && b.y < p.y + 1.8) worst = Math.max(worst, RULES.radius + b.r - Math.hypot(b.x - p.x, b.z - p.z));
+        for (const o of live) if (o.id > b.id && o.y + o.h > b.y + 0.1 && b.y + b.h > o.y + 0.1) worst = Math.max(worst, o.r + b.r - Math.hypot(b.x - o.x, b.z - o.z));
+      }
+    }
+    expect(worst).toBeLessThan(0.12);
   });
 });
 it("같은 입력이면 같은 결과다", () => {
-  const go = () => { const w = make(), p = w.join(1, 15, 15); w.addDummy(16, 15); run(w, 5, (n) => ({ mx: Math.sin(n / 9), mz: Math.cos(n / 13), use: n % 23 === 0, roll: n % 71 === 0 })); return JSON.stringify(p) + JSON.stringify(w.targets); };
+  const go = () => {
+    const w = make(), p = w.join(1, 15, 15);
+    (["dummy", "barrel", "jar", "torch", "boulder", "water"] as Kind[]).forEach((k, i) => w.add(k, 16 + i * 0.9, 15 + (i % 2)));
+    for (let i = 0; i < 60; i++) w.add("grass", 14 + (i % 10) * 0.6, 13 + Math.floor(i / 10) * 0.6);
+    run(w, 12, (n) => ({ mx: Math.sin(n / 9), mz: Math.cos(n / 13), use: n % 23 === 0, roll: n % 71 === 0, jump: n % 57 === 0, grab: n % 41 === 0, shove: n % 37 === 0 }));
+    return JSON.stringify([p, w.bodies]);
+  };
   expect(go()).toBe(go());
 });

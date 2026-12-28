@@ -65,6 +65,11 @@ export class Actor {
   private now = "idle";
   private blink = 1.5;
   private glow = 0;
+  private ember: THREE.MeshBasicMaterial | null = null;
+  /** 달궈진 정도 (0..1). */
+  hot = 0;
+  /** 손에 든 무기를 감춘다 (다른 것을 두 손으로 들 때). */
+  sheathed = false;
   private skin: THREE.MeshLambertMaterial | null = null;
   private id = nextId();
   private time = { value: 0 };
@@ -151,6 +156,17 @@ export class Actor {
       };
       mesh(mergeGeometries(solid.skin.filter((q) => !q.userData.held)), g, 15);
     }
+    const arm = solid.skin.filter((q) => q.userData.held);
+    this.ember = null;
+    if (this.ghost && arm.length) {
+      // 달궈진 날의 빛: 손에 든 것 위에 덧그린다. 손잡이 쪽은 식어 있다
+      const g = new THREE.MeshBasicMaterial({ color: "#ff3a08", transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+      g.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vTip;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTip = -position.z;");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vTip;").replace("#include <map_fragment>", "#include <map_fragment>\nfloat far = floor(clamp((vTip - 0.28) / 0.5, 0.0, 1.0) * 5.0 + 0.5) / 5.0;\ndiffuseColor.a *= far;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.42, 0.05), far * 0.8);");
+      };
+      mesh(mergeGeometries(arm), (this.ember = g), 16);
+    }
     if (!jelly) mesh(mergeGeometries(solid.hull), new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), 10.5);
     else {
       const m = gelMaterials(GREEN, id, this.time), geo = mergeGeometries(gel.skin);
@@ -183,6 +199,11 @@ export class Actor {
     this.update(0);
   }
 
+  /** 뼈의 세계 자리. off는 뼈에서 떨어진 정도(칸). */
+  spot(name: string, off: THREE.Vector3): THREE.Vector3 {
+    const b = this.bones.get(name);
+    return b ? b.localToWorld(off) : off;
+  }
   /** 맞아서 번쩍인다. 흰빛이 형체를 가리지 않게 약하게. */
   flash(k: number): void {
     this.glow = k;
@@ -211,6 +232,8 @@ export class Actor {
     this.time.value += dt;
     this.mixer?.update(dt);
     if (this.glow > 0 && this.skin) this.skin.emissive.setScalar((this.glow = Math.max(0, this.glow - dt * 7)) * 0.2);
+    if (this.ember) this.ember.opacity = this.hot * 0.92;
+    if (this.ghost) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1);
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.6 + ((this.blink * 7919) % 1) * -2.4;
     const shut = this.blink < 0;
@@ -218,8 +241,21 @@ export class Actor {
   }
 }
 
+/** 헤치고 가는 사람의 자리. 풀과 작물이 이것을 피해 옆으로 휜다. w는 얼마나 넓게 밀리는가. */
+export const PUSHER = { value: new THREE.Vector4(0, -99, 0, 0.75) };
+/** 셰이더 조각: 사람 곁에서 옆으로 눕는다. 뿌리는 그대로 두고 높은 데일수록 많이 휜다. */
+const bend = (vertexShader: string): string =>
+  vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 uPusher;").replace("#include <project_vertex>", `
+    vec4 stand = instanceMatrix * vec4(transformed, 1.0), foot = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    vec2 away = stand.xz - uPusher.xz;
+    float gap = length(foot.xz - uPusher.xz), lean = clamp(1.0 - gap / uPusher.w, 0.0, 1.0) * step(abs(foot.y - uPusher.y), 0.7);
+    float tall = max(0.0, stand.y - foot.y);
+    stand.xz += normalize(foot.xz - uPusher.xz + vec2(0.001)) * lean * min(tall, 1.2) * 0.62;
+    stand.y -= lean * tall * 0.3;
+    vec4 mvPosition = modelViewMatrix * stand;
+    gl_Position = projectionMatrix * mvPosition;`);
 /** 움직이지 않는 물건: 여러 개를 한꺼번에 그린다. at은 [x, y, z, 도는 각도, 크기]. */
-export async function scatter(name: string, at: [number, number, number, number, number?][], line = true): Promise<THREE.Group> {
+export async function scatter(name: string, at: [number, number, number, number, number?][], line = true, soft = false): Promise<THREE.Group> {
   const m = await part(name), g = new THREE.Group(), id = nextId();
   const a: THREE.BufferGeometry[] = [], b: THREE.BufferGeometry[] = [];
   m.scene.updateMatrixWorld(true);
@@ -232,9 +268,20 @@ export async function scatter(name: string, at: [number, number, number, number,
   body.castShadow = body.receiveShadow = true;
   body.renderOrder = 1;
   const all: THREE.InstancedMesh[] = [body];
+  const flexible = (mat: THREE.Material) => {
+    const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+    mat.onBeforeCompile = (sh, r) => {
+      base.call(mat, sh, r);
+      sh.uniforms.uPusher = PUSHER;
+      sh.vertexShader = bend(sh.vertexShader);
+    };
+    mat.customProgramCacheKey = () => key + " bend";
+  };
+  if (soft) flexible(body.material);
   if (line) {
     const hull = new THREE.InstancedMesh(mergeGeometries(b), new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), at.length);
     hull.renderOrder = 1.5;
+    if (soft) flexible(hull.material);
     all.push(hull);
   }
   const o = new THREE.Object3D();

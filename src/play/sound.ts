@@ -64,6 +64,43 @@ export class Sound {
   step(run: boolean): void {
     this.air(0.07, 700, 320, run ? 0.16 : 0.09, 0.9);
   }
+  jump(): void {
+    this.air(0.16, 500, 1100, 0.25, 1);
+  }
+  land(hard = false): void {
+    this.tone(hard ? 0.2 : 0.09, hard ? 120 : 110, 40, hard ? 0.9 : 0.3);
+    this.air(hard ? 0.22 : 0.09, 700, 200, hard ? 0.6 : 0.25, 0.7);
+  }
+  shove(): void {
+    this.air(0.18, 420, 900, 0.4, 0.8);
+  }
+  lift(): void {
+    this.tone(0.12, 170, 230, 0.25, "triangle");
+  }
+  bump(power: number): void {
+    this.tone(0.1, 130, 60, Math.min(0.7, power * 0.05));
+    this.air(0.07, 1100, 400, Math.min(0.4, power * 0.03), 1);
+  }
+  smash(clay: boolean): void {
+    this.air(clay ? 0.22 : 0.28, clay ? 5200 : 2200, clay ? 2600 : 500, 0.7, clay ? 2.5 : 0.8);
+    this.tone(0.14, clay ? 420 : 150, clay ? 180 : 50, 0.5, "triangle");
+  }
+  ignite(): void {
+    this.air(0.45, 260, 1200, 0.45, 0.6);
+  }
+  hiss(): void {
+    this.air(0.7, 6500, 3800, 0.4, 0.7);
+  }
+  glow(): void {
+    this.tone(0.5, 620, 940, 0.16);
+    this.air(0.3, 3000, 5200, 0.14, 4);
+  }
+  splash(): void {
+    this.air(0.4, 1500, 380, 0.7, 0.7);
+  }
+  crackle(k: number): void {
+    this.air(0.03, 2400 + k * 2200, 1400, 0.1, 3);
+  }
   spent(): void {
     this.air(0.4, 700, 300, 0.25, 2.4);
   }

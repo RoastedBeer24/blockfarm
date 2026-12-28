@@ -17,11 +17,11 @@ const rock: Paint = (t) => pick(C.stone, cel(t, { low: on(t).h * 0.3 }) - (hash(
 
 const tree = (name: string, r: typeof C.leaf, seed: number) =>
   make(name, (h) => {
-    h.add("root", [-3, 0, -3], [3, 26, 3], wood(C.wood, -0.1));
+    h.add("root", [-3, 0, -3], [3, 40, 3], wood(C.wood, -0.1));
     h.add("root", [-4.6, 0, -2], [4.6, 3, 2], wood(C.wood, -0.1), [0, 24, 0]);
     h.add("root", [-2, 0, -4.8], [2, 4, 4.8], wood(C.wood, -0.1), [0, 18, 0]);
     // 크기와 각도가 다른 덩어리를 어긋나게 뭉친다. 층층이 쌓인 떡처럼 보이지 않게 가운데를 비켜 놓는다
-    const lump = (x: number, y: number, z: number, w: number, t: number, a: number) => h.add("root", [x - w, y, z - w], [x + w, y + t, z + w], leafy(r), [0, a, 0]);
+    const lump = (x: number, y: number, z: number, w: number, t: number, a: number) => h.add("root", [x - w, y + 13, z - w], [x + w, y + 13 + t, z + w], leafy(r), [0, a, 0]);
     lump(0, 24, 0, 11, 17, 10 + seed * 20);
     lump(3 - seed * 2, 37, -2, 8.5, 12, 40 + seed * 14);
     lump(-2, 46, 1, 5, 7, 14);
@@ -41,6 +41,17 @@ const leaves = (h: Hand, n: number, y: number, len: number, up: number, r = C.le
     h.bar("root", [0, y, 0], m, w * 0.6, 0.8, mat(r, { lift: -0.1 }));
     h.bar("root", m, d, w, 0.9, mat(r));
   }
+};
+
+/** 통: 배가 부른 널과 쇠테. 물통은 뚜껑이 없어 물이 보인다. */
+const barrel = (h: Hand, wet: boolean) => {
+  const stave = wood(wet ? from("#8f7a63") : C.wood, 0.02), hoop = mat(C.iron, { lift: 0.1 });
+  for (const [r, lo, hi, p] of [[4.9, 0, 3.4, stave], [5.6, 3.2, 11.8, stave], [4.9, 11.6, 15, stave], [5.3, 1.4, 2.6, hoop], [6, 5, 6, hoop], [6, 9, 10, hoop], [5.3, 12.4, 13.6, hoop]] as [number, number, number, Paint][]) {
+    h.add("root", [-r, lo, -r * 0.62], [r, hi, r * 0.62], p);
+    h.add("root", [-r * 0.62, lo, -r], [r * 0.62, hi, r], p);
+    h.add("root", [-r * 0.86, lo + 0.1, -r * 0.86], [r * 0.86, hi - 0.1, r * 0.86], p);
+  }
+  h.add("root", [-3.6, 14.4, -3.6], [3.6, 15.2, 3.6], (t) => (t.ny < 0.5 ? C.wood[1] : wet ? from("#3f8fc0")[Math.abs(t.x + t.z) < 1 ? 4 : Math.abs(t.x - t.z + 3) < 0.6 ? 3 : 2] : wood(C.pale)(t)));
 };
 
 export const things: ModelDef[] = [
@@ -182,6 +193,35 @@ export const things: ModelDef[] = [
     h.add("root", [6, 12.6, 0.8], [11.4, 21.4, 2.2], (t) => (on(t).side < 0.8 || on(t).low < 0.8 || on(t).top < 0.8 ? C.iron[2] : Math.abs(t.x - 8.7) < 0.7 || Math.abs(t.y - 17) < 0.7 ? C.plaster[2] : wood(from("#4a6fb5"))(t)));
     h.pair("root", [8.6, 16.6, -0.9], [10.2, 19.6, 0.9], mat(C.straw, { grain: 0.3 }));
   }),
+  // 들고 던질 수 있는 것들
+  make("barrel", (h) => barrel(h, false)),
+  make("water", (h) => barrel(h, true)),
+  make("jar", (h) => {
+    const clay: Paint = (t) => (on(t).n !== 1 && t.y > 4.6 && t.y < 5.4 ? C.plaster[2] : mat(from("#c9764f"))(t));
+    h.add("root", [-2.4, 0, -2.4], [2.4, 1, 2.4], clay);
+    h.add("root", [-3.6, 0.8, -3], [3.6, 6.4, 3], clay);
+    h.add("root", [-3, 0.9, -3.6], [3, 6.3, 3.6], clay);
+    h.add("root", [-2.2, 6.2, -2.2], [2.2, 7.6, 2.2], clay);
+    h.add("root", [-2.9, 7.4, -2.9], [2.9, 8.8, 2.9], (t) => (t.ny > 0 && Math.max(Math.abs(t.x), Math.abs(t.z)) < 1.9 ? C.soil[0] : clay(t)));
+  }),
+  make("boulder", (h) => {
+    h.add("root", [-6.4, 0, -5], [6.4, 9.4, 5], rock, [0, 14, 0]);
+    h.add("root", [-5, 0.2, -6.4], [5, 8.6, 6.4], rock, [0, 14, 0]);
+    h.add("root", [-4.4, 8, -4], [4, 11.2, 4], rock, [0, -12, 0]);
+  }),
+  make("torch", (h) => {
+    h.add("root", [-0.8, 0, -0.8], [0.8, 9, 0.8], wood(C.wood));
+    h.add("root", [-1.4, 7.4, -1.4], [1.4, 11, 1.4], (t) => (t.y > 9.6 ? hex("#ffb14a") : cloth(from("#6b4a44"))(t)));
+    h.add("root", [-1.6, 8, -1.6], [1.6, 8.8, 1.6], mat(C.iron));
+  }),
+  make("campfire", (h) => {
+    for (let i = 0; i < 8; i++) {
+      const a = i * 0.785, x = Math.cos(a) * 6, z = Math.sin(a) * 6;
+      h.add("root", [x - 1.9, 0, z - 1.6], [x + 1.9, 2.2 + (i % 3) * 0.5, z + 1.6], rock, [0, -a * 57.3 + 90, 0]);
+    }
+    for (const a of [20, 80, 140]) h.add("root", [-4.6, 1 + a / 90, -1], [4.6, 2.8 + a / 90, 1], (t) => (Math.abs(t.x) < 2 && Math.abs(t.z) < 2 ? hex("#ff9a3c") : wood(C.wood, -0.15)(t)), [0, a, 0]);
+    h.add("root", [-2.4, 0, -2.4], [2.4, 0.8, 2.4], () => hex("#e8622c"));
+  }),
   make("crate", (h) => {
     h.add("root", [-6.4, 0.5, -6.4], [6.4, 9, 6.4], wood(C.pale, -0.12));
     for (const y of [0, 7]) for (const s of [-1, 1]) {
@@ -226,6 +266,16 @@ export const things: ModelDef[] = [
     h.add("root", [7.4, 18.6, -1.8], [11.6, 21.4, 2.2], old, [0, 0, 16]);
     h.add("root", [-2.2, 10, -2.2], [2.2, 19, 2.2], mat(C.crystal), [0, 45, 0]);
     h.add("root", [-1.4, 8, -1.4], [1.4, 21, 1.4], mat(C.crystal, { lift: 0.25 }), [0, 45, 0]);
+  }),
+  make("bush", (h) => {
+    const lump = (x: number, z: number, w: number, y: number, t: number, a: number) => h.add("root", [x - w, y, z - w], [x + w, y + t, z + w], leafy(C.leaf2), [0, a, 0]);
+    lump(0, 0, 6, 1, 10, 12);
+    lump(5, 2.4, 4.2, 0, 7.4, 40);
+    lump(-5, -1.6, 4.4, 0, 8, 70);
+    lump(-1.4, 4.6, 4, 0, 6.6, 26);
+    lump(1.6, -4.6, 4.2, 0, 7.6, 58);
+    lump(0.4, 0.4, 3.8, 10, 3, 50);
+    for (const [x, y, z] of [[4.4, 6, 6.4], [-3, 5.4, 8.6], [-8.6, 5, 1], [8.8, 5, 0], [2, 9.4, 5.4]]) h.add("root", [x - 0.8, y - 0.8, z - 0.8], [x + 0.8, y + 0.8, z + 0.8], mat(C.red));
   }),
   make("rock", (h) => {
     h.add("root", [-7, 0, -5.6], [7, 7, 5.6], rock, [0, 16, 0]);

@@ -21,37 +21,59 @@ export function pushOut(x: number, z: number, r: number, p: [number, number][]):
   return [(nx / near) * (r - near), (nz / near) * (r - near)];
 }
 
-/** 모양들을 칸마다 나눠 담아 가까운 것만 본다. */
+/** 점이 모양 안에(가장자리에서 r까지 넉넉히) 있는가. */
+export const over = (x: number, z: number, r: number, p: [number, number][]): boolean => pushOut(x, z, r, p) !== null;
+
+/** 높은 땅의 높이 (칸). */
+export const RISE = 1.5;
+/** 이만한 턱은 걸어서 오른다. */
+export const STEP = 0.26;
+
+/** 모양들을 칸마다 나눠 담아 가까운 것만 본다. y는 발의 높이다. */
 export class Walls {
   private cells = new Map<number, Block[]>();
   constructor(blocks: Block[], private w: number, private h: number, private high: (x: number, z: number) => boolean) {
     for (const b of blocks) {
       const xs = b.p.map((q) => q[0]), zs = b.p.map((q) => q[1]);
-      for (let z = Math.floor(Math.min(...zs) - 0.5); z <= Math.max(...zs) + 0.5; z++)
-        for (let x = Math.floor(Math.min(...xs) - 0.5); x <= Math.max(...xs) + 0.5; x++) {
+      for (let z = Math.floor(Math.min(...zs) - 0.6); z <= Math.max(...zs) + 0.6; z++)
+        for (let x = Math.floor(Math.min(...xs) - 0.6); x <= Math.max(...xs) + 0.6; x++) {
           const k = z * 1000 + x;
           this.cells.set(k, [...(this.cells.get(k) ?? []), b]);
         }
     }
   }
-  /** 막히지 않는 자리로 밀어낸다. */
-  settle(x: number, z: number, r: number): [number, number] {
-    for (let round = 0; round < 4; round++) {
+  /**
+   * 막히지 않는 자리로 밀어낸다. 발보다 낮은 것은 넘어가고, 키보다 높은 것은 밑으로 지나간다.
+   * 머리가 몸보다 크므로, 머리 높이(neck)까지 올라오는 것은 머리 굵기(wide)로 막는다.
+   */
+  settle(x: number, z: number, r: number, y = 0, tall = 0.9, wide = r, neck = 1.05): [number, number] {
+    for (let round = 0; round < 5; round++) {
       let moved = false;
       const push = (q: [number, number] | null) => {
-        if (q && Math.hypot(...q) > 1e-6) (x += q[0]), (z += q[1]), (moved = true);
+        if (q && Math.hypot(...q) > 1e-5) (x += q[0]), (z += q[1]), (moved = true);
       };
-      const cx = Math.floor(x), cz = Math.floor(z);
-      for (const b of this.cells.get(cz * 1000 + cx) ?? []) push(pushOut(x, z, r, b.p));
-      // 높은 땅은 벽이다
-      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-        const a = Math.floor(x) + i, b = Math.floor(z) + j;
-        if (this.high(a + 0.5, b + 0.5)) push(pushOut(x, z, r, [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]]));
-      }
+      for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (b.hi > y + STEP && b.lo < y + tall) push(pushOut(x, z, b.hi > y + neck ? wide : r, b.p));
+      if (y < RISE - STEP)
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+          const a = Math.floor(x) + i, b = Math.floor(z) + j;
+          if (this.high(a + 0.5, b + 0.5)) push(pushOut(x, z, y + neck < RISE ? wide : r, [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]]));
+        }
       x = Math.max(r, Math.min(this.w - r, x));
       z = Math.max(r, Math.min(this.h - r, z));
       if (!moved) break;
     }
     return [x, z];
+  }
+  /** 머리 위에서 처음 닿는 것의 높이. */
+  roof(x: number, z: number, r: number, y: number): number {
+    let low = Infinity;
+    for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (b.lo >= y && b.lo < low && over(x, z, r, b.p)) low = b.lo;
+    return low;
+  }
+  /** 발밑에서 디딜 수 있는 가장 높은 곳. */
+  floor(x: number, z: number, y: number): number {
+    let top = this.high(x, z) && y >= RISE - STEP ? RISE : 0;
+    for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (b.hi > top && b.hi <= y + STEP && over(x, z, 0.14, b.p)) top = b.hi;
+    return top;
   }
 }
