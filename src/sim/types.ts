@@ -63,6 +63,8 @@ export interface Input {
   trade: { sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean } | null;
   /** 연장을 바꾼다: 다음(1)이나 앞(-1). */
   swap: number;
+  /** 놓을 물건을 돌린 각도. */
+  turn?: number;
   /** 만들 것과 그 횟수. */
   craft?: { make: Item; count: number } | null;
   /** 던질 곳을 고르는 동안 바라볼 쪽. */
@@ -112,7 +114,7 @@ export interface Player {
   chore: { target: number; back: number } | null;
   /** 하고 있는 일. 끝나거나 끊기면 비운다 (jobs.ts). */
   job: Job | null;
-  later: { deed: Deed | null; item: Grip; mark: string | null; at: [number, number] | null; swap: number; t: number };
+  later: { deed: Deed | null; item: Grip; mark: string | null; at: [number, number] | null; turn?: number; swap: number; t: number };
   /** 지금 손에 들고 있는 물건과, 들려고 고른 대상. */
   grip: Grip; mark: string | null;
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
@@ -163,6 +165,8 @@ export interface Body extends Make {
   foe?: Foe;
   /** 사람이 만들어 놓았다. 없어지면 아침에 돌아오지 않는다. */
   made?: boolean;
+  /** 놓을 때 돌린 각도. */
+  turn?: number;
   /** 담긴 것과 그 무게(kg). leak은 흘러넘친 만큼. */
   fill?: { liquid: Liquid; kg: number; leak: number };
   /** 붙박이가 아닌데 모양대로 벽이 되는 것 (허수아비). */
@@ -198,6 +202,8 @@ export interface Loot { id: number; kind: Item; x: number; y: number; z: number;
 /** 헤치고 지나가는 것: 작물과 덤불. slow는 그 안에서 걷는 빠르기의 몫, h는 높이. */
 export interface Thicket { x: number; z: number; r: number; h: number; slow: number; off?: boolean }
 export interface Puddle { id: number; x: number; z: number; r: number; t: number;
+  /** 고인 땅의 높이. 적지 않으면 낮은 땅이다. */
+  y?: number;
   /** 적지 않으면 물이다. */
   liquid?: Liquid;
   /** 불타는 기름의 남은 시간. */
@@ -217,6 +223,7 @@ export type Happening =
   | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; came: [Item, number][] }
   | { type: "late" }
   | { type: "till"; target: number; x: number; z: number; on: boolean }
+  | { type: "cascade"; x: number; z: number; x1: number; z1: number; liquid: Liquid }
   | { type: "made"; who: number; item: Item; amount: number }
   | { type: "built"; target: number }
   | { type: "stowed"; who: number; target: number }
@@ -251,6 +258,8 @@ export type Happening =
 /** 하루가 끝난 까닭: 잠, 새벽 2시, 쓰러짐. */
 export type Night = "sleep" | "late" | "fell";
 export interface Place { kind: "well" | "door" | "soil" | "pool"; x: number; z: number; r: number }
+/** 그 높이(발이나 바닥)에서 닿는 웅덩이인가. */
+export const level = (q: Puddle, y: number): boolean => Math.abs((q.y ?? 0) - y) < 0.5;
 /** 방향과 각도: 모델은 -Z를 보므로 yaw가 0이면 -Z를 본다. */
 export const dirOf = (yaw: number): [number, number] => [-Math.sin(yaw), -Math.cos(yaw)];
 export const yawOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
@@ -263,7 +272,7 @@ export interface Save {
   clock?: number; who?: { x: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */
-  made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; state: State }[];
+  made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State }[];
   worn?: Player["worn"];
   /** 몸과 연장마다의 상태(불, 물, 기름, 얼음), 물건과 붙박이와 밭의 상태 [무리, 차례, 상태, 다시 찰 때까지], 떨어진 것, 웅덩이. */
   body?: State; blades?: State[]; states?: ["r" | "p" | "l", number, State | null, number][];

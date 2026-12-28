@@ -51,6 +51,8 @@ export class Controls {
   onWheel: (by: number) => void = () => {};
   onBag: () => void = () => {};
   onCraft: () => void = () => {};
+  /** 놓을 것을 돌린다. 돌릴 것이 없으면 거짓. */
+  onTwist: () => boolean = () => false;
   private meal = false;
   eat(): void {
     this.meal = true;
@@ -164,6 +166,7 @@ export class Controls {
     if (on("shove")) (this.ready = -1), (this.shoving = true);
     if (on("eat")) this.meal = true;
     if (on("run")) this.shift = performance.now();
+    if (on("skill3") && this.onTwist()) return true;
     for (let i = 0; i < 3; i++) if (on(`skill${i + 1}` as Action)) this.ready = i;
     for (let i = 0; i < 12; i++) if (on(`slot${i + 1}`)) this.onSlot(i);
     return true;

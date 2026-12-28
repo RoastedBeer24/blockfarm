@@ -75,7 +75,7 @@ export const objects = {
   },
   /** 담긴 것을 앞에 끼얹는다. 큰 통은 여러 번 나눠 붓는다. */
   tip(this: World, p: Player, b: Body): void {
-    const f = b.fill!, [fx, fz] = dirOf(p.yaw), kg = Math.min(f.kg, 10), far = Math.min(2.4, Math.max(0.8, p.far)), [x, z] = this.walls.settle(p.x + fx * far, p.z + fz * far, 0.2, 0, 0.5);
+    const f = b.fill!, [fx, fz] = dirOf(p.yaw), kg = Math.min(f.kg, 10), far = Math.min(2.4, Math.max(0.8, p.far)), [x, z] = this.walls.settle(p.x + fx * far, p.z + fz * far, 0.2, p.y, 0.5);
     this.events.push({ type: "pour", who: p.id, liquid: f.liquid, x: p.x + fx * 0.4, z: p.z + fz * 0.4, x1: x, z1: z });
     this.drench(p.x + fx * far * 0.6, p.z + fz * far * 0.6, 0.45, f.liquid, p.id);
     this.spill(x, z, kg, f.liquid, fx * 2.4, fz * 2.4);
@@ -336,10 +336,11 @@ export const objects = {
   scoop(this: World): void {
     for (const l of this.loot) {
       l.t += TICK;
-      if (l.y > 0 || l.vy > 0) {
+      if (l.y > this.walls.land(l.x, l.z) || l.vy > 0) {
         l.vy -= RULES.jump.gravity * 0.7 * TICK;
-        [l.x, l.z] = this.walls.settle(l.x + l.vx * TICK, l.z + l.vz * TICK, 0.15, 0, 0.4);
-        if ((l.y += l.vy * TICK) < 0) (l.y = 0), (l.vy = l.vy < -2 ? -l.vy * 0.35 : 0), (l.vx *= 0.5), (l.vz *= 0.5);
+        [l.x, l.z] = this.walls.settle(l.x + l.vx * TICK, l.z + l.vz * TICK, 0.15, l.y, 0.4);
+        const floor = this.walls.land(l.x, l.z);
+        if ((l.y += l.vy * TICK) < floor) (l.y = floor), (l.vy = l.vy < -2 ? -l.vy * 0.35 : 0), (l.vx *= 0.5), (l.vz *= 0.5);
       }
       if (l.t < 0.6) continue;
       for (const p of this.players) {

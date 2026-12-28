@@ -106,6 +106,30 @@ describe("놓기", () => {
     expect(b.gone).toBeGreaterThan(0);
   });
 });
+describe("올려놓기와 돌리기", () => {
+  it("상자 위에 상자를, 그 위에 항아리를 올린다. 밑을 빼면 떨어진다", () => {
+    const { w, p } = make();
+    (p.bag.crate = 2), (p.bag.jar = 1), (p.bag.bench = 1);
+    put(w, "crate", [20, 18.8]);
+    run(w, 60, once({ deed: "place", item: "crate", at: [20, 18.8], turn: 0.7 }));
+    const [a, b] = w.bodies.filter((q) => q.made);
+    expect(b.y).toBeCloseTo(a.h, 2);
+    expect(b.turn).toBe(0.7);
+    put(w, "bench", [20, 18.8]);
+    expect(p.bag.bench).toBe(1);
+    put(w, "jar", [20, 18.8]);
+    const j = w.bodies.at(-1)!;
+    expect(j.y).toBeCloseTo(a.h * 2, 2);
+    run(w, 120);
+    expect(j.y).toBeCloseTo(a.h * 2, 2);
+    w.lose(a, "harvest");
+    run(w, 90);
+    expect(b.y).toBeLessThan(0.01);
+    const c = make();
+    c.w.load(JSON.parse(JSON.stringify(w.save())));
+    expect(c.w.bodies.filter((q) => q.made).map((q) => q.turn)).toContain(0.7);
+  });
+});
 describe("불 관리", () => {
   it("부싯돌로 붙이고, 끄면 남은 땔감이 그대로다", () => {
     const { w } = make();
@@ -148,5 +172,37 @@ describe("갈아엎기", () => {
     run(w, 70, once({ deed: "raze", at: [20.5, 18.5] }));
     expect(w.plots.length).toBe(0);
     expect(w.canTill(20.5, 18.5)).toBe(true);
+  });
+});
+describe("높은 땅의 물", () => {
+  const cliff = () => {
+    const w = new World({ w: 40, h: 40, high: (x) => x < 10, blocks: [] });
+    w.flowing = false;
+    return { w, p: w.join(1, 30, 30) };
+  };
+  it("높은 땅에 고이고, 턱을 넘으면 아래로 떨어진다", () => {
+    const { w } = cliff();
+    w.spill(5, 20, 6, "water");
+    run(w, 120);
+    expect(w.puddles.every((q) => q.y === 1.5)).toBe(true);
+    w.puddles = [];
+    w.spill(9.3, 20, 16, "water", 1, 0);
+    const seen = run(w, 240);
+    expect(seen).toContain("cascade");
+    expect(w.puddles.some((q) => q.y === 0 && q.x > 10)).toBe(true);
+    for (const q of w.puddles) expect((q.y ?? 0) > 0).toBe(q.x < 10);
+  });
+  it("위의 물은 아래에 선 사람을 적시지 않는다", () => {
+    const { w, p } = cliff();
+    (p.x = 10.4), (p.z = 20);
+    w.spill(7.6, 20, 5, "water");
+    run(w, 60);
+    expect(p.state.wet).toBe(0);
+  });
+  it("떨어진 물건은 높은 땅 위에 얹힌다", () => {
+    const { w } = cliff();
+    w.drop("stone", 5, 20, 1.5);
+    run(w, 90);
+    expect(w.loot[0].y).toBeCloseTo(1.5, 2);
   });
 });

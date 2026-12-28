@@ -69,6 +69,10 @@ export const craft = {
   },
 
   // ------------------------------------------------------------------ 놓기와 챙기기
+  /** 윗면이 판판해 다른 것을 올려놓을 수 있는가. */
+  shelf(b: Body): boolean {
+    return b.gone <= 0 && !b.by && !b.lying && (b.kind === "crate" || b.kind === "bench" || b.kind === "barrel");
+  },
   /** 놓을 자리. ok가 아니면 note에 까닭이 있다. */
   footing(this: World, p: Player, item: Item, at: [number, number] | null): { x: number; y: number; z: number; r: number; ok: boolean; note: string } {
     const q = KINDS[ITEM[item].place!], near = RULES.radius + q.r + 0.12, [fx, fz] = dirOf(p.yaw);
@@ -76,12 +80,17 @@ export const craft = {
     const l = Math.hypot(dx, dz) || 1, far = Math.min(1.9, Math.max(near, at ? l : near + 0.1));
     if (l < 0.05) (dx = fx), (dz = fz);
     else (dx /= l), (dz /= l);
-    const x = p.x + dx * far, z = p.z + dz * far, y = this.walls.floor(x, z, p.y), out = (note: string) => ({ x, y, z, r: q.r, ok: !note, note });
+    let x = p.x + dx * far, z = p.z + dz * far, y = this.walls.floor(x, z, p.y);
+    // 판판한 물건 위를 가리켰으면 그 위에 올린다. 여러 겹이면 맨 위다. 손이 닿는 높이까지만
+    const base = this.solid.filter((o) => this.shelf(o) && Math.hypot(o.x - (at?.[0] ?? x), o.z - (at?.[1] ?? z)) < o.r * 0.9 && Math.hypot(o.x - p.x, o.z - p.z) < 2.4).sort((a, b) => b.y - a.y)[0];
+    if (base) (x = base.x), (z = base.z), (y = base.y + base.h);
+    const out = (note: string) => ({ x, y, z, r: q.r, ok: !note, note });
     const [sx, sz] = this.walls.settle(x, z, q.r, y, q.h);
-    if (Math.hypot(sx - x, sz - z) > 0.02 || Math.abs(y - p.y) > 0.6) return out("벽이나 붙박이에 걸린다");
-    if (this.solid.some((o) => o.gone <= 0 && !o.by && o.y < y + q.h && o.y + o.h > y - 0.05 && Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("다른 물건이 있다");
-    if (this.plots.some((o) => Math.abs(o.x - x) < 0.5 + q.r * 0.7 && Math.abs(o.z - z) < 0.5 + q.r * 0.7)) return out("밭 위에는 놓지 않는다");
-    for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + q.r && (o.gone <= 0 || o.gone > 1e8)) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "붙박이에 걸린다");
+    if (Math.hypot(sx - x, sz - z) > 0.02 || (!base && Math.abs(y - p.y) > 0.6)) return out("벽이나 붙박이에 걸린다");
+    if (base && (q.r > base.r + 0.02 || y + q.h > p.y + 2.3)) return out(q.r > base.r + 0.02 ? "올려놓기에는 너무 크다" : "손이 닿지 않는다");
+    if (this.solid.some((o) => o !== base && o.gone <= 0 && !o.by && o.y < y + q.h && o.y + o.h > y - 0.05 && Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("다른 물건이 있다");
+    if (!base && this.plots.some((o) => Math.abs(o.x - x) < 0.5 + q.r * 0.7 && Math.abs(o.z - z) < 0.5 + q.r * 0.7)) return out("밭 위에는 놓지 않는다");
+    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + q.r && (o.gone <= 0 || o.gone > 1e8)) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "붙박이에 걸린다");
     if (this.puddles.some((o) => o.spring && Math.hypot(o.x - x, o.z - z) < o.spring + q.r)) return out("물 위에는 놓을 수 없다");
     if (this.places.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("여기는 비워 둔다");
     if (this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return out("놓은 것이 너무 많다");
@@ -97,12 +106,14 @@ export const craft = {
   },
   place(this: World, p: Player, j: Job): void {
     const item = j.item!, kind = ITEM[item].place!, q = this.footing(p, item, [j.x, j.z]);
+    j.turn ??= 0;
     if (!(p.bag[item] > 0)) return;
     if (!q.ok) return void this.events.push({ type: "lack", who: p.id, need: q.note });
     // 밑의 풀은 눕고, 불가의 풀은 걷어 낸다
-    for (const g of this.around(q.x, q.z, 1)) if (g.kind === "grass" && g.gone <= 0 && Math.hypot(g.x - q.x, g.z - q.z) < q.r + (kind === "campfire" ? 0.75 : kind === "torch" ? 0.45 : 0.1)) this.lose(g, "cut");
+    for (const g of this.around(q.x, q.z, 1)) if (g.kind === "grass" && g.gone <= 0 && Math.abs(g.y - q.y) < 0.3 && Math.hypot(g.x - q.x, g.z - q.z) < q.r + (kind === "campfire" ? 0.75 : kind === "torch" ? 0.45 : 0.1)) this.lose(g, "cut");
     p.bag[item]--;
     const b = this.build(kind, q.x, q.z, q.y), old = p.worn[item]?.pop();
+    b.turn = j.turn;
     // 쓰던 것부터 꺼낸다
     if (old) (b.left = old[0]), b.fire && (b.fuel = old[1]);
     this.events.push({ type: "built", target: b.id });

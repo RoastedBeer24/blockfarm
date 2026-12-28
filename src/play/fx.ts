@@ -166,7 +166,9 @@ export class Fx {
   private wet: Bit[] = [];
   private beads = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ emissive: "#1c3c4c", transparent: true, opacity: 0.72, depthWrite: false }), BITS);
   /** 방울이 땅에 닿은 자리. */
-  onDrop: (x: number, z: number) => void = () => {};
+  onDrop: (x: number, y: number, z: number) => void = () => {};
+  /** 땅의 높이. */
+  land: (x: number, z: number) => number = () => 0;
   private marks: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   private dots = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: "#fff3c4" }), 24);
   private scars: { m: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; t: number }[] = [];
@@ -285,9 +287,9 @@ export class Fx {
     }
   }
   /** 그릇에서 땅으로 쏟아지는 줄기. */
-  pour(x: number, y: number, z: number, x1: number, z1: number, oil: boolean): void {
+  pour(x: number, y: number, z: number, x1: number, z1: number, oil: boolean, n = 46): void {
     const t = (3 + Math.sqrt(9 + 30 * y)) / 15;
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < n; i++) {
       const k = 0.55 + this.rnd() * 0.6;
       if (this.wet.length >= BITS) this.wet.shift();
       this.wet.push({ x, y: y + this.rnd() * 0.2, z, vx: ((x1 - x) / t) * k + (this.rnd() - 0.5) * 0.7, vy: 3 + (this.rnd() - 0.5) * 0.9, vz: ((z1 - z) / t) * k + (this.rnd() - 0.5) * 0.7, t: 0, life: 1.6, size: 0.05 + this.rnd() * 0.06, spin: 0, c: oil ? BLACK : BLUE2 });
@@ -433,7 +435,9 @@ export class Fx {
     this.wet = this.wet.filter((b) => {
       b.vy -= 15 * dt;
       b.x += b.vx * dt, b.y += b.vy * dt, b.z += b.vz * dt;
-      if (b.y < 0.03) return this.onDrop(b.x, b.z), false;
+      const low = this.land(b.x, b.z);
+      // 높은 땅의 옆을 떨어지는 것은 그 땅에 닿은 것이 아니다
+      if (b.y < low + 0.03 && (low === 0 || b.y > low - 0.4)) return this.onDrop(b.x, low, b.z), false;
       return (b.t += dt) < b.life;
     });
     this.wet.forEach((b, i) => {

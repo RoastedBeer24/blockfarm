@@ -7,7 +7,7 @@ import { CAN, FLAME_EDGE } from "./stuff";
 import { type Body, type Deed, type Grip, nameOf, type Player } from "./types";
 import type { World } from "./world";
 
-export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 쓰는 물건. */ item?: Item; /** 만드는 것의 차례(RECIPES)와, 이어서 더 만들 횟수. */ recipe?: number; more?: number; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
+export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 쓰는 물건. */ item?: Item; /** 놓을 물건을 돌린 각도. */ turn?: number; /** 만드는 것의 차례(RECIPES)와, 이어서 더 만들 횟수. */ recipe?: number; more?: number; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
 export interface JobDef {
   name: string;
   clip?: string; time?: number; at?: number;

@@ -34,7 +34,7 @@ export const work = {
       if (!isItem(item) || !ITEM[item].place || !(p.bag[item] > 0)) return false;
       const q = this.footing(p, item, at);
       if (!q.ok) return this.events.push({ type: "lack", who: p.id, need: q.note }), false;
-      return this.start(p, { deed, target: -1, x: q.x, z: q.z, done: false, still: true, item });
+      return this.start(p, { deed, target: -1, x: q.x, z: q.z, done: false, still: true, item, turn: p.later.turn });
     }
     if (deed === "raze") {
       const [x, z] = this.ahead(p, at);
@@ -99,7 +99,7 @@ export const work = {
     const from = this.canDraw(p);
     if (!from) return;
     const b = this.bodies[p.hold], full = KINDS[b.kind].mass + b.cap!, want = Math.min(b.cap!, b.cap! - Math.max(0, full - p.strength * 4)) - b.fill!.kg;
-    const got = this.springs.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < k.r + 1) ? want : this.ladle(p.x, p.z, 0.8, from, want);
+    const got = this.springs.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < k.r + 1) ? want : this.ladle(p.x, p.z, p.y, 0.8, from, want);
     this.fillTo(b, b.fill!.kg + got, from);
   },
   /** 출하 상자에 넣거나 씨앗을 주문한다. 값은 다음 날 아침에 셈한다. */

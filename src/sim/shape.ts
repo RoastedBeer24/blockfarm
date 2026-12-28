@@ -64,6 +64,10 @@ export class Walls {
     }
     return [x, z];
   }
+  /** 그 자리의 땅의 높이. */
+  land(x: number, z: number): number {
+    return this.high(x, z) ? RISE : 0;
+  }
   /** 머리 위에서 처음 닿는 것의 높이. */
   roof(x: number, z: number, r: number, y: number): number {
     let low = Infinity;

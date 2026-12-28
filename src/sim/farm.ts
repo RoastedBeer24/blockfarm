@@ -152,7 +152,7 @@ export const farm = {
       v: 3, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, clock: n3(this.clock), who: { x: n3(p.x), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), b.moist ? 1 : 0]),
-      made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, state: { ...b.state } })),
+      made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state } })),
       worn: Object.fromEntries(Object.entries(p.worn).map(([k, l]) => [k, l!.map((v) => [...v])])),
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
       props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying })),
@@ -194,7 +194,7 @@ export const farm = {
     });
     for (const o of q.made ?? []) {
       const b = this.build(o.kind, o.x, o.z, o.y);
-      Object.assign(b, { left: o.left || b.hp, fuel: o.fuel });
+      Object.assign(b, { left: o.left || b.hp, fuel: o.fuel, turn: o.turn });
       Object.assign(b.state, o.state);
       if (o.lying) (b.lying = true), (b.h = b.rolls ? 0.72 : b.r * 2);
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
@@ -212,7 +212,7 @@ export const farm = {
       if (b.fix) this.busy.add(b);
     }
     if (q.puddles) this.puddles = q.puddles.map((o) => ({ ...o, id: ++this.wells }));
-    this.loot = (q.loot ?? []).filter(([k]) => k in ITEM).map(([kind, x, z]) => ({ id: ++this.drops, kind, x, y: 0, z, vx: 0, vy: 0, vz: 0, t: 1 }));
+    this.loot = (q.loot ?? []).filter(([k]) => k in ITEM).map(([kind, x, z]) => ({ id: ++this.drops, kind, x, y: this.walls.land(x, z), z, vx: 0, vy: 0, vz: 0, t: 1 }));
     this.events = [];
   },
 };

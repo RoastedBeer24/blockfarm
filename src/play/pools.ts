@@ -11,7 +11,8 @@ const SURFACE = `uniform float uTime;
 uniform vec2 uAt;
 uniform vec4 uRip[${RIPPLES}];
 uniform vec3 uSun, uTint;
-uniform sampler2D uField;
+uniform sampler2D uField, uHigh;
+uniform vec2 uLand;
 varying vec2 vAt;
 ${NOISE}
 float high(vec2 p) {
@@ -24,6 +25,8 @@ float high(vec2 p) {
 }
 void main() {
   vec2 p = (floor(vAt * 32.0) + 0.5) / 32.0;
+  // 높은 땅에 고인 것은 턱 너머 허공에 그리지 않는다
+  if (uLand.x > 0.0 && texture2D(uHigh, vec2(p.x, -p.y) / uLand).r < 0.5) discard;
   vec4 f = texture2D(uField, (p - uAt) / ${SPAN.toFixed(1)} + 0.5);
   if (f.r + f.g < 0.2) discard;
   float ruffle = (noise(p * 2.3 + 7.0) - 0.5) * 0.13 + 0.012 * sin(uTime * 1.7 + p.x * 3.0 + p.y * 2.0);
@@ -78,7 +81,10 @@ export class Pools {
   private next = 0;
   /** 덩이마다 화면에서의 크기. 쏟아지면 빠르게 퍼지고, 마를 때는 줄어든다. */
   private shown = new Map<number, number>();
-  constructor() {
+  /** y는 물이 놓이는 땅의 높이, high는 높은 땅의 지도(칸마다 하나). 낮은 땅이면 주지 않는다. */
+  constructor(readonly y = 0, high?: { w: number; h: number; at: (x: number, z: number) => boolean }) {
+    const map = new THREE.DataTexture(Uint8Array.from({ length: (high?.w ?? 1) * (high?.h ?? 1) }, (_, i) => (high?.at((i % high.w) + 0.5, Math.floor(i / high.w) + 0.5) ? 255 : 0)), high?.w ?? 1, high?.h ?? 1, THREE.RedFormat);
+    map.needsUpdate = true;
     const geo = new THREE.PlaneGeometry(2, 2);
     geo.setAttribute("aKind", new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3));
     geo.setAttribute("aRush", new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1));
@@ -91,7 +97,7 @@ export class Pools {
     this.stage.add(this.blobs);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(SPAN, SPAN), new THREE.ShaderMaterial({
       vertexShader: "varying vec2 vAt; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = vec2(w.x, -w.z); gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: SURFACE, transparent: true, depthWrite: false,
-      uniforms: { uTime: { value: 0 }, uAt: { value: new THREE.Vector2() }, uField: { value: this.field.texture }, uSun: { value: SUN }, uTint: TINT, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } },
+      uniforms: { uTime: { value: 0 }, uAt: { value: new THREE.Vector2() }, uField: { value: this.field.texture }, uHigh: { value: map }, uLand: { value: new THREE.Vector2(high?.w ?? 0, high?.h ?? 0) }, uSun: { value: SUN }, uTint: TINT, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } },
     }));
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.renderOrder = 4;
@@ -114,6 +120,7 @@ export class Pools {
     let n = 0;
     const live = new Set<number>();
     for (const q of list) {
+      if (Math.abs((q.y ?? 0) - this.y) > 0.5) continue;
       live.add(q.id);
       const goal = q.r * (0.35 + 0.65 * Math.min(1, q.t / 5)), was = this.shown.get(q.id) ?? goal * 0.25, r = was + (goal - was) * Math.min(1, dt * 7);
       this.shown.set(q.id, r);
@@ -133,7 +140,7 @@ export class Pools {
     if (!n) return;
     this.blobs.count = n;
     this.blobs.instanceMatrix.needsUpdate = kind.needsUpdate = rush.needsUpdate = true;
-    this.mesh.position.set(cx, 0.03, cz);
+    this.mesh.position.set(cx, this.y + 0.03, cz);
     u.uAt.value.set(cx, -cz);
     const was = renderer.getRenderTarget(), color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), shadow = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;

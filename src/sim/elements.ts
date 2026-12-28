@@ -2,7 +2,7 @@
 import { calm, type Change, chill, NATURE, pass, smear, soak, warm } from "./matter";
 import { BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Item, isCrop } from "./items";
-import { type Body, nameOf, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
+import { type Body, nameOf, level, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
 import type { World } from "./world";
 /** 붙은 뒤 다 탈 때까지의 시간과, 불이 붙기까지 걸리는 배수. */
 export const lastOf = (b: Body): number => BURN[nameOf(b)]?.last ?? b.fix?.fuel ?? NATURE[b.mat].burn ?? 1;
@@ -17,7 +17,7 @@ export const elements = {
   /** 번개: 가까운 것을 치고, 젖은 것과 물을 타고 건너간다. 마른 몸으로 곁에서 친 사람은 괜찮다. */
   zap(this: World, x: number, z: number, by = 0): void {
     const seen = new Set<unknown>(), queue: Spot[] = [{ x, z, from: null }];
-    const wetAt = (px: number, pz: number) => this.puddles.find((q) => q.liquid !== "oil" && !(q.ice! > 0) && Math.hypot(q.x - px, q.z - pz) < q.r);
+    const wetAt = (px: number, pz: number) => this.puddles.find((q) => q.liquid !== "oil" && !(q.ice! > 0) && level(q, this.walls.land(px, pz)) && Math.hypot(q.x - px, q.z - pz) < q.r);
     for (let n = 0; n < queue.length && n < 90; n++) {
       const a = queue[n], first = n === 0, reach = first ? GEM.spark.r : 1.5;
       const go = (what: unknown, tx: number, tz: number, r = 0) => {
@@ -26,14 +26,14 @@ export const elements = {
         this.events.push({ type: "arc", path: [[a.x, a.z], [tx, tz]] });
         return mid;
       };
-      for (const q of this.puddles) if (!seen.has(q) && !(q.ice! > 0) && Math.hypot(q.x - a.x, q.z - a.z) < q.r + (a.r ?? 0) + (first ? 0.9 : 0.2)) {
+      for (const q of this.puddles) if (!seen.has(q) && !(q.ice! > 0) && level(q, this.walls.land(a.x, a.z)) && Math.hypot(q.x - a.x, q.z - a.z) < q.r + (a.r ?? 0) + (first ? 0.9 : 0.2)) {
         if (q.liquid === "oil") {
           if (!(q.burn! > 0)) seen.add(q), this.flare(q);
           continue;
         }
         // 물은 통째로 전기가 오른다
         queue.push(go(q, q.x, q.z, q.r));
-        for (const o of [...this.solid, ...this.players]) if (!seen.has(o) && o.y < 0.4 && Math.hypot(o.x - q.x, o.z - q.z) < q.r + 0.2 && !("gem" in o && o.gem)) this.jolt(o, queue, go(o, o.x, o.z), true);
+        for (const o of [...this.solid, ...this.players]) if (!seen.has(o) && level(q, o.y) && Math.hypot(o.x - q.x, o.z - q.z) < q.r + 0.2 && !("gem" in o && o.gem)) this.jolt(o, queue, go(o, o.x, o.z), true);
       }
       for (const b of this.solid) if (!seen.has(b) && b.gone <= 0 && !b.by && !b.gem && (first || b.state.wet > 0) && Math.hypot(b.x - a.x, b.z - a.z) < reach + b.r) this.jolt(b, queue, go(b, b.x, b.z), b.state.wet > 0);
       for (const p of this.players) if (!seen.has(p) && Math.hypot(p.x - a.x, p.z - a.z) < reach) {
@@ -66,7 +66,7 @@ export const elements = {
       if (b.kind === "grass" || b.fix) this.busy.add(b);
       if (c !== "freeze" || b.foe) tell("body", b.id, c);
     }
-    for (const q of this.puddles) if (Math.hypot(q.x - x, q.z - z) < r + q.r * 0.6) q.liquid === "oil" ? (q.burn = 0) : ((q.ice = 12), (q.t = Math.max(q.t, 14)));
+    for (const q of this.puddles) if (level(q, this.walls.land(x, z)) && Math.hypot(q.x - x, q.z - z) < r + q.r * 0.6) q.liquid === "oil" ? (q.burn = 0) : ((q.ice = 12), (q.t = Math.max(q.t, 14)));
     for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r && (p.id !== by || p.state.wet > 0 || p.state.burn > 0)) tell("player", p.id, chill(p.state, 2)), tell("blade", p.id, p.blade.hot > 0 ? chill(p.blade, 0) : null);
     this.noise(x, z);
   },
@@ -105,7 +105,7 @@ export const elements = {
   },
   /** 기름이 고였거나 언 자리는 미끄럽다. */
   slippery(this: World, x: number, z: number): boolean {
-    return this.puddles.some((q) => (q.liquid === "oil" || q.ice! > 0) && Math.hypot(q.x - x, q.z - z) < q.r);
+    return this.puddles.some((q) => (q.liquid === "oil" || q.ice! > 0) && level(q, this.walls.land(x, z)) && Math.hypot(q.x - x, q.z - z) < q.r);
   },
   /** 상태가 흐른다. 타는 것은 상하고, 다 타면 재가 된다. */
   age(this: World, b: Body): void {
@@ -175,7 +175,7 @@ export const elements = {
     for (const b of this.solid) if (b.gone <= 0 && b.state.burn > 0) lit(b);
     for (const b of this.busy) if (b.state.burn > 0) lit(b);
     for (const p of this.players) if (p.state.burn > 0) fires.push({ x: p.x, y: p.y, z: p.z, r: 0.25, far: 0.2, me: p, k: 0.8, low: true });
-    for (const q of this.puddles) if ((q.burn ?? 0) > 0) fires.push({ x: q.x, y: 0, z: q.z, r: q.r * 0.9, far: 0.4, me: q, k: 1.6, low: true });
+    for (const q of this.puddles) if ((q.burn ?? 0) > 0) fires.push({ x: q.x, y: q.y ?? 0, z: q.z, r: q.r * 0.9, far: 0.4, me: q, k: 1.6, low: true });
     /** 가까울수록 빨리 데워진다. */
     const heat = (gap: number, reach: number) => (gap >= reach ? 0 : gap <= 0 ? 1 : 1 - (0.7 * gap) / reach);
     for (const f of fires) {
@@ -189,8 +189,8 @@ export const elements = {
         const k = heat(Math.hypot(b.x - f.x, b.z - f.z) - b.r - f.r, f.far);
         if (k) this.feed(b, (b.kind === "grass" ? dt : t) * k);
       }
-      for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y < 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05) this.flare(q);
-      for (const q of this.puddles) if (q.ice! > 0 && f.low && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.2) q.ice! -= dt * 5;
+      for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y > (q.y ?? 0) - 0.3 && f.y < (q.y ?? 0) + 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05) this.flare(q);
+      for (const q of this.puddles) if (q.ice! > 0 && f.low && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.2) q.ice! -= dt * 5;
       for (const p of this.players) {
         // 횃불은 들고 다니라고 만든 것이다. 다른 불타는 것을 들고 있으면 옮는다
         if (me.by === p.id && me.kind !== "torch") {
@@ -220,6 +220,7 @@ export const elements = {
   },
   /** 둘레를 적시거나 기름을 묻힌다. */
   drench(this: World, x: number, z: number, r: number, liquid: Liquid = "water", but = 0): void {
+    const y = this.walls.land(x, z), same = (o: { y: number }) => o.y > y - 0.3 && o.y < y + 0.5;
     const tell = (what: "body" | "player" | "blade", id: number, c: Change) => c && this.events.push({ type: "change", what, id, change: c });
     const wet = (b: Body) => {
       if (liquid === "oil") return b.state.burn > 0 ? void 0 : smear(b.state, 15);
@@ -230,9 +231,9 @@ export const elements = {
     };
     // 물이 닿은 밭은 그날 젖어 있다
     if (liquid === "water") for (const b of this.around(x, z, 2)) if ((b.fix && isCrop(b.fix.name)) && Math.hypot(b.x - x, b.z - z) < r + 0.3) b.moist = true;
-    for (const b of this.solid) if (b.gone <= 0 && !b.by && b.y < 0.5 && Math.hypot(b.x - x, b.z - z) < r + b.r * 0.5) wet(b);
-    for (const b of this.around(x, z, 2)) if (b.gone <= 0 && Math.hypot(b.x - x, b.z - z) < r + (b.fix ? b.r * 0.7 : 0)) wet(b), this.busy.add(b);
-    for (const p of this.players) if (p.id !== but && p.y < 0.4 && Math.hypot(p.x - x, p.z - z) < r) {
+    for (const b of this.solid) if (b.gone <= 0 && !b.by && same(b) && Math.hypot(b.x - x, b.z - z) < r + b.r * 0.5) wet(b);
+    for (const b of this.around(x, z, 2)) if (b.gone <= 0 && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.fix ? b.r * 0.7 : 0)) wet(b), this.busy.add(b);
+    for (const p of this.players) if (p.id !== but && same(p) && Math.hypot(p.x - x, p.z - z) < r) {
       if (liquid === "oil") p.state.burn > 0 || smear(p.state, 10);
       else tell("player", p.id, soak(p.state, 6)), tell("blade", p.id, soak(p.blade, 3));
     }

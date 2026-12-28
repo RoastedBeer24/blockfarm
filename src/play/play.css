@@ -305,3 +305,5 @@ body:not(.touch) #help { top: 12px; bottom: auto; max-width: calc(100vw - 380px)
 @media (max-width: 660px) { #bagwin .win { width: 100%; height: calc(100dvh - 16px); max-height: 640px; } #about .facts { grid-template-columns: 1fr; } }
 @media (max-height: 540px) { #bagwin .win { height: calc(100dvh - 16px); } #bagcraft:not([hidden]) ~ #grid .slot:nth-child(n+13) { display: none; } }
 #bagwin [hidden] { display: none !important; }
+#turn { right: calc(var(--r) + 190px); bottom: 96px; width: 52px; height: 52px; background-image: var(--coin28) !important; }
+#turn[hidden] { display: none; }

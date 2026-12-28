@@ -153,7 +153,7 @@ export class World {
     if (i.grab) p.mark = i.mark;
     for (const k of ["use", "roll", "jump", "shove", "grab"] as const) p.want[k] = i[k] ? RULES.buffer : Math.max(0, p.want[k] - TICK);
     p.want.skill = i.skill >= 0 ? ((p.pick = i.skill), RULES.buffer) : Math.max(0, p.want.skill - TICK);
-    if (i.deed || i.swap) p.later = { deed: i.deed, item: i.item, mark: i.mark, at: i.at, swap: i.swap, t: RULES.buffer + 0.2 };
+    if (i.deed || i.swap) p.later = { deed: i.deed, item: i.item, mark: i.mark, at: i.at, turn: i.turn, swap: i.swap, t: RULES.buffer + 0.2 };
     else if ((p.later.t -= TICK) <= 0) (p.later.deed = null), (p.later.swap = 0);
     if (p.still > 0) return void (p.still -= TICK);
     p.t += TICK;
