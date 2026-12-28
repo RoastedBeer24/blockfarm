@@ -391,6 +391,7 @@ $("#reset").onclick = () => {
 controls.onSlot = (i) => bag.pick(i);
 controls.onWheel = (by) => bag.pick(bag.at + by);
 controls.onBag = () => (night ? endNight() : bag.show(bag.open ? "" : "bag"));
+$("#bagbtn").innerHTML = icon("bag", 2);
 $("#bagbtn").onclick = () => bag.show(bag.open ? "" : "bag");
 $("#close").onclick = () => bag.show("");
 bag.onPick = () => sound.lift();

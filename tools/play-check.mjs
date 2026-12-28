@@ -199,6 +199,9 @@ const phone = async () => {
   await touch("touchEnd", []);
   await p.waitForTimeout(500);
   ok("떼면 던진다 (터치)", (await p.evaluate(() => window.__play.world.now.players[0].hold)) < 0);
+  const bg = await p.locator("#bagbtn").boundingBox();
+  await p.touchscreen.tap(bg.x + bg.width / 2, bg.y + bg.height / 2);
+  ok("가방 단추로 가방이 열린다", (await p.isVisible("#grid")) && (await p.locator("#bagbtn .ic").count()) === 1);
   ok("터치 오류 없음", !errs.length, [...new Set(errs)].join(" / "));
 };
 // 한꺼번에 돌리면 서로 느려져 누른 때가 어긋난다
