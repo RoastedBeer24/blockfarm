@@ -40,8 +40,7 @@ const pc = async () => {
   ok("Shift로 달린다", (await me()).speed > 4.5);
   await p.keyboard.up("ShiftLeft");
   await p.keyboard.press("ShiftLeft", { delay: 60 });
-  await p.waitForTimeout(60);
-  ok("Shift를 톡 치면 구른다", (await me()).act === "roll");
+  ok("Shift를 톡 치면 구른다", await p.waitForFunction(() => window.__play.world.now.players[0].act === "roll", null, { timeout: 1000 }).then(() => true, () => false));
   await p.waitForTimeout(700);
   await p.keyboard.press("Space");
   await p.waitForTimeout(120);
@@ -75,6 +74,9 @@ const pc = async () => {
   await p.keyboard.press("KeyG", { delay: 50 });
   ok("G를 누르면 든다", await hold(true));
   await p.waitForTimeout(300);
+  await p.mouse.click(420, 200, { delay: 50 });
+  await p.waitForTimeout(500);
+  ok("든 채 왼쪽 클릭해도 던지지 않는다", await hold(true));
   await p.keyboard.press("KeyG", { delay: 50 });
   ok("G를 톡 치면 놓는다", await hold(false));
   await p.waitForTimeout(400);

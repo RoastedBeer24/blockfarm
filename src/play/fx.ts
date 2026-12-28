@@ -20,17 +20,20 @@ const veil = (frames: THREE.Texture[], alpha: Record<string, number>): THREE.Tex
 const EDGE = hex("#ffffff"), PALE = hex("#d8f0ff"), BLUE = hex("#8fc4ee"), GOLD = hex("#ffe08a"), DUST = hex("#e6d3ae"), DUST2 = hex("#c9ae82");
 
 /** 베기 자국: 앞쪽을 도는 초승달. 앞이 위쪽이고 오른쪽에서 왼쪽으로 돈다. 앞날은 희고 꼬리는 옅은 푸른빛으로 끊어진다. */
-const ARC = sheet(7, 128, 128, 64, 64, (p, k) => {
+const crescent = (thick: number, pale: number, tail0: number) => sheet(7, 128, 128, 64, 64, (p, k) => {
   const from = -0.1, to = -Math.PI + 0.1, head = from + (to - from) * Math.min(1, k * 1.9), tail = from + (to - from) * Math.max(0, k * 1.5 - 0.5);
   p.shade(-64, -64, 64, 64, (x, y) => {
     const r = Math.hypot(x, y), a = Math.atan2(y, x);
     if (a > 0 || a < head || a > tail) return 0;
-    const u = (a - tail) / (head - tail || 1), wide = 3 + 15 * u * (1 - k * 0.6), d = 53 - r + noise2(a * 9, k * 4, 3) * 1.6;
+    const u = (a - tail) / (head - tail || 1), wide = (3 + 15 * u * (1 - k * 0.6)) * thick, d = 53 - r + noise2(a * 9, k * 4, 3) * 1.6;
     if (d < 0 || d > wide) return 0;
     if (u < 0.5 && noise2(x / 3, y / 3, 7) > u * 2.6 - 0.35) return 0;
-    return d < 2 ? EDGE : d < wide * 0.4 ? PALE : BLUE;
+    return d < 2 ? EDGE : d < wide * 0.4 ? pale : tail0;
   });
 });
+const ARC = crescent(1, PALE, BLUE);
+/** 도끼 자국: 날이 넓은 만큼 두껍고, 쇠가 무거워 누런빛이 돈다. */
+const HEW = crescent(1.55, hex("#ffe9c4"), hex("#d9a066"));
 /** 찌르기: 앞으로 곧게 뻗는 빛줄기. */
 const LINE = sheet(6, 48, 112, 24, 104, (p, k) => {
   const tip = -100 * Math.min(1, k * 2.4), back = -100 * Math.max(0, k * 1.5 - 0.5);
@@ -199,6 +202,14 @@ export class Fx {
     m.scale.x = flip ? -1 : 1;
     m.position.set(x, y + 0.78, z);
   }
+  /** 도끼를 비스듬히 내리치거나 휩쓴 자국. roll은 앞을 축으로 기운 각도 (90도면 위에서 아래로). */
+  hew(x: number, y: number, z: number, yaw: number, roll: number, flip = false): void {
+    const m = this.card(HEW, 128, 128, 0.24, false);
+    m.rotation.order = "YZX";
+    m.rotation.set(-Math.PI / 2 + 0.06, yaw, roll);
+    m.scale.set(flip ? -0.92 : 0.92, 0.92, 1);
+    m.position.set(x, y + 0.85, z);
+  }
   thrust(x: number, y: number, z: number, yaw: number): void {
     const m = this.card(LINE, 48, 112, 0.18, false);
     m.geometry.translate(0, 1.5, 0);
@@ -222,8 +233,8 @@ export class Fx {
     m.position.set(x, y + 0.3, z);
   }
   /** 바닥에 퍼지는 고리. */
-  slam(x: number, y: number, z: number): void {
-    const m = this.card(RING, 96, 96, 0.3, false);
+  slam(x: number, y: number, z: number, size = 1): void {
+    const m = this.card(RING, 96 * size, 96 * size, 0.3, false);
     m.rotation.x = -Math.PI / 2;
     m.position.set(x, y + 0.05, z);
     this.scatter(x, y + 0.1, z, 0, 0, 10, ["#8cc653", "#c9ae82", "#6daa5c", "#e6d3ae"], 2);

@@ -1,5 +1,5 @@
 // 싸움: 휘두르기, 밀치기, 베어 넘기기, 다치기. World에 붙는 함수들이다 (world.ts가 모은다).
-import { HOT_EDGE, NATURE, shoveFar } from "./matter";
+import { calm, HOT_EDGE, NATURE, shoveFar } from "./matter";
 import { FALL, FLAME_EDGE, LIQUIDS } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { type Act, type Body, dirOf, type Input, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
@@ -95,7 +95,7 @@ export const combat = {
         b.state.fed = 1.5;
       }
       if (fire && b.foe?.soak === "water") b.foe.full = Math.max(0, b.foe.full - 0.2);
-      if (b.mat === "tree" && b.left <= amount + fire) this.fell(b, fx, fz, p.id);
+      if (b.mat === "tree" && b.fix && b.left <= amount + fire) b.stump ? this.uproot(b) : this.fell(b, fx, fz, p.id);
       else this.damage(b, amount + fire);
     }
   },
@@ -112,9 +112,27 @@ export const combat = {
   fell(this: World, b: Body, dx: number, dz: number, by: number): void {
     // 타던 나무는 겉만, 다 탄 나무는 속까지 숯이다
     const coal = b.burnt ? 4 : b.state.burn > 0 ? 2 : 0, burnt = !!b.burnt;
-    this.lose(b, "felled");
+    this.cutdown(b);
     this.events.push({ type: "felled", target: b.id, x: b.x, y: b.y, z: b.z, dx, dz, burnt });
     this.falls.push({ x: b.x, z: b.z, dx, dz, t: FALL.down, by, lying: false, coal });
+  },
+  /** 밑동만 남긴다. 그대로 두면 거기서 다시 자란다. */
+  cutdown(this: World, b: Body): void {
+    b.tall ??= b.h;
+    Object.assign(b, { stump: true, h: FALL.stump, state: calm(), left: b.hp * 0.4, until: this.day + 3 });
+    for (const q of b.fix!.blocks) (q.full ??= q.hi), (q.hi = Math.min(q.hi, b.y + FALL.stump));
+    if (b.fix!.thicket) b.fix!.thicket.off = true;
+    this.busy.delete(b);
+  },
+  /** 밑동까지 캐낸다. 자리가 비고, 어린 나무가 다시 크는 데는 오래 걸린다. */
+  uproot(this: World, b: Body): void {
+    const coal = !!b.burnt || b.state.burn > 0;
+    this.lose(b, "harvest");
+    b.until = this.day + 7;
+    for (const q of b.fix!.blocks) q.off = true;
+    this.events.push({ type: "broke", target: b.id, x: b.x, y: b.y, z: b.z });
+    this.noise(b.x, b.z);
+    for (let k = 0; k < 2; k++) this.drop(coal ? "coal" : "plank", b.x, b.z, b.y);
   },
   /** 누워 있던 나무가 널빤지로 나뉜다. */
   logs(this: World, f: { x: number; z: number; dx: number; dz: number; coal: number }): void {
@@ -127,8 +145,10 @@ export const combat = {
       return a > 0.3 && a < 3.6 && Math.abs((x - f.x) * f.dz - (z - f.z) * f.dx) < r + (a > 1.6 ? 0.8 : 0.3);
     };
     this.events.push({ type: "timber", x: f.x, z: f.z, dx: f.dx, dz: f.dz, coal: f.coal });
+    // 타면서 넘어간 나무는 누운 자리에 불을 옮긴다
+    if (f.coal === 2) for (const b of this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)) if (b.gone <= 0 && (b.kind === "grass" || b.mat === "leaf") && hit(b.x, b.z, b.r)) this.kindle(b);
     this.noise(f.x, f.z);
-    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? this.lose(b, "cut") : this.damage(b, 40);
+    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? b.state.burn <= 0 && this.lose(b, "cut") : this.damage(b, 40);
     for (const p of this.players) if (p.y < 1.2 && hit(p.x, p.z, 0.2)) this.wound(p, 25, f.x, f.z);
   },
   /** 날 끝이 지나는 곧은 길에 코어가 있는가. 퍼져 있을 때는 코어가 커져 맞히기 쉽다. */
@@ -179,7 +199,7 @@ export const combat = {
   /** 나무가 흔들려 열매가 떨어진다. */
   shake(this: World, b: Body, fx: number, fz: number, y: number): void {
     this.events.push({ type: "knock", target: b.id, x: b.x - fx * b.r, y, z: b.z - fz * b.r });
-    if ((b.cool ?? 0) > this.n * TICK || b.state.burn > 0 || b.burnt) return;
+    if ((b.cool ?? 0) > this.n * TICK || b.state.burn > 0 || b.burnt || b.stump) return;
     b.cool = this.n * TICK + 60;
     for (let k = 0; k < 2; k++) this.drop("apple", b.x - fx * 0.7, b.z - fz * 0.7, 1.4);
   },

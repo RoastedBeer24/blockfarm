@@ -111,7 +111,7 @@ export interface Player {
   /** 물뿌리개에 남은 물. */
   can: number;
   /** 이어서 하는 일: 나무 베기처럼 끝날 때까지 되풀이한다. back은 들고 있던 연장. */
-  chore: { target: number; back: number } | null;
+  chore: { target: number; back: number; /** 밑동을 캐는 중인가. */ stump: boolean } | null;
   /** 하고 있는 일. 끝나거나 끊기면 비운다 (jobs.ts). */
   job: Job | null;
   later: { deed: Deed | null; item: Grip; mark: string | null; at: [number, number] | null; turn?: number; swap: number; t: number };
@@ -167,6 +167,8 @@ export interface Body extends Make {
   foe?: Foe;
   /** 다 타서 숯이 된 채 서 있는 나무. 다시 붙지 않고, 베면 숯이 나온다. */
   burnt?: boolean;
+  /** 베어 밑동만 남은 나무. 한 번 더 베면 뽑힌다. tall은 베기 전의 키. */
+  stump?: boolean; tall?: number;
   /** 사람이 만들어 놓았다. 없어지면 아침에 돌아오지 않는다. */
   made?: boolean;
   /** 놓을 때 돌린 각도. */

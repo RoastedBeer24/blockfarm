@@ -132,7 +132,7 @@ describe("불탄 나무", () => {
     run(w, 0.05, () => ({ wield: 1 }));
     expect(deeds(w)).toEqual(["chop"]);
     run(w, 12, (n) => ({ wield: 1, deed: n === 0 ? "chop" : null }));
-    expect(b.gone).toBeGreaterThan(0);
+    expect([b.stump, b.gone]).toEqual([true, 0]);
     expect(p.bag.plank).toBe(0);
     expect(p.bag.coal + w.loot.filter((l) => l.kind === "coal").length).toBe(4);
   });

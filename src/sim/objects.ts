@@ -1,7 +1,7 @@
 // 물건: 들고 던지기, 구르고 부딪히기, 부서지고 돌아오기. World에 붙는 함수들이다 (world.ts가 모은다).
 import { calm, canLift, flightTime, impact, NATURE, pass, THROW, throwFar } from "./matter";
 import { pushOut } from "./shape";
-import { FALL, LEAVE } from "./stuff";
+import { LEAVE } from "./stuff";
 import { type Item, isCrop } from "./items";
 import type { Liquid } from "./stuff";
 import { type Body, dirOf, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
@@ -49,7 +49,7 @@ export const objects = {
     (b.vx = (dx / l) * v), (b.vz = (dz / l) * v), (b.thrower = who), (b.fly = 0.25);
   },
   /** 사라진다: 베이거나, 부서지거나, 다 탄다. 얼마 뒤 제자리에 돌아온다. */
-  lose(this: World, b: Body, how: "cut" | "broke" | "ash" | "felled" | "harvest"): void {
+  lose(this: World, b: Body, how: "cut" | "broke" | "ash" | "harvest"): void {
     if (b.gone > 0) return;
     if (how === "ash" && b.mat === "tree" && b.fix && !b.burnt) return this.sear(b);
     const leave = LEAVE[nameOf(b)], { vx, vz } = b;
@@ -62,8 +62,8 @@ export const objects = {
     for (const q of b.shape ?? []) q.off = true;
     if (b.fix) {
       // 밑동이 남는 것은 그 높이까지만 막는다
-      const stays = b.fix.stump && (how === "ash" || how === "felled");
-      for (const q of b.fix.blocks) stays ? how === "felled" && b.mat === "tree" && ((q.full ??= q.hi), (q.hi = Math.min(q.hi, b.y + FALL.stump))) : (q.off = true);
+      const stays = b.fix.stump && b.mat !== "tree" && how === "ash";
+      for (const q of b.fix.blocks) if (!stays) q.off = true;
       if (b.fix.thicket) b.fix.thicket.off = true;
     }
     if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it, b.x, b.z, b.y);
@@ -74,7 +74,7 @@ export const objects = {
   /** 다 탄 나무: 잎은 재가 되고, 숯이 된 줄기는 베거나 며칠이 지날 때까지 서 있다. */
   sear(this: World, b: Body): void {
     this.events.push({ type: "ash", target: b.id, x: b.x, y: b.y, z: b.z });
-    Object.assign(b, { burnt: true, state: calm(), left: Math.min(b.left, b.hp * 0.4), until: this.day + (LEAVE[nameOf(b)]?.days ?? 1) });
+    Object.assign(b, { burnt: true, state: calm(), left: Math.min(b.left, b.hp * 0.4), until: b.stump ? b.until : this.day + (LEAVE[nameOf(b)]?.days ?? 1) });
     if (b.left <= 0) b.left = b.hp * 0.4;
     if (b.fix!.thicket) b.fix!.thicket.off = true;
     this.busy.delete(b);
@@ -374,7 +374,7 @@ export const objects = {
       for (const q of b.fix.blocks) (q.off = false), (q.hi = q.full ?? q.hi);
       if (b.fix.thicket) b.fix.thicket.off = false;
     }
-    Object.assign(b, { gone: 0, burnt: false, left: b.hp, vx: 0, vy: 0, vz: 0, state: calm(), fuel: b.fix?.fuel ?? b.fire, lying: false, h: b.kind === "fixture" ? b.h : KINDS[b.kind].h });
+    Object.assign(b, { gone: 0, burnt: false, stump: false, left: b.hp, vx: 0, vy: 0, vz: 0, state: calm(), fuel: b.fix?.fuel ?? b.fire, lying: false, h: b.kind === "fixture" ? b.tall ?? b.h : KINDS[b.kind].h });
     if (b.fire) b.state.burn = b.fire;
     if (b.cap && (b.kind === "water" || b.kind === "oil")) this.fillTo(b, b.cap, b.kind);
     this.busy.delete(b);

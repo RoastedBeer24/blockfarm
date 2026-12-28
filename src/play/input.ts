@@ -97,7 +97,7 @@ export class Controls {
     if ((on("act") || on("grab")) && !this.lower()) this.grab(x, y, code, t, on("grab"));
     if (on("shove")) (this.ready = -1), (this.shoving = true);
     if (on("eat")) this.meal = true;
-    if (on("run")) this.shift = performance.now();
+    if (on("run")) this.shift = t;
     if (on("skill3") && this.onTwist()) return true;
     for (let i = 0; i < 3; i++) if (on(`skill${i + 1}` as Action)) this.ready = i;
     for (let i = 0; i < 12; i++) if (on(`slot${i + 1}`)) this.onSlot(i);
@@ -105,7 +105,7 @@ export class Controls {
   }
   private up(code: string, t: number): void {
     if (!this.keys.delete(code)) return;
-    if (options.bind.run.includes(code) && performance.now() - this.shift < 190) this.once.add("roll");
+    if (options.bind.run.includes(code) && t - this.shift < 190) this.once.add("roll");
     if (this.hold?.by === code) this.release(t);
     if (this.shoving && options.bind.shove.includes(code)) (this.shoving = false), (this.pushed = true);
     if (this.ready >= 0 && options.bind[`skill${this.ready + 1}` as Action].includes(code)) (this.skill = this.ready), (this.ready = -1);

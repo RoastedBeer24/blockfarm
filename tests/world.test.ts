@@ -651,7 +651,8 @@ describe("하루", () => {
     run(w, 0.1, () => ({ item: "bare" }));
     expect(can()).toEqual(["shake"]);
     const e = run(w, 9, (n) => ({ wield: 1, deed: n === 0 ? "chop" : null })), at = (k: string) => e.findIndex((q) => q.type === k);
-    expect(t.gone).toBeGreaterThan(0);
+    // 밑동이 남으면 멈춘다. 밑동까지 저절로 캐지는 않는다
+    expect([t.stump, t.gone, p.chore]).toEqual([true, 0, null]);
     // 넘어가고, 땅에 닿고, 널빤지로 나뉘는 차례. 밑동은 남아 막는다
     expect(at("felled")).toBeLessThan(at("timber"));
     expect(at("timber")).toBeLessThan(at("logs"));

@@ -20,6 +20,8 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
     if (n !== undefined) {
       const q = WEAPONS[n], hits = [...new Set(q.blows.map((b) => KIND[b.kind]))].join(", ");
       facts.push(["피해", `${hits} ${[...new Set(q.blows.map((b) => b.power))].join(", ")}`]);
+      const one = q.blows[0], pace = one.free;
+      facts.push(["무게", `${q.mass}kg`], ["빠르기", `${pace < 0.45 ? "빠르다" : pace < 0.6 ? "보통" : pace < 0.72 ? "느리다" : "몹시 느리다"} (1초에 ${(1 / pace).toFixed(1)}번)`], ["스태미나", `한 번에 ${one.cost}`]);
       for (const [m, k] of Object.entries(q.bite ?? {})) facts.push([MAT[m] ?? m, `${k}배`]);
       const s = p.blades[n];
       if (s.burn > 0) facts.push(["상태", "날이 불타고 있다"]);

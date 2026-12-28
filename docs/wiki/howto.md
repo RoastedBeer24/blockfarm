@@ -133,3 +133,4 @@ npm run build           # 타입 검사와 빌드
 - 새 모자: `src/render/fit.ts`의 `HATS`에 갈래(shell, cap, ring, perch)와 속의 크기를 적고 `tools/fit-shot.mjs`로 본다. 앞머리가 어울리지 않는 머리는 `src/looks.ts`의 `BARE`에 넣는다.
 - 새 그릇: `KINDS`에 `cap`을 주면 붓기, 뜨기, 채우기, 씻기가 저절로 된다. `tests/vessel.test.ts`에 한 줄 더한다.
 - 재질의 되튐과 끌림은 `NATURE`의 `bounce`, `grip`이다.
+- 새 무기나 연장: `weapons.ts`에 `forge({ mass, … })`로 적는다. 시간과 스태미나는 롱소드(1.6kg)를 휘두를 때의 값으로 적고 무게에 따른 차이는 forge가 매긴다. 이어 하는 일의 휘두르기가 연격과 다르면 `work`에 둔다.

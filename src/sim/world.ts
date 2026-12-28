@@ -191,10 +191,10 @@ export class World {
     if (i.trade) this.trade(p, i.trade);
     // 베기나 캐기는 끝날 때까지 이어진다. 움직이거나 다른 것을 하면 그친다
     if (p.chore) {
-      const b = this.bodies[p.chore.target], stop = b.gone > 0 || go || held || p.want.roll > 0 || p.want.use > 0 || p.want.jump > 0 || p.act === "hurt" || Math.hypot(b.x - p.x, b.z - p.z) > b.r + 2;
+      const b = this.bodies[p.chore.target], stop = b.gone > 0 || !!b.stump !== p.chore.stump || go || held || p.want.roll > 0 || p.want.use > 0 || p.want.jump > 0 || p.act === "hurt" || Math.hypot(b.x - p.x, b.z - p.z) > b.r + 2;
       if (stop && (loose || go)) this.endChore(p);
       if (p.chore && !stop && loose && p.act === "none") {
-        const m2 = p.weapon.blows[0];
+        const m2 = p.weapon.work ?? p.weapon.blows[0];
         // 숨이 차면 잠깐 고르고 이어 한다
         if (p.stamina > m2.cost * 0.6 + 1 && this.spend(p, m2.cost * 0.6)) this.strike(p, m2, 0, { ...i, aim: yawOf(b.x - p.x, b.z - p.z) }, p.yaw), (p.combo = 0);
       }

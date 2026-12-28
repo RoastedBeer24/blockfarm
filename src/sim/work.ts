@@ -57,7 +57,7 @@ export const work = {
     const b = o.target, x = found.place?.x ?? b?.x ?? p.x, z = found.place?.z ?? b?.z ?? p.z;
     if (d.chore !== undefined) {
       // 알맞은 연장을 꺼내 끝날 때까지 휘두른다
-      p.chore = { target: b!.id, back: p.tool };
+      p.chore = { target: b!.id, back: p.tool, stump: !!b!.stump };
       this.equip(p, d.chore);
       return true;
     }
@@ -184,7 +184,7 @@ export const work = {
         const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), out = lit && o("snuff", b), pack = !lit && o("stow", b);
         if (b.kind === "torch") put(v, b, [strike, lit && o("heat", b), out, pack, wet]);
         else put(v, b, [strike, lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), lit && o("craft", b), out, pack, wet]);
-      } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), !b.burnt && o("shake", b)]);
+      } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), !b.burnt && !b.stump && o("shake", b)]);
       else if (name === "rock") put(near(b.x, b.z, b.r, 1), b, [o("mine", b)]);
       else if (name === "bush") put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b)]);
       else if (name === "bin") put(near(b.x, b.z, b.r, 1.1), b, [o("ship", b)]);

@@ -90,7 +90,7 @@ export const craft = {
     if (base && (q.r > base.r + 0.02 || y + q.h > p.y + 2.3)) return out(q.r > base.r + 0.02 ? "올려놓기에는 너무 크다" : "손이 닿지 않는다");
     if (this.solid.some((o) => o !== base && o.gone <= 0 && !o.by && o.y < y + q.h && o.y + o.h > y - 0.05 && Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("다른 물건이 있다");
     if (!base && this.plots.some((o) => Math.abs(o.x - x) < 0.5 + q.r * 0.7 && Math.abs(o.z - z) < 0.5 + q.r * 0.7)) return out("밭 위에는 놓지 않는다");
-    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + q.r && (o.gone <= 0 || o.gone > 1e8)) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "붙박이에 걸린다");
+    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + q.r && (o.gone <= 0 || (o.gone > 1e8 && o.mat !== "tree"))) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "붙박이에 걸린다");
     if (this.puddles.some((o) => o.spring && Math.hypot(o.x - x, o.z - z) < o.spring + q.r)) return out("물 위에는 놓을 수 없다");
     if (this.places.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("여기는 비워 둔다");
     if (this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return out("놓은 것이 너무 많다");

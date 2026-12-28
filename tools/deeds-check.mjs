@@ -97,8 +97,9 @@ const out = await p.evaluate(async () => {
   for (const [d, n] of [["chop", "tree-0"], ["shake", "tree-1"], ["mine", "rock"], ["clear", "bush"], ["chop", "sign"]]) test(`${n} ${d}`, () => {
     const q = beside(fix(n), 0.3);
     step(d === "shake" ? 60 : 420, (i) => ({ ...gear(d), deed: i === 0 ? d : null }));
-    return d === "shake" ? w.loot.some((l) => l.kind === "apple") || me.bag.apple > 5 : q.gone > 0;
+    return d === "shake" ? w.loot.some((l) => l.kind === "apple") || me.bag.apple > 5 : q.stump || q.gone > 0;
   });
+  test("밑동 캐기", () => { const q = beside(fix("tree-0"), 0.3); if (!q.stump) w.cutdown(q); step(420, (i) => ({ ...gear("chop"), deed: i === 0 ? "chop" : null })); return q.gone > 0; });
   for (const n of ["carrot", "tomato"]) test(`물 주기 ${n}`, () => { const q = beside(fix(n), 0.1); (q.grown = 0.5), (q.moist = false), (me.can = 5); return deed("water") && q.moist; });
   test("물뿌리개 채우기", () => (reset(5.4, 12.6), (me.can = 0), deed("fill") && me.can > 0));
   test("팻말 읽기", () => (beside(fix("sign"), 0.2), deed("read")));

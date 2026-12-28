@@ -603,4 +603,51 @@ const laden = (a: AnimDef, name: string): AnimDef => ({
   ...a, name,
   tracks: { ...a.tracks, armR: { rot: [[0, 164, 0, -30], [a.length, 164, 0, -30]] }, armL: { rot: [[0, 164, 0, 30], [a.length, 164, 0, 30]] }, foreR: { rot: [[0, 10, 0, 0], [a.length, 10, 0, 0]] }, foreL: { rot: [[0, 10, 0, 0], [a.length, 10, 0, 0]] } },
 });
-export const anims: AnimDef[] = [idle, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, hoe, sow, hurl, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];
+/** 도끼로 비스듬히 내리찍는다: 오른쪽 어깨 위에서 왼쪽 무릎으로. 두 손으로 쥔다. 날이 가는 쪽을 본다. */
+const hew1: AnimDef = {
+  name: "hew1", length: 1, loop: "once",
+  tracks: {
+    ...cut("hew1", 1).tracks,
+    tumble: { pos: [[0, 0, 0, 0], [0.38, 0, 0.4, 0.8], [0.54, 0, -1.8, -1], [0.72, 0, -1.6, -0.8], [1, 0, 0, 0]] },
+    body: { rot: [[0, 0, -10, 0], [0.38, 10, -44, 0], [0.54, -26, 34, 0], [0.72, -22, 38, 0], [1, 0, 0, 0]] },
+    head: { rot: [[0, 0, 8, 0], [0.38, -6, 36, 0], [0.54, 16, -26, 0], [0.72, 14, -30, 0], [1, 0, 0, 0]] },
+    armR: { rot: [[0, 60, -30, 0], [0.38, 138, -48, 0], [0.54, 52, 34, 0], [0.72, 36, 46, 0], [1, 14, 0, 5]] },
+    foreR: { rot: [[0, 24, 0, 0], [0.38, 48, 0, 0], [0.54, 4, 0, 0], [0.72, 8, 0, 0], [1, 14, 0, 0]] },
+    armL: { rot: [[0, 40, 20, -8], [0.38, 122, 40, 0], [0.54, 58, -22, 0], [0.72, 44, -12, 0], [1, 0, 0, -5]] },
+    foreL: { rot: [[0, 20, 0, 0], [0.38, 60, 0, 0], [0.54, 16, 0, 0], [0.72, 26, 0, 0], [1, 14, 0, 0]] },
+    held: { rot: [[0, ...rolled(-50, -40)], [0.38, ...rolled(-20, -50)], [0.54, ...rolled(-62, -50)], [0.72, ...rolled(-70, -50)], [1, -30, 0, 0]] },
+  },
+};
+/** 되돌려 휩쓴다: 왼쪽 아래에서 오른쪽으로 크게. */
+const hew2: AnimDef = {
+  name: "hew2", length: 1, loop: "once",
+  tracks: {
+    ...cut("hew2", -1).tracks,
+    tumble: { pos: [[0, 0, 0, 0], [0.38, 0, -1.2, 0], [0.56, 0, -1.4, -0.4], [1, 0, 0, 0]], rot: [[0, 0, 0, 0], [0.38, 0, 16, 0], [0.6, 0, -22, 0], [1, 0, 0, 0]] },
+    held: { rot: still(rolled(-84, 90)) },
+  },
+};
+/** 온몸으로 쪼갠다: 두 손으로 머리 뒤까지 치켜들었다가 땅까지 내려찍고, 잠깐 박힌 채 버틴다. */
+const cleave: AnimDef = {
+  ...hoe, name: "cleave",
+  tracks: {
+    ...hoe.tracks,
+    tumble: { pos: [[0, 0, 0, 0], [0.36, 0, 1.2, 1.2], [0.47, 0, -2.4, -1.4], [0.74, 0, -2.4, -1.4], [1, 0, 0, 0]] },
+    body: { rot: [[0, 0, 0, 0], [0.36, 22, -10, 0], [0.47, -42, 6, 0], [0.74, -40, 5, 0], [1, 0, 0, 0]] },
+    head: { rot: [[0, 0, 0, 0], [0.36, -14, 6, 0], [0.47, 22, 0, 0], [0.74, 20, 0, 0], [1, 0, 0, 0]] },
+    armR: { rot: [[0, 40, 10, 0], [0.36, 172, 20, 0], [0.47, 70, 18, 0], [0.74, 68, 18, 0], [1, 0, 0, 5]] },
+    armL: { rot: [[0, 40, -20, 0], [0.36, 164, -34, 0], [0.47, 76, -30, 0], [0.74, 74, -30, 0], [1, 0, 0, -5]] },
+    held: { rot: [[0, -40, 0, 0], [0.36, 34, 0, 0], [0.47, -40, 0, 0], [0.74, -42, 0, 0], [1, -30, 0, 0]] },
+  },
+};
+/** 연장을 치켜들고 떨어지며 내리찍는다. 닿을 때까지 0.33에서 버틴다. */
+const drop: AnimDef = {
+  ...plunge, name: "drop",
+  tracks: {
+    ...plunge.tracks,
+    armR: { rot: [[0, 60, 10, 0], [0.24, 168, 20, 0], [0.33, 84, 18, 0], [0.7, 66, 18, 0], [1, 14, 0, 5]] },
+    armL: { rot: [[0, 60, -20, 0], [0.24, 160, -34, 0], [0.33, 88, -30, 0], [0.7, 72, -30, 0], [1, 0, 0, -5]] },
+    held: { rot: [[0, -30, 0, 0], [0.24, 24, 0, 0], [0.33, -50, 0, 0], [0.7, -44, 0, 0], [1, -30, 0, 0]] },
+  },
+};
+export const anims: AnimDef[] = [idle, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, hoe, sow, hurl, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];

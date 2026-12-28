@@ -16,7 +16,7 @@ export const farm = {
     const old = this.plotAt(x, z), cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
     if (old) return old.gone > 0;
     if (!this.tillable(cx, cz) || this.plots.length >= MAX_PLOTS) return false;
-    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !isCrop(b.fix.name))) && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
+    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !isCrop(b.fix.name) && b.mat !== "tree")) && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
     return !this.puddles.some((q) => q.spring && Math.hypot(q.x - cx, q.z - cz) < q.spring + 0.6);
   },
   till(this: World, x: number, z: number): void {
@@ -123,8 +123,12 @@ export const farm = {
         continue;
       }
       if (b.made && b.gone > 0) continue;
-      if (b.gone > 1e8 && (b.until ?? 0) <= this.day) b.fix || ((b.x = b.homeX), (b.y = b.homeY), (b.z = b.homeZ)), this.restore(b);
-      else if (b.burnt && b.gone <= 0) (b.until ?? 0) <= this.day && this.restore(b);
+      if (b.gone > 1e8 && (b.until ?? 0) <= this.day) {
+        // 나무 자리에 무엇을 놓거나 밭을 일궜으면 자라지 않고 기다린다
+        if (b.mat === "tree" && (this.solid.some((o) => o.gone <= 0 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + 0.8) || this.plots.some((o) => Math.hypot(o.x - b.x, o.z - b.z) < 1.1))) continue;
+        b.fix || ((b.x = b.homeX), (b.y = b.homeY), (b.z = b.homeZ)), this.restore(b);
+      }
+      else if ((b.burnt || b.stump) && b.gone <= 0) (b.until ?? 0) <= this.day && this.restore(b);
       else if (b.gone <= 0 && b.fire) this.overnight(b);
       else if (b.gone <= 0) b.state = calm();
     }
@@ -158,7 +162,7 @@ export const farm = {
       loot: this.loot.filter((l) => l.t < 1e8).map((l) => [l.kind, n3(l.x), n3(l.z)]),
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
       v: 3, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, clock: n3(this.clock), who: { x: n3(p.x), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
-      fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, b.burnt && b.gone <= 0 ? 1 : 0]),
+      fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), b.moist ? 1 : 0]),
       made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state } })),
       worn: Object.fromEntries(Object.entries(p.worn).map(([k, l]) => [k, l!.map((v) => [...v])])),
@@ -179,10 +183,12 @@ export const farm = {
     (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered });
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;
     this.rooted().forEach((b, i) => {
-      const [gone, until, left, burnt] = q.fixed[i] ?? [0, 0];
-      if (gone) this.lose(b, b.fix!.stump ? "felled" : "harvest"), (b.until = until);
+      const [gone, until, left, flags = 0] = q.fixed[i] ?? [0, 0];
+      // 예전 저장(4가 없는 것)에서 없어진 나무는 밑동이 남은 것이다
+      if ((flags & 2 || (gone && !(flags & 4))) && b.mat === "tree") this.cutdown(b), (b.until = until), left && flags & 2 && (b.left = left);
+      else if (gone) this.lose(b, "harvest"), (b.until = until);
       else if (left) b.left = left;
-      if (!gone && burnt) (b.burnt = true), (b.until = until);
+      if (!gone && flags & 1) (b.burnt = true), (b.until = until);
     });
     for (const b of this.plots) this.lose(b, "harvest");
     this.plots = [];

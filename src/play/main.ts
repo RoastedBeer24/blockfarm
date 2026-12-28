@@ -213,6 +213,7 @@ let order: { deed: Deed; item: Item; mark: string } | null = null, ringMark: str
 let aiming: { yaw: number; far: number; pour: boolean } | null = null;
 const kg = (n: number) => `${Math.round(n * 10) / 10}kg`;
 function nameOf(b: Body): string {
+  if (b.stump) return b.burnt ? "불탄 밑동" : "나무 밑동";
   if (b.burnt) return "불탄 나무";
   if (b.foe?.soak && b.foe.full > 0.15) return `${LIQUIDS[b.foe.soak].into.name} 슬라임`;
   if (b.kind === "jar") return b.fill!.kg > 0.5 ? `${LIQUIDS[b.fill!.liquid].name} 항아리` : "항아리";
@@ -224,7 +225,7 @@ function nameOf(b: Body): string {
 function options0(w: World): Option[] {
   const { list, target } = w.offers(w.me, undefined, ringMark);
   return list.map((o) => {
-    const b = o.target, name = o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
+    const b = o.target, name = o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "밑동 캐기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
     return { deed: o.deed, name, note: o.ok ? "" : o.note, ok: o.ok, target: b ?? target };
   });
 }
@@ -242,7 +243,8 @@ function describe(b: Body): string[] {
   if ((s.oil ?? 0) > 0 && !b.foe) out.push("기름이 묻어 불이 쉽게 붙는다");
   if (b.fix && isCrop(b.fix.name) && (b.grown ?? 1) < 1) out.push(`물 준 날로 ${Math.ceil((1 - b.grown!) * CROPS[b.fix.name].days - 1e-6)}일 더 자라야 한다${b.moist ? ". 오늘은 물을 주었다" : ". 땅이 말랐다"}`);
   const tool = b.mat === "tree" ? "도끼" : b.mat === "stone" && !b.gem ? "곡괭이" : b.fix?.name === "bush" ? "낫" : "";
-  if (b.burnt) out[1] = "다 타서 숯이 되었다. 베면 숯이 나온다";
+  if (b.stump) out[1] = b.burnt ? "숯이 된 밑동. 캐내면 숯이 조금 나온다" : "그대로 두면 다시 자란다. 캐내면 자리가 빈다";
+  else if (b.burnt) out[1] = "다 타서 숯이 되었다. 베면 숯이 나온다";
   if (tool) out.push(`${tool}를 들면 이어서 ${b.mat === "tree" ? "벨" : b.mat === "stone" ? "캘" : "베어 낼"} 수 있다`.replace("낫를", "낫을"));
   if (b.hp < 1e6 && b.left < b.hp * 0.6 && !b.foe) out.push("금이 갔다");
   return out;
@@ -394,8 +396,8 @@ function read(w: World): Input {
   aiming = held && grip && (grip.held > TAP || Math.hypot(grip.dx, grip.dy) > 14) ? target(w, grip) : null;
   if (aiming) out.face = aiming.yaw;
   if (grip && c.roll) controls.cancel();
-  // 겨누는 동안의 공격 단추는 바로 던진다
-  if (held && aiming && c.use) (out.aim = aiming.yaw), (out.far = aiming.far), (out.pour = aiming.pour), controls.cancel();
+  // 두 손에 든 동안 왼쪽 클릭은 아무 일도 하지 않는다. 던지기는 들기 단추, 끼얹기는 상호작용이다
+  if (held) out.use = false;
   const done = controls.taken();
   if (done && held) {
     const t = tapped(done) ? null : target(w, done);
@@ -716,7 +718,7 @@ function title(): void {
 }
 /** 이미 없어진 붙박이를 화면에서도 걷는다. */
 function settleScars(w: World): void {
-  farm.fixed.forEach((_, n) => w.bodies[props.length + farm.wild.length + n].gone > 0 && (farm.fixed[n].thing.name.startsWith("tree") ? (scarOf(n).cut = true) : (scarOf(n).hide = true)));
+  farm.fixed.forEach((_, n) => w.bodies[props.length + farm.wild.length + n].gone > 0 ? (scarOf(n).hide = true) : w.bodies[props.length + farm.wild.length + n].stump && (scarOf(n).cut = true));
 }
 /** 놀이에 들어간다. q가 있으면 이어서, 없으면 처음부터. */
 function enter(i: number, q: Kept | null): void {
@@ -857,10 +859,10 @@ function advance(w: World, inputs: Map<number, Input>): void {
         if (e.type === "knock") {
           const rock = b.mat === "stone";
           sound.chop(rock), rock ? fx.sparks(e.x, e.y + 0.6, e.z, 7) : fx.shards(e.x, e.y + 0.5, e.z, "wood");
-          if (!rock && v.gone < 0.5) fx.leaves(b.x, 2.3, b.z, 9, LEAVES[name]);
+          if (!rock && v.gone < 0.5 && !v.cut) fx.leaves(b.x, 2.3, b.z, 9, LEAVES[name]);
           continue;
         }
-        if (tree && v.gone < 0.5) fx.leaves(b.x, 2.3, b.z, 7, LEAVES[name]);
+        if (tree && v.gone < 0.5 && !v.cut) fx.leaves(b.x, 2.3, b.z, 7, LEAVES[name]);
       } else if (e.type === "grow") {
         const whole = tree || name === "house";
         (v.back = 0), (v.char = whole ? v.char : 0), (v.hide = false), (v.drop = undefined);
@@ -914,15 +916,25 @@ function advance(w: World, inputs: Map<number, Input>): void {
     } else if (e.type === "drink") sound.drip(), sound.jelly(0.6);
     else if (e.type === "topple") sound.bump(9), fx.dust(body(e.target).x, body(e.target).z, 0);
     else if (e.type === "swing") {
-      const b = e.move, thrust = b.kind === "pierce";
+      const b = e.move, thrust = b.kind === "pierce" && b.clip !== "swing", heavy = 1 / Math.sqrt(p.weapon.mass / 1.6);
+      const hew = b.clip === "hew1" ? [0.62, false] as const : b.clip === "hew2" ? [-0.12, true] as const : b.clip === "cleave" || b.clip === "swing" ? [1.45, false] as const : null;
       if (b.clip === "spin") {
         hero.pending = { t: b.from, go: () => {
           sound.swing(false);
           for (const [k, t] of [[0, 0.4], [1, 2.4], [2, 4.4]]) fx.slash(p.x, p.y - 0.06 + k * 0.05, p.z, e.yaw, false, t);
         } };
+      } else if (hew) {
+        // 무거운 연장: 비스듬히, 옆으로, 위에서 아래로. 쪼개기는 땅을 울린다
+        const sx = -Math.sin(e.yaw), sz = -Math.cos(e.yaw);
+        hero.pending = { t: b.from + 0.005, go: () => {
+          sound.swing(false, heavy);
+          fx.hew(p.x, p.y, p.z, e.yaw, hew[0], hew[1]);
+          (p.blade.hot > 0 || p.blade.burn > 0) && fx.sparks(p.x + sx * 1.2, p.y + 0.8, p.z + sz * 1.2, 4);
+          if (b.clip === "cleave") fx.slam(p.x + sx * 1.25, p.y, p.z + sz * 1.25, 0.5), sound.land(true), muted || ((shake = 0.05), (shakeX = 0.2), (shakeZ = 1));
+        } };
       } else if (b.kind === "blunt") hero.pending = { t: b.from, go: () => sound.shove() };
-      else if (!b.plunge) hero.pending = { t: b.from + (thrust ? 0.03 : 0.005), go: () => (thrust ? fx.thrust(p.x, p.y, p.z, e.yaw) : fx.slash(p.x, p.y, p.z, e.yaw, b.clip === "cut2"), sound.swing(thrust), (p.blade.hot > 0 || p.blade.burn > 0) && fx.sparks(p.x - Math.sin(e.yaw) * 1.2, p.y + 0.8, p.z - Math.cos(e.yaw) * 1.2, 4)) };
-      else hero.pending = { t: b.from, go: () => sound.swing(true) };
+      else if (!b.plunge) hero.pending = { t: b.from + (thrust ? 0.03 : 0.005), go: () => (thrust ? fx.thrust(p.x, p.y, p.z, e.yaw) : fx.slash(p.x, p.y, p.z, e.yaw, b.clip === "cut2"), sound.swing(thrust, heavy), (p.blade.hot > 0 || p.blade.burn > 0) && fx.sparks(p.x - Math.sin(e.yaw) * 1.2, p.y + 0.8, p.z - Math.cos(e.yaw) * 1.2, 4)) };
+      else hero.pending = { t: b.from, go: () => sound.swing(true, heavy) };
     } else if (e.type === "roll") (hero.pending = null), sound.roll(), fx.dust(p.x, p.z, p.y);
     else if (e.type === "jump") sound.jump(), fx.dust(p.x, p.z, p.y);
     else if (e.type === "land") (hero.pending = null), sound.land(), fx.dust(p.x, p.z, p.y);
@@ -1286,22 +1298,24 @@ function fixtures(dt: number, w: World, burning: { x: number; y: number; z: numb
   const first = props.length + farm.wild.length;
   farm.fixed.forEach(({ thing, stand, i }, n) => {
     const b = w.bodies[first + n], lit = b.state.burn > 0 && b.gone <= 0;
-    if (!lit && !scar.has(n) && !(b.burnt && b.gone <= 0) && !(b.gone <= 0 && (b.grown ?? 1) < 1)) return;
+    if (!lit && !scar.has(n) && !((b.burnt || b.stump) && b.gone <= 0) && !(b.gone <= 0 && (b.grown ?? 1) < 1)) return;
     const v = scarOf(n), tree = b.mat === "tree";
+    // 밑동은 물건의 상태를 그대로 따른다. 불러오거나 도중에 들어와도 맞다
+    if (b.stump && b.gone <= 0) v.cut = true;
     if (lit) {
       const k = 1 - b.state.burn / lastOf(b), house = thing.name === "house";
       v.char = Math.max(v.char, Math.min(1, k * 1.7));
       v.gone = Math.max(v.gone, Math.max(0, (k - 0.42) / 0.58) * 0.96);
-      const high = b.h * (1 - v.gone * 0.4), m = house ? 12 : tree ? 7 : b.h > 0.7 ? 3 : 2;
+      const high = b.h * (1 - v.gone * 0.4), m = house ? 12 : tree && !b.stump ? 7 : b.h > 0.7 ? 3 : 2;
       for (let q = 0; q < m; q++) {
-        const a = tree ? Math.PI / 2 - YAW + (q - 3) * 0.62 : q * 2.4 + n, d = tree ? 1.25 : b.r * 0.55;
+        const a = tree ? Math.PI / 2 - YAW + (q - 3) * 0.62 : q * 2.4 + n, d = tree && !b.stump ? 1.25 : b.r * 0.55;
         if (house) {
           // 처마를 따라, 카메라 쪽으로 조금 나와서
           const u = (q % 6) / 5 - 0.5;
           burning.push({ x: b.x + (q < 6 ? u * 4.6 : 2.5), y: q < 6 ? 2.2 + Math.abs(Math.sin(q * 2.3)) * 1.6 * (1 - v.gone) : 1.2 + (q % 3) * 0.8, z: b.z + (q < 6 ? 2.1 : u * 3.6), s: 1.35 * (1 - v.gone * 0.35) });
           continue;
         }
-        burning.push({ x: thing.name === "fence" ? b.x + (thing.spot[3] ? 0 : (q - 1) * 0.36) : b.x + Math.cos(a) * d, y: b.y + (tree ? 1.7 + (q % 4) * 0.42 : high * (0.25 + 0.3 * (q % 3))), z: thing.name === "fence" ? b.z + (thing.spot[3] ? (q - 1) * 0.36 : 0.05) : b.z + Math.sin(a) * d, s: (tree ? 1.05 : 0.6) * (1 - v.gone * 0.45) });
+        burning.push({ x: thing.name === "fence" ? b.x + (thing.spot[3] ? 0 : (q - 1) * 0.36) : b.x + Math.cos(a) * d, y: b.y + (tree && !b.stump ? 1.7 + (q % 4) * 0.42 : high * (0.25 + 0.3 * (q % 3))), z: thing.name === "fence" ? b.z + (thing.spot[3] ? (q - 1) * 0.36 : 0.05) : b.z + Math.sin(a) * d, s: (tree && !b.stump ? 1.05 : 0.6) * (1 - v.gone * 0.45) });
       }
     } else if (b.burnt && b.gone <= 0) (v.char = 1), (v.gone = 1);
     else if (b.gone <= 0 && v.back >= 1) (v.char = Math.max(0, v.char - dt / 14)), (v.gone = Math.max(0, v.gone - dt / 14));
@@ -1326,7 +1340,7 @@ function fixtures(dt: number, w: World, burning: { x: number; y: number; z: numb
     stand.char(i, v.char, v.cut ? -2 : v.picked && v.gone <= 0 ? -1 : v.gone);
     farm.pose(n, size, v.sx * lean, -v.sz * lean, (v.lift ?? 0) + sink);
     v.lift = 0;
-    if (b.gone <= 0 && !lit && v.back >= 1 && v.char <= 0 && v.gone <= 0 && v.shake <= 0 && (b.grown ?? 1) >= 1 && b.left >= b.hp * 0.6) scar.delete(n);
+    if (b.gone <= 0 && !b.stump && !lit && v.back >= 1 && v.char <= 0 && v.gone <= 0 && v.shake <= 0 && (b.grown ?? 1) >= 1 && b.left >= b.hp * 0.6) scar.delete(n);
   });
 }
 /** 밀려날 길. 셈이 가볍지 않으므로 서 있는 자리가 그대로면 다시 쓴다. */
@@ -1356,7 +1370,7 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   if (hero === myself) PUSHER.value.set(x, y, z, 0.8);
   // 덤불을 헤치면 잎이 떨어진다
   if (p.brush < 0.65 && p.speed > 0.4 && (hero.rustle += p.speed * dt) > 0.45) (hero.rustle = 0), sound.cut(), fx.cut(x, y + 0.2, z, 0, 0);
-  me.sheathed = big || (!p.chore && !p.job && WIELD[carried(p) as Thing] === undefined) || (!!p.job && p.job.deed !== "coat" && p.job.deed !== "till") || (p.act === "throw" && p.t < 0.3);
+  me.sheathed = big || (!p.chore && !p.job && WIELD[carried(p) as Thing] === undefined) || (!!p.job && p.job.deed !== "coat" && p.job.deed !== "till" && p.job.deed !== "raze") || (p.act === "throw" && p.t < 0.3);
   me.hot += (Math.max(p.blade.burn > 0 ? 0.9 : 0, p.blade.hot > 0 ? 0.35 + Math.min(0.65, p.blade.hot / 12) : 0, p.act === "heat" ? p.blade.heat / 1.5 : 0) - me.hot) * Math.min(1, dt * 8);
   if (p.down) me.drive("cook", 0.5);
   else if (p.act === "blow") me.drive(p.move!.clip, p.t / p.move!.time);

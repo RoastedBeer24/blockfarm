@@ -17,6 +17,12 @@ const RUNS = [
   { name: "open-a", at: OPEN, aim: CAM, keys: { use: [0] }, shots: [4, 14, 19, 23, 28, 40], near: true },
   { name: "open-b", at: OPEN, aim: CAM, keys: { use: [0, 30] }, shots: [36, 46, 51, 55, 60, 72], near: true },
   { name: "open-c", at: OPEN, aim: E, keys: { use: [0, 30, 60] }, shots: [68, 82, 88, 93, 100, 114], near: true },
+  { name: "axe-a", at: OPEN, aim: CAM, pick: 1, keys: { use: [2] }, shots: [14, 22, 27, 32, 42], near: true },
+  { name: "axe-b", at: OPEN, aim: CAM, pick: 1, keys: { use: [2, 44] }, shots: [58, 72, 77, 83, 92], near: true },
+  { name: "axe-c", at: OPEN, aim: E, pick: 1, keys: { use: [2, 44, 88] }, shots: [106, 126, 134, 140, 158], near: true },
+  { name: "axe-d", at: OPEN, aim: CAM, pick: 1, keys: { jump: [2], use: [14] }, shots: [20, 26, 32, 40], near: true },
+  { name: "raze", at: [15.5, 15.2], yaw: Math.PI, warm: true, pick: 2, plot: true, keys: {}, deed: "raze", shots: [10, 18, 26, 40], near: true, dist: 6 },
+  { name: "stump", at: [32.2, 13.9], yaw: E, stump: true, warm: true, pick: 1, keys: {}, deed: "chop", shots: [2, 30, 90, 130, 170], near: true, dist: 9 },
   { name: "jump", at: OPEN, aim: CAM, keys: { jump: [0] }, shots: [3, 10, 18, 26, 34, 40], near: true },
   { name: "air", at: OPEN, aim: CAM, keys: { jump: [0], use: [8, 26] }, shots: [14, 20, 25, 33, 41, 52], near: true },
   { name: "shove", at: [24.4, 18.4], aim: E, keys: { shove: [0] }, shots: [6, 12, 16, 24, 34, 60], near: true },
@@ -91,6 +97,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
   await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
   await p.evaluate(() => window.__play.hold(true));
   let n = 0;
+  if (r.warm) await p.evaluate(async (r) => { const g = window.__play; g.bag.pick(r.pick); for (let k = 0; k < 6; k++) g.tick(), g.draw(0.02, 1); await new Promise((ok) => setTimeout(ok, 1500)); g.draw(0.02, 1); }, r);
   for (const s of r.shots) {
     await p.evaluate(({ r, n, s }) => {
       const g = window.__play, w = g.world.now, me = w.players[0];
@@ -113,6 +120,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         if (r.ignite) w0.bodies.find((b) => b.kind === r.ignite).state.burn = 9;
         if (r.light) w0.puddles.find((q) => q.liquid === "oil").burn = 5;
         for (const name of r.fire ?? []) w0.kindle(w0.bodies.filter((b) => b.fix?.name === name).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);
+        if (r.stump) w0.cutdown(w0.bodies.filter((b) => b.mat === "tree").sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);
         if (r.burnt) w0.sear(w0.bodies.filter((b) => b.mat === "tree").sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);
         if (r.clock) w0.clock = r.clock;
         if (r.can) { for (const b of w0.bodies) if (b.fix?.name === "carrot") b.grown = 0.5; g.bag.pick(5); }

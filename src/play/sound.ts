@@ -54,8 +54,9 @@ export class Sound {
     o.start(t);
     o.stop(t + len);
   }
-  swing(thrust: boolean): void {
-    thrust ? this.air(0.16, 1400, 4200, 0.5, 2) : this.air(0.2, 900, 2600, 0.45, 1.4);
+  /** k는 무게에 따른 높낮이. 무거운 것은 낮고 길게 운다. */
+  swing(thrust: boolean, k = 1): void {
+    thrust ? this.air(0.16 / k, 1400 * k, 4200 * k, 0.5, 2) : this.air(0.2 / k, 900 * k, 2600 * k, 0.45, 1.4);
   }
   hit(thrust: boolean): void {
     this.tone(0.12, thrust ? 190 : 150, 55, 0.75);
