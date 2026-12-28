@@ -162,7 +162,7 @@ export class Farm {
     }
     const made = this.things.slice();
     this.group.add(...(await Promise.all([...Object.entries(set).map(async ([n, q]) => {
-      const g = await scatter(n, q, true, n in SOFT, n in FIXED ? { stump: FIXED[n].stump ?? 0 } : null);
+      const g = await scatter(n, q, true, n in SOFT, n in FIXED ? { stump: FIXED[n].stump ?? 0, fruit: n === "tomato" ? 2.8 / 16 : undefined } : null);
       if (n in FIXED) q.forEach((spot, i) => this.fixed.push({ thing: made.find((t) => t.spot === spot)!, stand: g, i }));
       return g;
     }), ...Object.entries(wild).map(async ([n, q]) => {
@@ -176,9 +176,9 @@ export class Farm {
     for (const f of this.fixed) if (f.i === 0) f.stand.settle();
   }
   /** 붙박이의 크기와 기울기 (흔들리거나 다시 자랄 때). */
-  pose(n: number, k: number, tx = 0, tz = 0): void {
+  pose(n: number, k: number, tx = 0, tz = 0, lift = 0): void {
     const { thing: { spot }, stand, i } = this.fixed[n], o = new THREE.Object3D();
-    o.position.set(spot[0], spot[1], spot[2]);
+    o.position.set(spot[0], spot[1] + lift, spot[2]);
     o.rotation.set(tz, 0, -tx);
     o.rotateY(spot[3]);
     o.scale.setScalar((spot[4] ?? 1) * Math.max(0.0001, k));

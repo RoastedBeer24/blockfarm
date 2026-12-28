@@ -102,6 +102,15 @@ export class Sound {
     this.air(0.07, 1800, 900, 0.4, 1.5);
     this.air(0.07, 1500, 800, 0.4, 1.5, 0.14);
   }
+  /** 거두는 소리: 흙에서 뽑힘, 낫으로 벰, 열매를 땀. */
+  pluck(kind: string): void {
+    if (kind === "carrot") this.tone(0.1, 140, 420, 0.5), this.air(0.16, 700, 1900, 0.4, 0.8);
+    else if (kind === "tomato") this.tone(0.06, 520, 760, 0.3, "triangle");
+    else this.air(0.1, 5200, 2400, 0.45, 2), this.tone(0.06, 320, 200, 0.25, "triangle");
+  }
+  tug(): void {
+    this.air(0.12, 500, 260, 0.3, 0.9);
+  }
   chop(stone: boolean): void {
     this.tone(0.09, stone ? 520 : 210, stone ? 260 : 80, 0.7, "triangle");
     this.air(0.07, stone ? 5200 : 1800, stone ? 2600 : 500, 0.5, 1.4);

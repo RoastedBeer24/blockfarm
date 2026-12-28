@@ -35,6 +35,9 @@ npm run build           # 타입 검사와 빌드
 - `src/sim/stuff.ts`의 `LEAVE`에 부서지면, 타면, 거두면 남는 것과 돌아오는 시간을 적는다. 액체는 `LIQUIDS`, 땔감은 `FUEL`.
 - 상황에 따라 고를 동작은 `World.offers`가 정한다. 화면은 이름과 그림만 붙인다.
 
+- 새 작물: `LEAVE`에 `crop`과 `sown`, `HARVEST`에 동작과 때, `loot-이름` 모델을 더한다. 동작은 몸의 무게가 어디에 실리는지부터 정한다.
+- 새 물건이나 규칙을 더하면 `tests/burn.test.ts`와 `tests/water-weight.test.ts`의 표에 걸리는지 본다.
+
 ### 화면 틀과 아이콘
 - `src/play/ui.ts`의 `DRAW`에 24칸 그림을 더하면 `icon("이름")`으로 쓴다. 1배(24)나 2배(48)로만 보인다.
 

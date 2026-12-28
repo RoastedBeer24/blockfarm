@@ -292,6 +292,36 @@ export const things: ModelDef[] = [
       h.add("root", [x - w * 0.55, t - 0.4, z - w * 0.55], [x + w * 0.55, t + w * 0.9, z + w * 0.55], mat(g, { lift: 0.3 }), [0, 45, a], [x, 1, z]);
     }
   })),
+  make("loot-carrot", (h) => {
+    h.add("root", [-1.6, 3, -1.6], [1.6, 7.6, 1.6], mat(C.carrot, { lift: 0.1 }));
+    h.add("root", [-1, 0.8, -1], [1, 3.2, 1], mat(C.carrot));
+    h.add("root", [-0.4, -0.8, -0.4], [0.4, 1, 0.4], mat(C.carrot, { lift: -0.1 }));
+    leaves(h, 4, 7.4, 3, 5, C.leaf, 1.6, 0.3);
+  }),
+  make("loot-tomato", (h) => {
+    for (const [x, y, z] of [[-1.5, 0, 0.4], [1.6, 0.2, 0], [0, 1.9, -0.6]]) {
+      h.add("root", [x - 1.4, y, z - 1.4], [x + 1.4, y + 2.7, z + 1.4], mat(C.red));
+      h.add("root", [x - 0.6, y + 2.5, z - 0.6], [x + 0.6, y + 3, z + 0.6], mat(C.leaf));
+    }
+  }),
+  make("loot-cabbage", (h) => {
+    h.add("root", [-3, 0, -3], [3, 5.6, 3], mat(C.cabbage));
+    h.add("root", [-2.3, 5.2, -2.3], [2.3, 6.6, 2.3], mat(C.cabbage, { lift: 0.15 }), [0, 20, 0]);
+    h.add("root", [-3.5, 0.4, -2.4], [3.5, 3.6, 2.4], mat(C.leaf, { lift: 0.1 }));
+    h.add("root", [-1, -0.7, -1], [1, 0.3, 1], mat(C.plaster));
+  }),
+  make("loot-sunflower", (h) => {
+    for (const a of [0, 45, 90, 135]) h.add("root", [-4.8, 3.6, 0.4], [4.8, 6.2, 1.3], mat(C.gold, { lift: 0.1 }), [0, 0, a], [0, 4.9, 1]);
+    h.add("root", [-2.4, 2.5, 0.2], [2.4, 7.3, 2], mat(C.soil));
+    h.add("root", [-0.5, -3.4, 0], [0.5, 2.8, 1], mat(C.leaf));
+  }),
+  // 낫. 손에서 앞으로 뻗어 안쪽으로 굽는다
+  make("sickle", (h) => {
+    h.add("root", [-0.6, -0.6, -2], [0.6, 0.6, 3], wood(C.wood));
+    h.add("root", [-0.3, -0.7, -4.6], [0.3, 0.7, -1.8], mat(from("#c9d2de")));
+    h.add("root", [-0.3, -0.7, -5.8], [2.6, 0.7, -4.4], mat(from("#c9d2de"), { lift: 0.1 }));
+    h.add("root", [2.2, -0.6, -5.4], [4.6, 0.6, -4], mat(from("#c9d2de"), { lift: 0.2 }), [0, -28, 0]);
+  }),
   make("loot-apple", (h) => {
     h.add("root", [-1.8, 0, -1.8], [1.8, 3.2, 1.8], mat(C.red));
     h.add("root", [-0.3, 3, -0.3], [0.3, 4.4, 0.3], mat(C.wood));

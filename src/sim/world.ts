@@ -1,9 +1,9 @@
 // 게임의 계산. 화면, 시계, 난수를 쓰지 않는다. 같은 입력이면 언제나 같은 결과가 나온다.
 // 나중에 방장의 기기가 이것을 돌리고 결과만 나눈다.
 import { calm, canLift, chill, type Change, flightTime, HOT_EDGE, impact, type Matter, NATURE, pass, shoveFar, smear, soak, type State, THROW, throwFar, warm } from "./matter";
-import { type Block, Walls } from "./shape";
+import { type Block, pushOut, Walls } from "./shape";
 import { type Blow, CRIT, type Hurt, LONGSWORD, TOOLS, type Weapon } from "./weapons";
-import { BACK, type Bag, emptyBag, FLAME_EDGE, FOOD, FUEL, GEM, type Item, ITEMS, LEAVE, type Liquid, LIQUIDS, POOL, POUR, RAW } from "./stuff";
+import { BACK, type Bag, emptyBag, FLAME_EDGE, FOOD, FUEL, GEM, HARVEST, type Item, ITEMS, LEAVE, type Liquid, LIQUIDS, POOL, POUR, RAW } from "./stuff";
 
 /** 한 번 계산하는 시간. */
 export const TICK = 1 / 60;
@@ -59,7 +59,7 @@ export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, 
 /** 상호작용 단추로 하는 일. */
 export type Deed = "shove" | "lift" | "heat" | "look" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
-export type Act = "work" | "none" | "blow" | "roll" | "shove" | "throw" | "heat" | "hurt";
+export type Act = "harvest" | "work" | "none" | "blow" | "roll" | "shove" | "throw" | "heat" | "hurt";
 
 export interface Player {
   id: number; x: number; y: number; z: number; vy: number; air: boolean; airV: number; yaw: number;
@@ -85,6 +85,8 @@ export interface Player {
   /** 지금 든 연장의 차례. */
   tool: number; pouring: boolean;
   /** 잠깐 기억해 둔 상호작용과 연장 바꾸기. */
+  /** 하고 있는 일과 그 대상. */
+  doing: Deed; task: number;
   later: { deed: Deed | null; swap: number; t: number };
 }
 export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "spark" | "frost";
@@ -251,7 +253,7 @@ export class World {
     const p: Player = {
       id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, strength: 10, still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
-      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), bag: { ...emptyBag(), seed: 3 }, tool: 0, pouring: false, later: { deed: null, swap: 0, t: 0 },
+      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), bag: { ...emptyBag(), seed: 3 }, tool: 0, pouring: false, later: { deed: null, swap: 0, t: 0 }, doing: "look", task: -1,
     };
     this.players.push(p);
     return p;
@@ -327,11 +329,11 @@ export class World {
     const m = p.move;
     // 내리꽂는 동안은 땅에 닿을 때까지 동작을 붙들어 둔다
     if (p.act === "blow" && m!.plunge && p.air && p.t > m!.to) p.t = m!.to;
-    const span = p.act === "blow" ? m!.time : p.act === "roll" ? RULES.roll.time : p.act === "shove" ? RULES.shove.time : p.act === "throw" ? RULES.throw.time : p.act === "hurt" ? RULES.hurt.time : p.act === "work" ? RULES.work : Infinity;
+    const span = p.act === "blow" ? m!.time : p.act === "roll" ? RULES.roll.time : p.act === "shove" ? RULES.shove.time : p.act === "throw" ? RULES.throw.time : p.act === "hurt" ? RULES.hurt.time : p.act === "work" ? (p.doing === "plant" ? 0.8 : RULES.work) : p.act === "harvest" ? this.reaping(p).time : Infinity;
     if (p.t >= span || (p.act === "heat" && !(i.heat && this.fireNear(p)))) this.end(p);
     const loose = p.act === "none" || p.act === "heat" || (p.act === "blow" && p.t >= m!.free) || (p.act === "roll" && p.t >= RULES.roll.free) || (p.act === "shove" && p.t >= RULES.shove.free) || (p.act === "throw" && p.t >= RULES.throw.free);
     // 구르기는 휘두르기 전의 준비 동작도 끊을 수 있다
-    const early = p.act === "blow" && !p.air && p.t < m!.from * 0.7;
+    const early = (p.act === "blow" && !p.air && p.t < m!.from * 0.7) || (p.act === "harvest" && p.t < this.reaping(p).at);
 
     if (p.want.roll > 0 && !p.air && (loose || early) && !(held && held.mass > 3) && this.spend(p, RULES.roll.cost)) {
       this.begin(p, "roll");
@@ -346,7 +348,8 @@ export class World {
       p.want.jump = 0;
       p.air = true;
       p.ledge = 0;
-      p.vy = RULES.jump.up;
+      // 무거운 것을 들면 낮게 뛴다
+      p.vy = RULES.jump.up * (held ? 1 - 0.35 * Math.min(1, held.mass / (p.strength * 4)) : 1);
       p.airV = go ? (i.run && wish > 0.6 ? RULES.run : RULES.walk) : RULES.walk;
       p.airCombo = 0;
       this.events.push({ type: "jump", who: p.id });
@@ -362,7 +365,7 @@ export class World {
     } else if (i.eat && loose && !p.air && !held && this.eat(p)) {
       this.begin(p, "work");
     } else if (p.later.deed && loose && !p.air && this.tryDeed(p)) {
-      this.begin(p, "work");
+      this.begin(p, p.doing === "harvest" ? "harvest" : "work");
     } else if (p.want.use > 0 && loose && held) {
       if (this.spend(p, Math.min(40, 6 + held.mass * 0.5))) {
         this.begin(p, "throw");
@@ -414,6 +417,11 @@ export class World {
       if ((p.blade.oil ?? 0) > 0 && p.blade.heat > 0.25) (p.blade.oil = 0), (p.blade.heat = 0), (p.blade.burn = FLAME_EDGE.keep), this.events.push({ type: "change", what: "blade", id: p.id, change: "ignite" });
       const c = p.blade.burn > 0 ? null : warm(p.blade, "iron", TICK);
       if (c) this.events.push({ type: "change", what: "blade", id: p.id, change: c });
+    } else if (p.act === "harvest") {
+      const b = this.bodies[p.task], h = this.reaping(p), dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz) || 1;
+      // 손이 닿는 자리로 반걸음 옮긴다
+      if (p.t < 0.2) (vx = (dx / d) * (0.62 - d) * 9), (vz = (dz / d) * (0.62 - d) * 9);
+      if (p.t >= h.at && p.t < h.at + TICK * 1.5) this.gather(p, b);
     } else if (p.act === "hurt") {
       const k = Math.max(0, 1 - p.t / 0.22);
       (vx = p.dx * k * 5), (vz = p.dz * k * 5);
@@ -646,10 +654,39 @@ export class World {
     // 나무를 흔들면 열매가 떨어진다
     for (const b of this.around(p.x, p.z, 1)) if (b.mat === "tree" && b.gone <= 0 && !p.struck.includes(b.id) && Math.hypot(b.x - p.x, b.z - p.z) < q.reach + b.r) {
       p.struck.push(b.id);
-      this.events.push({ type: "knock", target: b.id, x: b.x - fx * b.r, y: p.y, z: b.z - fz * b.r });
-      if ((b.cool ?? 0) > this.n * TICK || b.state.burn > 0) continue;
-      b.cool = this.n * TICK + 60;
-      for (let k = 0; k < 2; k++) this.drop("apple", b.x - fx * 0.7, b.z - fz * 0.7, 1.4);
+      this.shake(b, fx, fz, p.y);
+    }
+  }
+  /** 나무가 흔들려 열매가 떨어진다. */
+  private shake(b: Body, fx: number, fz: number, y: number): void {
+    this.events.push({ type: "knock", target: b.id, x: b.x - fx * b.r, y, z: b.z - fz * b.r });
+    if ((b.cool ?? 0) > this.n * TICK || b.state.burn > 0) return;
+    b.cool = this.n * TICK + 60;
+    for (let k = 0; k < 2; k++) this.drop("apple", b.x - fx * 0.7, b.z - fz * 0.7, 1.4);
+  }
+  /** 날거나 구르던 것이 붙박이에 부딪힌다. 막는 벽마다 그 주인을 찾아 상하게 한다. */
+  private slamInto(b: Body, x: number, z: number, ux: number, uz: number, into: number): void {
+    for (const f of this.around(x, z, 1)) {
+      if (f.gone > 0 || !f.fix || !f.fix.blocks.some((q) => !q.off && q.hi > b.y - 0.05 && q.lo < b.y + b.h && pushOut(x, z, b.r + 0.02, q.p))) continue;
+      if (b.state.burn > 0) this.feed(f, 1.3 * (f.fix.tough ? 0.4 : 1)), (f.state.fed = 2);
+      if (f.mat === "tree") this.shake(f, -ux, -uz, b.y);
+      else if (f.mat !== "stone") {
+        const n = Math.round(impact(Math.hypot(into, b.vy * 0.5), b.mass) * NATURE[f.mat].guard.blunt);
+        if (n <= 0) continue;
+        this.events.push({ type: "hit", who: b.thrower, target: f.id, kind: "blunt", precise: false, crit: false, weak: false, amount: n, fire: 0, x: x - ux * b.r, y: Math.max(0, b.y - 0.4), z: z - uz * b.r, dx: -ux, dz: -uz });
+        this.damage(f, n);
+      }
+      return;
+    }
+  }
+  /** 무거운 것이 밀리거나 굴러가며 풀과 덤불과 작물을 짓밟는다. */
+  private trample(b: Body): void {
+    if (b.foe || b.mass < 9 || b.y > 0.25 || Math.hypot(b.vx, b.vz) < 1.3) return;
+    for (const f of this.around(b.x, b.z, 1)) if (f.gone <= 0 && (f.kind === "grass" || f.mat === "leaf") && Math.hypot(f.x - b.x, f.z - b.z) < b.r + f.r * 0.4) {
+      if (b.state.burn > 0) this.kindle(f);
+      else this.lose(f, "cut");
+      // 덤불은 힘을 뺏는다
+      if (f.mat === "leaf") (b.vx *= 0.82), (b.vz *= 0.82);
     }
   }
 
@@ -905,6 +942,19 @@ export class World {
   private pool(p: Player): Puddle | undefined {
     return this.puddles.find((q) => !(q.burn! > 0) && !(q.ice! > 0) && q.r > 0.4 && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.3);
   }
+  private reaping(p: Player) {
+    return HARVEST[LEAVE[nameOf(this.bodies[p.task])]?.crop ?? "carrot"]!;
+  }
+  /** 작물이 손에 들어온다. */
+  private gather(p: Player, b: Body): void {
+    if (b.gone > 0 || (b.grown ?? 1) < 1) return;
+    const crop = LEAVE[nameOf(b)].crop!;
+    p.bag[crop]++;
+    p.bag.seed += 1 + (this.dice() < 0.4 ? 1 : 0);
+    if (HARVEST[crop]!.again) (b.grown = 0.35), this.busy.add(b);
+    else this.lose(b, "harvest");
+    this.events.push({ type: "work", who: p.id, deed: "harvest", target: b.id });
+  }
   private tryDeed(p: Player): boolean {
     const d = p.later.deed!;
     p.later.deed = null;
@@ -939,9 +989,9 @@ export class World {
       p.bag[RAW.find((k) => p.bag[k] > 0)!]--;
       p.bag.roast++;
     } else if (deed === "harvest") {
-      p.bag[LEAVE[nameOf(b!)].crop!]++;
-      p.bag.seed += 1 + (this.dice() < 0.4 ? 1 : 0);
-      this.lose(b!, "harvest");
+      // 거두는 것은 동작 가운데 손에 들어온다
+      (p.doing = deed), (p.task = b!.id), (p.yaw = yawOf(b!.x - p.x, b!.z - p.z));
+      return true;
     } else if (deed === "stoke") {
       const k = (Object.keys(FUEL) as Item[]).find((q) => p.bag[q] > 0)!;
       p.bag[k]--;
@@ -955,6 +1005,7 @@ export class World {
       this.clear(p);
       [p.x, p.z] = this.fit(p, p.x, p.z);
     } else return false;
+    (p.doing = deed), (p.task = b?.id ?? -1);
     if (b) p.yaw = yawOf(b.x - p.x, b.z - p.z);
     return done(b?.id ?? -1);
   }
@@ -1061,11 +1112,13 @@ export class World {
       // 벽에 부딪혔다: 벽 쪽으로 가던 몫을 튕긴다
       const ux = hx / hit, uz = hz / hit, into = -(b.vx * ux + b.vz * uz);
       if (into > 0) {
+        if (into > 1.2 && !b.foe) this.slamInto(b, nx, nz, ux, uz, into);
         (b.vx += ux * into * 1.3), (b.vz += uz * into * 1.3);
         this.crash(b, into);
         if (b.gone > 0) return;
       }
     }
+    this.trample(b);
     for (const o of this.solid) {
       if (o === b || o.gone > 0 || o.by || o.y > b.y + b.h || o.y + o.h < b.y + 0.02) continue;
       const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), r = o.r + b.r;
@@ -1100,6 +1153,13 @@ export class World {
     }
     // 사람에게 닿으면 멈춘다. 막 던진 사람은 잠깐 빼 준다
     for (const p of this.players) {
+      // 위에서 떨어진 것에 머리를 맞는다
+      const hx = b.x - p.x, hz = b.z - p.z, hd = Math.hypot(hx, hz);
+      if (b.vy < -4 && !b.foe && b.fly <= 0 && hd < b.r + RULES.radius && b.y > p.y + 0.9 && b.y + b.vy * TICK < p.y + RULES.tall) {
+        this.wound(p, Math.round(impact(-b.vy, b.mass) * 0.6), b.x + 0.01, b.z);
+        (b.vy *= -0.15), (b.vx += (hd > 0.05 ? hx / hd : 1) * 2.4), (b.vz += hd > 0.05 ? (hz / hd) * 2.4 : 0);
+        continue;
+      }
       if ((p.id === b.thrower && b.fly > 0) || b.y > p.y + RULES.tall || b.y + b.h < p.y + 0.05) continue;
       const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = RULES.radius + b.r, into = d > 1e-6 ? (b.vx * dx + b.vz * dz) / d : 0;
       if (d >= r || into <= 0) continue;
@@ -1117,6 +1177,12 @@ export class World {
       b.vy = v2 > 4 && b.mass < 40 ? v2 * 0.22 : 0;
       if (v2 > 0) (b.vx *= 0.75), (b.vz *= 0.75);
       if (v2 > 3 && b.fill?.kg && !b.rolls) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid), this.fillTo(b, 0);
+      // 울타리처럼 좁은 것 위에는 얹히지 않고, 상하게 하며 굴러떨어진다
+      if (v2 > 2.5 && floor > 0.3 && !b.foe) {
+        const d = Math.hypot(b.vx, b.vz) || 1, ux = b.vx / d, uz = b.vz / d;
+        this.slamInto(b, b.x, b.z, -ux, -uz, v2);
+        if (this.walls.floor(b.x + ux * b.r, b.z + uz * b.r, b.y) < floor - 0.2) (b.vx = ux * 1.8), (b.vz = uz * 1.8), (b.vy = 1.6);
+      }
       if (v2 > 2 && (b.kind === "torch" || b.kind === "pail") && !b.lying) (b.lying = true), (b.h = b.r * 2), (b.face = yawOf(b.vx, b.vz)), (b.vx *= 0.35), (b.vz *= 0.35), (b.vy = 0);
       if (v2 > 3 && b.rolls) this.topple(b, b.vx / (v || 1), b.vz / (v || 1)), (b.vx *= 0.6), (b.vz *= 0.6);
       if (v2 > 1.5) this.crash(b, v2);

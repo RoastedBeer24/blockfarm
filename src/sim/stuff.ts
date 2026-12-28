@@ -33,6 +33,13 @@ export const LEAVE: Record<string, Leave> = {
 barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", "plank"], ash: ["coal"] }, oil: { broke: ["plank", "plank"], ash: ["coal"] },
   pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { ash: ["coal"] },
 };
+/** 작물마다 거두는 동작: 걸리는 시간과 손에 들어오는 때(초). again이면 포기는 남고 열매만 다시 열린다. */
+export const HARVEST: Partial<Record<Item, { clip: string; time: number; at: number; again?: boolean }>> = {
+  carrot: { clip: "pull", time: 1.15, at: 0.7 },
+  tomato: { clip: "pick", time: 1.3, at: 1.02, again: true },
+  cabbage: { clip: "reap", time: 1.2, at: 0.72 },
+  sunflower: { clip: "snip", time: 1.05, at: 0.48 },
+};
 /** 땔감으로 넣으면 더 타는 시간. */
 export const FUEL: Partial<Bag> = { straw: 20, plank: 70, coal: 140 };
 

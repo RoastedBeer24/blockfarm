@@ -4,7 +4,7 @@ import { hidden, partsOf, PRESETS } from "../looks";
 import { Actor, PUSHER } from "../render/actor";
 import { Farm, FIXED, H, high, SOFT, W } from "../render/farm";
 import { makeStage } from "../render/stage";
-import { FOOD, type Item, ITEMS, LEAVE, LIQUIDS, POOL, POUR } from "../sim/stuff";
+import { FOOD, HARVEST, type Item, ITEMS, LEAVE, LIQUIDS, POOL, POUR } from "../sim/stuff";
 import { ABOUT, NATURE, throwFar } from "../sim/matter";
 import { type Block, pushOut } from "../sim/shape";
 import { type Body, type Deed, type Foe, type Input, type Kind, KINDS, RULES, TICK, World, yawOf } from "../sim/world";
@@ -60,6 +60,9 @@ const gels = Array.from({ length: 3 }, () => {
   return { actor, id: -1, sy: 1, vy: 0, size: 1, pop: 0, bar: null as HTMLElement | null };
 });
 const lootA = new Map<number, THREE.Object3D>(), lootOf: Record<string, Actor[]> = {};
+/** 낫과, 거두어 손에 든 것. */
+const sickle = new Actor(), prize = { actor: new Actor(), kind: "" };
+scene.add(sickle.group, prize.actor.group);
 /** 통과 우물에 담긴 물. */
 const bowls = new Map<number, Water>(), wellWater = new Water(0.46, true, 9);
 wellWater.mesh.position.set(4.2, 0.62, 11.6);
@@ -278,7 +281,7 @@ const clear = [{ name: "사람", ...START, r: 0.6, h: 1.8 }, ...[...YARD.campfir
 // 기름통은 물통과 같은 모델이다
 const { oil: tar, ...YARD2 } = YARD;
 const extra = Object.fromEntries(Object.entries({ ...YARD2, water: [...YARD.water, ...tar] }).map(([k, v]) => [k, v.map(([x, z, r]) => [x, 0, z, r] as [number, number, number, number])]));
-const ready = Promise.all([farm.fill(clear, extra), dress(), ...props.map((d) => d.actor.wear([d.kind === "oil" ? "water" : d.kind])), ...gels.map((g) => g.actor.wear(["slime", "gel-slime"]))]).then(() => {
+const ready = Promise.all([farm.fill(clear, extra), dress(), ...props.map((d) => d.actor.wear([d.kind === "oil" ? "water" : d.kind])), sickle.wear(["sickle"]), ...["carrot", "tomato", "cabbage", "sunflower"].map((k) => new Actor().wear([`loot-${k}`])), ...gels.map((g) => g.actor.wear(["slime", "gel-slime"]))]).then(() => {
   // 움직이는 것은 계산이 따로 다룬다. 허수아비는 제자리에 있으므로 팔과 방패까지 모양대로 막는다
   const moving = new Set(["tuft", "flower", ...Object.keys(SOFT), ...Object.keys(YARD).filter((k) => k !== "dummy")]);
   // 나무의 잎은 높아서 밑으로 지나다니고, 뛰어 닿아도 막지 않는다
@@ -321,7 +324,7 @@ const growing = new Map<number, number>(), pools = new Map<number, { water: Wate
 /** 붙박이의 번호: 풀 다음부터. */
 const fixAt = (target: number) => target - props.length - farm.wild.length;
 /** 붙박이마다: 그을린 정도, 사라진 정도, 흔들림, 다시 자라는 중(0..1). */
-const scar = new Map<number, { char: number; gone: number; shake: number; sx: number; sz: number; back: number; hide?: boolean; fall?: number }>();
+const scar = new Map<number, { char: number; gone: number; lift?: number; picked?: boolean; shake: number; sx: number; sz: number; back: number; hide?: boolean; fall?: number }>();
 const scarOf = (n: number) => {
   let v = scar.get(n);
   if (!v) scar.set(n, (v = { char: 0, gone: 0, shake: 0, sx: 0, sz: 0, back: 1 }));
@@ -344,7 +347,17 @@ function tick(input?: Partial<Input>): void {
       sound.fall();
       continue;
     }
-    if (e.type === "work" && e.deed === "harvest") scarOf(fix).hide = true, fx.leaves(body(e.target).x, 0.3, body(e.target).z, 8, ["#63b257", "#8cc653", "#7d5240"]);
+    if (e.type === "work" && e.deed === "harvest") {
+      const b = body(e.target), crop = LEAVE[b.fix!.name].crop!, v = scarOf(fix);
+      if (HARVEST[crop]!.again) v.picked = true;
+      else v.hide = true;
+      sound.pluck(crop);
+      // 당근은 흙이 튀고, 나머지는 잎이 떨어진다
+      if (crop === "carrot") fx.dust(b.x, b.z, 0), fx.leaves(b.x, 0.15, b.z, 14, ["#7d5240", "#5e3a2e", "#a9744c"]);
+      else fx.leaves(b.x, crop === "sunflower" ? 1.2 : 0.4, b.z, 8, ["#63b257", "#8cc653", crop === "sunflower" ? "#f4c24a" : "#9fd76c"]);
+      number(b.x, b.z, "+1", "heal", 0.2);
+      continue;
+    }
     if (fix >= 0 && "x" in e && (e.type === "hit" || e.type === "knock" || e.type === "cut" || e.type === "ash" || e.type === "broke" || e.type === "grow")) {
       const b = body(e.target), v = scarOf(fix), name = farm.fixed[fix].thing.name, tree = name.startsWith("tree");
       if (e.type === "hit" || e.type === "knock") {
@@ -520,6 +533,38 @@ function offer(w: World): void {
 
 const sooty: number[] = [], rolled: number[] = [], QX = new THREE.Quaternion(), AX = new THREE.Vector3(1, 0, 0), QZ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
 let omen = 0, puff = 0, crack = 0, rustle = 0, pain = 0, wade = 0;
+/** 거두는 동안: 작물이 당겨지고 흔들리며, 낫과 거둔 것이 손에 보인다. */
+let beat = 0;
+function reapNow(w: World, p: World["players"][0]): void {
+  const b = w.bodies[p.task], crop = LEAVE[b.fix!.name].crop!, h = HARVEST[crop]!, k = p.t / h.time, v = scarOf(fixAt(b.id));
+  me.drive(h.clip, k);
+  const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 1, beats = { carrot: [0.26, 0.44], cabbage: [0.3, 0.48], tomato: [0.19, 0.43, 0.67], sunflower: [0.42] }[crop as string] ?? [];
+  const n = beats.filter((q) => k >= q).length;
+  if (k < 0.1) beat = 0;
+  if (n > beat) {
+    beat = n;
+    crop === "carrot" ? sound.tug() : sound.pluck(crop);
+    if (crop !== "carrot") (v.shake = 0.8), (v.sx = dx / d), (v.sz = dz / d);
+    if (crop === "cabbage" || crop === "tomato") fx.leaves(b.x, 0.3, b.z, 2, ["#63b257", "#9fd76c"]);
+  }
+  // 당근은 당길 때마다 조금씩 올라온다
+  if (crop === "carrot" && p.t < h.at) v.lift = Math.max(0, Math.sin(((k - 0.17) / 0.18) * Math.PI)) * 0.05 * (k < 0.53 && k > 0.17 ? 1 : 0) + n * 0.025;
+}
+function handsFull(p: World["players"][0], w: World): void {
+  const on = p.act === "harvest", crop = on ? LEAVE[w.bodies[p.task].fix!.name].crop! : "", h = on ? HARVEST[crop as Item]! : null;
+  if (on && prize.kind !== crop) (prize.kind = crop), void prize.actor.wear([`loot-${crop}`]);
+  prize.actor.group.visible = on && p.t >= h!.at && p.t < h!.time * 0.93;
+  sickle.group.visible = on && (crop === "cabbage" || crop === "sunflower") && p.t < h!.at;
+  if (!on) return;
+  me.group.updateMatrixWorld(true);
+  const r = me.spot("foreR", new THREE.Vector3(0, -0.26, 0)), l = me.spot("foreL", new THREE.Vector3(0, -0.26, 0));
+  // 두 손 사이, 조금 앞
+  prize.actor.group.position.copy(r).add(l).multiplyScalar(0.5).add(hand.set(-Math.sin(p.yaw) * 0.12, crop === "carrot" ? -0.42 : -0.12, -Math.cos(p.yaw) * 0.12));
+  prize.actor.group.rotation.y = p.yaw + Math.PI;
+  sickle.group.position.copy(r);
+  const bone = me.bone("foreR");
+  if (bone) bone.getWorldQuaternion(sickle.group.quaternion);
+}
 /** 슬라임의 몸: 용수철처럼 눌리고 늘어난다. 부피는 그대로다. */
 function jelly(dt: number, w: World, burning: { x: number; y: number; z: number; s: number }[], marks: Parameters<Fx["aim"]>[0]): void {
   const foes = w.bodies.filter((b) => b.foe && b.gone <= 0);
@@ -606,7 +651,7 @@ function fixtures(dt: number, w: World, burning: { x: number; y: number; z: numb
         burning.push({ x: thing.name === "fence" ? b.x + (thing.spot[3] ? 0 : (q - 1) * 0.36) : b.x + Math.cos(a) * d, y: b.y + (tree ? 1.7 + (q % 4) * 0.42 : high * (0.25 + 0.3 * (q % 3))), z: thing.name === "fence" ? b.z + (thing.spot[3] ? (q - 1) * 0.36 : 0.05) : b.z + Math.sin(a) * d, s: (tree ? 1.05 : 0.6) * (1 - v.gone * 0.45) });
       }
     } else if (b.gone <= 0 && v.back >= 1) (v.char = Math.max(0, v.char - dt / 14)), (v.gone = Math.max(0, v.gone - dt / 14));
-    let size = b.grown ?? 1;
+  let size = LEAVE[thing.name]?.crop && HARVEST[LEAVE[thing.name].crop!]?.again && (b.grown ?? 1) >= 0.35 ? 1 : b.grown ?? 1;
     if (v.back >= 0 && v.back < 1) {
       v.back = Math.min(1, v.back + dt * (tree ? 0.5 : 1.4));
       if (tree || thing.name === "house") (v.char = Math.min(v.char, 1 - v.back)), (v.gone = Math.min(v.gone, 1 - v.back));
@@ -622,8 +667,10 @@ function fixtures(dt: number, w: World, burning: { x: number; y: number; z: numb
       if (v.fall >= 0.95) (v.hide = true), (v.fall = undefined), (size = 0);
       else lean = 1.5 * (v.fall / 0.95) ** 2.4;
     } else if (b.gone <= 0 && b.left < b.hp * 0.6 && !tree) lean += b.mat === "stone" ? 0.03 : 0.09;
-    stand.char(i, v.char, v.gone);
-    farm.pose(n, size, v.sx * lean, -v.sz * lean);
+    if (v.picked && ((b.grown ?? 1) >= 1 || b.gone > 0)) v.picked = false;
+    stand.char(i, v.char, v.picked && v.gone <= 0 ? -1 : v.gone);
+    farm.pose(n, size, v.sx * lean, -v.sz * lean, v.lift ?? 0);
+    v.lift = 0;
     if (b.gone <= 0 && !lit && v.back >= 1 && v.char <= 0 && v.gone <= 0 && v.shake <= 0 && (b.grown ?? 1) >= 1 && b.left >= b.hp * 0.6) scar.delete(n);
   });
 }
@@ -635,13 +682,15 @@ function draw(dt: number, k: number): void {
   PUSHER.value.set(x, y, z, 0.8);
   // 덤불을 헤치면 잎이 떨어진다
   if (p.brush < 0.65 && p.speed > 0.4 && (rustle += p.speed * dt) > 0.45) (rustle = 0), sound.cut(), fx.cut(x, y + 0.2, z, 0, 0);
-  me.sheathed = big || p.act === "work" || (p.act === "throw" && p.t < 0.3);
+  me.sheathed = big || p.act === "work" || p.act === "harvest" || (p.act === "throw" && p.t < 0.3);
   me.hot += (Math.max(p.blade.burn > 0 ? 0.9 : 0, p.blade.hot > 0 ? 0.35 + Math.min(0.65, p.blade.hot / 12) : 0, p.act === "heat" ? p.blade.heat / 1.5 : 0) - me.hot) * Math.min(1, dt * 8);
   if (p.act === "blow") me.drive(p.move!.clip, p.t / p.move!.time);
   else if (p.act === "roll") me.drive("roll", p.t / RULES.roll.time);
   else if (p.act === "shove") me.drive("shove", p.t / RULES.shove.time);
   else if (p.act === "hurt") me.drive("hurt", p.t / RULES.hurt.time);
+  else if (p.act === "work" && p.doing === "plant") me.drive("sow", p.t / 0.8);
   else if (p.act === "work") me.play("heat");
+  else if (p.act === "harvest") reapNow(w, p);
   else if (p.act === "throw") me.drive("throw", p.t / RULES.throw.time);
   else if (p.act === "heat") me.play("heat");
   else if (p.air) me.drive("jump", 0.5 - p.vy / (RULES.jump.up * 2));
@@ -658,6 +707,7 @@ function draw(dt: number, k: number): void {
   }
   if (p.act === "none" && !p.air && p.speed > 0.3 && (stride += p.speed * dt) > (p.speed > 4 ? 1.25 : 0.95)) (stride = 0), sound.step(p.speed > 4);
   me.update(p.still > 0 ? 0 : dt);
+  handsFull(p, w);
 
   const burning: { x: number; y: number; z: number; s: number }[] = [];
   props.forEach((d, i) => {

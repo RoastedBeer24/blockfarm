@@ -274,7 +274,7 @@ const charred = (mat: THREE.Material, plain = false): THREE.Material => {
     base.call(mat, sh, r);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec2 aBurn;\nattribute float aLeaf;\nvarying vec3 vCell;\nvarying vec2 vChar;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCell = position - normal * 0.012 + floor(instanceMatrix[3].xyz * 7.0);\nvChar = vec2(aBurn.x, aBurn.y * aLeaf);");
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCell = position - normal * 0.012 + floor(instanceMatrix[3].xyz * 7.0);\nvChar = vec2(aBurn.x, aBurn.y < 0.0 ? step(1.5, aLeaf) : aBurn.y * min(aLeaf, 1.0));");
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vCell;\nvarying vec2 vChar;")
       .replace("#include <map_fragment>", `#include <map_fragment>
@@ -318,14 +318,14 @@ export class Stand extends THREE.Group {
   }
   /** 처음 한 번 그린 뒤에 부른다 (그때 탄 재질을 미리 준비해 두어, 불이 붙는 순간 끊기지 않는다). */
   settle(): void {
-    if (this.burn) this.swap(this.burn.array.some((v) => v > 0.004));
+    if (this.burn) this.swap(this.burn.array.some((v) => Math.abs(v) > 0.004));
   }
   place(i: number, m: THREE.Matrix4): void {
     for (const q of this.meshes) q.setMatrixAt(i, m), (q.instanceMatrix.needsUpdate = true);
   }
 }
 /** 움직이지 않는 물건: 여러 개를 한꺼번에 그린다. at은 [x, y, z, 도는 각도, 크기]. */
-export async function scatter(name: string, at: [number, number, number, number, number?][], line = true, soft = false, burn: null | { stump: number } = null): Promise<Stand> {
+export async function scatter(name: string, at: [number, number, number, number, number?][], line = true, soft = false, burn: null | { stump: number; fruit?: number } = null): Promise<Stand> {
   const m = await part(name), g = new Stand(), id = nextId();
   const a: THREE.BufferGeometry[] = [], b: THREE.BufferGeometry[] = [], leaf: number[] = [];
   m.scene.updateMatrixWorld(true);
@@ -335,7 +335,9 @@ export async function scatter(name: string, at: [number, number, number, number,
     if (q.isMesh) {
       const at = a.at(-1)!;
       at.computeBoundingBox();
-      for (let i = 0; i < at.attributes.position.count; i++) leaf.push(at.boundingBox!.min.y >= (burn?.stump || -9) ? 1 : 0);
+      // 열매: 크기가 정한 만큼인 네모난 블록. 딴 뒤에는 이것만 숨긴다
+      const size = at.boundingBox!.getSize(new THREE.Vector3()), fruit = !!burn?.fruit && [size.x, size.y, size.z].every((v) => Math.abs(v - burn.fruit!) < 0.02);
+      for (let i = 0; i < at.attributes.position.count; i++) leaf.push(fruit ? 2 : at.boundingBox!.min.y >= (burn?.stump || -9) ? 1 : 0);
     }
   });
   const map = pixelTexture(pixelsOf(m.image));
