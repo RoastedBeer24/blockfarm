@@ -37,10 +37,10 @@ void main() {
   if (uLand.x > 0.0 && texture2D(uHigh, vec2(p.x, -p.y) / uLand).r < 0.5) discard;
   vec4 f = texture2D(uField, (p - uAt) / ${SPAN.toFixed(1)} + 0.5);
   vec4 soaked = damp(p);
-  if (f.r + f.g < 0.2) { if (soaked.a < 0.01) discard; gl_FragColor = soaked; return; }
+  if (f.r + f.g + f.b < 0.2) { if (soaked.a < 0.01) discard; gl_FragColor = soaked; return; }
   float ruffle = (noise(p * 2.3 + 7.0) - 0.5) * 0.13 + 0.012 * sin(uTime * 1.7 + p.x * 3.0 + p.y * 2.0);
   // 기름은 물 위에 뜬다
-  float oil = step(${EDGE}, f.g + ruffle), v = mix(f.r, f.g, oil) + ruffle, in_ = (v - ${EDGE}) / 1.35;
+  float oil = step(${EDGE}, f.g + ruffle), v = mix(f.r + f.b, f.g, oil) + ruffle, in_ = (v - ${EDGE}) / 1.35;
   if (in_ < 0.0) { gl_FragColor = in_ > -0.05 ? vec4(0.08, 0.10, 0.07, max(0.3, soaked.a)) : soaked; if (gl_FragColor.a < 0.01) discard; return; }
   float e = 0.03, h = high(p);
   vec2 g = vec2(high(p + vec2(e, 0.0)) - h, high(p + vec2(0.0, e)) - h) / e;
@@ -67,19 +67,27 @@ void main() {
   float foam = step(1.0 - fast * 0.55, noise(p * 7.0 + vec2(uTime * 1.6, -uTime * 1.1)) * 0.6 + noise(p * 13.0 - uTime * 1.3) * 0.4 + 0.12 * fast);
   c = mix(c, oil > 0.5 ? vec3(0.72, 0.5, 0.24) : vec3(0.92, 0.99, 1.0), foam * (oil > 0.5 ? 0.35 : 0.8));
   al = max(al, foam * 0.85);
-  float frozen = clamp(f.b / max(f.r, 0.05), 0.0, 1.0) * (1.0 - oil);
-  if (frozen > 0.01) {
+  // 얼음은 물과 또렷이 갈리는 판이다. 제 무게가 넘는 자리만 또렷이 갈라 그리고, 아래쪽 가장자리에 두께를 보인다
+  float solid = (f.b + ruffle - ${EDGE}) / 1.35, below = (texture2D(uField, (p + vec2(0.0, -0.07) - uAt) / ${SPAN.toFixed(1)} + 0.5).b + ruffle - ${EDGE}) / 1.35;
+  bool frozen = solid > 0.0 && f.b > f.g;
+  if (frozen) {
     float crack = abs(noise(p * 2.6) - 0.5) + abs(noise(p * 6.0 + 4.0) - 0.5) * 0.3;
-    vec3 ice = mix(vec3(0.62, 0.84, 0.94), vec3(0.85, 0.96, 1.0), step(0.55, noise(p * 9.0 + 3.0)));
-    ice = mix(ice, vec3(1.0), step(crack, 0.05));
-    c = mix(c, ice, frozen);
-    al = mix(al, 0.92, frozen);
+    vec3 ice = mix(vec3(0.42, 0.76, 0.96), vec3(0.56, 0.86, 1.0), step(0.58, noise(p * 4.0 + 3.0)));
+    ice = mix(ice, vec3(0.86, 0.97, 1.0), step(crack, 0.035));
+    c = ice * (0.9 + 0.1 * smoothstep(0.0, 0.35, solid));
+    c = mix(c, vec3(1.0), step(solid, 0.045) * 0.75);
+    if (below < 0.0) c = vec3(0.20, 0.50, 0.74);
+    al = 0.95;
+    // 위로 퍼진 물은 얇은 막으로 비친다
+    float film = smoothstep(0.12, 0.7, f.r);
+    c = mix(c, mix(vec3(0.30, 0.64, 0.80), vec3(0.88, 0.97, 1.0), step(0.62, sky)), film * 0.5);
+    c = mix(c, vec3(1.0), shine * film);
   }
   // 볼록한 가장자리: 해를 보는 쪽만 가늘게 빛나고 맞은쪽은 어둡다
-  float rim = 1.0 - step(0.06, in_), k2 = 0.06;
+  float rim = frozen ? 0.0 : 1.0 - step(0.06, in_), k2 = 0.06;
   vec2 to = vec2(1.0, 0.0) * k2;
   vec4 fx = texture2D(uField, (p + to.xy - uAt) / ${SPAN.toFixed(1)} + 0.5), fy = texture2D(uField, (p + to.yx - uAt) / ${SPAN.toFixed(1)} + 0.5);
-  vec2 slope = vec2(fx.r + fx.g - f.r - f.g, fy.r + fy.g - f.r - f.g);
+  vec2 slope = vec2(fx.r + fx.g + fx.b - f.r - f.g - f.b, fy.r + fy.g + fy.b - f.r - f.g - f.b);
   float facing = dot(-slope / max(length(slope), 0.001), normalize(vec2(-0.45, 0.9)));
   c = mix(c, oil > 0.5 ? vec3(0.55, 0.38, 0.18) : vec3(0.80, 0.94, 0.98), rim * step(0.25, facing) * 0.75);
   c = mix(c, vec3(0.05, 0.16, 0.2), rim * step(facing, -0.3) * 0.4);
@@ -102,6 +110,8 @@ export class Pools {
   private moist = false;
   /** 덩이마다 화면에서의 크기. 쏟아지면 빠르게 퍼지고, 마를 때는 줄어든다. */
   private shown = new Map<number, number>();
+  /** 덩이마다 언 정도 (0..1). 얼 때는 가운데서 번져 나가고, 녹을 때는 가장자리부터 줄어든다. */
+  private iced = new Map<number, number>();
   /** y는 물이 놓이는 땅의 높이, high는 높은 땅의 지도(칸마다 하나). 낮은 땅이면 주지 않는다. */
   constructor(readonly y = 0, high?: { w: number; h: number; at: (x: number, z: number) => boolean }) {
     const map = new THREE.DataTexture(Uint8Array.from({ length: (high?.w ?? 1) * (high?.h ?? 1) }, (_, i) => (high?.at((i % high.w) + 0.5, Math.floor(i / high.w) + 0.5) ? 255 : 0)), high?.w ?? 1, high?.h ?? 1, THREE.RedFormat);
@@ -147,7 +157,7 @@ export class Pools {
     this.damp.needsUpdate = true;
   }
   clear(): void {
-    this.shown.clear();
+    this.shown.clear(), this.iced.clear();
     this.marks.fill(0);
     this.damp.needsUpdate = true;
     this.moist = false;
@@ -171,7 +181,9 @@ export class Pools {
       live.add(q.id);
       const goal = q.r * (0.35 + 0.65 * Math.min(1, q.t / 8)), was = this.shown.get(q.id) ?? goal * 0.25, r = was + (goal - was) * Math.min(1, dt * 7);
       this.shown.set(q.id, r);
-      if (n >= MOST || Math.abs(q.x - cx) > SPAN / 2 + r || Math.abs(q.z - cz) > SPAN / 2 + r) continue;
+      const cold = this.iced.get(q.id) ?? 0, chill = cold + (Math.max(Math.min(1, (q.ice ?? 0) / 4), (q.cold ?? 0) * 0.92) - cold) * Math.min(1, dt * 6);
+      this.iced.set(q.id, chill < 0.02 ? 0 : chill);
+      if (n >= MOST - 1 || Math.abs(q.x - cx) > SPAN / 2 + r || Math.abs(q.z - cz) > SPAN / 2 + r) continue;
       const oil = q.liquid === "oil", v = Math.hypot(q.vx ?? 0, q.vz ?? 0), long = 1 + Math.min(0.35, v * 0.12);
       // 흐르는 쪽으로 조금 늘어난다
       o.position.set(q.x - cx, -(q.z - cz), -1);
@@ -180,9 +192,23 @@ export class Pools {
       o.updateMatrix();
       this.blobs.setMatrixAt(n, o.matrix);
       rush.setX(n, Math.min(1, v / 3));
-      kind.setXYZ(n++, oil ? 0 : 1, oil ? 1 : 0, oil ? 0 : Math.min(1, (q.ice ?? 0) / 1.5));
+      // 다 언 덩이는 얼음만, 녹는 덩이는 물 위에 줄어드는 얼음을 얹는다. 얼면 조금 부푼다
+      const ice = oil ? 0 : this.iced.get(q.id)!;
+      if (ice < 0.97) kind.setXYZ(n++, oil ? 0 : 1, oil ? 1 : 0, 0);
+      if (ice > 0) {
+        // 어는 동안에는 맞닿은 얼음 쪽에서부터 번진다
+        let near: Puddle | null = null, best = Infinity;
+        if (!(q.ice! > 0)) for (const s of list) if (s.ice! > 0) { const d = Math.hypot(s.x - q.x, s.z - q.z); if (d < best) (best = d), (near = s); }
+        const k = near ? ((1 - ice) * r * 0.75) / Math.max(best, 0.2) : 0;
+        if (near) o.position.set(q.x - cx + (near.x - q.x) * k, -(q.z - cz + (near.z - q.z) * k), -1);
+        o.scale.setScalar(r * WIDE * 1.05 * ice);
+        o.updateMatrix();
+        this.blobs.setMatrixAt(n, o.matrix);
+        rush.setX(n, 0);
+        kind.setXYZ(n++, 0, 0, 1);
+      }
     }
-    for (const id of this.shown.keys()) if (!live.has(id)) this.shown.delete(id);
+    for (const id of this.shown.keys()) if (!live.has(id)) this.shown.delete(id), this.iced.delete(id);
     this.mesh.visible = n > 0 || this.moist;
     if (!this.mesh.visible) return;
     this.blobs.count = n;

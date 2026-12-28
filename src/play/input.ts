@@ -1,9 +1,9 @@
 // 조작. 키보드와 마우스가 기준이고, 화면을 만지면 터치 조작이 나타난다.
-// 들기, 달구기, 던지기는 모두 상호작용 단추 하나다. 밀치기와 집중은 따로 있다 (오른쪽 클릭, F, 터치의 둥근 단추. 키는 options.ts에서 바꾼다). 누른 채 끌어 고른다.
+// 상호작용(F, 오른쪽 클릭)은 누른 채 끌어 고른다. 들기와 놓기와 던지기(G), 밀치기(V), 집중(Ctrl)은 따로 있다. 키는 options.ts에서 바꾼다.
 import { type Action, options } from "./options";
 export type Press = "use" | "roll" | "jump";
-/** 상호작용 단추를 누르고 있는 동안: 누른 자리, 끌린 만큼(픽셀), 누른 시간(초). */
-export interface Grip { x: number; y: number; dx: number; dy: number; held: number; touch: boolean }
+/** 상호작용이나 들기 단추를 누르고 있는 동안: 누른 자리, 끌린 만큼(픽셀), 누른 시간(초). lift면 들기 단추다. */
+export interface Grip { x: number; y: number; dx: number; dy: number; held: number; touch: boolean; lift: boolean }
 const DRAG = 18;
 export class Controls {
   private keys = new Set<string>();
@@ -16,7 +16,7 @@ export class Controls {
   private holdJump = false;
   /** Shift를 짧게 누르면 구르고, 누르고 있으면 달린다. */
   private shift = 0;
-  private hold: { x: number; y: number; dx: number; dy: number; t: number; touch: boolean; by: string } | null = null;
+  private hold: { x: number; y: number; dx: number; dy: number; t: number; touch: boolean; by: string; lift: boolean } | null = null;
   private let: Grip | null = null;
   /** 터치에서 공격이나 스킬 단추를 끌어 정한 방향 (화면 기준). */
   private pull: { x: number; y: number } | null = null;
@@ -59,7 +59,7 @@ export class Controls {
   }
   onWake: () => void = () => {};
 
-  constructor(private pad: HTMLElement, buttons: Record<Press | "act" | "shove" | "lens", HTMLElement>, skills: HTMLElement[]) {
+  constructor(private pad: HTMLElement, buttons: Record<Press | "act" | "grab" | "shove" | "lens", HTMLElement>, skills: HTMLElement[]) {
     addEventListener("keydown", (e) => {
       if (e.repeat || (e.target as HTMLElement).tagName === "INPUT") return;
       this.onWake();
@@ -76,7 +76,7 @@ export class Controls {
     });
     addEventListener("keyup", (e) => this.up(e.code, e.timeStamp));
     addEventListener("blur", () => (this.keys.clear(), this.cancel(), (this.ready = -1), (this.shoving = false), (this.holdUse = this.holdJump = false)));
-    pad.addEventListener("wheel", (e) => Math.abs(e.deltaY) > 8 && (this.hold && !this.hold.touch ? this.onTurn(e.deltaY > 0 ? 1 : -1) : this.onWheel(e.deltaY > 0 ? 1 : -1)), { passive: true });
+    pad.addEventListener("wheel", (e) => Math.abs(e.deltaY) > 8 && (this.hold && !this.hold.touch && !this.hold.lift ? this.onTurn(e.deltaY > 0 ? 1 : -1) : this.onWheel(e.deltaY > 0 ? 1 : -1)), { passive: true });
     pad.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("pointermove", (e) => {
       if (e.pointerType === "mouse") {
@@ -146,11 +146,13 @@ export class Controls {
     skills.forEach((el, i) => press(el, { down: () => ((this.ready = i), (far = false)), move: (x, y) => (this.touch && aim(x, y), (far ||= Math.hypot(x, y) > 40)), up: (x, y) => (far && Math.hypot(x, y) < 26 && this.lower(), this.touch && aim(x, y), this.ready === i && (this.skill = i), (this.ready = -1)), lost: () => ((this.ready = -1), (this.pull = null)) }));
     press(buttons.shove, { down: () => ((this.ready = -1), (this.shoving = true), (far = false)), move: (x, y) => (aim(x, y), (far ||= Math.hypot(x, y) > 40)), up: (x, y) => ((far && Math.hypot(x, y) < 26) || !this.shoving ? this.lower() : (aim(x, y), (this.shoving = false), (this.pushed = true))), lost: () => this.lower() });
     press(buttons.lens, { up: () => ((this.lens = !this.lens), (this.tapAt = null), buttons.lens.classList.toggle("on", this.lens)) });
-    const box = () => {
-      const r = buttons.act.getBoundingClientRect();
-      return [r.left + r.width / 2, r.top + r.height / 2] as const;
-    };
-    press(buttons.act, { down: (t) => this.grab(...box(), true, "pad", t), move: (x, y) => this.hold && ((this.hold.dx = x), (this.hold.dy = y)), up: (_x, _y, t) => this.release(t), lost: () => this.cancel() });
+    for (const [el, lift, by] of [[buttons.act, false, "pad"], [buttons.grab, true, "pad2"]] as const) {
+      const box = () => {
+        const r = el.getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2] as const;
+      };
+      press(el, { down: (t) => this.grab(...box(), true, by, t, lift), move: (x, y) => this.hold?.by === by && ((this.hold.dx = x), (this.hold.dy = y)), up: (_x, _y, t) => this.hold?.by === by && this.release(t), lost: () => this.hold?.by === by && this.cancel() });
+    }
     if (matchMedia("(pointer: coarse)").matches) this.setTouch(true);
   }
   /** 키나 마우스 단추를 눌렀다. 쓰는 키면 true. */
@@ -161,8 +163,8 @@ export class Controls {
     if (on("use")) this.once.add("use");
     if (on("jump")) this.once.add("jump");
     if (on("roll")) this.once.add("roll");
-    // 겨누는 동안의 상호작용 단추는 겨누던 것을 거두기만 한다
-    if (on("act") && !this.lower()) this.grab(x, y, false, code, t);
+    // 겨누는 동안의 상호작용과 들기 단추는 겨누던 것을 거두기만 한다
+    if ((on("act") || on("grab")) && !this.lower()) this.grab(x, y, false, code, t, on("grab"));
     if (on("shove")) (this.ready = -1), (this.shoving = true);
     if (on("eat")) this.meal = true;
     if (on("run")) this.shift = performance.now();
@@ -178,8 +180,8 @@ export class Controls {
     if (this.shoving && options.bind.shove.includes(code)) (this.shoving = false), (this.pushed = true);
     if (this.ready >= 0 && options.bind[`skill${this.ready + 1}` as Action].includes(code)) (this.skill = this.ready), (this.ready = -1);
   }
-  private grab(x: number, y: number, touch: boolean, by: string, t: number): void {
-    if (!this.hold) this.hold = { x, y, dx: 0, dy: 0, t, touch, by };
+  private grab(x: number, y: number, touch: boolean, by: string, t: number, lift: boolean): void {
+    if (!this.hold) this.hold = { x, y, dx: 0, dy: 0, t, touch, by, lift };
   }
   /** 누른 시간은 화면이 아니라 누른 때로 잰다. 화면이 잠깐 끊겨도 톡 누른 것은 톡이다. */
   private release(t: number): void {
@@ -197,7 +199,7 @@ export class Controls {
   }
   get grip(): Grip | null {
     const h = this.hold;
-    return h && { x: h.x, y: h.y, dx: h.dx, dy: h.dy, held: (performance.now() - h.t) / 1000, touch: h.touch };
+    return h && { x: h.x, y: h.y, dx: h.dx, dy: h.dy, held: (performance.now() - h.t) / 1000, touch: h.touch, lift: h.lift };
   }
   /** 막 뗀 상호작용. 한 번만 준다. */
   taken(): Grip | null {

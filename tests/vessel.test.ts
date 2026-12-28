@@ -101,6 +101,25 @@ describe("씻기와 바르기", () => {
     expect(t.state.burn).toBeGreaterThan(0);
   });
 });
+describe("얼음과 물", () => {
+  const frozen = () => { const { w, p } = make(); (p.x = 3), w.spill(15, 15, 10, "water"), run(w, 1.5), w.frost(15, 15, 3); return w; };
+  const spreadOf = (w: World, f: (q: World["puddles"][0]) => boolean) => w.puddles.filter(f).reduce((n, q) => n + weigh(q.r), 0);
+  it("얼음에 끼얹은 물은 빨려들거나 사라지지 않고 위로 퍼지며, 서서히 함께 얼어 그만큼 얼음이 넓어진다", () => {
+    const w = frozen(), ice = (q: World["puddles"][0]) => q.ice! > 0, wide = () => { const l = w.puddles.filter(ice); return Math.max(...l.map((q) => q.x + q.r)) - Math.min(...l.map((q) => q.x - q.r)); };
+    const was = wide();
+    w.spill(15, 15, 6, "water"), run(w, 0.4);
+    const wet = w.puddles.filter((q) => !ice(q));
+    expect(wet.some((q) => Math.hypot(q.x - 15, q.z - 15) < 1)).toBe(true);
+    expect(spreadOf(w, () => true)).toBeCloseTo(16, 0);
+    run(w, 4);
+    expect(spreadOf(w, ice)).toBeGreaterThan(12);
+    expect(wide()).toBeGreaterThan(was + 0.1);
+  });
+  it("물이 훨씬 많으면 얼음이 먼저 녹는다", () => {
+    const melt = (kg: number) => { const { w, p } = make(); (p.x = 3), w.spill(15, 15, 1.5, "water"), run(w, 0.5), w.frost(15, 15, 2), kg && w.spill(15, 15, kg, "water"); let n = 0; while (w.puddles.some((q) => q.ice! > 0) && n++ < 40) run(w, 0.5); return n; };
+    expect(melt(24)).toBeLessThan(melt(0));
+  });
+});
 describe("불탄 나무", () => {
   const tree = (w: World) => w.addFixture(11, 15, 0, 0.3, 3, "tree", 150, { name: "tree-0", stump: true, blocks: [{ p: [[10.7, 14.7], [11.3, 14.7], [11.3, 15.3], [10.7, 15.3]], lo: 0, hi: 3 }] });
   it("다 타면 숯이 된 채 서 있고, 다시 붙지 않으며, 도끼로 베면 숯이 나온다", () => {

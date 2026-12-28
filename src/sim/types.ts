@@ -216,6 +216,8 @@ export interface Puddle { id: number; x: number; z: number; r: number; t: number
   ice?: number;
   /** 마르지 않는 샘. 이 넓이까지 다시 찬다. */
   spring?: number;
+  /** 얼음에 닿아 식은 정도 (0..1). 차면 함께 언다. */
+  cold?: number;
   /** 흐르는 빠르기. */
   vx?: number; vz?: number;
 }

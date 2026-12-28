@@ -1,7 +1,6 @@
 // 일: 앞의 것을 알아보고, 도구로 일하고, 거두고 심고, 먹고 판다. World에 붙는 함수들이다 (world.ts가 모은다).
 import { type Bag, FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./items";
 import { fits, isItem, type Job, JOBS, supply } from "./jobs";
-import { canLift } from "./matter";
 import { CAN, DASH, type Liquid, POOL, POUR } from "./stuff";
 import { type Body, type Deed, dirOf, type Found, type Input, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
 import { TOOLS } from "./weapons";
@@ -183,7 +182,7 @@ export const work = {
       if (b.kind === "campfire" || b.kind === "torch") {
         const lit = b.state.burn > 0, v = near(b.x, b.z, b.r, b.kind === "torch" ? 0.9 : 1.4);
         const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), out = lit && o("snuff", b), pack = !lit && o("stow", b);
-        if (b.kind === "torch") put(v, b, [strike, o("lift", b), lit && o("heat", b), out, pack, wet]);
+        if (b.kind === "torch") put(v, b, [strike, lit && o("heat", b), out, pack, wet]);
         else put(v, b, [strike, lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), lit && o("craft", b), out, pack, wet]);
       } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), !b.burnt && o("shake", b)]);
       else if (name === "rock") put(near(b.x, b.z, b.r, 1), b, [o("mine", b)]);
@@ -193,10 +192,9 @@ export const work = {
       else if (b.fix && b.r < 1) put(near(b.x, b.z, b.r, 0.8) + 0.35, b, [o("chop", b)]);
       else if (b.gem || b.kind === "dummy") continue;
       else if (!b.fixed) {
-        const heavy = !canLift(p.strength, b.mass);
         // 똑바로 서 있고 얼지도 타지도 않는 그릇이라야 담긴 것을 쓴다
         const pack = this.packable(b), full = !!b.fill && !b.lying && !(b.state.ice! > 0) && b.state.burn <= 0;
-        put(near(b.x, b.z, b.r, 0.8), b, [b.kind === "bench" && o("craft", b), full && b.fill!.kg >= DASH && b.fill!.liquid === "water" && p.can < CAN && o("fill", b, true, `${Math.round(b.fill!.kg)}kg`), grip === "flint" && b.state.burn <= 0 && this.tinder(b) && o("light", b), wet, !heavy && o("lift", b, true, `${Math.round(b.mass * 10) / 10}kg`), b.mat === "stone" && o("mine", b), full && b.fill!.liquid === "water" && b.fill!.kg >= 1 && o("wash", b), full && b.fill!.liquid === "oil" && b.fill!.kg >= 0.3 && o("coat", b), pack !== null && b.state.burn <= 0 && o("stow", b, !pack, pack)]);
+        put(near(b.x, b.z, b.r, 0.8), b, [b.kind === "bench" && o("craft", b), full && b.fill!.kg >= DASH && b.fill!.liquid === "water" && p.can < CAN && o("fill", b, true, `${Math.round(b.fill!.kg)}kg`), grip === "flint" && b.state.burn <= 0 && this.tinder(b) && o("light", b), wet, b.mat === "stone" && o("mine", b), full && b.fill!.liquid === "water" && b.fill!.kg >= 1 && o("wash", b), full && b.fill!.liquid === "oil" && b.fill!.kg >= 0.3 && o("coat", b), pack !== null && b.state.burn <= 0 && o("stow", b, !pack, pack)]);
       }
     }
     for (const q of this.places) {

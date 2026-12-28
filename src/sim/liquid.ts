@@ -66,7 +66,7 @@ export const liquid = {
   huddle(this: World): void {
     for (let loose = this.puddles.filter((q) => !q.spring); loose.length > MOST; loose = this.puddles.filter((q) => !q.spring)) {
       let best: [Puddle, Puddle] | null = null, near = Infinity;
-      for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) if (kind(loose[i]) === kind(loose[j]) && level(loose[i], loose[j].y ?? 0)) {
+      for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) if (kind(loose[i]) === kind(loose[j]) && loose[i].ice! > 0 === loose[j].ice! > 0 && level(loose[i], loose[j].y ?? 0)) {
         const d = Math.hypot(loose[i].x - loose[j].x, loose[i].z - loose[j].z) + loose[i].r + loose[j].r;
         if (d < near) (near = d), (best = [loose[i], loose[j]]);
       }
@@ -114,6 +114,25 @@ export const liquid = {
       const d = Math.hypot(dx, dz) || 1e-3, ux = d > 1e-3 ? dx / d : Math.cos(a.id), uz = d > 1e-3 ? dz / d : Math.sin(a.id);
       if (d > R * 1.1) continue;
       const same = kind(a) === kind(b);
+      if (a.ice! > 0 || b.ice! > 0) {
+        if (a.ice! > 0 && b.ice! > 0) {
+          // 겹쳐 언 것은 천천히 부풀며 자리를 넓힌다. 그래서 물이 붙어 언 만큼 얼음이 커진다
+          const gap = Math.min(R * 0.62 - d, 0.3);
+          if (gap > 0.01) for (const [q, k] of [[a, -1], [b, 1]] as const) if (!q.spring) [q.x, q.z] = this.walls.settle(q.x + ux * k * gap * dt * 0.9, q.z + uz * k * gap * dt * 0.9, Math.min(0.34, q.r * 0.6), q.y ?? 0, 0.3);
+          continue;
+        }
+        // 물은 얼음에 끌리지도 막히지도 않고 그 위로 얇게 퍼진다. 살짝 볼록해서 가장자리로 천천히 흘러내린다
+        const s = a.ice! > 0 ? a : b, q = s === a ? b : a, k = s === a ? 1 : -1, over = Math.min(1, Math.max(0, (R - d) / (Math.min(a.r, b.r) || 1)));
+        if (q.spring || !over) continue;
+        if (d < s.r) push(q, ux * k * 0.8, uz * k * 0.8);
+        if (kind(q) !== "water") continue;
+        // 닿은 만큼 차가움을 주고받는다. 얼음이 많으면 물이 얼고, 물이 많으면 얼음이 녹는다
+        const m = weigh(s.r) + 0.1, n = weigh(q.r) + 0.1;
+        q.cold = (q.cold ?? 0) + dt * over * 0.75 * (m / (m + n)) * Math.min(1, s.ice! / 5);
+        if (!s.spring) s.ice = Math.max(0.01, s.ice! - dt * over * 0.9 * (n / (m + n)));
+        if (q.cold >= 1) (q.cold = 0), (q.ice = s.ice! * 0.85), (q.t = Math.max(q.t, q.ice + 6)), (q.vx = q.vz = 0);
+        continue;
+      }
       if (a.spring || b.spring) {
         // 샘에 닿은 같은 것은 샘으로 흘러들고, 다른 것은 그 위에 떠 있는다
         const s = a.spring ? a : b, q = a.spring ? b : a, k = a.spring ? -1 : 1;
@@ -124,7 +143,7 @@ export const liquid = {
       // 너무 가까우면 밀어내고, 떨어지려 하면 끌어당긴다. 물과 기름은 밀어내기만 한다
       const rest = R * (same ? 0.62 : 0.92), f = d < rest ? (rest - d) * (same ? 46 : 26) : same ? -(d - rest) * 4.5 : 0;
       push(a, -ux * f * fa * 2, -uz * f * fa * 2), push(b, ux * f * fb * 2, uz * f * fb * 2);
-      if (!same || a.ice! > 0 || b.ice! > 0) continue;
+      if (!same) continue;
       const v = Math.min(0.5, FLOW[kind(a)].thick * dt), wx = (b.vx ?? 0) - (a.vx ?? 0), wz = (b.vz ?? 0) - (a.vz ?? 0);
       (a.vx = (a.vx ?? 0) + wx * v * fa), (a.vz = (a.vz ?? 0) + wz * v * fa), (b.vx = (b.vx ?? 0) - wx * v * fb), (b.vz = (b.vz ?? 0) - wz * v * fb);
       // 두꺼운 쪽에서 얇은 쪽으로 옮아가고, 마르는 때도 같아진다
@@ -150,6 +169,7 @@ export const liquid = {
     for (const q of all) {
       if (q.spring) continue;
       if (q.ice! > 0) (q.vx = q.vz = 0);
+      else if (q.cold) q.cold = Math.max(0, q.cold - dt * 0.12);
       // 턱 가까이에서는 낮은 쪽으로 끌려 넘친다
       const y = q.y ?? 0;
       if (y > 0 && !(q.ice! > 0)) for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.walls.land(q.x + ux * q.r * 0.9, q.z + uz * q.r * 0.9) < y) push(q, ux * 4, uz * 4);

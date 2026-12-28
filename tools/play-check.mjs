@@ -54,7 +54,7 @@ const pc = async () => {
   const s = await me(), right = -Math.sin(s.yaw) * Math.cos(0.6) + Math.cos(s.yaw) * Math.sin(0.6);
   ok("클릭하면 마우스 쪽으로 벤다", s.act === "blow" && right > 0.8, right.toFixed(2));
   await p.mouse.up();
-  // 상호작용 하나로: 톡 눌러 들고, 끌어 겨누고, 떼어 던진다
+  // G로 들고, 누른 채 겨누고, 떼어 던진다. 상호작용 단추로는 들리지 않는다
   const put = (x, z, yaw) => p.evaluate(([x, z, yaw]) => Object.assign(window.__play.world.now.players[0], { x, z, yaw, stamina: 100, act: "none", tired: 0 }), [x, z, yaw]);
   const hold = (want) => p.waitForFunction((want) => window.__play.world.now.players[0].hold >= 0 === want, want, { timeout: 1500 }).then(() => true, () => false);
   // 이어지던 휘두르기가 끝나기를 기다린다
@@ -62,17 +62,31 @@ const pc = async () => {
   await p.waitForFunction(() => window.__play.world.now.players[0].act === "none");
   // 앞에서 깨졌을 수 있으므로 항아리를 다시 놓는다
   await p.evaluate(() => Object.assign(window.__play.world.now.bodies.find((b) => b.kind === "jar"), { gone: 0, x: 20.8, z: 18.2, y: 0, vx: 0, vz: 0, left: 1 }));
+  // 물을 담아 두면 상호작용은 씻기가 된다 (비어 있으면 가방에 챙긴다)
+  await p.evaluate(() => window.__play.world.now.solid.filter((b) => b.kind === "jar").forEach((b) => window.__play.world.now.fillTo(b, 2, "water")));
   await put(20.8, 19.1, 0);
   await p.waitForTimeout(700);
+  ok("들 수 있는 것 위에 G가 뜬다", (await p.evaluate(() => [...document.querySelectorAll("#focus, #grabtag")].filter((e) => !e.hidden).map((e) => e.textContent).join())).includes("G들기"));
   await p.mouse.click(320, 160, { button: "right", delay: 50 });
-  ok("오른쪽 클릭을 톡 하면 든다", await hold(true));
+  await p.waitForTimeout(500);
+  ok("오른쪽 클릭으로는 들지 않는다", await hold(false));
+  await p.waitForFunction(() => window.__play.world.now.players[0].act === "none");
+  await put(20.8, 19.1, 0);
+  await p.keyboard.press("KeyG", { delay: 50 });
+  ok("G를 누르면 든다", await hold(true));
+  await p.waitForTimeout(300);
+  await p.keyboard.press("KeyG", { delay: 50 });
+  ok("G를 톡 치면 놓는다", await hold(false));
+  await p.waitForTimeout(400);
+  await p.keyboard.press("KeyG", { delay: 50 });
+  await hold(true);
   await p.mouse.move(420, 200);
-  await p.mouse.down({ button: "right" });
+  await p.keyboard.down("KeyG");
   await p.waitForTimeout(420);
   await p.mouse.move(500, 180, { steps: 3 });
   await p.waitForTimeout(100);
   ok("누르고 있으면 던질 자리가 보인다", (await p.textContent("#offer")).includes("떼면 던진다"), await p.textContent("#offer"));
-  await p.mouse.up({ button: "right" });
+  await p.keyboard.up("KeyG");
   ok("떼면 던진다", await hold(false));
   await p.waitForTimeout(600);
   await put(16.4, 23.6, 0);
@@ -101,14 +115,28 @@ const pc = async () => {
   await p.keyboard.up("ControlLeft");
   ok("Ctrl을 떼면 설명이 사라진다", await p.waitForFunction(() => document.querySelector("#tip").hidden, null, { timeout: 1500 }).then(() => true, () => false));
   await p.mouse.move(320, 160);
-  await p.evaluate((id) => { const w = window.__play.world.now, m = w.players[0]; Object.assign(w.bodies[id], { x: m.x + 0.9, z: m.z, vx: 0, vz: 0 }); }, jar);
+  // 물이 담긴 항아리는 씻기 같은 할 일이 있다. 끼얹기는 상호작용 단추로 한다
+  await p.evaluate((id) => { const w = window.__play.world.now, m = w.players[0]; Object.assign(w.bodies[id], { x: m.x + 0.9, z: m.z, vx: 0, vz: 0 }), w.fillTo(w.bodies[id], 3, "water"); }, jar);
   await p.waitForTimeout(300);
   await p.mouse.down({ button: "right" });
   await p.waitForTimeout(260);
   ok("빈손으로 누르고 있으면 고르는 판이 뜬다", await p.waitForFunction(() => !document.querySelector("#ring").hidden, null, { timeout: 1500 }).then(() => true, () => false));
   await p.mouse.up({ button: "right" });
   await p.waitForTimeout(500);
-  if (await p.evaluate(() => window.__play.world.now.players[0].hold >= 0)) await p.mouse.click(320, 160, { button: "right", delay: 50 }), await p.waitForTimeout(700);
+  await p.waitForFunction(() => window.__play.world.now.players[0].act === "none");
+  await p.waitForTimeout(200);
+  await p.keyboard.press("KeyG", { delay: 50 });
+  await hold(true);
+  await p.mouse.move(400, 190);
+  await p.mouse.down({ button: "right" });
+  await p.waitForTimeout(420);
+  ok("물이 든 것을 들고 상호작용을 누르고 있으면 끼얹을 자리가 보인다", (await p.textContent("#offer")).includes("떼면 끼얹는다"), await p.textContent("#offer"));
+  await p.mouse.up({ button: "right" });
+  ok("떼면 끼얹고 그릇은 손에 남는다", await p.waitForFunction((id) => window.__play.world.now.bodies[id].fill.kg < 0.5 && window.__play.world.now.players[0].hold === id, jar, { timeout: 1500 }).then(() => true, () => false));
+  await p.waitForTimeout(700);
+  await p.keyboard.press("KeyG", { delay: 50 });
+  await hold(false);
+  await p.waitForTimeout(500);
   await p.keyboard.press("KeyE");
   await p.waitForTimeout(80);
   ok("E를 누르면 회전 베기", await p.evaluate(() => window.__play.world.now.players[0].move?.name === "회전 베기"));
@@ -249,8 +277,8 @@ const phone = async () => {
   ok("점프 단추", (await p.evaluate(() => window.__play.world.now.players[0].y)) > 0.2);
   await touch("touchEnd", []);
   await p.waitForTimeout(700);
-  // 행동 단추: 위로 끌면 들고, 든 채 끌면 던질 자리를 고른다
-  await p.evaluate(() => Object.assign(window.__play.world.now.players[0], { x: 20.8, z: 19.1, yaw: 0, stamina: 100 }));
+  // 들기 단추: 누르면 들고, 든 채 끌면 던질 자리를 고른다. 행동 단추는 할 일을 고른다
+  await p.evaluate(() => (Object.assign(window.__play.world.now.players[0], { x: 20.8, z: 19.1, yaw: 0, stamina: 100 }), window.__play.world.now.solid.filter((b) => b.kind === "jar").forEach((b) => window.__play.world.now.fillTo(b, 3, "water"))));
   await p.waitForTimeout(200);
   const q = await p.locator("#act").boundingBox(), [ax, ay] = [q.x + q.width / 2, q.y + q.height / 2];
   await touch("touchStart", [[ax, ay, 5]]);
@@ -259,10 +287,17 @@ const phone = async () => {
   await p.waitForTimeout(80);
   await p.screenshot({ path: "records/play/phone-ring.png" });
   ok("행동 단추를 누르면 고르는 판이 뜬다", await p.waitForFunction(() => !document.querySelector("#ring").hidden, null, { timeout: 1500 }).then(() => true, () => false));
+  await touch("touchMove", [[ax, ay, 5]]);
   await touch("touchEnd", []);
-  ok("위로 끌면 첫째 일(들기)을 한다", await p.waitForFunction(() => window.__play.world.now.players[0].hold >= 0, null, { timeout: 1500 }).then(() => true, () => false));
-  await touch("touchStart", [[ax, ay, 6]]);
-  await touch("touchMove", [[ax + 20, ay + 60, 6]]);
+  await p.waitForTimeout(300);
+  await p.waitForFunction(() => window.__play.world.now.players[0].act === "none");
+  const q2 = await p.locator("#grabbtn").boundingBox(), [gx, gy] = [q2.x + q2.width / 2, q2.y + q2.height / 2];
+  await touch("touchStart", [[gx, gy, 7]]);
+  await p.waitForTimeout(80);
+  await touch("touchEnd", []);
+  ok("들기 단추로 든다", await p.waitForFunction(() => window.__play.world.now.players[0].hold >= 0, null, { timeout: 1500 }).then(() => true, () => false));
+  await touch("touchStart", [[gx, gy, 6]]);
+  await touch("touchMove", [[gx + 20, gy + 60, 6]]);
   await p.waitForTimeout(250);
   await p.screenshot({ path: "records/play/phone-aim.png" });
   ok("끌어서 던질 자리를 고른다", (await p.textContent("#offer")).includes("떼면 던진다"));

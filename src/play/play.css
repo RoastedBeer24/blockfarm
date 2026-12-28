@@ -98,10 +98,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #skills button { pointer-events: auto; }
 #skills[hidden] { display: none; }
 #offer { position: fixed; left: 50%; bottom: 172px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 10px solid transparent; border-image: var(--panel) 5 fill / 10px; pointer-events: none; white-space: nowrap; }
-#offer[hidden], #focus[hidden], #bagwin[hidden], #night[hidden], #ship[hidden], #own[hidden] { display: none; }
-#focus { position: fixed; left: 0; top: 0; display: flex; align-items: center; gap: 5px; border: 8px solid transparent; border-image: var(--panel) 5 fill / 8px; font-size: 13px; white-space: nowrap; pointer-events: none; }
-#focus b { color: #b4475f; }
-#focus small { font-size: 11px; opacity: 0.75; }
+#offer[hidden], #focus[hidden], #grabtag[hidden], #bagwin[hidden], #night[hidden], #ship[hidden], #own[hidden] { display: none; }
+#focus, #grabtag { position: fixed; left: 0; top: 0; display: flex; align-items: center; gap: 5px; border: 8px solid transparent; border-image: var(--panel) 5 fill / 8px; font-size: 13px; white-space: nowrap; pointer-events: none; }
+#focus b, #grabtag b { color: #b4475f; }
+#focus .also { margin-left: 6px; }
+#focus small, #grabtag small { font-size: 11px; opacity: 0.75; }
 #focus.no { border-image-source: var(--panel-no); }
 #bagwin, #night { position: fixed; inset: 0; display: grid; place-items: center; background: #2a1c30a8; z-index: 20; }
 #night { background: #15101f; animation: dusk 0.7s both; }
@@ -190,7 +191,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #menu footer { position: sticky; bottom: -4px; display: flex; justify-content: flex-end; gap: 8px; padding: 8px 0 4px; background: #fff4d8; }
 #menu.look { background: none; place-items: center end; padding-right: 16px; pointer-events: none; }
 #menu.look .win { pointer-events: auto; }
-.titled #bars, .titled #clock, .titled #toolbar, .titled #bagbtn, .titled #menubtn, .titled #skills, .titled #help, .titled #focus, .titled #offer, .titled #chips, .titled #say, .titled #foes, .titled #nums, .titled #pad, .studio #bars, .studio #clock, .studio #toolbar, .studio #bagbtn, .studio #menubtn, .studio #skills, .studio #help, .studio #focus, .studio #pad, .studio #chips, .studio #say, .studio #foes, .studio #nums, .studio #offer { display: none !important; }
+.titled #bars, .titled #clock, .titled #toolbar, .titled #bagbtn, .titled #menubtn, .titled #skills, .titled #help, .titled #focus, .titled #grabtag, .titled #offer, .titled #chips, .titled #say, .titled #foes, .titled #nums, .titled #pad, .studio #bars, .studio #clock, .studio #toolbar, .studio #bagbtn, .studio #menubtn, .studio #skills, .studio #help, .studio #focus, .studio #grabtag, .studio #pad, .studio #chips, .studio #say, .studio #foes, .studio #nums, .studio #offer { display: none !important; }
 #help[hidden] { display: none; }
 @media (max-width: 700px) and (orientation: portrait) { #menu.look { place-items: end center; padding: 0 0 8px; } #menu.look .win { max-height: 54vh; } #menu.title { place-items: center; padding: 0; } }
 @media (max-height: 420px) { #menu .row { min-height: 44px; } #menu h1 { font-size: 30px; } #menu .sub { margin: 2px 0 6px; } #menu.look .win { width: 400px; } }
@@ -235,7 +236,9 @@ body:not(.touch) #help { top: 12px; bottom: auto; max-width: calc(100vw - 380px)
 #shovebtn { right: calc(var(--r) + 190px); bottom: 24px; width: 52px; height: 52px; background-image: var(--coin28) !important; }
 #lens { right: calc(var(--r) + 190px); bottom: 166px; width: 52px; height: 52px; background-image: var(--coin28) !important; }
 #shovebtn.down, #lens.on { background-image: var(--coin28on) !important; }
-#act.off { opacity: 0.55; }
+#grabbtn { right: calc(var(--r) + 108px); bottom: 180px; width: 56px; height: 56px; background-image: var(--coin28) !important; }
+#grabbtn.down { background-image: var(--coin28on) !important; }
+#act.off, #grabbtn.off { opacity: 0.55; }
 
 #menu.look .win { width: 470px; display: flex; flex-direction: column; height: calc(100vh - 16px); height: calc(100dvh - 16px); overflow: hidden; }
 #menu .tabs, #menu .subs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
