@@ -64,9 +64,13 @@ export class Actor {
   private bones = new Map<string, THREE.Bone>();
   private now = "idle";
   private blink = 1.5;
+  private glow = 0;
+  private skin: THREE.MeshLambertMaterial | null = null;
   private id = nextId();
   private time = { value: 0 };
   private made: { dispose(): void }[] = [];
+  /** 물건 뒤에 가려진 몸을 비쳐 보인다. */
+  ghost = false;
   /** 웃는 얼굴로 고정한다. */
   smile = false;
 
@@ -108,6 +112,7 @@ export class Actor {
           for (let k = 0; k < count; k++) (idx[k * 4] = n), (wt[k * 4] = 1);
           g.setAttribute("skinIndex", new THREE.BufferAttribute(idx, 4));
           g.setAttribute("skinWeight", new THREE.BufferAttribute(wt, 4));
+          g.userData.held = names[i].startsWith("held-");
           out.push(g);
         }
       });
@@ -125,6 +130,7 @@ export class Actor {
       return m;
     };
     const body = toon({ map: sheet.map, ...(jelly ? {} : bodyStencil(id)) }, 0.45, 2.2);
+    this.skin = body;
     if (jelly) {
       // 속은 외곽선 없이 껍질과 함께 출렁인다
       const base = body.onBeforeCompile;
@@ -136,6 +142,15 @@ export class Actor {
       body.customProgramCacheKey = () => "gel core";
     }
     mesh(mergeGeometries(solid.skin), body, 10, !jelly).receiveShadow = true;
+    if (this.ghost && !jelly) {
+      // 다른 물건보다 뒤에 있는 픽셀만, 제 몸이 그려진 자리는 빼고 한 번씩만 칠한다. 손에 든 것과 땅속은 비치지 않는다
+      const g = new THREE.MeshBasicMaterial({ color: "#fff3d6", transparent: true, opacity: 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false, stencilWrite: true, stencilRef: id, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+      g.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vHigh;").replace("#include <project_vertex>", "#include <project_vertex>\nvHigh = (modelMatrix * vec4(transformed, 1.0)).y;");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vHigh;").replace("#include <map_fragment>", "#include <map_fragment>\nif (vHigh < 0.06) discard;");
+      };
+      mesh(mergeGeometries(solid.skin.filter((q) => !q.userData.held)), g, 15);
+    }
     if (!jelly) mesh(mergeGeometries(solid.hull), new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), 10.5);
     else {
       const m = gelMaterials(GREEN, id, this.time), geo = mergeGeometries(gel.skin);
@@ -168,21 +183,34 @@ export class Actor {
     this.update(0);
   }
 
+  /** 맞아서 번쩍인다. 흰빛이 형체를 가리지 않게 약하게. */
+  flash(k: number): void {
+    this.glow = k;
+  }
   get clips(): string[] {
     return [...this.actions.keys()];
   }
-  play(name: string, speed = 1): void {
+  /** 계산의 진행(0..1)에 맞춰 동작을 돌린다. 그림과 판정이 어긋나지 않는다. */
+  drive(name: string, k: number): void {
+    const a = this.actions.get(name);
+    if (!a) return;
+    if (name !== this.now) this.play(name, 1, 0.05);
+    a.paused = true;
+    a.time = Math.min(0.999, k) * a.getClip().duration;
+  }
+  play(name: string, speed = 1, fade = 0.12): void {
     const a = this.actions.get(name), b = this.actions.get(this.now);
     if (a) a.timeScale = speed;
     if (!a || name === this.now) return;
     a.reset().play();
-    if (b) a.crossFadeFrom(b, 0.12, false);
+    if (b) a.crossFadeFrom(b, fade, false);
     this.now = name;
   }
 
   update(dt: number): void {
     this.time.value += dt;
     this.mixer?.update(dt);
+    if (this.glow > 0 && this.skin) this.skin.emissive.setScalar((this.glow = Math.max(0, this.glow - dt * 7)) * 0.2);
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.6 + ((this.blink * 7919) % 1) * -2.4;
     const shut = this.blink < 0;

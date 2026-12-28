@@ -165,6 +165,23 @@ export const things: ModelDef[] = [
     h.add("root", [-8, 28, -7.4], [8, 29.4, 7.4], mat(C.straw, { grain: 0.2 }), [0, 0, 4]);
     h.add("root", [-4.4, 29, -4], [4.4, 33.4, 4], (t) => (t.y < 30.6 ? C.red[t.nz ? 2 : 1] : mat(C.straw, { grain: 0.2 })(t)), [0, 0, 4], [0, 28, 0]);
   }),
+  // 훈련용 허수아비: 짚을 채운 자루 몸통에 낡은 방패와 투구
+  make("dummy", (h) => {
+    const sack: Paint = (t) => pick(from("#d9b988"), cel(t) - (Math.floor(t.y) % 5 === 0 && on(t).n !== 1 ? 0.25 : 0));
+    h.add("root", [-1.6, 0, -1.6], [1.6, 12, 1.6], wood(C.wood));
+    h.add("root", [-5.6, 0, -1.4], [5.6, 1.8, 1.4], wood(C.wood, -0.1), [0, 45, 0], [0, 0, 0]);
+    h.add("root", [-5.6, 0.1, -1.4], [5.6, 1.7, 1.4], wood(C.wood, -0.1), [0, -45, 0], [0, 0, 0]);
+    h.add("root", [-9.4, 17, -1.1], [9.4, 19.2, 1.1], wood(C.pale));
+    h.add("root", [-4.2, 9.6, -3], [4.2, 20.6, 3], sack);
+    h.add("root", [-3.6, 8.2, -2.4], [3.6, 10.2, 2.4], mat(C.straw, { grain: 0.3 }));
+    h.add("root", [-4.5, 13.4, -3.3], [4.5, 15.2, 3.3], mat(C.wood, { lift: -0.2 }));
+    h.add("root", [-3, 20.4, -2.8], [3, 26, 2.8], sack);
+    h.add("root", [-3.6, 23.6, -3.4], [3.6, 27.4, 3.4], mat(C.iron, { lift: 0.25 }));
+    h.add("root", [-0.7, 27, -3.6], [0.7, 28.6, 3.6], mat(C.iron));
+    h.add("root", [-4.2, 23, -4], [4.2, 24.2, 4], mat(C.iron));
+    h.add("root", [6, 12.6, 0.8], [11.4, 21.4, 2.2], (t) => (on(t).side < 0.8 || on(t).low < 0.8 || on(t).top < 0.8 ? C.iron[2] : Math.abs(t.x - 8.7) < 0.7 || Math.abs(t.y - 17) < 0.7 ? C.plaster[2] : wood(from("#4a6fb5"))(t)));
+    h.pair("root", [8.6, 16.6, -0.9], [10.2, 19.6, 0.9], mat(C.straw, { grain: 0.3 }));
+  }),
   make("crate", (h) => {
     h.add("root", [-6.4, 0.5, -6.4], [6.4, 9, 6.4], wood(C.pale, -0.12));
     for (const y of [0, 7]) for (const s of [-1, 1]) {

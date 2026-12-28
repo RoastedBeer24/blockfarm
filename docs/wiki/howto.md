@@ -1,5 +1,19 @@
 # 작업 요령
 
+## 시험판 (play.html)
+
+```
+npm run dev                        # 개발 서버. /play.html이 게임, /는 그림 시안 보기
+npm test                           # 계산 시험 (src/sim)
+node tools/play-check.mjs          # 빌드한 시험판을 키보드, 마우스, 터치로 눌러 본다. 겹침과 깜빡임도 잰다
+node tools/play-shot.mjs open      # 정해진 입력으로 돌리며 찍는다 (records/play)
+```
+
+- `src/sim/`은 순수한 계산이다. DOM, Three.js, 시계, `Math.random`을 쓰지 않는다. 1/60초씩 돈다. 나중에 방장이 이것을 돌린다.
+- `src/play/`는 화면, 조작, 이펙트, 소리다. 계산이 남긴 `events`를 보고 이펙트와 소리를 낸다.
+- 공격의 숫자는 `src/sim/weapons.ts`. 때리는 때(`from`, `to`)를 바꾸면 `rig.ts`의 동작도 맞춘다. 동작은 길이 1로 적고 계산의 진행에 맞춰 돌린다 (`Actor.drive`).
+- 막는 자리는 모델의 블록에서 나온다. 사람 몸 높이(0.2~0.9칸)에 걸리는 블록만 막는다.
+
 ```
 npm run model -- hair   # 이름에 hair가 들어간 모델을 Blockbench로 뽑는다 (빼면 전부, 30초쯤)
 npm run shot -- hero    # 장면을 찍는다 (records/shots). SHOT_SCALE=2면 선명하게

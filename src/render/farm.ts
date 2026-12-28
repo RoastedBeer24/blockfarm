@@ -6,12 +6,12 @@ import { scatter } from "./actor";
 import { pixelTexture } from "./models";
 import { clash, post, type Spot, thing, type Thing } from "./place";
 
-export const W = 28, H = 26;
+export const W = 42, H = 40;
 const cells: [number, number][] = [];
 for (let y = 12; y < 17; y++) for (let x = 12; x < 19; x++) if (!(y === 12 && x > 16) && !(y === 16 && x === 12)) cells.push([x, y]);
 const land: Land = {
   w: W, h: H,
-  path: [[[8, 9.6], [8.1, 12], [9.2, 15], [9.6, 18.6], [13, 19.6], [19, 19.2], [28, 20.4]], [[9.6, 18.6], [8, 22], [8.4, 26]]],
+  path: [[[8, 9.6], [8.1, 12], [9.2, 15], [9.6, 18.6], [13, 19.6], [19, 19.2], [28, 20.4], [35, 19.4], [42, 20.8]], [[9.6, 18.6], [8, 22], [8.4, 26], [10.4, 31], [9.6, 40]]],
   field: cells,
   wet: (x) => x < 15.4,
 };
@@ -29,6 +29,8 @@ export class Farm {
   readonly group = new THREE.Group();
   /** 놓인 물건과 그 자리. */
   things: Thing[] = [];
+  /** 벨 수 있는 풀과 꽃. */
+  wild: { spot: Spot; mesh: THREE.InstancedMesh; i: number }[] = [];
 
   constructor() {
     const pos: number[] = [], uv: number[] = [], side: number[] = [], suv: number[] = [];
@@ -59,7 +61,7 @@ export class Farm {
     this.group.add(ground, cliff);
     // 맵 바깥: 화면 끝에 가장자리가 드러나지 않게 같은 풀빛으로 잇는다
     const rest = new THREE.MeshLambertMaterial({ color: "#7eb962" });
-    for (const [x, y, z, w, d] of [[40, -0.02, 40, 120, 120], [-30, RISE - 0.001, 10, 60, 160], [40, RISE - 0.001, -30, 80, 60]]) {
+    for (const [x, y, z, w, d] of [[50, -0.02, 50, 140, 140], [-30, RISE - 0.001, 10, 60, 160], [50, RISE - 0.001, -30, 100, 60]]) {
       const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), rest);
       far.position.set(x, y, z);
       far.receiveShadow = true;
@@ -92,7 +94,7 @@ export class Farm {
   }
 
   /** actors는 서 있을 사람과 몬스터의 자리. 풀과 꽃이 그 발밑에 나지 않게 한다. */
-  async fill(actors: { name: string; x: number; z: number; r: number; h: number }[] = []): Promise<void> {
+  async fill(actors: { name: string; x: number; z: number; r: number; h: number }[] = [], extra: Record<string, Spot[]> = {}): Promise<void> {
     const r = (i: number, s = 0) => {
       const v = Math.sin(i * 91.7 + s * 33.1) * 43758.5453;
       return v - Math.floor(v);
@@ -105,10 +107,10 @@ export class Farm {
     const R = RISE;
     const set: Record<string, Spot[]> = {
       house: [[8, 0, 6.9, 0]],
-      "tree-0": [[13.4, 0, 6, 0.4], [0.5, R, 9, 1], [20.6, R, 2.6, 2], [3.6, 0, 19.6, 1.2, 1.05]],
-      "tree-1": [[23.8, 0, 7.4, 0.2, 1.05], [11.6, R, 0.6, 2], [1, R, 14, 0], [17, R, 1.6, 1, 0.9]],
-      "tree-blossom": [[17.8, 0, 7, 0.9], [2.4, R, 2, 0.3], [26.4, 0, 14.6, 0.5, 0.95]],
-      rock: [[20.8, 0, 9.4, 0.4], [4.9, 0, 14.6, 1.6, 0.8], [15.8, 0, 4.4, 2.4, 0.7], [23, 0, 17.8, 0.9, 0.7]],
+      "tree-0": [[13.4, 0, 6, 0.4], [0.5, R, 9, 1], [20.6, R, 2.6, 2], [3.6, 0, 19.6, 1.2, 1.05], [33.2, 0, 13.6, 2.2], [27.6, 0, 27.4, 0.6, 1.1], [5, 0, 30.6, 1.9], [37.6, 0, 30.2, 1.1], [18.4, 0, 36, 0.4]],
+      "tree-1": [[23.8, 0, 7.4, 0.2, 1.05], [11.6, R, 0.6, 2], [1, R, 14, 0], [17, R, 1.6, 1, 0.9], [31, 0, 7.6, 1.4], [38.4, 0, 9.4, 0.5, 1.1], [15.6, 0, 27.4, 2.6], [32.6, 0, 34.8, 1.7]],
+      "tree-blossom": [[17.8, 0, 7, 0.9], [2.4, R, 2, 0.3], [26.4, 0, 14.6, 0.5, 0.95], [35.6, 0, 24.4, 0.2], [23.4, 0, 33.2, 1.5]],
+      rock: [[20.8, 0, 9.4, 0.4], [4.9, 0, 14.6, 1.6, 0.8], [15.8, 0, 4.4, 2.4, 0.7], [23, 0, 17.8, 0.9, 0.7], [29.4, 0, 11.6, 1.2], [20.6, 0, 26.2, 0.3, 0.9], [36.4, 0, 16.2, 2, 1.1], [12.6, 0, 32.8, 0.8]],
       fence: rails,
       post: [[20, 0, 17.2, 0]],
       sunflower: crop(12).map(([x, y, z, a, s]) => [x, y, z, 0.35 + a, s]),
@@ -120,11 +122,12 @@ export class Farm {
       ruin: [[23, 0, 11, -0.35]],
     };
     const put = async (name: string, spots: Spot[]) => Promise.all(spots.map((q) => thing(name, q)));
-    this.things = (await Promise.all(Object.entries(set).map(([n, q]) => put(n, q)))).flat();
+    // extra는 자리만 잡아 둔다. 움직이는 것이라 그리기는 부른 쪽이 한다
+    this.things = (await Promise.all(Object.entries({ ...set, ...extra }).map(([n, q]) => put(n, q)))).flat();
 
     // 풀과 꽃: 자리를 하나씩 대어 보고, 무엇과도 겹치지 않을 때만 심는다
     const fixed = [...this.things, ...actors.map((a) => post(a.name, a.x, 0, a.z, a.r, a.h))], wild: Record<string, Spot[]> = { tuft: [], flower: [] };
-    for (let i = 0; i < 520; i++) {
+    for (let i = 0; i < 1150; i++) {
       const x = r(i, 1) * W, z = r(i, 2) * H;
       const road = land.path.some((l) => l.some((p, k) => {
         if (!k) return false;
@@ -138,6 +141,20 @@ export class Farm {
       this.things.push(t);
       wild[name].push(spot);
     }
-    this.group.add(...(await Promise.all([...Object.entries(set).map(([n, q]) => scatter(n, q)), ...Object.entries(wild).map(([n, q]) => scatter(n, q, false))])));
+    this.group.add(...(await Promise.all([...Object.entries(set).map(([n, q]) => scatter(n, q)), ...Object.entries(wild).map(async ([n, q]) => {
+      const g = await scatter(n, q, false);
+      q.forEach((spot, i) => this.wild.push({ spot, mesh: g.children[0] as THREE.InstancedMesh, i }));
+      return g;
+    })])));
+  }
+  /** 베거나 다시 자라게 한다. k는 자란 정도 (0..1). */
+  grow(n: number, k: number): void {
+    const { spot, mesh, i } = this.wild[n], o = new THREE.Object3D();
+    o.position.set(spot[0], spot[1], spot[2]);
+    o.rotation.y = spot[3];
+    o.scale.setScalar((spot[4] ?? 1) * Math.max(0.0001, k));
+    o.updateMatrix();
+    mesh.setMatrixAt(i, o.matrix);
+    mesh.instanceMatrix.needsUpdate = true;
   }
 }
