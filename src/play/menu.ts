@@ -59,7 +59,7 @@ export class Menu {
     this.box.addEventListener("input", (e) => {
       const el = e.target as HTMLInputElement, k = el.dataset.set;
       if (k === "volume") (options.volume = +el.value), saveOptions(), host.apply();
-      else if (k === "name") host.name = el.value.trim().slice(0, 10) || PRESETS[this.model].who; // 비우면 기본 이름으로 돌아간다
+      else if (k === "name") host.name = el.value.trim().slice(0, 10) || PRESETS[this.model].name; // 비우면 기본 이름으로 돌아간다
       else if (k === "color") (host.look.colors[el.dataset.channel as keyof Look["colors"]] = el.value), host.dress(), this.mark(el), clearTimeout(this.slow), (this.slow = window.setTimeout(() => this.shoot(), 250));
       else if (k === "size") (host.look.size = +el.value), host.dress();
     });
@@ -152,7 +152,7 @@ export class Menu {
     }
     else if (a === "preset") {
       // 손수 적은 이름은 차림을 바꿔도 그대로 둔다
-      if (!h.name || PRESETS.some((q) => q.who === h.name)) h.name = PRESETS[i].who;
+      if (!h.name || PRESETS.some((q) => q.name === h.name)) h.name = PRESETS[i].name;
       (this.model = i), Object.assign(h.look, copyLook(PRESETS[i].look)), h.dress(), this.draw();
     }
     else if (a === "dice") {
@@ -193,7 +193,7 @@ export class Menu {
   /** 꾸미기를 여는 모습과 이름: 저장한 것이 있으면 그대로, 없으면 첫 차림. */
   private guise(q: Kept | null): void {
     this.model = 0;
-    Object.assign(this.host.look, copyLook((q ?? PRESETS[0]).look)), (this.host.name = q?.name || PRESETS[0].who);
+    Object.assign(this.host.look, copyLook((q ?? PRESETS[0]).look)), (this.host.name = q?.name || PRESETS[0].name);
     this.host.dress();
   }
   private enter(f: () => void): void {
@@ -274,7 +274,7 @@ export class Menu {
       const tile = (act: string, more: string, shot: string, name: string, on: boolean) => `<button class="tile${on ? " on" : ""}" data-act="${act}" ${more} aria-pressed="${on}"><img alt="" data-shot="${shot}"><span>${name}</span></button>`;
       const chips = (act: string, list: [string, string][], now: string) => list.map(([k, n]) => `<button data-act="${act}" data-k="${k}" class="${k === now ? "on" : ""}" aria-pressed="${k === now}">${n}</button>`).join("");
       html = `<header><h2>${this.fresh === JOIN ? "함께할 모습" : this.fresh >= 0 ? "새 모험가" : "꾸미기"}</h2>${button("dice", "dice", tab.id === "preset" ? "모두 섞기" : `${tab.name} 섞기`)}</header><div class="tabs">${chips("tab", TABS.map((t) => [t.id, t.name]), tab.id)}</div>`;
-      if (tab.id === "preset") html += `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="${PRESETS[this.model].who}" data-set="name"></label><div class="grid">${PRESETS.map((q, i) => tile("preset", `data-i="${i}"`, String(i), q.name, false)).join("")}</div>`;
+      if (tab.id === "preset") html += `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="${PRESETS[this.model].name}" data-set="name"></label><div class="grid">${PRESETS.map((q, i) => tile("preset", `data-i="${i}"`, String(i), q.name, false)).join("")}</div>`;
       else if (tab.id === "body") html += `<label class="row"><span>키</span><input type="range" min="${SIZE[0]}" max="${SIZE[1]}" step="0.01" value="${l.size}" data-set="size"></label>${swatches(["skin"])}`;
       else html += `<div class="subs">${chips("sub", tab.slots.map((k) => [k, SLOTS.find((q) => q.slot === k)!.name]), this.slot)}</div>${swatches(slot.colors)}${slot.slot === "bang" && BARE.has(l.parts.hair) ? "<p>지금 고른 뒷머리는 이마가 드러나 앞머리가 보이지 않는다</p>" : ""}<div class="grid">${slot.items.map(([k, n]) => tile("part", `data-slot="${slot.slot}" data-k="${k}"`, k, n, l.parts[slot.slot] === k)).join("")}</div>`;
       html += `${note}<footer>${this.fresh >= 0 ? button("back", "back", "그만두기") + button("begin", "play", this.fresh === JOIN ? "들어간다" : "시작한다") : button("back", "back", "다 됐다")}</footer>`;

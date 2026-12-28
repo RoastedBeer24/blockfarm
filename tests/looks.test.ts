@@ -7,7 +7,7 @@ it("머리에 쓰는 것은 꾸미기에 없고, 옛 저장의 모자는 벗겨�
   expect([old.parts.hat, old.parts.hair]).toEqual(["", "hair-bald"]);
 });
 it("차림마다 서로 다른 기본 이름이 있다", () => {
-  const who = PRESETS.map((p) => p.who);
+  const who = PRESETS.map((p) => p.name);
   expect(new Set(who).size).toBe(who.length);
   expect(who.every((n) => n.length > 0 && n.length <= 10)).toBe(true);
 });
