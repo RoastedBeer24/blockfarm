@@ -45,13 +45,19 @@ export const flightTime = (THROW.up + Math.sqrt(THROW.up ** 2 + 2 * THROW.gravit
 export const impact = (speed: number, mass: number): number => (speed < 2.6 ? 0 : Math.round(mass ** 0.6 * speed * 0.28));
 
 /** 불에 닿고 젖는 모든 것이 가진 상태. 숫자는 남은 시간(초), heat는 쌓인 열, oil은 기름이 묻은 것, fed는 방금까지 불에 닿아 있던 것. */
-export interface State { burn: number; hot: number; wet: number; heat: number; oil?: number; fed?: number }
+export interface State { burn: number; hot: number; wet: number; heat: number; oil?: number; fed?: number; /** 얼어 있는 시간. */ ice?: number }
 export const calm = (): State => ({ burn: 0, hot: 0, wet: 0, heat: 0, oil: 0, fed: 0 });
-export type Change = "ignite" | "glow" | "out" | "hiss" | "dry" | null;
+export type Change = "freeze" | "melt" | "ignite" | "glow" | "out" | "hiss" | "dry" | null;
 
 /** 불에 t초 닿았다. */
 export function warm(s: State, m: Matter, t: number): Change {
   const n = NATURE[m];
+  if ((s.ice ?? 0) > 0) {
+    // 언 것은 먼저 녹아 젖는다
+    if ((s.ice! -= t * 6) > 0) return null;
+    (s.ice = 0), (s.wet = 4);
+    return "melt";
+  }
   if (s.wet > 0) {
     // 젖은 것은 먼저 마른다
     s.wet = Math.max(0, s.wet - t * 5);
@@ -81,6 +87,13 @@ export function soak(s: State, t: number): Change {
   s.wet = Math.max(s.wet, t);
   return was;
 }
+/** 차가운 것에 닿았다. 불은 꺼지고, 젖은 것은 더 오래 언다. */
+export function chill(s: State, t: number): Change {
+  const was: Change = s.hot > 0 ? "hiss" : s.burn > 0 ? "out" : "freeze";
+  if (was === "freeze") s.ice = Math.max(s.ice ?? 0, s.wet > 0 ? t * 1.8 : t);
+  s.hot = s.burn = s.heat = s.wet = 0;
+  return was;
+}
 /** 기름이 묻었다. 불이 쉽게 붙고 크게 탄다. */
 export function smear(s: State, t: number): void {
   s.wet = 0;
@@ -91,6 +104,7 @@ export function pass(s: State, dt: number): Change {
   if (s.hot > 0 && (s.hot -= dt) <= 0) s.hot = 0;
   if (s.wet > 0 && (s.wet -= dt) <= 0) s.wet = 0;
   if (s.burn > 0 && (s.burn -= dt) <= 0) return (s.burn = 0), "out";
+  if (s.ice && (s.ice -= dt) <= 0) (s.ice = 0), (s.wet = Math.max(s.wet, 3));
   if (s.oil) s.oil = Math.max(0, s.oil - dt);
   // 불에서 떨어지면 식는다
   if ((s.fed = Math.max(0, (s.fed ?? 0) - dt)) <= 0 && s.heat > 0) s.heat = Math.max(0, s.heat - dt * 0.4);

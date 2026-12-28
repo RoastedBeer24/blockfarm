@@ -21,6 +21,10 @@ export class Controls {
   private pull: { x: number; y: number } | null = null;
   private skill = -1;
   private swap = 0;
+  private meal = false;
+  eat(): void {
+    this.meal = true;
+  }
   /** 연장을 바꾼다. */
   turn(by: number): void {
     this.swap = by;
@@ -35,6 +39,7 @@ export class Controls {
       const act = ({ Space: "jump", KeyC: "roll", KeyJ: "use" } as Record<string, Press>)[e.code];
       if (act) this.once.add(act), e.preventDefault();
       if (e.code === "KeyE" || e.code === "KeyF") this.grab(this.mouse?.x ?? innerWidth / 2, this.mouse?.y ?? innerHeight / 2, false, e.code, e.timeStamp);
+      if (e.code === "KeyR") this.meal = true;
       if (e.code === "KeyQ") this.swap = 1;
       if (e.code === "Escape") this.cancel();
       if (/^Digit[123]$/.test(e.code)) this.skill = +e.code[5] - 1;
@@ -158,7 +163,7 @@ export class Controls {
     (el.firstElementChild as HTMLElement).style.transform = `translate(${s.x / l}px, ${s.y / l}px)`;
   }
   /** 화면 기준의 방향 (오른쪽이 +x, 아래가 +y)과 단추. 누른 순간은 한 번만 준다. */
-  read(): { x: number; y: number; run: boolean; high: boolean; skill: number; swap: number; pull: { x: number; y: number } | null } & Record<Press, boolean> {
+  read(): { x: number; y: number; run: boolean; high: boolean; skill: number; swap: number; eat: boolean; pull: { x: number; y: number } | null } & Record<Press, boolean> {
     const k = (...c: string[]) => c.some((q) => this.keys.has(q));
     let x = +k("KeyD", "ArrowRight") - +k("KeyA", "ArrowLeft"), y = +k("KeyS", "ArrowDown") - +k("KeyW", "ArrowUp"), run = k("ShiftLeft", "ShiftRight") && performance.now() - this.shift > 110;
     if (this.stick.id >= 0) {
@@ -170,10 +175,11 @@ export class Controls {
       }
     }
     // 누르고 있으면 연격이 이어진다
-    const o = this.once, out = { x, y, run, high: this.holdJump || k("Space"), skill: this.skill, swap: this.swap, pull: this.pull, use: o.has("use") || this.holdUse, roll: o.has("roll"), jump: o.has("jump") };
+    const o = this.once, out = { x, y, run, high: this.holdJump || k("Space"), skill: this.skill, swap: this.swap, eat: this.meal, pull: this.pull, use: o.has("use") || this.holdUse, roll: o.has("roll"), jump: o.has("jump") };
     if (this.skill >= 0 && !this.holdUse) this.pull = null;
     this.skill = -1;
     this.swap = 0;
+    this.meal = false;
     o.clear();
     return out;
   }

@@ -7,8 +7,9 @@ import { lineStencil, skipOwnShadow, SUN } from "./models";
 
 export interface Gel { line: string; deep: string; body: string; glow: string; /** 가운데의 높이와 반지름 (칸). */ mid: number; r: THREE.Vector3Tuple }
 /** 빨아들인 액체의 빛깔. */
-export const TINT: Record<"water" | "oil", Pick<Gel, "line" | "deep" | "body" | "glow">> = {
+export const TINT: Record<"water" | "oil" | "ice", Pick<Gel, "line" | "deep" | "body" | "glow">> = {
   water: { line: "#143e6a", deep: "#1468ae", body: "#43aee6", glow: "#c4f4ff" },
+  ice: { line: "#5a8fb0", deep: "#9ccfe6", body: "#d2f0fb", glow: "#ffffff" },
   oil: { line: "#241510", deep: "#4a2c12", body: "#9a6426", glow: "#ffd070" },
 };
 export const GREEN: Gel = { line: "#124a3c", deep: "#0f8f5e", body: "#2fce74", glow: "#b4ff9a", mid: 0.26, r: [0.5, 0.54, 0.5] };
@@ -78,7 +79,7 @@ export function gelMaterials(look: Gel, id: number, time: { value: number }) {
   const to = new THREE.Color();
   return {
     /** 액체를 빨아들인 만큼 물든다. */
-    tint(soak: "water" | "oil" | null, k: number) {
+    tint(soak: "water" | "oil" | "ice" | null, k: number) {
       for (const n of ["deep", "body", "glow"] as const) hue[n].value.set(look[n]), soak && hue[n].value.lerp(to.set(TINT[soak][n]), k);
       line.color.set(look.line), soak && line.color.lerp(to.set(TINT[soak].line), k);
     },

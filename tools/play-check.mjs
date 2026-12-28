@@ -96,7 +96,7 @@ const pc = async () => {
       Object.assign(me, { x, z, y: 0, vy: 0, air: false });
       for (let n = 0; n < 900; n++) {
         const a = Math.floor(n / 45) * 2.4 + x;
-        g.tick({ mx: Math.cos(a), mz: Math.sin(a), run: n % 300 < 150, use: n % 67 === 0, roll: n % 101 === 0, jump: n % 83 === 0, shove: n % 59 === 0, grab: n % 149 === 0, heat: false, skill: n % 211 === 0 ? n % 3 : -1, high: true, deed: ["mend","harvest","plant","stoke"][n % 97] ?? null, pour: n % 2 === 0, swap: n % 257 === 0 ? 1 : 0, face: null, aim: null, far: null });
+        g.tick({ mx: Math.cos(a), mz: Math.sin(a), run: n % 300 < 150, use: n % 67 === 0, roll: n % 101 === 0, jump: n % 83 === 0, shove: n % 59 === 0, grab: n % 149 === 0, heat: false, skill: n % 211 === 0 ? n % 3 : -1, high: true, deed: ["mend","harvest","plant","stoke"][n % 97] ?? null, pour: n % 2 === 0, eat: n % 311 === 0, swap: n % 257 === 0 ? 1 : 0, face: null, aim: null, far: null });
         const d = g.sunk();
         if (n > 5 && d[0] > worst[0]) worst = [d[0], `${d[1]} 출발 ${x},${z} 틱 ${n} ${me.act} ${me.move?.name ?? ""} 사람 ${me.x.toFixed(1)}, ${me.z.toFixed(1)}, ${me.y.toFixed(1)}`];
       }

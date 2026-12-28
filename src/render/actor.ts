@@ -69,7 +69,7 @@ export class Actor {
   /** 달궈진 정도 (0..1). */
   hot = 0;
   /** 젤리의 빛깔을 물들인다. */
-  tint: (soak: "water" | "oil" | null, k: number) => void = () => {};
+  tint: (soak: "water" | "oil" | "ice" | null, k: number) => void = () => {};
   /** 손에 든 무기를 감춘다 (다른 것을 두 손으로 들 때). */
   sheathed = false;
   private skin: THREE.MeshLambertMaterial | null = null;

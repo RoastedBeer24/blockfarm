@@ -450,6 +450,83 @@ describe("슬라임과 액체", () => {
     expect(w.puddles).toHaveLength(0);
   });
 });
+describe("번개와 얼음과 폭발", () => {
+  it("번개는 물을 타고 건너가고, 마른 사람은 괜찮다", () => {
+    const w = make(), p = w.join(1, 14.2, 15);
+    w.add("spark", 15, 15);
+    w.puddles.push({ id: 5, x: 16.8, z: 15, r: 1.2, t: 60 });
+    const far = w.add("dummy", 17.6, 15), e = run(w, 1, (n) => ({ use: n === 0, aim: E }));
+    expect(e.filter((q) => q.type === "arc").length).toBeGreaterThan(1);
+    expect(far.gone).toBe(0);
+    expect(p.health).toBe(100);
+    Object.assign(p, { x: 16.4, z: 15, health: 100, mercy: 0 });
+    run(w, 6);
+    const o = w.bodies[0];
+    w.burst(o);
+    expect(p.health).toBeLessThan(85);
+  });
+  it("얼음은 불을 끄고 물을 얼리고, 언 슬라임은 타격에 약하다", () => {
+    const w = new World({ w: 30, h: 30, high: () => false, blocks: [], zones: [{ name: "들", x0: 10, z0: 10, x1: 20, z1: 20, foe: "slime", max: 1, every: 99 }] });
+    w.join(1, 3, 3);
+    run(w, 1);
+    const b = w.bodies.find((q) => q.foe)!, c = w.add("campfire", 16, 16);
+    Object.assign(b, { x: 15, z: 15 });
+    w.puddles.push({ id: 9, x: 15.5, z: 14, r: 1, t: 30 });
+    w.frost(15, 15, 2);
+    expect(c.state.burn).toBe(0);
+    expect(w.puddles[0].ice).toBeGreaterThan(5);
+    expect(w.guardOf(b).blunt).toBeGreaterThan(1.5);
+    const x = b.x;
+    run(w, 2);
+    expect(b.x).toBeCloseTo(x, 1);
+  });
+  it("불붙은 기름통은 터지고, 잇달아 터진다", () => {
+    const w = make(), p = w.join(1, 15, 17.2), a = w.add("oil", 15, 15), c = w.add("oil", 16.4, 15);
+    a.state.burn = 9;
+    const e = run(w, 5);
+    expect(e.filter((q) => q.type === "boom")).toHaveLength(2);
+    expect(a.gone + c.gone).toBeGreaterThan(1e8);
+    expect(p.health).toBeLessThan(80);
+  });
+  it("기름을 바른 검은 불가에서 타오른다", () => {
+    const w = make(), p = w.join(1, 15, 15);
+    w.puddles.push({ id: 5, x: 15, z: 15, r: 1, t: 60, liquid: "oil" });
+    run(w, 1, (n) => ({ deed: n === 0 ? "coat" : null }));
+    expect(p.blade.oil).toBeGreaterThan(30);
+    w.puddles = [];
+    w.add("campfire", 13.6, 15);
+    p.state.oil = 0;
+    run(w, 1, () => ({ heat: true }));
+    expect(p.blade.burn).toBeGreaterThan(10);
+    w.add("dummy", 16.2, 15);
+    expect(hits(run(w, 1, (n) => ({ use: n === 0, aim: E })))[0]).toEqual(["slash", 10, 9]);
+  });
+  it("항아리에 기름을 떠서 던지면 깨지며 쏟아진다", () => {
+    const w = make(), p = w.join(1, 15, 15), b = w.add("jar", 15.6, 15);
+    p.yaw = E;
+    w.puddles.push({ id: 5, x: 15, z: 15.6, r: 1, t: 60, liquid: "oil" });
+    run(w, 1, (n) => ({ grab: n === 0, deed: n === 30 ? "draw" : null }));
+    expect(b.fill).toMatchObject({ liquid: "oil", kg: 3 });
+    w.puddles = [];
+    w.add("dummy", 18, 15);
+    run(w, 2, (n) => ({ use: n === 0, aim: E, far: 4 }));
+    expect(w.puddles.some((q) => q.liquid === "oil")).toBe(true);
+  });
+  it("나무를 흔들어 딴 사과를 구워 먹는다", () => {
+    const w = make(), p = w.join(1, 15, 15), t = w.addFixture(16, 15, 0, 0.3, 3, "tree", 150, { name: "tree-0", blocks: [] });
+    run(w, 3, (n) => ({ shove: n === 0, aim: E, mx: n > 40 ? 0.4 : 0 }));
+    for (const l of w.loot) (l.x = p.x), (l.z = p.z);
+    run(w, 1);
+    expect(p.bag.apple).toBeGreaterThan(0);
+    expect(t.gone).toBe(0);
+    w.add("campfire", p.x - 1, p.z);
+    run(w, 1, (n) => ({ deed: n === 0 ? "cook" : null }));
+    expect(p.bag.roast).toBe(1);
+    p.health = 40;
+    run(w, 0.5, (n) => ({ eat: n === 0 }));
+    expect(p.health).toBeGreaterThan(80);
+  });
+});
 it("모든 물건이 모든 작용을 견딘다 (숫자가 깨지지 않는다)", () => {
   for (const kind of Object.keys(KINDS) as Kind[]) for (const liquid of ["water", "oil"] as const) {
     if (kind === "fixture" || kind === "slime") continue;

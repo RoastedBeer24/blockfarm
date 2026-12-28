@@ -4,7 +4,7 @@ import { hidden, partsOf, PRESETS } from "../looks";
 import { Actor, PUSHER } from "../render/actor";
 import { Farm, FIXED, H, high, SOFT, W } from "../render/farm";
 import { makeStage } from "../render/stage";
-import { type Item, ITEMS, LEAVE, LIQUIDS, POOL, POUR } from "../sim/stuff";
+import { FOOD, type Item, ITEMS, LEAVE, LIQUIDS, POOL, POUR } from "../sim/stuff";
 import { ABOUT, NATURE, throwFar } from "../sim/matter";
 import { type Block, pushOut } from "../sim/shape";
 import { type Body, type Deed, type Foe, type Input, type Kind, RULES, TICK, World, yawOf } from "../sim/world";
@@ -33,6 +33,8 @@ const YARD: Record<Exclude<Kind, "grass" | "fixture" | "slime">, [number, number
   boulder: [[29.6, 22, 0.5], [30.6, 17.6, 1.4]],
   torch: [[27.3, 20, 0], [29.6, 19, 0]],
   campfire: [[28.4, 17.8, 0]],
+  spark: [[24.9, 21.9, 0.4], [33.2, 30.8, 1]],
+  frost: [[21, 22, 0.8], [30.4, 28.2, 2]],
 };
 const me = new Actor();
 me.ghost = true;
@@ -121,10 +123,11 @@ let aiming: { yaw: number; far: number; pour: boolean } | null = null;
 const kg = (n: number) => `${Math.round(n * 10) / 10}kg`;
 function nameOf(b: Body): string {
   if (b.foe?.soak && b.foe.full > 0.15) return `${LIQUIDS[b.foe.soak].into.name} 슬라임`;
+  if (b.kind === "jar") return b.fill!.kg > 0.5 ? `${LIQUIDS[b.fill!.liquid].name} 항아리` : "항아리";
   if (b.fill) return b.kind === "pail" ? `${b.fill.kg > 0.5 ? LIQUIDS[b.fill.liquid].name + " 든 " : "빈 "}양동이` : b.fill.kg > 0.5 ? `${LIQUIDS[b.fill.liquid].name}통` : "빈 통";
   return b.fix ? FIXED[b.fix.name].name : NAMES[b.kind];
 }
-const DEEDS: Record<Deed, string> = { shove: "밀치기", lift: "들기", heat: "검 달구기", look: "살피기", harvest: "거두기", plant: "심기", mend: "고치기", stoke: "땔감 넣기", wash: "물 끼얹기", draw: "물 긷기" };
+const DEEDS: Record<Deed, string> = { shove: "밀치기", lift: "들기", heat: "검 달구기", look: "살피기", harvest: "거두기", plant: "심기", mend: "고치기", stoke: "땔감 넣기", wash: "물 끼얹기", draw: "뜨기", cook: "굽기", coat: "검에 기름 바르기", eat: "먹기" };
 const SIDES = [[0, -1], [-1, 0], [1, 0], [0, 1]];
 function options(w: World): Option[] {
   return w.offers(w.players[0]).map((o, i) => {
@@ -138,6 +141,9 @@ function describe(b: Body): string {
   const s = b.state, out = [`${nameOf(b)}${b.fixed ? "" : ` ${kg(b.mass)}`}`];
   if (b.foe?.soak && b.foe.full > 0.15) out.push(LIQUIDS[b.foe.soak].into.about);
   else out.push(ABOUT[b.mat]);
+  if (b.gem) out[1] = b.gem === "spark" ? "치면 번개가 튄다. 물을 타고 번지니 젖은 몸으로 곁에 서지 말 것" : "치면 냉기가 퍼져 불을 끄고 물을 얼린다";
+  if ((s.ice ?? 0) > 0) out.push("얼어 있다. 타격에 약하다");
+  if (b.fill?.liquid === "oil" && b.fill.kg > 1) out.push("불이 붙으면 터진다");
   if (b.kind === "campfire" || b.kind === "torch") out[1] = s.burn > 0 ? `${Math.ceil(s.burn / 60)}분쯤 더 탄다` : (b.fuel ?? 0) > 0 ? "꺼져 있다. 불을 대면 다시 붙는다" : "땔감이 다 탔다";
   else if (s.burn > 0) out.push("타고 있다");
   if (s.wet > 0 && !b.foe) out.push("젖어 있어 불이 붙지 않는다");
@@ -169,7 +175,7 @@ function target(w: World, g: Grip): { yaw: number; far: number; pour: boolean } 
 
 function read(w: World): Input {
   const p = w.players[0], c = controls.read(), [mx, mz] = toWorld(c.x, c.y);
-  const out: Input = { mx, mz, run: c.run, use: c.use, roll: c.roll, jump: c.jump, shove: false, grab: false, heat: false, skill: c.skill, high: c.high, deed: null, pour: false, swap: c.swap, face: null, aim: null, far: null };
+  const out: Input = { mx, mz, run: c.run, use: c.use, roll: c.roll, jump: c.jump, shove: false, grab: false, heat: false, skill: c.skill, high: c.high, deed: null, pour: false, swap: c.swap, eat: c.eat, face: null, aim: null, far: null };
   const at = (x: number, y: number) => {
     const q = ground(x, y, 0.7);
     if (q && Math.hypot(q.x - p.x, q.z - p.z) > 0.2) (out.aim = yawOf(q.x - p.x, q.z - p.z)), (out.far = Math.hypot(q.x - p.x, q.z - p.z));
@@ -265,7 +271,7 @@ $("#mute").onclick = () => {
   voice();
 };
 
-const NAMES: Record<Kind, string> = { fixture: "", slime: "초록 슬라임", dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", campfire: "모닥불" };
+const NAMES: Record<Kind, string> = { fixture: "", slime: "초록 슬라임", dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", campfire: "모닥불", spark: "번개 수정", frost: "서리 수정" };
 // 불가와 샘에는 풀이 나지 않게 자리를 넓게 잡는다
 const clear = [{ name: "사람", ...START, r: 0.6, h: 1.8 }, ...[...YARD.campfire, ...YARD.torch].map(([x, z], i) => ({ name: "불가", x, z, r: i < YARD.campfire.length ? 1.25 : 0.8, h: 0.9 })), ...SPRINGS.map((q) => ({ name: "샘", x: q.x, z: q.z, r: q.r, h: 0.9 }))];
 // 기름통은 물통과 같은 모델이다
@@ -291,7 +297,7 @@ const ready = Promise.all([farm.fill(clear, extra), dress(), ...props.map((d) =>
   }
   props.forEach((d, n) => {
     if (!w.bodies[n].cap) return;
-    const pail = d.kind === "pail", b = new Water(pail ? 0.17 : 0.262, true, n);
+    const b = new Water(({ pail: 0.17, jar: 0.115 } as Record<string, number>)[d.kind] ?? 0.262, true, n);
     d.stand.add(b.mesh);
     bowls.set(n, b);
   });
@@ -369,6 +375,11 @@ function tick(input?: Partial<Input>): void {
       sound.land(true), sound.smash(false), (shake = 0.12), (shakeX = 0.3), (shakeZ = 1);
       for (let k = 1; k < 4; k++) fx.dust(e.x + e.dx * k, e.z + e.dz * k), fx.leaves(e.x + e.dx * (k + 0.6), 0.4, e.z + e.dz * (k + 0.6), 9, LEAVES["tree-0"]);
     } else if (e.type === "work") e.deed === "wash" || e.deed === "draw" ? (sound.splash(), fx.drip(p.x, p.y + 1.6, p.z, 14, 0.9)) : (sound.work(), fx.dust(body(e.target).x, body(e.target).z, 0));
+    else if (e.type === "arc") fx.bolt(...e.path[0], ...e.path[1]), sound.zap(), fx.sparks(e.path[1][0], 0.5, e.path[1][1], 5), (shake = Math.max(shake, 0.05));
+    else if (e.type === "frost") fx.frost(e.x, e.z, e.r), sound.frost();
+    else if (e.type === "boom") fx.boom(e.x, e.z), sound.boom(), (shake = 0.22), (shakeX = 0.6), (shakeZ = 1);
+    else if (e.type === "shatter") fx.ice(body(e.target).x, 0.6, body(e.target).z), sound.smash(true);
+    else if (e.type === "ate") sound.eat(), number(p.x, p.z, `+${e.amount}`, "heal", p.y);
     else if (e.type === "lack") say(`${e.need}가 있어야 한다`);
     else if (e.type === "swap") {
       for (const q of PRESETS) q.look.parts.held = p.weapon.model;
@@ -388,7 +399,7 @@ function tick(input?: Partial<Input>): void {
           for (const [k, t] of [[0, 0.4], [1, 2.4], [2, 4.4]]) fx.slash(p.x, p.y - 0.06 + k * 0.05, p.z, e.yaw, false, t);
         } };
       } else if (b.kind === "blunt") pending = { t: b.from, go: () => sound.shove() };
-      else if (!b.plunge) pending = { t: b.from + (thrust ? 0.03 : 0.005), go: () => (thrust ? fx.thrust(p.x, p.y, p.z, e.yaw) : fx.slash(p.x, p.y, p.z, e.yaw, b.clip === "cut2"), sound.swing(thrust), p.blade.hot > 0 && fx.sparks(p.x - Math.sin(e.yaw) * 1.2, p.y + 0.8, p.z - Math.cos(e.yaw) * 1.2, 4)) };
+      else if (!b.plunge) pending = { t: b.from + (thrust ? 0.03 : 0.005), go: () => (thrust ? fx.thrust(p.x, p.y, p.z, e.yaw) : fx.slash(p.x, p.y, p.z, e.yaw, b.clip === "cut2"), sound.swing(thrust), (p.blade.hot > 0 || p.blade.burn > 0) && fx.sparks(p.x - Math.sin(e.yaw) * 1.2, p.y + 0.8, p.z - Math.cos(e.yaw) * 1.2, 4)) };
       else pending = { t: b.from, go: () => sound.swing(true) };
     } else if (e.type === "roll") (pending = null), sound.roll(), fx.dust(p.x, p.z, p.y);
     else if (e.type === "jump") sound.jump(), fx.dust(p.x, p.z, p.y);
@@ -428,6 +439,7 @@ function tick(input?: Partial<Input>): void {
       if (controls.touch) navigator.vibrate?.(e.precise ? 28 : 14);
     } else if (e.type === "bump") sound.bump(e.power), e.power > 5 && fx.dust(e.x, e.z, e.y);
     else if (e.type === "cut") fx.cut(e.x, e.y, e.z, e.x - p.x, e.z - p.z), sound.cut(), growing.delete(wild(e.target)), farm.grow(wild(e.target), 0);
+    else if (e.type === "ash" && wild(e.target) < 0) fx.scorch(e.x, 0, e.z, 0.7), fx.smoke(e.x, e.y + 0.3, e.z), fx.ash(e.x, e.y + 0.3, e.z);
     else if (e.type === "ash") fx.ash(e.x, e.y, e.z), growing.delete(wild(e.target)), farm.grow(wild(e.target), 0);
     else if (e.type === "broke") {
       const m = body(e.target).mat;
@@ -445,10 +457,15 @@ function tick(input?: Partial<Input>): void {
       sound.splash();
     } else if (e.type === "change") {
       const at = e.what === "body" ? body(e.id) : p, y = at.y + (e.what === "blade" ? 0.6 : 0.2);
-      if (e.change === "ignite") {
+      if (e.change === "ignite" && e.what === "blade") (stoke = false), sound.flare(), fx.sparks(p.x, p.y + 0.8, p.z, 16), say("검에 불이 붙었다");
+      else if (e.change === "ignite") {
         if (e.what === "player") say("몸에 불이 붙었다! 구르거나 물에 들어가면 꺼진다");
         if (e.what !== "body" || body(e.id).kind !== "grass" || e.id % 4 === 0) Math.hypot(at.x - p.x, at.z - p.z) < 12 && sound.ignite();
-      } else if (e.change === "glow") (stoke = false), sound.glow(), fx.sparks(p.x, p.y + 0.7, p.z, 12), say("검이 달궈졌다");
+      } else if (e.change === "freeze") {
+        if (e.what === "player") say("몸이 얼어붙었다");
+        fx.ice(at.x, 0.5, at.z);
+      } else if (e.change === "melt") fx.steam(at.x, y, at.z);
+      else if (e.change === "glow") (stoke = false), sound.glow(), fx.sparks(p.x, p.y + 0.7, p.z, 12), say("검이 달궈졌다");
       else if (e.change === "hiss") sound.hiss(), fx.steam(at.x, y, at.z), fx.steam(at.x + 0.3, y + 0.2, at.z);
       else if (e.change === "out") e.what === "body" && body(e.id).kind === "grass" ? 0 : fx.smoke(at.x, y, at.z), sound.cut();
       else if (e.change === "dry") fx.steam(at.x, y, at.z);
@@ -465,6 +482,7 @@ function say(text: string, time = 2.4): void {
 }
 let zone = "";
 const put = (el: HTMLElement, html: string) => el.dataset.now !== html && ((el.dataset.now = html), (el.innerHTML = html));
+$("#eat").addEventListener("click", () => controls.eat());
 $("#tool").addEventListener("click", () => controls.turn(1));
 for (const [k, n] of [["#roll", "구르기"], ["#jump", "점프"]]) put($(k), icon(k.slice(1) as Icon, 2)), $(k).setAttribute("aria-label", n);
 const skillKeys = [...document.querySelectorAll<HTMLElement>("#skills button")], SHORT = ["돌진", "회전", "자루"];
@@ -485,12 +503,15 @@ function offer(w: World): void {
   $("#act").setAttribute("aria-label", held ? "놓기, 끌어서 던지기" : best!.name);
   put($("#use"), icon(held ? "throw" : mine, 2));
   $("#use").setAttribute("aria-label", held ? "던지기" : "공격");
+  const meal = (Object.keys(FOOD) as Item[]).reverse().find((k) => p.bag[k] > 0);
+  $("#eat").hidden = !meal || p.health >= 100 || !!held;
+  if (meal) put($("#eat"), `${icon(meal)}<span>먹기</span>`);
   $("#skills").hidden = !p.weapon.skills.length;
   put($("#tool"), `${icon(mine)}<span>${p.weapon.name}</span>`);
   skillKeys.forEach((b, i) => (b.classList.toggle("off", !!held || p.tired > 0 || p.stamina <= 0), b.classList.toggle("on", p.act === "blow" && p.move === p.weapon.skills[i])));
   const now = ZONES.find((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1)?.name ?? "";
   if (now !== zone && (zone = now)) say(now);
-  const chips = [hot > 0 && `<b>${icon("hot")}${Math.ceil(hot)}</b>`, p.state.burn > 0 && `<b>${icon("burn")}불탐</b>`, p.state.wet > 0 && `<b>${icon("wet")}${Math.ceil(p.state.wet)}</b>`, (p.state.oil ?? 0) > 0 && `<b>${icon("tar")}${Math.ceil(p.state.oil!)}</b>`, (Object.keys(ITEMS) as Item[]).some((k) => p.bag[k]) && `<b>${(Object.keys(ITEMS) as Item[]).filter((k) => p.bag[k]).map((k) => icon(k) + p.bag[k]).join("")}</b>`].filter(Boolean).join("");
+  const chips = [hot > 0 && `<b>${icon("hot")}${Math.ceil(hot)}</b>`, p.state.burn > 0 && `<b>${icon("burn")}불탐</b>`, p.state.wet > 0 && `<b>${icon("wet")}${Math.ceil(p.state.wet)}</b>`, p.blade.burn > 0 && `<b>${icon("flame")}${Math.ceil(p.blade.burn)}</b>`, (p.blade.oil ?? 0) > 0 && `<b>${icon("coat")}${Math.ceil(p.blade.oil!)}</b>`, (p.state.ice ?? 0) > 0 && `<b>${icon("ice")}</b>`, (p.state.oil ?? 0) > 0 && `<b>${icon("tar")}${Math.ceil(p.state.oil!)}</b>`, (Object.keys(ITEMS) as Item[]).some((k) => p.bag[k]) && `<b>${(Object.keys(ITEMS) as Item[]).filter((k) => p.bag[k]).map((k) => icon(k) + p.bag[k]).join("")}</b>`].filter(Boolean).join("");
   put($("#chips"), chips);
 }
 
@@ -510,20 +531,20 @@ function jelly(dt: number, w: World, burning: { x: number; y: number; z: number;
       g.actor.group.visible = true;
     }
     const rest = { idle: 1, ready: 0.74, hop: 1 + Math.min(0.28, Math.abs(b.vy) * 0.05), crouch: 0.56, leap: 1.08 + Math.min(0.24, Math.abs(b.vy) * 0.035), splat: 0.44, stun: 0.84 }[f.mood];
-    if (b.still <= 0) {
+    if (b.still <= 0 && !b.state.ice) {
       const n = 4;
       for (let k = 0; k < n; k++) (g.vy += ((rest - g.sy) * 190 - g.vy * 9) * (dt / n)), (g.sy = Math.max(0.28, Math.min(1.6, g.sy + g.vy * (dt / n))));
       g.pop = Math.max(0, g.pop - dt * 3);
     }
     // 상할수록 젤리가 떨어져 나가 작아진다
-    g.actor.tint(f.soak, f.full);
+    b.state.ice ? g.actor.tint("ice", 1) : g.actor.tint(f.soak, f.full);
     g.size += (0.7 + 0.34 * (b.left / 40) - g.size) * Math.min(1, dt * 7);
-    const wide = 1 / Math.sqrt(g.sy), jolt = b.still > 0 ? Math.sin(performance.now() / 9) * 0.04 : f.mood === "crouch" ? Math.sin(performance.now() / 24) * 0.018 : 0, o = g.actor.group;
+    const wide = 1 / Math.sqrt(g.sy), jolt = b.still > 0 ? Math.sin(performance.now() / 9) * 0.04 : f.mood === "crouch" && !b.state.ice ? Math.sin(performance.now() / 24) * 0.018 : 0, o = g.actor.group;
     o.position.set(b.x + jolt, b.y, b.z);
     const to = f.yaw;
     o.rotation.y += Math.atan2(Math.sin(to - o.rotation.y), Math.cos(to - o.rotation.y)) * Math.min(1, dt * 9);
     o.scale.set(g.size * wide, g.size * g.sy, g.size * wide);
-    g.actor.update(b.still > 0 ? 0 : dt);
+    g.actor.update(b.still > 0 || b.state.ice ? 0 : dt);
     const core = g.actor.bone("core");
     if (core) {
       // 코어의 자리는 계산이 정한 그대로다. 겨눈 곳과 보이는 곳이 같아야 한다
@@ -612,7 +633,7 @@ function draw(dt: number, k: number): void {
   // 덤불을 헤치면 잎이 떨어진다
   if (p.brush < 0.65 && p.speed > 0.4 && (rustle += p.speed * dt) > 0.45) (rustle = 0), sound.cut(), fx.cut(x, y + 0.2, z, 0, 0);
   me.sheathed = big || p.act === "work" || (p.act === "throw" && p.t < 0.3);
-  me.hot += (Math.max(p.blade.hot > 0 ? 0.35 + Math.min(0.65, p.blade.hot / 12) : 0, p.act === "heat" ? p.blade.heat / 1.5 : 0) - me.hot) * Math.min(1, dt * 8);
+  me.hot += (Math.max(p.blade.burn > 0 ? 0.9 : 0, p.blade.hot > 0 ? 0.35 + Math.min(0.65, p.blade.hot / 12) : 0, p.act === "heat" ? p.blade.heat / 1.5 : 0) - me.hot) * Math.min(1, dt * 8);
   if (p.act === "blow") me.drive(p.move!.clip, p.t / p.move!.time);
   else if (p.act === "roll") me.drive("roll", p.t / RULES.roll.time);
   else if (p.act === "shove") me.drive("shove", p.t / RULES.shove.time);
@@ -669,13 +690,20 @@ function draw(dt: number, k: number): void {
       const k = b.fill!.kg / b.cap!;
       bowl.mesh.visible = k > 0.03 && !b.lying;
       bowl.oil = b.fill!.liquid === "oil";
-      bowl.mesh.position.y = b.kind === "pail" ? 0.09 + k * 0.24 : 0.77 + k * 0.1;
+      bowl.mesh.position.y = b.kind === "jar" ? 0.565 : b.kind === "pail" ? 0.09 + k * 0.24 : 0.77 + k * 0.1;
       if (bowl.slosh(dt, s.x, s.z) && k > 0.25) fx.drip(s.x, s.y + (b.kind === "pail" ? 0.4 : 1), s.z, 2, 0.8, 0.8, b.fill!.liquid === "oil");
     }
     if (b.kind === "campfire") b.state.burn > 0 && burning.push({ x: s.x, y: 0.12, z: s.z, s: 0.95 }, { x: s.x + 0.16, y: 0.1, z: s.z + 0.14, s: 0.6 });
     else if (b.kind === "torch") b.state.burn > 0 && burning.push({ x: s.x, y: s.y + 0.52, z: s.z, s: 0.46 });
     else if (b.state.burn > 0) burning.push({ x: s.x + 0.1, y: s.y + b.h * 0.3, z: s.z + b.r, s: 0.6 }, { x: s.x - 0.18, y: s.y + b.h * 0.55, z: s.z + b.r * 0.5, s: 0.5 }, { x: s.x + 0.05, y: s.y + b.h * 0.85, z: s.z, s: 0.42 });
   });
+  if (p.blade.burn > 0 && !me.sheathed) {
+    me.group.updateMatrixWorld(true);
+    for (const [k, q] of [[0.45, 0.3], [0.72, 0.34], [0.98, 0.26]]) {
+      const v = me.spot("held", hand.set(0, 0, -k));
+      burning.push({ x: v.x, y: v.y - 0.06, z: v.z, s: q });
+    }
+  }
   if (p.state.burn > 0) burning.push({ x: x + 0.12, y: y + 0.3, z: z + 0.25, s: 0.5 }, { x: x - 0.16, y: y + 0.7, z: z + 0.15, s: 0.4 });
   farm.wild.forEach((_, n) => {
     const b = w.bodies[n + props.length];
@@ -725,7 +753,8 @@ function draw(dt: number, k: number): void {
     const q = w.puddles.find((r) => r.id === id);
     m.t += dt;
     // 쏟아지면 빠르게 퍼지고, 마를 때는 가장자리부터 줄어든다
-    if (q) m.water.update(dt, (q.r / m.water.r) * (1 - Math.exp(-m.t * 6) * 0.85) * (0.35 + 0.65 * Math.min(1, q.t / 5)), Math.min(1, q.t / 1.5));
+    if (q) m.water.ice = Math.min(1, (q.ice ?? 0) / 1.5);
+    if (q) m.water.update(q.ice! > 0 ? 0 : dt, (q.r / m.water.r) * (1 - Math.exp(-m.t * 6) * 0.85) * (0.35 + 0.65 * Math.min(1, q.t / 5)), Math.min(1, q.t / 1.5));
     else m.water.drop(), pools.delete(id);
   }
   for (const [n, v] of growing) {

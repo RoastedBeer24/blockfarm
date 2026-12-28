@@ -85,6 +85,23 @@ export class Sound {
   drip(): void {
     this.tone(0.07, 900, 1500, 0.1);
   }
+  zap(): void {
+    this.air(0.09, 7000, 2400, 0.7, 0.7);
+    this.air(0.22, 5200, 3000, 0.4, 5, 0.05);
+    this.tone(0.16, 900, 90, 0.4, "sawtooth");
+  }
+  frost(): void {
+    this.tone(0.5, 1900, 2600, 0.12);
+    this.air(0.5, 7200, 4200, 0.35, 2);
+  }
+  boom(): void {
+    this.tone(0.7, 110, 28, 1);
+    this.air(0.8, 900, 120, 1, 0.4);
+  }
+  eat(): void {
+    this.air(0.07, 1800, 900, 0.4, 1.5);
+    this.air(0.07, 1500, 800, 0.4, 1.5, 0.14);
+  }
   chop(stone: boolean): void {
     this.tone(0.09, stone ? 520 : 210, stone ? 260 : 80, 0.7, "triangle");
     this.air(0.07, stone ? 5200 : 1800, stone ? 2600 : 500, 0.5, 1.4);

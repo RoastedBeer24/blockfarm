@@ -282,6 +282,21 @@ export const things: ModelDef[] = [
     const g = from("#d6f04e");
     for (const [r, lo, hi] of [[0.8, 0, 1], [1.7, 0.9, 4], [1, 3.9, 5.2]]) h.add("root", [-r, lo, -r], [r, hi, r], mat(g, { lift: 0.15 }), [0, 30, 0]);
   }),
+  // 치면 터지는 수정 둘. 번개는 노랗고 뾰족하며, 서리는 푸르고 넓적하다
+  ...([["spark", "#f2d84a", [[0, 0, 2.3, 15, 6], [-3, 1.4, 1.6, 9, -20], [3, -1, 1.5, 11, 18], [0.6, 3.2, 1.3, 7, 0]]], ["frost", "#9fdcf4", [[0, 0, 2.7, 12, -5], [-3.2, -0.6, 2, 8, -24], [3, 1.2, 2.1, 9, 22], [0, -3, 1.6, 6.4, 0]]]] as [string, string, number[][]][]).map(([name, hue, list]) => make(name, (h) => {
+    const g = from(hue);
+    h.add("root", [-5, 0, -4], [5, 1.8, 4], rock, [0, 20, 0]);
+    h.add("root", [-4, 0, -5], [4, 1.6, 5], rock, [0, 20, 0]);
+    for (const [x, z, w, t, a] of list) {
+      h.add("root", [x - w, 1, z - w], [x + w, t, z + w], mat(g, { lift: 0.05 }), [0, 45, a], [x, 1, z]);
+      h.add("root", [x - w * 0.55, t - 0.4, z - w * 0.55], [x + w * 0.55, t + w * 0.9, z + w * 0.55], mat(g, { lift: 0.3 }), [0, 45, a], [x, 1, z]);
+    }
+  })),
+  make("loot-apple", (h) => {
+    h.add("root", [-1.8, 0, -1.8], [1.8, 3.2, 1.8], mat(C.red));
+    h.add("root", [-0.3, 3, -0.3], [0.3, 4.4, 0.3], mat(C.wood));
+    h.add("root", [0.2, 3.6, -0.6], [1.8, 4.2, 0.6], mat(C.leaf));
+  }),
   make("loot-plank", (h) => {
     h.add("root", [-4, 0, -1.4], [4, 1, 1], wood(C.pale), [0, 14, 0]);
     h.add("root", [-3.6, 0.9, -1], [3.8, 1.8, 1.4], wood(C.wood), [0, -20, 0]);

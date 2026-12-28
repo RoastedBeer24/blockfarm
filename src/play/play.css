@@ -39,6 +39,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #skills button.off { opacity: 0.5; }
 .touch #skills { left: auto; right: max(24px, env(safe-area-inset-right)); bottom: 214px; transform: none; gap: 12px; }
 .touch #skills b { display: none; }
+#eat { position: fixed; left: calc(50% + 126px); bottom: 76px; width: 56px; height: 56px; padding: 0; display: grid; place-items: center; font: inherit; font-size: 13px; color: inherit; border: 0; background: var(--coin28) center / 100% 100%; image-rendering: pixelated; cursor: pointer; touch-action: none; }
+#eat[hidden] { display: none; }
+#eat span { position: absolute; bottom: -9px; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+.touch #eat { left: auto; right: calc(max(24px, env(safe-area-inset-right)) + 184px); bottom: 96px; }
 #tool { position: fixed; left: calc(50% - 176px); bottom: 76px; width: 56px; height: 56px; padding: 0; display: grid; place-items: center; font: inherit; font-size: 13px; color: inherit; border: 0; background: var(--coin28) center / 100% 100%; image-rendering: pixelated; cursor: pointer; touch-action: none; }
 #tool span { position: absolute; bottom: -9px; white-space: nowrap; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
 .touch #tool { left: auto; right: calc(max(24px, env(safe-area-inset-right)) + 184px); bottom: 24px; }
@@ -66,6 +70,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 .num.weak { color: #cdc6d2; font-size: 17px; }
 .num.crit { color: #ffd84a; font-size: 34px; -webkit-text-stroke-width: 7px; }
 .num.fire { color: #ffb14a; font-size: 19px; }
+.num.heal { color: #a7f08a; }
 .num.me { color: #ff9aa0; }
 #chips { position: fixed; left: 12px; top: 64px; display: flex; flex-wrap: wrap; max-width: min(380px, 60vw); gap: 4px; pointer-events: none; font-size: 13px; }
 #chips b { display: flex; align-items: center; gap: 4px; padding: 0 4px 0 0; border: 6px solid transparent; border-image: var(--panel) 5 fill / 6px; }

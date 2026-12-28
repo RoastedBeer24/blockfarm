@@ -1,9 +1,9 @@
 // 담기는 것, 남는 것, 고치는 데 드는 것의 표. 새 액체나 물건은 여기에 줄을 더한다.
 import type { Guard } from "./weapons";
 
-export type Item = "gel" | "core" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower";
+export type Item = "gel" | "core" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast";
 export const ITEMS: Record<Item, string> = {
-  gel: "젤리", core: "코어", plank: "널빤지", coal: "숯", shard: "사금파리", stone: "돌", straw: "짚", seed: "씨앗", carrot: "당근", tomato: "토마토", cabbage: "양배추", sunflower: "해바라기",
+  gel: "젤리", core: "코어", plank: "널빤지", coal: "숯", shard: "사금파리", stone: "돌", straw: "짚", seed: "씨앗", carrot: "당근", tomato: "토마토", cabbage: "양배추", sunflower: "해바라기", apple: "사과", roast: "구운 음식",
 };
 export type Bag = Record<Item, number>;
 export const emptyBag = (): Bag => Object.fromEntries(Object.keys(ITEMS).map((k) => [k, 0])) as Bag;
@@ -33,6 +33,14 @@ export const LEAVE: Record<string, Leave> = {
 };
 /** 땔감으로 넣으면 더 타는 시간. */
 export const FUEL: Partial<Bag> = { straw: 20, plank: 70, coal: 140 };
+
+/** 날로 먹는 것과 되찾는 체력. 구우면 모두 구운 음식이 된다. */
+export const FOOD: Partial<Bag> = { sunflower: 6, tomato: 10, carrot: 12, apple: 12, cabbage: 14, roast: 45 };
+export const RAW = (Object.keys(FOOD) as Item[]).filter((k) => k !== "roast");
+/** 기름 바른 검에 불을 붙이면 더해지는 화염 피해의 몫과, 타는 시간. */
+export const FLAME_EDGE = { share: 0.7, keep: 14 };
+/** 수정이 터지는 넓이와 다시 차는 시간. */
+export const GEM = { spark: { r: 1.7, cool: 5 }, frost: { r: 2, cool: 7 } };
 
 // ---- 액체
 export type Liquid = "water" | "oil";

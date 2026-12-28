@@ -8,7 +8,7 @@ void main() {
   vAt = position.xy;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
-const FRAG = `uniform float uTime, uR, uK, uDeep, uSeed, uOil;
+const FRAG = `uniform float uTime, uR, uK, uDeep, uSeed, uOil, uIce;
 uniform vec4 uRip[${RIPPLES}];
 uniform vec3 uSun;
 varying vec2 vAt;
@@ -56,6 +56,14 @@ void main() {
     c = mix(c, vec3(1.0, 0.92, 0.7), shine * 0.8);
     al = uDeep > 0.5 ? 0.94 : mix(0.6, 0.86, deep);
   }
+  if (uIce > 0.01) {
+    // 얼음판: 움직이지 않는 금과 서리
+    float crack = abs(noise(p * 2.6 + uSeed) - 0.5) + abs(noise(p * 6.0 + uSeed * 2.0) - 0.5) * 0.3;
+    vec3 ice = mix(vec3(0.62, 0.84, 0.94), vec3(0.85, 0.96, 1.0), step(0.55, noise(p * 9.0 + 3.0)));
+    ice = mix(ice, vec3(1.0), step(crack, 0.05));
+    c = mix(c, ice, uIce);
+    al = mix(al, 0.92, uIce);
+  }
   // 얇은 물의 가장자리: 빛이 한 줄 맺힌다
   float rim = 1.0 - step(0.045, in_);
   c = mix(c, uOil > 0.5 ? vec3(0.62, 0.42, 0.18) : vec3(0.86, 0.97, 1.0), rim * (0.35 + 0.4 * step(0.5, noise(p * 6.0 + uTime * 0.4))));
@@ -71,7 +79,7 @@ export class Water {
   private next = 0;
   private drip = 0;
   constructor(readonly r: number, private deep: boolean, seed = 0) {
-    const u = { uTime: { value: seed * 7 }, uR: { value: r }, uK: { value: 1 }, uDeep: { value: deep ? 1 : 0 }, uSeed: { value: seed * 3.7 }, uOil: { value: 0 }, uSun: { value: SUN }, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } };
+    const u = { uTime: { value: seed * 7 }, uR: { value: r }, uK: { value: 1 }, uDeep: { value: deep ? 1 : 0 }, uSeed: { value: seed * 3.7 }, uOil: { value: 0 }, uIce: { value: 0 }, uSun: { value: SUN }, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } };
     const w = r * 2 + (deep ? 0 : 0.8);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false }));
     this.mesh.rotation.x = -Math.PI / 2;
@@ -79,6 +87,9 @@ export class Water {
   }
   set oil(on: boolean) {
     this.mesh.material.uniforms.uOil.value = on ? 1 : 0;
+  }
+  set ice(k: number) {
+    this.mesh.material.uniforms.uIce.value = k;
   }
   /** 물결 하나. x, z는 물의 가운데에서 잰 자리. */
   ripple(x: number, z: number, power = 1): void {

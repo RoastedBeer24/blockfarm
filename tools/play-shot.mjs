@@ -34,6 +34,10 @@ const RUNS = [
   { name: "dash", at: OPEN, aim: CAM, keys: { skill0: [0] }, shots: [6, 13, 17, 21, 28, 40], near: true },
   { name: "spin", at: OPEN, aim: CAM, keys: { skill1: [0] }, shots: [10, 18, 23, 28, 34, 44], near: true },
   { name: "pommel", at: OPEN, aim: CAM, keys: { skill2: [0] }, shots: [5, 10, 13, 17, 23, 30], near: true },
+  { name: "zap", at: [33.1, 29.7], aim: Math.PI, foe: [30.6, 30.4, "stun"], keys: { use: [2] }, shots: [22, 25, 29, 40], near: true, dist: 12 },
+  { name: "freeze", at: [30.4, 27.2], aim: Math.PI, foe: [31.2, 29.2, "stun"], keys: { use: [2] }, shots: [24, 40], near: true, dist: 12 },
+  { name: "boom", at: [30.4, 19.4], ignite: "oil", keys: {}, shots: [80, 100, 106, 130], near: true, dist: 12 },
+  { name: "flameon", at: OPEN, aim: CAM, blade: true, keys: { use: [20] }, shots: [10, 44], near: true },
   { name: "house", at: [12.4, 10.4], aim: E, fire: ["house"], keys: {}, look: [9, 9], shots: [2150], dist: 17, near: true },
   { name: "pour", at: [26.9, 17.2], yaw: Math.PI / 2, set: { pail: 8 }, keys: { grab: [2], use: [40] }, tip: 1.6, aim: -2.2, shots: [30, 54, 60, 72], near: true, dist: 9 },
   { name: "roll", at: [24.5, 18.2], aim: E, keys: { shove: [0] }, shots: [14, 24, 40, 70], near: true, dist: 11 },
@@ -79,6 +83,8 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         }
         if (r.set?.pail) w0.fillTo(w0.bodies.filter((b) => b.kind === "pail").at(-1), r.set.pail, "water");
         if (r.soak) Object.assign(w0.bodies.find((b) => b.foe && b.gone <= 0).foe, { soak: r.soak, full: 1 });
+        if (r.blade) me.blade.burn = 14;
+        if (r.ignite) w0.bodies.find((b) => b.kind === r.ignite).state.burn = 9;
         if (r.light) w0.puddles.find((q) => q.liquid === "oil").burn = 5;
         for (const name of r.fire ?? []) w0.kindle(w0.bodies.filter((b) => b.fix?.name === name).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);
         if (r.state) Object.assign(me, { bag: { gel: 3, core: 1 }, health: 62, stamina: 70 }), (me.state.wet = 5), (me.blade.hot = 9);
@@ -87,6 +93,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
       }
       for (; n < s; n++) {
         for (const [k, x, z] of r.go ?? []) if (k === n) (me.x = x), (me.z = z);
+        if (r.burst?.[0] === n) w.burst(w.bodies.filter((b) => b.kind === r.burst[1]).at(-1));
         if (r.break === n) Object.assign(w.bodies.find((b) => b.kind === "water"), { left: 0.1, ache: 9, state: { burn: 5, hot: 0, wet: 0, heat: 0 } });
         if (r.grip?.[0] === n) g.controls.hold = { x: innerWidth / 2, y: innerHeight / 2, dx: r.grip[1], dy: r.grip[2], t: performance.now() - 900, touch: false, by: "" };
         const on = !r.walk || (n >= r.walk[0] && n < r.walk[1]), i = { mx: on ? r.move?.[0] ?? 0 : 0, mz: on ? r.move?.[1] ?? 0 : 0, run: false, aim: r.aim ?? null, far: null };

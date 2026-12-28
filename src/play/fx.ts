@@ -105,6 +105,7 @@ const mark = (a: string, b: string, fill: string) => veil(sheet(2, 96, 96, 48, 4
   return r > 40 ? 0 : hex(fill);
 })), { [fill]: 0.2 });
 const GOOD = mark("#fff3c4", "#7a5a2c", "#fff3c5"), HALT = mark("#ffb09a", "#7a2c34", "#ff8f7a"), DANGER = mark("#ff7a5c", "#7a1f2e", "#ff6a50");
+const BOX = new THREE.BoxGeometry(1, 1, 1), GLINT = new THREE.MeshBasicMaterial({ color: "#ffe27a" }), CORE = new THREE.MeshBasicMaterial({ color: "#ffffff", depthTest: false, transparent: true });
 const STAR = star(false), NEEDLE = star(true);
 
 interface Card { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; frames: THREE.Texture[]; t: number; life: number; face: boolean }
@@ -232,6 +233,41 @@ export class Fx {
     m.position.set(x, y + 0.05, z);
     this.scatter(x, y + 0.1, z, 0, 0, 10, ["#8cc653", "#c9ae82", "#6daa5c", "#e6d3ae"], 2);
   }
+  /** 번개 줄기. 두 점 사이를 꺾이며 잇고 금세 사라진다. */
+  bolt(x: number, z: number, x1: number, z1: number, y = 0.5): void {
+    const n = 7, at: [number, number, number][] = Array.from({ length: n + 1 }, (_, i) => {
+      const k = i / n, w = i && i < n ? 0.22 : 0;
+      return [x + (x1 - x) * k + (this.rnd() - 0.5) * w * 2, y + (this.rnd() - 0.3) * w * 2, z + (z1 - z) * k + (this.rnd() - 0.5) * w * 2];
+    });
+    const g = new THREE.Group();
+    for (const w of [0.09, 0.04]) for (let i = 0; i < n; i++) {
+      const a = new THREE.Vector3(...at[i]), b = new THREE.Vector3(...at[i + 1]), m = new THREE.Mesh(BOX, w > 0.05 ? GLINT : CORE);
+      m.position.copy(a).add(b).multiplyScalar(0.5);
+      m.lookAt(b);
+      m.scale.set(w, w, a.distanceTo(b) + w);
+      m.renderOrder = w > 0.05 ? 31 : 32;
+      g.add(m);
+    }
+    this.group.add(g);
+    this.bolts.push({ g, t: 0 });
+  }
+  private bolts: { g: THREE.Group; t: number }[] = [];
+  /** 냉기가 퍼진다. */
+  frost(x: number, z: number, r: number): void {
+    this.slam(x, 0, z);
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * 6.28, d = r * (0.3 + this.rnd() * 0.7);
+      this.scatter(x + Math.cos(a) * d, 0.1, z + Math.sin(a) * d, 0, 0, 1, ["#ffffff", "#bfeaff", "#8fd3f0"], 0.6, 1.6);
+    }
+  }
+  ice(x: number, y: number, z: number): void {
+    this.scatter(x, y, z, 0, 0, 22, ["#ffffff", "#bfeaff", "#8fd3f0"], 2.6, 1.7);
+  }
+  boom(x: number, z: number): void {
+    for (let i = 0; i < 5; i++) this.smoke(x + (this.rnd() - 0.5) * 2, 0.3 + this.rnd(), z + (this.rnd() - 0.5) * 2, 0.6);
+    this.slam(x, 0, z);
+    this.scatter(x, 0.5, z, 0, 0, 60, ["#fff6c8", "#ffb23e", "#f5792a", "#cf4326"], 4.6, 1.8);
+  }
   shards(x: number, y: number, z: number, of: "wood" | "clay" | "stone"): void {
     this.scatter(x, y + 0.4, z, 0, 0, of === "wood" ? 22 : 14, of === "wood" ? ["#a9744c", "#7a4a34", "#d9ab74", "#5b5f74"] : of === "clay" ? ["#c9764f", "#a5573a", "#f6e8cf"] : ["#a7a6b8", "#8a8898"], 2.4, 1.7);
   }
@@ -347,6 +383,7 @@ export class Fx {
       this.cubes.setMatrixAt(i, o.matrix);
       this.cubes.setColorAt(i, b.c);
     });
+    this.bolts = this.bolts.filter((b) => ((b.g.visible = Math.floor(b.t * 30) % 3 !== 2), (b.t += dt) < 0.24 || (this.group.remove(b.g), false)));
     for (let i = this.scars.length - 1; i >= 0; i--) {
       const s = this.scars[i];
       s.m.material.opacity = Math.min(1, (45 - (s.t += dt)) / 8);
