@@ -46,18 +46,19 @@ export const wears: ModelDef[] = [
     h.pair("armR", [2.8, 12.8, -1.8], [6, N - 0.3, 1.8], top);
     h.pair("foreR", [2.5, 9.8, -2.4], [6.3, 13.4, 2.4], (t) => (t.ny < -0.5 ? D.trim[0] : on(t).low < 0.5 ? D.accent[2] : top(t)));
   }),
-  // 후드 집업: 큼직한 소매, 등에 걸친 모자, 앞은 열어 흰 옷이 보인다
-  make("top-hoodie", (h) => {
-    const front: Paint = (t) => (t.nz < -0.5 && Math.abs(t.x) < 1.5 ? (Math.abs(t.x) > 1 ? D.trim[1] : D.trim[2]) : t.y < HIP + 1.4 ? D.trim[on(t).n === 1 ? 1 : 2] : top(t));
-    h.add("body", [-3.6, HIP + 0.4, -2.2], [3.6, N - 0.4, 2.2], front);
-    h.pair("body", [1.6, N - 6.2, -2.6], [3.3, N - 5, -2.1], mat(D.top, { lift: -0.25 }));
-    h.pair("body", [1.1, N - 3.6, -2.7], [1.6, N - 1, -2.2], flat(D.accent[2]));
-    h.add("back", [-3.6, N - 3.4, 1.8], [3.6, N + 0.6, 4.4], top);
-    h.add("back", [-2.6, N - 0.6, 2], [2.6, N + 0.9, 3.9], mat(D.trim, { lift: -0.25 }));
-    h.pair("body", [1.6, N - 1.4, -2.4], [3.8, N + 0.4, 2.6], top);
-    h.pair("armR", [2.9, 12.8, -1.7], [5.9, N - 0.2, 1.7], top);
-    h.pair("foreR", [2.7, 10.4, -1.9], [6, 13.6, 1.9], (t) => (t.y < 11.4 ? D.trim[t.ny < 0 ? 1 : 2] : top(t)));
-    h.add("armL", [-6.1, 14.4, -0.9], [-5.8, 16.2, 0.9], accent);
+  // 사냥꾼 조끼: 끈으로 여민 가죽 조끼에 두건을 두르고 화살통을 멨다
+  make("top-ranger", (h) => {
+    h.add("body", [-3.3, HIP + 0.6, -1.95], [3.3, N - 0.5, 1.95], trim);
+    const vest: Paint = (t) => (t.nz < -0.5 && Math.abs(t.x) < 1.5 ? (Math.abs(t.x) < 1 && Math.floor(t.y * 2) % 4 === 0 ? D.shoe[1] : D.trim[Math.abs(t.x) > 1 ? 1 : 2]) : on(t).n !== 1 && on(t).low < 0.5 ? D.shoe[2] : top(t));
+    h.add("body", [-3.6, HIP + 0.2, -2.2], [3.6, N - 1, 2.2], vest);
+    h.add("body", [-3.8, HIP + 0.8, -2.45], [3.8, HIP + 1.9, 2.45], mat(D.shoe));
+    h.add("body", [-0.9, HIP + 0.6, -2.8], [0.9, HIP + 2.1, -2.3], accent);
+    h.pair("armR", [2.8, 13, -1.6], [5.7, N - 0.3, 1.6], trim);
+    h.pair("foreR", [2.8, 10.2, -1.5], [5.5, 13.3, 1.5], (t) => (Math.floor(t.y * 2) % 4 === 0 ? D.shoe[1] : D.shoe[2]));
+    h.add("body", [-4, N - 1.8, -2.8], [4, N + 0.4, 2.9], cloth(D.accent));
+    h.add("back", [-2.8, N - 3.4, 2.2], [2.8, N + 0.4, 4.4], cloth(D.accent));
+    h.add("back", [-3.4, HIP + 1, 2.6], [-0.4, N - 2.6, 5], mat(D.shoe), [0, 0, -18]);
+    for (const [x, z] of [[-3.6, 3.2], [-2.6, 4.2], [-1.8, 3.2]]) h.add("back", [x - 0.4, N - 3, z - 0.4], [x + 0.4, N + 0.6, z + 0.4], (t) => (t.y > N - 1 ? D.trim[3] : grip[2]), [0, 0, -18], [-1.9, HIP + 4.8, 3.8]);
   }),
   // 세일러 깃이 달린 셔츠와 리본
   make("top-sailor", (h) => {
@@ -109,10 +110,21 @@ export const wears: ModelDef[] = [
     h.pair("shinR", [-0.05, 0.6, -3], [3.15, 2.2, -1.4], mat(D.shoe, { lift: 0.1 }));
     h.pair("shinR", [-0.15, -0.1, -3.2], [3.25, 0.8, 1.9], flat(dark[1]));
   }),
-  make("shoes-sneakers", (h) => {
-    h.pair("shinR", [0, 0.7, -1.6], [3.1, 2.4, 1.6], shoe);
-    h.pair("shinR", [0, 0.7, -3], [3.1, 1.9, -1.4], (t) => (Math.abs(t.x) > 1 && Math.abs(t.x) < 2.1 && t.ny > 0 ? D.trim[2] : shoe(t)));
-    h.pair("shinR", [-0.1, -0.1, -3.2], [3.2, 0.9, 1.8], mat(D.trim));
+  // 가죽 단화: 발목 끈과 놋쇠 버클
+  make("shoes-leather", (h) => {
+    h.pair("shinR", [0, 0.6, -1.6], [3.1, 2.4, 1.6], shoe);
+    h.pair("shinR", [0, 0.6, -3], [3.1, 1.8, -1.4], mat(D.shoe, { lift: 0.1 }));
+    h.pair("shinR", [-0.1, 2, -1.75], [3.2, 2.9, 1.75], mat(D.shoe, { lift: -0.2 }));
+    h.pair("shinR", [1, 1.6, -3.2], [2.1, 2.2, -2.2], accent);
+    h.pair("shinR", [-0.1, -0.1, -3.15], [3.2, 0.7, 1.8], flat(dark[1]));
+  }),
+  // 무쇠 정강이받이
+  make("shoes-greaves", (h) => {
+    h.pair("shinR", [-0.05, 0.6, -1.7], [3.15, 4.4, 1.7], shoe);
+    h.pair("shinR", [0.2, 1.8, -2.2], [2.9, 5, -1.5], mat(steel));
+    h.pair("shinR", [0, 4.4, -2.4], [3.1, 5.9, -1.4], mat(steel, { lift: 0.1 }));
+    h.pair("shinR", [-0.05, 0.6, -3], [3.15, 2, -1.4], mat(steel, { lift: -0.1 }));
+    h.pair("shinR", [-0.15, -0.1, -3.2], [3.25, 0.8, 1.9], flat(dark[1]));
   }),
   // 밀짚모자: 얼굴이 보이도록 뒤로 젖혀 쓴다
   make("hat-straw", (h) => {

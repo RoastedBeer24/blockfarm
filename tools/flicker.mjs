@@ -60,7 +60,7 @@ const out = await Promise.all(jobs.map(async (job) => {
     const L = v.PRESETS.map((q) => q.look), looks = [];
     const mix = (i, o) => { const l = structuredClone(L[i]); Object.assign(l.parts, o); return l; };
     if (job === "preset") L.forEach((l, i) => looks.push([`예시${i + 1}`, l]));
-    if (job === "top") for (const t of ["tunic", "robe", "overall"]) for (const w of ["shorts", "skirt", "pants"]) looks.push([`${t}+${w}`, mix(looks.length % 2, { top: "top-" + t, bottom: "bottom-" + w, shoes: looks.length % 2 ? "shoes-boots" : "shoes-sneakers" })]);
+    if (job === "top") for (const t of ["ranger", "robe", "sailor"]) for (const w of ["shorts", "skirt", "pants"]) looks.push([`${t}+${w}`, mix(looks.length % 2, { top: "top-" + t, bottom: "bottom-" + w, shoes: looks.length % 2 ? "shoes-boots" : "shoes-leather" })]);
     if (job === "hair") for (const h of ["short", "bob", "twin", "long"]) for (const q of ["", "hat-witch", "hat-cat"]) looks.push([`${h}+${q || "없음"}`, mix(0, { hair: "hair-" + h, hat: q, held: looks.length % 2 ? "held-hoe" : "held-sword" })]);
     const many = job === "scene";
     for (const [name, l] of looks) {

@@ -24,6 +24,8 @@ const SHOTS = [
   { name: "move-hit", view: "hero", preset: 0, clip: "swing", t: 0.32, turn: 0.7, size: [560, 720] },
   // 머리는 게임 시점처럼 위에서도, 옆과 뒤에서도 본다
   ...["short", "bob", "twin", "long"].flatMap((q) => [[0.3, 0.2], [1.5, 0.3], [2.7, 0.35], [-0.9, 0.85]].map(([turn, pitch], i) => ({ name: `cut-${q}-${i}`, view: "hero", preset: 0, hair: "hair-" + q, turn, pitch, zoom: 0.8, size: [480, 560] }))),
+  ...[0.2, 0.37, 0.5, 0.76].map((t, i) => ({ name: `slime-hop-${i}`, view: "slime", hop: t, zoom: 0.62, size: [600, 480] })),
+  { name: "slime-near", view: "slime", zoom: 0.5, size: [900, 700] },
   { name: "slime", view: "slime" },
   { name: "ui-phone", view: "hero", preset: 1, phone: [390, 844] },
   { name: "ui-wide", view: "farm", phone: [844, 390] },
@@ -67,8 +69,14 @@ const work = async (phone) => {
       }
       if (s.turn) v.hero.group.rotation.y += s.turn;
       v.smile(!!s.smile);
+      if (s.hop !== undefined) {
+        v.slimes[0].group.visible = false;
+        v.orbit.target.set(24, 0.7, 16.4);
+        v.camera.position.add(new v.camera.position.constructor(0.9, 0, 0.9));
+        for (const [n, b] of v.slimes[1].actions) n === "walk" ? (b.reset().play(), b.setEffectiveWeight(1), (b.time = s.hop)) : b.stop();
+      } else v.slimes[0].group.visible = true;
       v.hero.play("idle");
-      v.frame(0.3);
+      v.frame(s.hop === undefined ? 0.3 : 0);
       if (s.clip) (v.hero.play(s.clip), v.frame(0.0001));
       v.hero.blink = 1;
       const a = s.clip && v.hero.actions.get(s.clip);

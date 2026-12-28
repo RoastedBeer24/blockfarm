@@ -4,7 +4,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { type Channel, dye } from "../art/dye";
-import { bodyStencil, dropEdgeOn, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelsOf, pixelTexture } from "./models";
+import { GREEN, gelMaterials, wobble } from "./gel";
+import { bodyStencil, dropEdgeOn, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelsOf, pixelTexture, SUN } from "./models";
 
 const FILES = import.meta.glob("../art/model/out/*.gltf", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 const cache = new Map<string, Promise<Model>>();
@@ -18,8 +19,6 @@ export function part(name: string): Promise<Model> {
 
 /** 뽑힌 이름의 번호를 뗀다 (head_12 → head). */
 const plain = (n: string) => n.replace(/_\d+$/, "");
-/** 해가 있는 쪽 (장면의 해와 같아야 한다). */
-export const SUN = new THREE.Vector3(-7, 26, 12).normalize();
 /**
  * 만화풍 재질. selfless면 제 몸의 그림자를 받지 않는다: 그림자를 재는 자리를 해 쪽으로 옮겨 가까운 것은 건너뛴다.
  * 옷 겹 사이처럼 얇은 틈의 그림자는 움직일 때마다 지글거리기 때문이다. 나무나 집의 그림자는 그대로 진다.
@@ -70,6 +69,7 @@ export class Actor {
   private now = "idle";
   private blink = 1.5;
   private id = nextId();
+  private time = { value: 0 };
   private made: { dispose(): void }[] = [];
   /** 웃는 얼굴로 고정한다. */
   smile = false;
@@ -94,10 +94,11 @@ export class Actor {
     const root = new THREE.Group();
     copy(parts[0].scene, root);
     root.updateMatrixWorld(true);
-    const skin: THREE.BufferGeometry[] = [], hull: THREE.BufferGeometry[] = [];
+    // gel-로 시작하는 부품은 비쳐 보이는 껍질로 따로 모은다
+    const solid = { skin: [] as THREE.BufferGeometry[], hull: [] as THREE.BufferGeometry[] }, gel = { skin: [] as THREE.BufferGeometry[], hull: [] as THREE.BufferGeometry[] };
     parts.forEach((p, i) => {
       p.scene.updateMatrixWorld(true);
-      const [ox, oy] = sheet.at[i], w = p.image.width, h = p.image.height;
+      const { skin, hull } = names[i].startsWith("gel-") ? gel : solid, [ox, oy] = sheet.at[i], w = p.image.width, h = p.image.height;
       p.scene.traverse((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
@@ -116,22 +117,43 @@ export class Actor {
       });
     });
     const id = this.id, skeleton = new THREE.Skeleton(list);
-    const body = new THREE.SkinnedMesh(mergeGeometries(skin), toon({ map: sheet.map, ...bodyStencil(id) }, 0.45, 2.2));
-    const line = new THREE.SkinnedMesh(mergeGeometries(hull), new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }));
-    body.castShadow = body.receiveShadow = true;
-    body.renderOrder = 10;
-    line.renderOrder = 10.5;
-    body.frustumCulled = line.frustumCulled = false;
-    body.bind(skeleton, new THREE.Matrix4());
-    line.bind(skeleton, new THREE.Matrix4());
-    root.add(body, line);
-    for (const q of [...skin, ...hull]) q.dispose();
+    const made: { dispose(): void }[] = [sheet.map, skeleton], jelly = gel.skin.length > 0;
+    const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, order: number, shadow = false) => {
+      const m = new THREE.SkinnedMesh(geo, mat);
+      m.renderOrder = order;
+      m.frustumCulled = false;
+      m.castShadow = shadow;
+      m.bind(skeleton, new THREE.Matrix4());
+      made.push(geo, mat);
+      root.add(m);
+      return m;
+    };
+    const body = toon({ map: sheet.map, ...(jelly ? {} : bodyStencil(id)) }, 0.45, 2.2);
+    if (jelly) {
+      // 속은 외곽선 없이 껍질과 함께 출렁인다
+      const base = body.onBeforeCompile;
+      body.onBeforeCompile = (sh, r) => {
+        base.call(body, sh, r);
+        sh.uniforms.uTime = this.time;
+        sh.vertexShader = wobble(sh.vertexShader);
+      };
+      body.customProgramCacheKey = () => "gel core";
+    }
+    mesh(mergeGeometries(solid.skin), body, 10, !jelly).receiveShadow = true;
+    if (!jelly) mesh(mergeGeometries(solid.hull), new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), 10.5);
+    else {
+      const m = gelMaterials(GREEN, id, this.time), geo = mergeGeometries(gel.skin);
+      mesh(geo, m.front, 20, true);
+      mesh(geo, m.skin, 20.1).receiveShadow = true;
+      mesh(mergeGeometries(gel.hull), m.line, 20.2);
+    }
+    for (const q of [...solid.skin, ...solid.hull, ...gel.skin, ...gel.hull]) q.dispose();
 
     // 새 몸이 다 선 뒤에 갈아 끼운다
     const time = this.actions.get(this.now)?.time ?? 0;
     this.group.clear();
     for (const d of this.made) d.dispose();
-    this.made = [body.geometry, line.geometry, body.material as THREE.Material, line.material as THREE.Material, sheet.map, skeleton];
+    this.made = made;
     this.group.add(root);
     this.bones = bones;
     for (const n of hide) bones.get(n)?.scale.setScalar(1e-4);
@@ -163,6 +185,7 @@ export class Actor {
   }
 
   update(dt: number): void {
+    this.time.value += dt;
     this.mixer?.update(dt);
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.6 + ((this.blink * 7919) % 1) * -2.4;

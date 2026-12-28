@@ -3,12 +3,12 @@ import { body, faces } from "./human/body";
 import { hairs } from "./human/hair";
 import { wears } from "./human/wear";
 import { settle, settleSlots } from "./settle";
-import { slime } from "./slime";
+import { gelSlime, slime } from "./slime";
 import { things } from "./things";
 import type { ModelDef } from "./types";
 
 const slot = (s: string) => wears.filter((m) => m.name.startsWith(s));
 settleSlots([[body], faces, hairs, slot("bottom"), slot("shoes"), slot("top"), slot("hat"), slot("held")]);
-for (const m of [slime, ...things]) settle(m);
+for (const m of [slime, gelSlime, ...things]) settle(m);
 
-export const MODELS: Record<string, ModelDef> = Object.fromEntries([body, ...faces, ...hairs, ...wears, slime, ...things].map((m) => [m.name, m]));
+export const MODELS: Record<string, ModelDef> = Object.fromEntries([body, ...faces, ...hairs, ...wears, slime, gelSlime, ...things].map((m) => [m.name, m]));

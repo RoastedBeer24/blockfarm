@@ -3,8 +3,9 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Channel } from "./art/dye";
 import { COLORS, hidden, type Look, partsOf, PRESETS, SLOTS } from "./looks";
-import { Actor, SUN } from "./render/actor";
+import { Actor } from "./render/actor";
 import { Farm } from "./render/farm";
+import { SUN } from "./render/models";
 import { post } from "./render/place";
 import "./ui.css";
 
@@ -118,8 +119,8 @@ function frame(dt: number): void {
   renderer.render(scene, camera);
 }
 /** 서 있는 이들의 자리. */
-const standing = () => [hero, ...friends, ...slimes].map((a, i) => ({ name: i < 4 ? "사람" : "슬라임", x: a.group.position.x, z: a.group.position.z, r: i < 4 ? 0.62 : 0.6, h: i < 4 ? 1.8 : 1 }));
-const ready = Promise.all([farm.fill(standing()), dress(), ...friends.map((f, i) => f.wear(partsOf(PRESETS[i + 1].look), PRESETS[i + 1].look.colors, hidden(PRESETS[i + 1].look))), ...slimes.map((b) => b.wear(["slime"]))]).then(() => {
+const standing = () => [hero, ...friends, ...slimes].map((a, i) => ({ name: i < 4 ? "사람" : "슬라임", x: a.group.position.x, z: a.group.position.z, r: i < 4 ? 0.62 : 0.72, h: i < 4 ? 1.8 : 1 }));
+const ready = Promise.all([farm.fill(standing()), dress(), ...friends.map((f, i) => f.wear(partsOf(PRESETS[i + 1].look), PRESETS[i + 1].look.colors, hidden(PRESETS[i + 1].look))), ...slimes.map((b) => b.wear(["slime", "gel-slime"]))]).then(() => {
   slimes[1].play("walk");
   friends[1].smile = true;
   if (location.search.includes("bare")) document.body.classList.add("bare");

@@ -164,3 +164,6 @@ export const dropEdgeOn = (vertexShader: string): string =>
     vec4 far = projectionMatrix * vec4(mvPosition.xyz + normalize(mvPosition.xyz) * 1.2, 1.0);
     gl_Position.z = far.z / far.w * gl_Position.w;
   }`);
+
+/** 해가 있는 쪽 (장면의 해와 같아야 한다). */
+export const SUN = new THREE.Vector3(-7, 26, 12).normalize();
