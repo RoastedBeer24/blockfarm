@@ -1,0 +1,24 @@
+{
+  "name": "blockfarm",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "shot": "node tools/shot.mjs",
+    "model": "tsx tools/model.ts"
+  },
+  "dependencies": {
+    "pixelfx": "github:patch-gg/pixelfx#5294518",
+    "three": "^0.171.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/three": "^0.171.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}
