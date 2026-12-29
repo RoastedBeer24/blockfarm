@@ -2,13 +2,13 @@
 import { type Item, ITEM } from "../sim/items";
 import { JOBS } from "../sim/jobs";
 import type { Body, Deed, World } from "../sim/world";
-import { type Icon, icon } from "./ui";
+import { about, type Icon, icon } from "./ui";
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 /** 일마다 고른 것이 무엇이 되는지. 새 일을 더하면 여기에 한 줄 적는다. */
 const RESULT: Partial<Record<Deed, (k: Item) => string>> = {
   cook: () => `${icon("roast")}<span>${ITEM.roast.name}<small>체력 +${ITEM.roast.food}, ${ITEM.roast.price}골드</small></span>`,
-  stoke: (k) => `${icon("flame")}<span>${ITEM[k].fuel}초 더 탄다</span>`,
+  stoke: (k) => `${icon("flame")}<span>${about(ITEM[k].fuel!)} 더 탄다</span>`,
 };
 export class Station {
   at: { target: Body; name: string; tab: Deed; tabs: Deed[]; first: Item | null } | null = null;
@@ -33,7 +33,7 @@ export class Station {
     const p = w.me, lit = q.target.state.burn, have = JOBS[q.tab].uses!.filter((k) => p.bag[k] > 0).sort((a, b) => +(b === q.first) - +(a === q.first)), key = JSON.stringify([q.tab, q.tabs, have.map((k) => p.bag[k]), Math.ceil(lit)]);
     if (key === this.last) return;
     this.last = key;
-    $("#station .win").innerHTML = `<header><h2>${q.name}</h2><button data-close>닫기</button></header><p>${lit > 0 ? `${Math.ceil(lit)}초쯤 더 탄다` : `꺼져 있다. 땔감 ${Math.ceil(q.target.fuel ?? 0)}초치`}</p>`
+    $("#station .win").innerHTML = `<header><h2>${q.name}</h2><button data-close>닫기</button></header><p>${lit > 0 ? `${about(lit)}쯤 더 탄다` : `꺼져 있다. 땔감 ${about(q.target.fuel ?? 0)}치`}</p>`
       + `<div class="tabs">${q.tabs.map((t) => `<button data-tab="${t}" class="${t === q.tab ? "on" : ""}">${icon(t as Icon)}${JOBS[t].name}</button>`).join("")}</div>`
       + (have.length ? have.map((k) => `<button class="use" data-item="${k}">${icon(k as Icon)}<span>${ITEM[k].name}<small>${p.bag[k]}개 있다</small></span><i class="to">→</i>${RESULT[q.tab]?.(k) ?? ""}</button>`).join("") : `<p>${q.tab === "cook" ? "구울 것이 없다. 수확한 작물이나 사과가 필요하다" : "넣을 것이 없다. 판자, 숯, 짚을 땔감으로 쓸 수 있다"}</p>`);
   }

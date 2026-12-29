@@ -364,6 +364,12 @@ export class Fx {
       this.bits.push({ x, y: y + this.rnd() * 0.2, z, vx: dx * v + Math.cos(a) * 1.1, vy: 1.6 + this.rnd() * 2.4, vz: dz * v + Math.sin(a) * 1.1, t: 0, life: 0.5 + this.rnd() * 0.45, size: (0.045 + this.rnd() * 0.05) * big, spin: this.rnd() * 6, c: new THREE.Color(colors[Math.floor(this.rnd() * colors.length)]) });
     }
   }
+  /** 앞 세상의 자국과 떠 있던 것을 모두 걷는다. */
+  clear(): void {
+    for (const c of this.cards) this.group.remove(c.mesh), c.mesh.geometry.dispose(), c.mesh.material.dispose();
+    for (const b of this.bolts) this.group.remove(b.g);
+    (this.cards = []), (this.bits = []), (this.wet = []), (this.bolts = []), (this.scars = []);
+  }
   update(dt: number, camera: THREE.Camera): void {
     this.cards = this.cards.filter((c) => {
       c.t += dt;

@@ -56,6 +56,16 @@ const out = await p.evaluate(async (seed) => {
   let r = seed;
   const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), KIT = ["sword", "axe", "pick", "sickle", "hoe", "can", "torch", "pail", "crate", "apple", "seedCarrot", "jar", "campfire", "bench"];
   const lateOf = new Map();
+  // 풀: 벤 것은 보이지 않고, 자란 것은 보인다
+  const bare = new Map(), mat = new g.scene.matrix.constructor(), grass = (when, wait = 0) => {
+    const w = g.world.now, from = g.props.length;
+    g.farm.wild.forEach((q, n) => {
+      q.mesh.getMatrixAt(q.i, mat);
+      const seen = mat.elements[5] > 0.3, live = w.bodies[from + n].gone <= 0;
+      bare.set(n, seen === live ? 0 : (bare.get(n) ?? 0) + 1);
+      if (bare.get(n) > wait) note(`풀이 다르다 (${when})`, [1, live ? "자랐는데 안 보인다" : "벴는데 보인다"]);
+    });
+  };
   const check = () => {
     for (const q of w.solid) {
       if (q.foe) continue;
@@ -94,7 +104,18 @@ const out = await p.evaluate(async (seed) => {
         deed: what === 12 ? ["harvest", "chop", "clear", "mine", "shake"][dice(5)] : what === 13 ? "place" : what === 14 ? ["cook", "stoke", "wash", "draw", "fill", "coat", "light", "snuff", "stow"][dice(9)] : null };
     }, (i) => i > hz / 20 && check());
     await new Promise((q) => setTimeout(q, 60));
+    grass("놀 때", 0), g.draw(1, 1), g.draw(1, 1);
   }
+  // ---- 이어받기: 세상을 통째로 받은 손님, 불러온 저장, 밤이 지난 아침도 계산과 같은 모습이다
+  bare.clear(), place(25, 25);
+  for (const q of w.bodies) if (q.kind === "grass" && q.id % 3 === 0 && q.gone <= 0) (q.gone = 30);
+  const shot = w.snapshot();
+  g.net.onWorld(shot, 1), g.draw(1 / 60, 1), grass("늦게 들어온 손님");
+  bare.clear(), g.host.save(2), g.host.load(2), g.draw(1 / 60, 1), grass("불러온 저장");
+  if (g.fx.scars.length) note("앞 세상의 그을음이 남았다", [g.fx.scars.length, ""]);
+  bare.clear();
+  for (const q of g.world.now.bodies) if (q.kind === "grass" && q.id % 3 === 0) (q.gone = 30), (q.until = 0), g.farm.grow(q.id - g.props.length, 0);
+  g.world.now.dawn("sleep"), g.tick({}), g.endNight(), g.draw(1 / 60, 1), grass("아침");
   return { smooth, found };
 }, +(process.argv[2] ?? 5));
 for (const [k, v] of Object.entries(out.smooth)) ok(`고르게 움직인다: ${k}`, v < 0.35, v);

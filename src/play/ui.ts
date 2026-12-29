@@ -246,3 +246,5 @@ export function dressUi(): void {
   set("fill-stamina", fill("#e6ffa0", "#a7dc55", "#6fae3c"));
   set("fill-foe", fill("#b4ffc4", "#58e08a", "#2fae66"));
 }
+/** 어림한 시간: 1분 30초가 넘으면 분으로 적는다. */
+export const about = (s: number): string => (s > 90 ? `${Math.round(s / 60)}분` : `${Math.ceil(s)}초`);

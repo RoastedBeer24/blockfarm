@@ -30,7 +30,7 @@ import { Workshop } from "./workshop";
 import { TOOLS } from "../sim/weapons";
 import { Sky } from "./sky";
 import { Sound } from "./sound";
-import { donut, DONUT, HUD, dressUi, type Icon, icon, usePhotos } from "./ui";
+import { about, donut, DONUT, HUD, dressUi, type Icon, icon, usePhotos } from "./ui";
 import { type Pose, shoot } from "../render/icons";
 import { Booth, type Near, type Shot } from "./booth";
 import { Net, windows } from "./net";
@@ -248,7 +248,7 @@ function describe(b: Body): string[] {
   if (b.gem) out[1] = b.gem === "spark" ? "치면 번개가 튄다. 물을 타고 번지니 젖은 몸으로 가까이 서지 말 것" : "치면 냉기가 퍼져 불을 끄고 물을 얼린다";
   if ((s.ice ?? 0) > 0) out.push("얼어 있다. 타격에 약하다");
   if (b.fill?.liquid === "oil" && b.fill.kg > 1) out.push("불이 붙으면 터진다");
-  if (b.kind === "campfire" || b.kind === "torch") out[1] = s.burn > 0 ? `${s.burn > 90 ? `${Math.round(s.burn / 60)}분` : `${Math.ceil(s.burn)}초`}쯤 더 탄다` : (b.fuel ?? 0) > 0 ? `꺼져 있다. 부싯돌이나 다른 불로 붙인다. ${Math.max(1, Math.round(b.fuel! / 60))}분쯤 탄다` : "땔감이 다 탔다";
+  if (b.kind === "campfire" || b.kind === "torch") out[1] = s.burn > 0 ? `${about(s.burn)}쯤 더 탄다` : (b.fuel ?? 0) > 0 ? `꺼져 있다. 부싯돌이나 다른 불로 붙인다. ${Math.max(1, Math.round(b.fuel! / 60))}분쯤 탄다` : "땔감이 다 탔다";
   else if (s.burn > 0) out.push("타고 있다");
   if (s.wet > 0 && !b.foe) out.push("젖어 있어 불이 붙지 않는다");
   if ((s.oil ?? 0) > 0 && !b.foe) out.push("기름이 묻어 불이 쉽게 붙는다");
@@ -298,7 +298,7 @@ function focus(w: World): void {
     const up = ground(at0.x, at0.y, RISE)?.clone(), top = !!up && high(up.x, up.z) > 0, g = top ? up! : ground(at0.x, at0.y, 0), q = g && w.puddles.find((k) => level(k, top ? RISE : 0) && Math.hypot(k.x - g.x, k.z - g.z) < k.r);
     if (q) {
       const oil = q.liquid === "oil", name = oil ? "기름" : (q.ice ?? 0) > 0 ? "얼음" : "물";
-      best = { d: 0, b: null, lines: [q.spring ? `${name} 샘` : `고인 ${name}`, (q.burn ?? 0) > 0 ? "불타고 있다" : oil ? "미끄럽고 불이 잘 붙는다. 물과 섞이지 않는다" : (q.ice ?? 0) > 0 ? "미끄럽다. 불 근처에서 녹는다" : "불을 끄고 번개를 옮긴다", q.spring ? "마르지 않는다" : `${Math.ceil(q.t)}초쯤 뒤에 마른다`], spot: { x: g!.x, y: q.y ?? 0, z: g!.z, r: 0.3 } };
+      best = { d: 0, b: null, lines: [q.spring ? `${name} 샘` : `고인 ${name}`, (q.burn ?? 0) > 0 ? "불타고 있다" : oil ? "미끄럽고 불이 잘 붙는다. 물과 섞이지 않는다" : (q.ice ?? 0) > 0 ? "미끄럽다. 불 근처에서 녹는다" : "불을 끄고 번개를 옮긴다", q.spring ? "마르지 않는다" : `${about(q.t)}쯤 뒤에 마른다`], spot: { x: g!.x, y: q.y ?? 0, z: g!.z, r: 0.3 } };
     }
   }
   if (!best) return;
@@ -614,7 +614,7 @@ const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(
     felling.clear();
     scar.clear(), leafy.clear(), growing.clear();
     farm.wild.forEach((_, n) => farm.grow(n, 1));
-    pools.clear(), above.clear();
+    pools.clear(), above.clear(), fx.clear();
     for (const o of lootA.values()) scene.remove(o), (lootOf[o.name] ??= []).push(o.userData.actor);
     lootA.clear();
     (sooty.length = rolled.length = 0), (left = 0), (myself.pending = null), (stoke = false), (order = null), (making = null), (sale = null), (zone = ""), (fade = 0);
@@ -754,8 +754,14 @@ function title(): void {
   Object.assign(look0, copyLook(PRESETS[0].look)), (host.name = PRESETS[0].name);
   front.go("title", false);
 }
+/** 풀을 계산과 같게 맞춘다. 사건으로 듣지 못한 때(늦게 들어온 손님, 밤사이)에 쓴다. */
+function settleGrass(w: World): void {
+  growing.clear();
+  farm.wild.forEach((_, n) => farm.grow(n, w.bodies[props.length + n].gone > 0 ? 0 : 1));
+}
 /** 이미 없어진 붙박이를 화면에서도 걷는다. */
 function settleScars(w: World): void {
+  settleGrass(w);
   farm.fixed.forEach((_, n) => w.bodies[props.length + farm.wild.length + n].gone > 0 ? (scarOf(n).hide = true) : w.bodies[props.length + farm.wild.length + n].stump && (scarOf(n).cut = true));
 }
 /** 놀이에 들어간다. q가 있으면 이어서, 없으면 처음부터. */
@@ -874,6 +880,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
   if (morning?.type === "dawn") {
     // 밤사이의 일은 소리와 이펙트 없이 자리만 맞춘다
     for (const e of w.events) if (e.type === "grow" && fixAt(e.target) >= 0) Object.assign(scarOf(fixAt(e.target)), { hide: false, char: 0, gone: 0, back: 1, cut: false, drop: undefined, picked: false });
+    settleGrass(w);
     rest(w), (view.x = p0.x), (view.z = p0.z), (fade = 0);
     me.group.rotation.y = p0.yaw;
     return nightfall(morning);
@@ -1889,4 +1896,4 @@ function sunk(): [number, string] {
   for (const b of w.bodies) if (b.kind !== "grass" && b.kind !== "dummy" && !b.fix && b.gone <= 0 && !b.by && b.fly <= 0 && b.y + b.h > p.y + 0.27 && b.y < p.y + 1.8) note(RULES.radius + b.r - Math.hypot(b.x - p.x, b.z - p.z), b.kind);
   return [worst, who];
 }
-Object.assign(window, { __play: { sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { dist = v; }, clashes: () => farm.clashes() } });
+Object.assign(window, { __play: { fx, sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { dist = v; }, clashes: () => farm.clashes() } });
