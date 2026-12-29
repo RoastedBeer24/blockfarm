@@ -164,7 +164,7 @@ export const farm = {
     });
     return {
       body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
-      loot: this.loot.filter((l) => l.t < 1e8).map((l) => [l.kind, n3(l.x), n3(l.z)]),
+      loot: this.loot.filter((l) => l.t < 1e8).map((l) => (l.old ? [l.kind, n3(l.x), n3(l.z), l.old] : [l.kind, n3(l.x), n3(l.z)])),
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
       stats: { ...p.stats }, skills: { ...p.skills }, points: p.points,
       v: 3, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
@@ -235,7 +235,7 @@ export const farm = {
       if (b.fix) this.busy.add(b);
     }
     if (q.puddles) this.puddles = q.puddles.map((o) => ({ ...o, id: ++this.wells }));
-    this.loot = (q.loot ?? []).filter(([k]) => k in ITEM).map(([kind, x, z]) => ({ id: ++this.drops, kind, x, y: this.walls.land(x, z), z, vx: 0, vy: 0, vz: 0, t: 1 }));
+    this.loot = (q.loot ?? []).filter(([k]) => k in ITEM).map(([kind, x, z, old]) => ({ ...(old && { old }), id: ++this.drops, kind, x, y: this.walls.land(x, z), z, vx: 0, vy: 0, vz: 0, t: 1 }));
     this.events = [];
   },
 };

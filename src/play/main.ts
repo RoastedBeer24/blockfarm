@@ -602,7 +602,7 @@ const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(
     for (const g of gels) (g.id = -1), (g.actor.group.visible = false);
     for (const d of props) d.stand.rotation.set(0, 0, 0);
     for (const [id, d] of builds) scene.remove(d.stand), bowls.delete(id);
-    builds.clear(), filled.clear();
+    builds.clear(), filled.clear(), moving.clear();
     for (const q of FIELD) w.raise(w.addPlot(q.x + 0.5, q.z + 0.5), q.crop, q.grown);
     w.events = [];
     bag.slots = freshSlots();
@@ -957,7 +957,11 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "slam") sound.land(true), fx.slam(p.x, p.y, p.z), (shake = 0.09), (shakeX = 0.3), (shakeZ = 1);
     else if (e.type === "shove") sound.shove();
     else if (e.type === "throw") sound.shove();
-    else if (e.type === "lift" || e.type === "put") sound.lift();
+    else if (e.type === "lift" || e.type === "put") {
+      const d = propOf(e.target);
+      if (d?.stand.visible) moving.set(e.target, { t: 0, from: d.stand.position.clone() });
+      sound.lift();
+    }
     else if (e.type === "full") say("내려놓을 자리가 없다");
     else if (e.type === "heavy") say(`너무 무겁다 (${e.mass}kg, ${e.limit}kg까지)`);
     else if (e.type === "spawn" || e.type === "hop" || e.type === "crouch" || e.type === "leap" || e.type === "splat" || e.type === "slain") {
@@ -1202,6 +1206,14 @@ function working(w: World, p: World["players"][0]): void {
   if (c.clip === "pull" && !j.done) v.lift = Math.max(0, Math.sin(((k - 0.17) / 0.18) * Math.PI)) * 0.05 * (k < 0.53 && k > 0.17 ? 1 : 0) + n * 0.025;
 }
 /** 손에 든 것: 고른 물건이나, 일에 쓰는 도구와 재료. */
+/** 머리 위와 앞자리 사이로 옮기는 길. 몸을 뚫지 않게, 내릴 때는 먼저 앞으로 내밀고 올릴 때는 먼저 들어 올린다. */
+function arc(out: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3, k: number): void {
+  const ease = (v: number) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); };
+  const first = ease(k / 0.6), last = ease((k - 0.4) / 0.6), down = to.y < from.y, flat = down ? first : last, tall = down ? last : first;
+  out.set(from.x + (to.x - from.x) * flat, from.y + (to.y - from.y) * tall, from.z + (to.z - from.z) * flat);
+}
+/** 방금 들거나 놓은 물건: 화면에서만 잠깐 이어 옮긴다. 물건마다 떠난 자리와 지난 시간. */
+const moving = new Map<number, { t: number; from: THREE.Vector3 }>(), SHIFT = 0.2;
 /** 손에 고른, 놓을 수 있는 물건. 들어 올린 것과 똑같은 자세로 든다. 다른 일을 하는 동안은 내려 둔다. */
 function gearOf(p: Player): Kind | null {
   const t = carried(p), j = p.job;
@@ -1230,7 +1242,7 @@ function handsFull(p: World["players"][0], w: World): void {
     const b = me.group.position;
     pg.scale.setScalar(1);
     KINDS[gear].mass < 3 ? (pg.position.copy(me.spot("foreL", hand.set(0, -0.26, 0))).y -= gear === "torch" ? 0.19 : 0.22) : pg.position.set(b.x, b.y + 1.92, b.z);
-    if (j) pg.position.lerp(hand.set(j.x, p.y, j.z), Math.min(1, p.t / timing(w, j).at) ** 2);
+    if (j) pg.rotation.set(0, j.turn ?? 0, 0), arc(pg.position, pg.position, hand.set(j.x, p.y, j.z), Math.min(1, p.t / timing(w, j).at));
     else gear === "torch" ? pg.rotation.set(-0.3, me.group.rotation.y, 0.1, "YXZ") : pg.rotation.set(0, 0, 0);
     return;
   }
@@ -1523,6 +1535,11 @@ function draw(dt: number, k: number): void {
         // 모서리로 서므로 기운 만큼 들린다
         d.stand.position.y += Math.min(0.12, (Math.abs(Math.sin(s.x)) + Math.abs(Math.sin(s.z))) * b.r);
       }
+    }
+    const go = moving.get(b.id);
+    if (go) {
+      const to = d.stand.position.clone();
+      (go.t += dt) >= SHIFT || b.gone > 0 || go.from.distanceTo(to) > 3 ? moving.delete(b.id) : arc(d.stand.position, go.from, to, go.t / SHIFT);
     }
     // 끼얹는 동안: 그릇을 앞으로 기울이고, 주둥이에서 줄기가 뻗는다
     const flow = b.by ? w.streams.find((q) => q.who === b.by) : undefined;

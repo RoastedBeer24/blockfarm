@@ -139,3 +139,58 @@ describe("받치던 것", () => {
     expect(f.y).toBe(0);
   });
 });
+
+describe("점검에서 찾은 것", () => {
+  const T = "torch" as Item;
+  it("쓰던 횃불을 떨구면 쓰던 정도도 함께 떨어진다", () => {
+    const w = make(), p = hero(w);
+    (p.bag[T] = 1), (p.worn[T] = [[40, 30]]);
+    run(w, 0.3, (n) => ({ trade: n === 0 ? { toss: T } : null }));
+    expect([p.worn[T]!.length, w.loot[0].old]).toEqual([0, [40, 30]]);
+    const v = make();
+    v.join(1, 3, 3), v.load(JSON.parse(JSON.stringify(w.save())));
+    expect(v.loot[0].old).toEqual([40, 30]);
+    p.bag[T] = 1;
+    expect(w.unpack(p, T)!.fuel).toBe(480);
+  });
+  it("얇은 담 앞에서 떨군 것이 담을 넘어가지 않는다", () => {
+    const wall = { p: [[15.45, 0], [15.6, 0], [15.6, 30], [15.45, 30]] as [number, number][], lo: 0, hi: 1.2 };
+    const w = new World({ w: 30, h: 30, high: () => false, blocks: [wall] }), p = w.join(1, 15, 15);
+    (p.yaw = -Math.PI / 2), (p.bag["plank" as Item] = 6);
+    run(w, 5, (n) => ({ trade: n % 40 === 0 ? { toss: "plank" as Item } : null }));
+    expect(w.loot.length).toBe(6);
+    expect(w.loot.every((l) => l.x < 15.5)).toBe(true);
+  });
+  it("살며시 놓은 몬스터는 곧 정신을 차린다", () => {
+    const w = make(), p = hero(w, { str: 14 }), b = foe(w, false);
+    run(w, 0.3, (n) => ({ grab: n === 1 }));
+    expect(p.hold).toBe(b.id);
+    run(w, 0.3, (n) => ({ grab: n === 1 }));
+    run(w, 0.6);
+    expect(b.foe!.mood).not.toBe("stun");
+  });
+  it("젖은 몸은 불 곁에서 빨리 마른다", () => {
+    const dry = (fire: boolean) => {
+      const w = make(), p = hero(w);
+      p.state.wet = 8;
+      if (fire) w.add("campfire", 16, 15).state.burn = 100;
+      run(w, 2);
+      return p.state.wet;
+    };
+    expect(dry(true)).toBeLessThan(dry(false) - 2);
+  });
+  it("든 횃불을 가까이 대면 꺼진 모닥불에 불이 붙는다", () => {
+    const w = make(), p = hero(w), t = w.add("torch", 3, 3), f = w.add("campfire", 15, 14.1);
+    (p.yaw = 0), (t.state.burn = 300), (p.hold = t.id), (t.by = 1);
+    run(w, 4);
+    expect(f.state.burn).toBeGreaterThan(0);
+  });
+  it("기름통은 불이 옮으면 몇 초 만에 터진다", () => {
+    const w = make();
+    w.join(1, 3, 3);
+    const b = w.add("oil", 15, 15);
+    w.fillTo(b, 8, "oil"), w.kindle(b);
+    expect(b.state.burn).toBeGreaterThan(0);
+    expect(run(w, 5).some((e) => e.type === "boom")).toBe(true);
+  });
+});

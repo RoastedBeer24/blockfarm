@@ -92,7 +92,12 @@ export const elements = {
     if (q) this.flare(q);
     for (const o of [...this.solid, ...this.around(x, z, 3)]) {
       const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1;
-      if (o.gone > 0 || o.by || d > r + o.r) continue;
+      if (o.gone > 0 || d > r + o.r) continue;
+      if (o.by) {
+        // 들고 있던 기름통에도 불이 옮는다
+        if (o.fill?.liquid === "oil" && o.fill.kg > 1) o.state.burn = 8;
+        continue;
+      }
       if (o.gem) this.burst(o);
       else if (o.kind === "grass" || o.mat === "leaf") this.kindle(o);
       else {
@@ -141,7 +146,7 @@ export const elements = {
       const got = NATURE.flesh.hurt! * TICK * (1 - 0.08 * mod(p.stats.con));
       p.health -= got;
       p.hurtT = 0;
-      if (this.n % 30 === 0) this.events.push({ type: "hurt", who: p.id, amount: Math.round(NATURE.flesh.hurt! / 2) });
+      if (this.n % 30 === 0) this.events.push({ type: "hurt", who: p.id, amount: Math.max(1, Math.round((got / TICK) / 2)) });
     } else if (p.hurtT > 5) p.health = Math.min(maxHealth(p), p.health + 2 * TICK);
     if (p.health <= 0) {
       this.events.push({ type: "fell", who: p.id });
@@ -159,6 +164,8 @@ export const elements = {
     // 물이 든 통은 속이 식혀 주어 더디게 붙는다
     const c = warm(b.state, b.mat, t / toughOf(b));
     if (c === "ignite") b.state.burn = b.fuel || (b.foe ? b.state.burn : lastOf(b));
+    // 기름이 든 통은 몇 초 끓다가 터진다. 물러설 틈은 있다
+    if (c === "ignite" && b.fill?.liquid === "oil" && b.fill.kg > 1) b.state.burn = 11;
     if (b.kind === "grass" || b.fix) this.busy.add(b);
     if (c) this.events.push({ type: "change", what: "body", id: b.id, change: c });
     return b.gone > 0;
@@ -183,7 +190,7 @@ export const elements = {
     const heat = (gap: number, reach: number) => (gap >= reach ? 0 : gap <= 0 ? 1 : 1 - (0.7 * gap) / reach);
     for (const f of fires) {
       const me = f.me as Body, t = dt * f.k;
-      for (const b of this.solid) if (b !== me && b.gone <= 0 && f.y < b.y + b.h + 0.75 && b.y < f.y + (f.r > 1 ? 2 : 1.1)) {
+      for (const b of this.solid) if (b !== me && b.gone <= 0 && f.y < b.y + b.h + (b.fire ? 1 : 0.75) && b.y < f.y + (f.r > 1 ? 2 : 1.1)) {
         const k = heat(Math.hypot(b.x - f.x, b.z - f.z) - b.r - f.r, 0.36);
         if (k) this.feed(b, t * k);
       }
@@ -197,6 +204,14 @@ export const elements = {
       for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y > (q.y ?? 0) - 0.3 && f.y < (q.y ?? 0) + 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05) this.flare(q);
       if (f.low) for (const q of this.puddles) if (q.liquid !== "oil" && !q.spring && !(q.ice! > 0) && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r * 0.6 + f.r + 0.35) q.t -= dt * 2;
       for (const q of this.puddles) if (q.ice! > 0 && f.low && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.2) q.ice! -= dt * 5;
+      // 닿지 않아도 불 곁의 온기에 젖은 것이 빨리 마른다
+      if (f.r > 0.1 && me.kind !== "grass") {
+        const dry = (o: { x: number; y: number; z: number; r?: number; state: Body["state"] }) => {
+          if (o.state.wet > 0 && Math.abs(o.y - f.y) < 1.5 && Math.hypot(o.x - f.x, o.z - f.z) - f.r - (o.r ?? 0) < 1.4) o.state.wet = Math.max(0.01, o.state.wet - dt * 1.5);
+        };
+        for (const b of this.solid) if (b.gone <= 0 && !b.foe) dry(b);
+        for (const p of this.players) dry(p);
+      }
       for (const p of this.players) {
         // 횃불은 들고 다니라고 만든 것이다. 다른 불타는 것을 들고 있으면 옮는다
         if (me.by === p.id && me.kind !== "torch") {

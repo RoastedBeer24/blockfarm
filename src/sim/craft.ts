@@ -126,7 +126,8 @@ export const craft = {
   },
   /** 가방의 물건을 꺼내 두 손에 든다. */
   unpack(this: World, p: Player, item: Item): Body | null {
-    if (!this.handy(p, item) || !(p.bag[item] > 0) || p.hold >= 0 || this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return null;
+    if (!this.handy(p, item) || !(p.bag[item] > 0) || p.hold >= 0) return null;
+    if (this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return this.events.push({ type: "lack", who: p.id, need: "놓은 것이 너무 많다" }), null;
     const b = this.build(ITEM[item].place!, p.x, p.z, p.y), old = p.worn[item]?.pop();
     p.bag[item]--;
     if (old) (b.left = old[0]), b.fire && (b.fuel = old[1]);

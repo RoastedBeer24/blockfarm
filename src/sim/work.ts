@@ -130,9 +130,15 @@ export const work = {
       // 발 앞으로 던져 떨군다. 도로 끌려오지 않게 떨군 사람을 적어 둔다
       const [fx, fz] = dirOf(p.yaw), a = (this.dice() - 0.5) * 0.7, dx = fx * Math.cos(a) - fz * Math.sin(a), dz = fx * Math.sin(a) + fz * Math.cos(a);
       p.bag[t.toss]--;
-      this.loot.push({ id: ++this.drops, kind: t.toss, x: p.x + fx * 0.4, y: p.y + 0.9, z: p.z + fz * 0.4, vx: dx * 4.2, vy: 3, vz: dz * 4.2, t: 0, shy: p.id });
+      const old = p.worn[t.toss]?.pop();
+      this.loot.push({ id: ++this.drops, kind: t.toss, x: p.x, y: p.y + 0.6, z: p.z, vx: dx * 4.2, vy: 3, vz: dz * 4.2, t: 0, shy: p.id, ...(old && { old }) });
     }
-    if (t.sell) move(p.bag, this.shipped, t.sell);
+    if (t.sell) {
+      move(p.bag, this.shipped, t.sell);
+      // 쓰던 것은 나중에 팔린다. 남은 수보다 많이 적혀 있으면 지운다
+      const l = p.worn[t.sell];
+      if (l) l.length = Math.min(l.length, p.bag[t.sell]);
+    }
     if (t.back) move(this.shipped, p.bag, t.back);
     if (t.undo && (this.ordered[t.undo] ?? 0) > 0) this.ordered[t.undo]!--, (this.money += ITEM[t.undo].cost!);
     const cost = t.buy && ITEM[t.buy].cost;

@@ -216,7 +216,9 @@ export interface Foe {
 export interface Zone { name: string; x0: number; z0: number; x1: number; z1: number; foe: "slime"; max: number; every: number }
 export interface Loot { id: number; kind: Item; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number;
   /** 일부러 떨군 사람. 한 번 물러났다 와야 그 사람에게 도로 끌려온다. */
-  shy?: number }
+  shy?: number;
+  /** 쓰던 세간이면 남은 튼튼함과 땔감. */
+  old?: [number, number] }
 /** 헤치고 지나가는 것: 작물과 덤불. slow는 그 안에서 걷는 빠르기의 몫, h는 높이. */
 export interface Thicket { x: number; z: number; r: number; h: number; slow: number; off?: boolean }
 export interface Puddle { id: number; x: number; z: number; r: number; t: number;
@@ -301,7 +303,7 @@ export interface Save {
   worn?: Player["worn"];
   /** 몸과 연장마다의 상태(불, 물, 기름, 얼음), 물건과 붙박이와 밭의 상태 [무리, 차례, 상태, 다시 찰 때까지], 떨어진 것, 웅덩이. */
   body?: State; blades?: State[]; states?: ["r" | "p" | "l", number, State | null, number][];
-  loot?: [Item, number, number][]; puddles?: Omit<Puddle, "id">[];
+  loot?: [Item, number, number, [number, number]?][]; puddles?: Omit<Puddle, "id">[];
 }
 /** 앞에 있는 것 하나와 그것으로 할 수 있는 일. key는 골라 둘 때의 열쇠, spot은 표시할 자리. */
 export interface Found { key: string; v: number; target: Body | null; place: Place | null; spot: { x: number; z: number; r: number } | null; list: Offer[] }

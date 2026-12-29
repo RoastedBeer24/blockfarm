@@ -1,6 +1,6 @@
 // 메인 화면과 멈춤 창: 시작, 저장과 불러오기, 꾸미기, 설정, 조작. 놀이와는 Host로만 이야기한다.
 import { BARE, COLORS, GEAR, type Look, NONE, PRESETS, SIZE, SLOTS, type Slot, TABS } from "../looks";
-import { ARRAY, mod, type Stat, STATS, type Stats, statsOf } from "../sim/growth";
+import { mod, type Stat, STATS, type Stats, statsOf } from "../sim/growth";
 import type { Near, Shot } from "./booth";
 import { ACTIONS, type Action, defaults, keyName, kept, options, rebind, saveOptions } from "./options";
 import { AUTO, copyLook, empty, erase, type Kept, latest, peek, SLOTS_N } from "./saves";
@@ -149,7 +149,7 @@ export class Menu {
       this.enter(() => h.start(slot));
     } else if (a === "swap") {
       // 바로 위나 아래 점수를 가진 능력과 맞바꾼다. 여섯 점수는 늘 그대로다
-      const k = d.k as Stat, l = [...ARRAY].sort((x, y) => x - y), to = l[l.indexOf(h.stats[k]) + +d.by!], other = STATS.find(([q]) => h.stats[q] === to)?.[0];
+      const k = d.k as Stat, l = [...new Set(Object.values(h.stats))].sort((x, y) => x - y), to = l[l.indexOf(h.stats[k]) + +d.by!], other = STATS.find(([q]) => h.stats[q] === to)?.[0];
       if (other) (h.stats[other] = h.stats[k]), (h.stats[k] = to), (this.set = true), this.draw();
     } else if (a === "tab") {
       if (d.k === ABLE) return (this.tab = ABLE), h.aim("all"), this.draw();
@@ -290,7 +290,7 @@ export class Menu {
       const tile = (act: string, more: string, shot: string, name: string, on: boolean) => `<button class="tile${on ? " on" : ""}" data-act="${act}" ${more} aria-pressed="${on}"><img alt="" data-shot="${shot}"><span>${name}</span></button>`;
       const chips = (act: string, list: [string, string][], now: string) => list.map(([k, n]) => `<button data-act="${act}" data-k="${k}" class="${k === now ? "on" : ""}" aria-pressed="${k === now}">${n}</button>`).join("");
       html = `<header><h2>${this.fresh === JOIN ? "함께할 모습" : this.fresh >= 0 ? "새 모험가" : "꾸미기"}</h2>${able ? "" : button("dice", "dice", tab.id === "preset" ? "모두 섞기" : `${tab.name} 섞기`)}</header><div class="tabs">${chips("tab", [...TABS.map((t) => [t.id, t.name] as [string, string]), ...(this.fresh >= 0 ? [[ABLE, "능력"] as [string, string]] : [])], this.tab)}</div>`;
-      if (able) html += `<p>여섯 점수를 나눠 갖는다. +와 -를 누르면 그 점수를 가진 능력과 맞바꾼다</p><div class="stats">${STATS.map(([k, n, about]) => `<div><b>${n}</b><button data-act="swap" data-k="${k}" data-by="-1" aria-label="${n} 낮추기" ${h.stats[k] <= Math.min(...ARRAY) ? "disabled" : ""}>-</button><i>${h.stats[k]}</i><button data-act="swap" data-k="${k}" data-by="1" aria-label="${n} 높이기" ${h.stats[k] >= Math.max(...ARRAY) ? "disabled" : ""}>+</button><u>${signed(mod(h.stats[k]))}</u><small>${about}</small></div>`).join("")}</div>`;
+      if (able) html += `<p>여섯 점수를 나눠 갖는다. +와 -를 누르면 그 점수를 가진 능력과 맞바꾼다</p><div class="stats">${STATS.map(([k, n, about]) => `<div><b>${n}</b><button data-act="swap" data-k="${k}" data-by="-1" aria-label="${n} 낮추기" ${h.stats[k] <= Math.min(...Object.values(h.stats)) ? "disabled" : ""}>-</button><i>${h.stats[k]}</i><button data-act="swap" data-k="${k}" data-by="1" aria-label="${n} 높이기" ${h.stats[k] >= Math.max(...Object.values(h.stats)) ? "disabled" : ""}>+</button><u>${signed(mod(h.stats[k]))}</u><small>${about}</small></div>`).join("")}</div>`;
       else if (tab.id === "preset") html += `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="${PRESETS[this.model].name}" data-set="name"></label><div class="grid">${PRESETS.map((q, i) => tile("preset", `data-i="${i}"`, String(i), q.name, false)).join("")}</div>`;
       else if (tab.id === "body") html += `<label class="row"><span>키</span><input type="range" min="${SIZE[0]}" max="${SIZE[1]}" step="0.01" value="${l.size}" data-set="size"></label>${swatches(["skin"])}`;
       else html += `<div class="subs">${chips("sub", tab.slots.map((k) => [k, SLOTS.find((q) => q.slot === k)!.name]), this.slot)}</div>${swatches(slot.colors)}${slot.slot === "bang" && BARE.has(l.parts.hair) ? "<p>지금 고른 뒷머리는 이마가 드러나 앞머리가 보이지 않는다</p>" : ""}<div class="grid">${slot.items.map(([k, n]) => tile("part", `data-slot="${slot.slot}" data-k="${k}"`, k, n, l.parts[slot.slot] === k)).join("")}</div>`;

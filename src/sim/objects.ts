@@ -152,6 +152,8 @@ export const objects = {
   free(this: World, p: Player, b: Body): void {
     p.hold = -1;
     b.by = 0;
+    // 살며시 놓은 몬스터는 곧 정신을 차린다 (던지면 fling이 더 어지럽게 한다)
+    if (b.foe) (b.foe.t = 0), (b.foe.wait = 0.5);
   },
   carry(this: World, p: Player, b: Body): void {
     const [fx, fz] = dirOf(p.yaw), small = b.mass < 3;
@@ -423,7 +425,7 @@ export const objects = {
           continue;
         }
         if (d < 1.5 && d > 0.3) (l.x += (dx / d) * 6 * TICK), (l.z += (dz / d) * 6 * TICK);
-        if (d <= 0.4 && l.t < 1e8) (l.t = 1e9), p.bag[l.kind]++, this.events.push({ type: "got", who: p.id, loot: l.kind });
+        if (d <= 0.4 && l.t < 1e8) (l.t = 1e9), p.bag[l.kind]++, l.old && (p.worn[l.kind] ??= []).push(l.old), this.events.push({ type: "got", who: p.id, loot: l.kind });
       }
     }
     // 주울 때까지 남아 있는다. 너무 많으면 오래된 것부터 없앤다

@@ -4,6 +4,7 @@ import * as V from "../tests/village";
 import { IDLE, KINDS, type Input } from "../src/sim/world";
 import { ALL, ITEM } from "../src/sim/items";
 import { RECIPES } from "../src/sim/craft";
+import { maxStamina, statsOf } from "../src/sim/growth";
 const seed0=+process.argv[2], N=+process.argv[3]; const bad=new Map<string,number>(); const note=(k:string)=>bad.set(k,(bad.get(k)??0)+1);
 const DEEDS=["harvest","plant","stoke","wash","draw","cook","coat","chop","mine","clear","shake","water","fill","ship","till","raze","place","stow","light","snuff","craft","sleep"] as any[];
 const t0=Date.now(); let slowest=0;
@@ -12,17 +13,28 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
   const w:any=(V as any).village?.()?.w??(V as any).village?.()??(Object.values(V).find(v=>typeof v==="function") as any)(); const W=w.w??w; const p=W.players[0]??W.join(1,15,15);
   for(const k of ALL) p.bag[k]=6;
   for(const k of ["barrel","water","oil","pail","jar","crate","torch","campfire","boulder","spark","frost","bench"] as any[]) W.add(k,6+R()*18,6+R()*18);
+  // 능력치도 저마다 다르게, 반은 미끄럽지 않은 몬스터로 (들고 던질 수 있게)
+  p.stats=statsOf([0,0,0,0,0,0].map(()=>8+I(11))); p.points=6; const grippy=s%2===0;
+  /** 세간의 수: 가방, 바닥, 상자, 세상에 있는 것. 만들지 않았는데 늘면 어디선가 복제된 것이다. */
+  const KIN=ALL.filter(k=>ITEM[k].place), tally=(k:any)=>p.bag[k]+(W.shipped[k]??0)+W.loot.filter((l:any)=>l.kind===k&&l.t<1e8).length+W.solid.filter((b:any)=>b.kind===ITEM[k as "crate"].place&&b.gone<=0&&(b.fill?.liquid!=="oil"||b.made||true)).length;
+  let made=false; let had:Record<string,number>={}; let day=W.day;
   let keep:Partial<Input>={};
   for(let n=0;n<60*60;n++){
     if(n%(8+I(30))===0) keep={mx:R()<.6?R()*2-1:0,mz:R()<.6?R()*2-1:0,run:R()<.4,wield:R()<.5?I(5):null,item:R()<.5?(R()<.3?"can":R()<.2?"bare":ALL[I(ALL.length)]) as any:null};
     const i:any={...IDLE,...keep}; const q=R();
     if(q<.05)i.use=true; else if(q<.08)i.grab=true; else if(q<.1)i.shove=true; else if(q<.11)i.roll=true; else if(q<.13)i.jump=true; else if(q<.19)i.deed=DEEDS[I(DEEDS.length)]; else if(q<.2)i.skill=I(3); else if(q<.205)i.craft={make:RECIPES[I(RECIPES.length)].make,count:1+I(3)};
+    if(R()<.02){ const k=ALL[I(ALL.length)]; i.trade=[{toss:k},{sell:k},{back:k}][I(3)]; } if(R()<.004) i.raise=["str","dex","con","int","wis","cha"][I(6)];
+    if(grippy) for(const b of W.solid) if(b.foe) b.slips=false;
+    if(n%20===0) had=Object.fromEntries(KIN.map(k=>[k,tally(k)])), day=W.day;
     i.pour=R()<.5; i.far=R()*6; i.aim=R()*6.28; i.at=[p.x+R()*3-1.5,p.z+R()*3-1.5];
     if(i.deed==="place")i.item=ALL.filter(k=>ITEM[k].place)[I(6)];
     const a=performance.now(); try{W.tick(new Map([[1,i]]));}catch(e:any){note("예외 "+e.message+" "+(e.stack?.split("\n")[1]??""));break;} const dt=performance.now()-a; if(n>30&&dt>slowest)slowest=dt;
+    if(n%20===19&&W.day===day&&!W.events.some((e:any)=>e.type==="made")) for(const k of KIN) if(tally(k)>had[k]&&!made) note("복제 "+k);
+    made=n%20===19?false:made||W.events.some((e:any)=>e.type==="made"||e.type==="grow");
+    for(const k of KIN) if((p.worn[k]?.length??0)>p.bag[k]) note("쓰던 것이 가진 것보다 많다 "+k);
     if(n%10)continue;
     for(const v of [p.x,p.y,p.z,p.health,p.stamina])if(!Number.isFinite(v))note("사람 숫자");
-    if(p.stamina<0||p.stamina>100)note("스태미나 "+p.stamina.toFixed(0));
+    if(p.stamina<0||p.stamina>maxStamina(p)+1e-6)note("스태미나 "+p.stamina.toFixed(0));
     if(p.hold>=0&&W.bodies[p.hold].by!==1)note("든 것 어긋남 "+W.bodies[p.hold].kind); if(p.can<0||p.can>20)note("물뿌리개 "+p.can);
     for(const k of ALL)if(p.bag[k]<0||!Number.isInteger(p.bag[k]))note("가방 "+k);
     for(const b of W.solid){ if(b.by&&p.hold!==b.id)note("손에 없는데 들린 것 "+b.kind); if(b.gone>0)continue;
