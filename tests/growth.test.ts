@@ -296,3 +296,37 @@ describe("현실성", () => {
     expect(w.loot.find((l) => l.kind === ("stone" as Item))!.x).toBeGreaterThan(16.3);
   });
 });
+
+describe("벽 너머", () => {
+  const WALL = { p: [[15.7, 5], [15.85, 5], [15.85, 25], [15.7, 25]] as [number, number][], lo: 0, hi: 3 };
+  const E = -Math.PI / 2;
+  const at = (hi = 3) => {
+    const w = new World({ w: 30, h: 30, high: () => false, blocks: [{ ...WALL, hi }] }), p = w.join(1, 15.3, 15);
+    return (p.yaw = E), { w, p };
+  };
+  it("담 너머의 것은 들지도, 밀치지도, 베지도 못한다", () => {
+    const lift = at(), a = lift.w.add("pail", 16.1, 15), shove = at(), b = shove.w.add("pail", 16.1, 15), cut = at(), c = cut.w.add("crate", 16.35, 15);
+    run(lift.w, 0.4, (n) => ({ grab: n === 1 }));
+    run(shove.w, 0.6, (n) => ({ shove: n === 1, aim: E }));
+    run(cut.w, 1, (n) => ({ use: n === 1, aim: E }));
+    expect([lift.p.hold, b.x, c.left === c.hp, a.by]).toEqual([-1, 16.1, true, 0]);
+  });
+  it("폭발과 번개와 불길이 담을 지나지 못한다", () => {
+    for (const hi of [3, 0.2]) {
+      const { w, p } = at(hi), g = w.add("grass", 15.62, 18);
+      w.zap(16.6, 15);
+      const o = w.add("oil", 16.6, 15);
+      w.fillTo(o, 10, "oil"), (o.state.burn = 7.5);
+      const c = w.add("crate", 16.32, 18);
+      c.state.burn = 20;
+      run(w, 8);
+      expect(p.health === 100, `높이 ${hi}`).toBe(hi === 3);
+      expect(g.gone > 0 || g.state.burn > 0, `풀 ${hi}`).toBe(hi !== 3);
+    }
+  });
+  it("울타리만 한 것은 넘겨 뻗는다", () => {
+    const { w, p } = at(0.88), a = w.add("pail", 16.1, 15);
+    run(w, 0.4, (n) => ({ grab: n === 1 }));
+    expect(p.hold).toBe(a.id);
+  });
+});

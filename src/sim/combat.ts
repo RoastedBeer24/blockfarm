@@ -60,6 +60,8 @@ export const combat = {
       if (d > m.reach + b.r) continue;
       // 가까울수록 몸집만큼 각도가 넉넉하다
       if (d > b.r && Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > m.arc / 2 + Math.asin(Math.min(1, b.r / d))) continue;
+      // 벽이나 나무 너머까지 베지는 못한다
+      if (this.walls.between(p.x, p.z, b.x, b.z, p.y + 0.8, 0, b.r)) continue;
       if (b.fix?.safe) {
         // 작물은 날에 베이지 않지만, 뜨거운 날에는 불이 붙는다
         if (hot) p.struck.push(b.id), this.feed(b, flaming ? 1.45 : 0.7), (b.state.fed = 1.5);
@@ -174,7 +176,7 @@ export const combat = {
     return this.solid.filter((b) => {
       if (b.gone > 0 || b.by || b.kind === "campfire" || Math.abs(b.y - p.y) > 1) return false;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
-      return d <= q.reach + b.r && (d <= b.r || Math.abs(turnTo(yaw, yawOf(dx, dz))) <= q.arc / 2 + Math.asin(Math.min(1, b.r / d)));
+      return d <= q.reach + b.r && (d <= b.r || Math.abs(turnTo(yaw, yawOf(dx, dz))) <= q.arc / 2 + Math.asin(Math.min(1, b.r / d))) && this.within(p, b.x, b.z, b.r, b.y);
     });
   },
   /** 밀치면 지나갈 길. 실제로 움직이는 셈을 그림자에게 시켜 보므로 벽과 다른 물건에 막히는 것까지 맞는다. */
@@ -203,7 +205,7 @@ export const combat = {
     // 친구는 다치지 않고 한 걸음쯤 밀려난다
     for (const o of this.players) {
       const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
-      if (o === p || o.down || o.bed || p.struck.includes(-o.id) || d > q.reach + RULES.radius || Math.abs(o.y - p.y) > 1 || Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > q.arc / 2) continue;
+      if (o === p || o.down || o.bed || p.struck.includes(-o.id) || d > q.reach + RULES.radius || Math.abs(o.y - p.y) > 1 || Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > q.arc / 2 || !this.within(p, o.x, o.z, RULES.radius)) continue;
       p.struck.push(-o.id);
       if (o.act === "none" || o.act === "heat") this.end(o), (o.gx = fx * 18), (o.gz = fz * 18);
     }

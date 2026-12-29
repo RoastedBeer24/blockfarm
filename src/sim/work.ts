@@ -187,7 +187,7 @@ export const work = {
     const [fx, fz] = dirOf(p.yaw), found: Found[] = [];
     const near = (x: number, z: number, r: number, reach: number): number => {
       const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz), d = l - r;
-      return d > reach ? Infinity : Math.max(0, d) + (l > 0.05 ? 1 - (dx * fx + dz * fz) / l : 0) * 0.45;
+      return d > reach || !this.within(p, x, z, r) ? Infinity : Math.max(0, d) + (l > 0.05 ? 1 - (dx * fx + dz * fz) / l : 0) * 0.45;
     };
     const put = (v: number, target: Body | null, list: (Offer | false | null | undefined)[], place: Place | null = null, pool: Puddle | null = null) => {
       const l = (list.filter(Boolean) as Offer[]).filter((q) => fits(p, q.deed)), spot = place ?? pool ?? target;
@@ -258,7 +258,7 @@ export const work = {
     if (!b?.fill || b.fill.kg > b.cap! - 0.5) return null;
     const tub = this.tub(p, b);
     if (tub) return tub.fill!.liquid;
-    if (this.springs.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1)) return "water";
+    if (this.springs.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1 && this.within(p, q.x, q.z, q.r))) return "water";
     const q = this.pool(p), l = q && (q.liquid ?? "water");
     return l && (b.fill.kg < 0.5 || b.fill.liquid === l) ? l : null;
   },

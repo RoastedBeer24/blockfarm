@@ -1028,7 +1028,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
       const at = e.what === "body" ? body(e.id) : p, y = at.y + (e.what === "blade" ? 0.6 : 0.2);
       if (e.change === "ignite" && e.what === "blade") (muted || (stoke = false)), sound.flare(), fx.sparks(p.x, p.y + 0.8, p.z, 16), say("날에 불이 붙었다");
       else if (e.change === "ignite") {
-        if (e.what === "player") say("몸에 불이 붙었다! 구르거나 물에 들어가면 꺼진다");
+        if (e.what === "player") say("몸에 불이 붙었다! 구르거나, 물을 붓거나, 샘에 들어가면 꺼진다");
         if (e.what !== "body" || body(e.id).kind !== "grass" || e.id % 4 === 0) Math.hypot(at.x - p.x, at.z - p.z) < 12 && sound.ignite();
       } else if (e.change === "freeze") {
         if (e.what === "player") say("몸이 얼어붙었다");
@@ -1421,6 +1421,8 @@ function foreseen(w: World, b: Body, yaw: number): [number, number, number][] {
   ahead.set(b.id, { key, path });
   return path;
 }
+/** 모닥불의 불길: 화면에서 옆으로, 앞으로 떨어진 자리와 크기, 굵기. 여러 갈래가 저마다 솟아 한 불이 된다. */
+const TONGUES = [[0, -0.06, 0.86, 0.8], [-0.19, 0.02, 0.68, 0.78], [0.18, 0, 0.63, 0.82], [0.06, 0.16, 0.48, 0.98], [-0.1, 0.18, 0.42, 0.92]] as const;
 /** 물건마다 기우뚱한 정도. 화면에서만 쓴다. */
 const sways: Record<number, { x: number; z: number; wx: number; wz: number; vx: number; vz: number }> = {};
 /** 횃불을 든 왼팔의 각도 (위팔, 아래팔). */
@@ -1602,8 +1604,9 @@ function draw(dt: number, k: number): void {
       const spill = !(b.state.ice! > 0) && bowl.slosh(dt, s.x, s.z);
       if (spill && k > 0.6) fx.drip(s.x, s.y + v.hi + 0.05, s.z, 3, 0.9, 0.8, b.fill!.liquid === "oil");
     }
-    if (b.kind === "campfire") b.state.burn > 0 && burning.push({ x: s.x, y: s.y + 0.12, z: s.z, s: 0.98, wide: 1.1, key: `c${b.id}` }, { x: s.x + 0.17, y: s.y + 0.1, z: s.z + 0.13, s: 0.62, key: `c${b.id}a` }, { x: s.x - 0.16, y: s.y + 0.1, z: s.z + 0.15, s: 0.5, key: `c${b.id}b` });
-    else if (b.kind === "torch") {
+    if (b.kind === "campfire") {
+      if (b.state.burn > 0) for (const [k, [u, v, q, wide]] of TONGUES.entries()) burning.push({ x: s.x + u * Math.cos(YAW) + v * Math.sin(YAW), y: s.y + 0.1, z: s.z - u * Math.sin(YAW) + v * Math.cos(YAW), s: q, wide, key: `c${b.id},${k}` });
+    } else if (b.kind === "torch") {
       // 불꽃은 구르거나 날 때도 횃불 끝에 붙어 있다
       const tip = hand.set(0, 0.58 - (b.lying ? KINDS.torch.h / 2 : 0), 0).applyQuaternion(d.stand.quaternion);
       // 불꽃이 머리를 감싸게 카메라 쪽으로 곧게 당긴다 (화면에서의 자리는 그대로다). 눕는 것은 flames가 움직임에서 셈한다
@@ -1692,7 +1695,7 @@ function draw(dt: number, k: number): void {
   fx.zone(!paused() && controls.shoving && p.hold < 0 ? { x, y, z, yaw: shoveYaw(w), step: 0, reach: RULES.shove.reach, arc: RULES.shove.arc } : aim ? { x, y, z, yaw: aimYaw ?? p.yaw, step: aim.step, reach: aim.reach, arc: aim.arc } : null);
   if (!frozen()) WIND.value.x += dt;
   wellWater.update(dt);
-  for (const q of w.puddles) if ((q.burn ?? 0) > 0) for (let k = 0, n = Math.min(18, 2 + Math.round(q.r * 9)); k < n; k++) burning.push({ x: q.x + Math.cos(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), y: (q.y ?? 0) + 0.03, z: q.z + Math.sin(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), s: 0.36 + 0.46 * waver(k + 0.5, 3) * (1 - (0.35 * k) / n), wide: 1.3, key: `q${q.id},${k}` });
+  for (const q of w.puddles) if ((q.burn ?? 0) > 0) for (let k = 0, n = Math.min(18, 2 + Math.round(q.r * 9)); k < n; k++) burning.push({ x: q.x + Math.cos(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), y: (q.y ?? 0) + 0.03, z: q.z + Math.sin(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), s: 0.5 + 0.55 * waver(k + 0.5, 3) * (1 - (0.45 * k) / n), wide: 0.95, key: `q${q.id},${k}` });
   // 불이 붙기 전에 먼저 김과 연기가 오른다
   if ((omen -= dt) < 0) {
     omen = 0.22;

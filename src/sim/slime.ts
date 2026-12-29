@@ -126,7 +126,7 @@ export const slime = {
       go("splat", 1.05);
       f.cool = 1.6 + this.dice();
       this.events.push({ type: "splat", target: b.id });
-      for (const p of this.players) if (Math.hypot(p.x - b.x, p.z - b.z) < this.splash(b) && p.y < 0.75) this.wound(p, 14, b.x, b.z);
+      for (const p of this.players) if (Math.hypot(p.x - b.x, p.z - b.z) < this.splash(b) && p.y < 0.75 && !this.walls.between(b.x, b.z, p.x, p.z, 1)) this.wound(p, 14, b.x, b.z);
     } else if ((f.mood === "splat" || f.mood === "stun") && f.t >= f.wait) go("idle", 0.25);
   },
   /** 덮쳤을 때 퍼지는 넓이. */

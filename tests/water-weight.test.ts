@@ -1,5 +1,6 @@
 // 물과 무게와 부딪힘의 빈칸을 찾는다. 물건마다 방법마다 짐작대로 되는지 전부 잰다.
 import { describe, expect, it } from "vitest";
+import { DEPTH, flameOf } from "../src/sim/elements";
 import { canLift, NATURE, throwFar } from "../src/sim/matter";
 import type { Block } from "../src/sim/shape";
 import { type Body, IDLE, type Input, type Kind, KINDS, TICK, World, yawOf } from "../src/sim/world";
@@ -44,7 +45,33 @@ describe("물", () => {
   }));
   douse("양동이로 끼얹기", (w) => (hold(w, "pail", 8), (n) => ({ use: n === 0, pour: true, aim: E, far: 2 })));
   douse("물 항아리 던지기", (w) => (hold(w, "jar", 3), (n) => ({ use: n === 0, aim: E, far: 2 })));
-  douse("웅덩이에 밀려 들어감", (w, b) => (w.puddles.push({ id: 9, x: b.x, z: b.z, r: 1, t: 30 }), () => ({})));
+  table("물은 타는 자리에 닿아야 끈다: 얕은 웅덩이는 낮은 것만, 샘은 발목 높이까지 끈다", () => (["film", "pool"] as const).flatMap((deep) => targets().flatMap(([n, add]) => {
+    const w = make(), b = add(w);
+    if (n === "oil") return [];
+    b.kind === "fixture" ? (w as unknown as { kindle(b: Body): void }).kindle(b) : burning(b);
+    w.puddles.push({ id: 9, x: b.x, z: b.z, r: 1, t: 30, ...(deep === "pool" && { spring: 1 }) });
+    run(w, 0.5);
+    const out = flameOf(b).low <= DEPTH[deep];
+    return b.gone > 0 || b.state.burn > 0 !== out ? [] : [`${deep} ${n} ${out ? "안 꺼짐" : "꺼짐"}`];
+  })));
+  it("양동이 물은 불에 맞아야 끈다. 곁에 부으면 꺼지지 않는다", () => {
+    for (const [far, lit] of [[2, false], [1, true]] as const) {
+      const w = make(), t = w.add("torch", 12, 15);
+      t.state.burn = 300, hold(w, "pail", 8);
+      run(w, 1.6, (n) => ({ use: n === 0, pour: true, aim: E, far }));
+      expect(t.state.burn > 0).toBe(lit);
+    }
+  });
+  it("누운 횃불은 막대가 젖어서는 꺼지지 않고, 머리가 물에 닿으면 꺼진다", () => {
+    for (const [side, lit] of [[1, true], [-1, false]] as const) {
+      const w = make(), t = w.add("torch", 15, 15);
+      (t.lying = true), (t.face = 0), (t.state.burn = 300);
+      w.puddles.push({ id: 9, x: 15 + side * 0.42, z: 15, r: 0.4, t: 30, ice: 0 });
+      w.flowing = false;
+      run(w, 0.1);
+      expect(t.state.burn > 0, String(side)).toBe(lit);
+    }
+  });
   table("젖은 것에는 횃불을 대도 한동안 불이 붙지 않는다", () => targets().flatMap(([n, add]) => {
     const w = make(), b = add(w);
     b.state.burn = 0;
@@ -63,14 +90,14 @@ describe("물", () => {
   it("불붙은 사람이 물에 들어가면 꺼지고, 물을 머리 위로 붓지 않아도 된다", () => {
     const w = make(), p = w.players[0];
     p.state.burn = 4;
-    w.puddles.push({ id: 9, x: 11.5, z: 15, r: 1, t: 30 });
+    w.puddles.push({ id: 9, x: 11.5, z: 15, r: 1, t: 30, spring: 1 });
     run(w, 0.5, () => ({ mx: 1, run: true }));
     expect(p.state.burn).toBe(0);
   });
   it("불타는 것을 들고 물에 들어가면 꺼진다", () => {
     const w = make(), b = hold(w, "crate");
     b.state.burn = 8;
-    w.puddles.push({ id: 9, x: 10, z: 15, r: 1, t: 30 });
+    w.puddles.push({ id: 9, x: 10, z: 15, r: 1, t: 30, spring: 1 });
     run(w, 0.5, (n) => ({ grab: n === 5 }));
     expect(b.state.burn).toBe(0);
   });

@@ -75,7 +75,7 @@ export const objects = {
     if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it, b.x, b.z, b.y);
     if (how === "cut" && b.kind === "grass" && this.dice() < 0.3) this.drop("straw", b.x, b.z, b.y);
     if (how === "broke") this.noise(b.x, b.z);
-    if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6), this.fillTo(b, 0);
+    if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6, Math.max(0.9, b.y - this.walls.land(b.x, b.z) + 0.9)), this.fillTo(b, 0);
   },
   /** 다 탄 나무: 잎은 재가 되고, 숯이 된 줄기는 베거나 며칠이 지날 때까지 서 있다. */
   sear(this: World, b: Body): void {
@@ -103,7 +103,7 @@ export const objects = {
     for (const b of this.solid) {
       if (b.gone > 0 || b.by || b.fixed || b.slips || Math.abs(b.y - p.y) > 0.9) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) - b.r, s = d + Math.abs(turnTo(p.yaw, yawOf(dx, dz))) * 0.22;
-      if (d < 0.8 && s < score) (score = s), (best = b);
+      if (d < 0.8 && s < score && this.within(p, b.x, b.z, b.r, b.y)) (score = s), (best = b);
     }
     // 쌓여 있으면 손이 닿는 맨 위의 것부터 든다
     for (let k = 0; best && k < 3; k++) {
@@ -118,13 +118,13 @@ export const objects = {
     for (const b of this.solid) {
       if (b.gone > 0 || b.by || b.state.burn <= 0 || Math.abs(b.y - p.y) > 1) continue;
       const d = Math.hypot(b.x - p.x, b.z - p.z) - b.r;
-      if (d < near) (near = d), (best = b);
+      if (d < near && this.within(p, b.x, b.z, b.r, b.y)) (near = d), (best = b);
     }
     return best;
   },
   pick(this: World, p: Player): void {
     // 골라 둔 것이 있으면 그것을 든다
-    const q = p.mark ? this.solid.find((o) => `b${o.id}` === p.mark) : undefined, b = q && q.gone <= 0 && !q.by && !q.fixed && !q.slips && Math.hypot(q.x - p.x, q.z - p.z) - q.r < 1 ? q : this.nearest(p);
+    const q = p.mark ? this.solid.find((o) => `b${o.id}` === p.mark) : undefined, b = q && q.gone <= 0 && !q.by && !q.fixed && !q.slips && Math.hypot(q.x - p.x, q.z - p.z) - q.r < 1 && this.within(p, q.x, q.z, q.r, q.y) ? q : this.nearest(p);
     // 앞에 들 것이 없으면 손에 고른 물건을 가방에서 꺼내 든다
     if (!b) return void (isItem(p.grip) && this.unpack(p, p.grip));
     this.pickUp(p, b);
@@ -184,7 +184,7 @@ export const objects = {
     const f = b.fill;
     if (!f || f.kg < b.cap! * 0.4 || b.state.ice! > 0) return;
     const kg = Math.min(f.kg, 0.5 + (f.kg / b.cap!) * 0.9);
-    this.fillTo(b, f.kg - kg), this.spill(p.x, p.z, kg, f.liquid), this.events.push({ type: "drip", x: p.x, y: b.y, z: p.z, liquid: f.liquid });
+    this.fillTo(b, f.kg - kg), this.spill(p.x, p.z, kg, f.liquid, 0, 0, 1.8), this.events.push({ type: "drip", x: p.x, y: b.y, z: p.z, liquid: f.liquid });
   },
   fling(this: World, p: Player, b: Body): void {
     const [fx, fz] = dirOf(p.yaw), { up, high } = THROW, t = flightTime;
@@ -354,7 +354,7 @@ export const objects = {
       b.vy = v2 > 2.8 && b.mass < 40 ? v2 * bounce * 0.75 : 0;
       if (v2 > 1.8) this.plop(b, v2), this.trample(b, true);
       if (v2 > 0) (b.vx *= 0.75), (b.vz *= 0.75);
-      if (v2 > 3 && b.fill?.kg && !b.rolls) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, b.vx * 0.7, b.vz * 0.7), this.fillTo(b, 0);
+      if (v2 > 3 && b.fill?.kg && !b.rolls) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, b.vx * 0.7, b.vz * 0.7, Math.min(1.3, 0.3 + v2 * 0.1)), this.fillTo(b, 0);
       // 울타리처럼 좁은 것 위에는 얹히지 않고, 상하게 하며 굴러떨어진다
       if (v2 > 2.5 && floor > 0.3 && !b.foe) {
         const d = Math.hypot(b.vx, b.vz) || 1, ux = b.vx / d, uz = b.vz / d;
@@ -446,6 +446,11 @@ export const objects = {
       }
       for (const p of this.players) {
         const dx = p.x - l.x, dz = p.z - l.z, d = Math.hypot(dx, dz);
+        // 턱 위나 담 너머의 것은 끌려오지 않는다
+        if (d > 1.5 || Math.abs(l.y - p.y) > 1 || (l.t < 1e8 && this.walls.between(p.x, p.z, l.x, l.z, p.y + 0.5, 0, 0.2))) {
+          if (d > 2 && l.shy === p.id) l.shy = undefined;
+          continue;
+        }
         if (l.shy === p.id) {
           if (d > 2) l.shy = undefined;
           continue;

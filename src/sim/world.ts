@@ -399,6 +399,10 @@ export class World {
     const d = Math.hypot(p.x - x0, p.z - z0);
     if (d > 0.16) [p.x, p.z] = this.fit(p, x0 + ((p.x - x0) / d) * 0.16, z0 + ((p.z - z0) / d) * 0.16);
   }
+  /** 손이 벽에 막히지 않고 닿는가. 울타리쯤은 넘겨 뻗는다. r은 그것의 굵기. */
+  within(p: { x: number; y: number; z: number }, x: number, z: number, r: number, y = p.y): boolean {
+    return !this.walls.between(p.x, p.z, x, z, Math.max(p.y, y) + 1, 0, r);
+  }
   /** 몸으로 부딪히는 물건인가. 허수아비는 팔과 방패까지 모델의 모양대로 벽이 막는다. */
   blocks(b: Body): boolean {
     return b.gone <= 0 && !b.by && b.kind !== "dummy";

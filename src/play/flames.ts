@@ -49,7 +49,7 @@ void main() {
   // 작은 불은 빨리, 큰 불은 천천히 너울거린다
   float pace = 1.0 / sqrt(max(size, 0.2)), t = uTime * pace;
   // 키는 확 피었다 잦아들었다 한다
-  float tall = 1.12 * (1.0 + 0.3 * noise(vec2(t * 1.1, seed)) + 0.14 * noise(vec2(t * 2.7, seed + 40.0))) / mix(1.0, wide, 0.4);
+  float tall = 1.16 * (1.0 + 0.5 * noise(vec2(t * 1.25, seed)) + 0.2 * noise(vec2(t * 2.7, seed + 40.0))) / mix(1.0, wide, 0.4);
   float h = (p.y + 0.06) / tall;
   if (h < 0.0 || h > 1.5) discard;
   // 불길 전체가 아래에서 위로 물결을 보내며 휜다
@@ -62,7 +62,7 @@ void main() {
   body = max(body, -2.0);
   // 위로 흐르는 골이 불길을 두세 갈래로 가르고, 끊긴 끝은 떠오르다 사라진다
   float lick = noise(vec2(x * 3.1 / sqrt(wide) + seed, p.y * 1.45 - t * 1.75)) + 0.4 * noise(vec2(x * 5.6 - seed, p.y * 2.9 - t * 3.1));
-  float e = body * mix(1.0, 0.55, k) + lick * (0.16 + 1.15 * k) - 0.12 * k - 1.5 * smoothstep(0.62, 1.12, h);
+  float e = body * mix(1.0, 0.55, k) + lick * (0.12 + 1.45 * k) - 0.1 * k - 1.5 * smoothstep(0.68, 1.2, h);
   float d = e - uCut.x - uCut.y * h;
   // 테두리의 굵기는 세상의 크기로 맞춘다
   float px = max(fwidth(vAt.x) * size, 1e-4), a = d / max(fwidth(d), 1e-4) + uCut.z / px * min(1.0, size * 1.6) + 0.5;

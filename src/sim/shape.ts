@@ -68,6 +68,22 @@ export class Walls {
   land(x: number, z: number): number {
     return this.high(x, z) ? RISE : 0;
   }
+  /**
+   * 두 자리 사이를 높이 y에서 막는 벽이나 턱이 있는가. 손, 날, 불길, 폭발은 이것을 지나지 못한다.
+   * from과 to는 양 끝에서 빼 줄 만큼이다 (그것 자신의 몸이 저를 가리지 않게).
+   */
+  between(x0: number, z0: number, x1: number, z1: number, y: number, from = 0, to = 0): boolean {
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz);
+    // 가려는 것이 나무나 우물처럼 스스로 벽인 것이면, 그것은 가리는 벽으로 치지 않는다
+    const own = (this.cells.get(Math.floor(z1) * 1000 + Math.floor(x1)) ?? []).filter((b) => over(x1, z1, 0.02, b.p));
+    if (own.length) to += 0.22;
+    for (let d = from + 0.03; d < l - to; d += 0.07) {
+      const x = x0 + (dx / l) * d, z = z0 + (dz / l) * d;
+      if (this.land(x, z) > y) return true;
+      for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (!b.off && b.hi > y && b.lo < y && !own.includes(b) && over(x, z, 0.01, b.p)) return true;
+    }
+    return false;
+  }
   /** 머리 위에서 처음 닿는 것의 높이. */
   roof(x: number, z: number, r: number, y: number): number {
     let low = Infinity;

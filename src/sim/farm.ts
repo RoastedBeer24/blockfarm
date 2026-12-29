@@ -1,4 +1,5 @@
 // 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
+import { DEPTH } from "./elements";
 import { DEFAULT, levelOf, maxHealth, maxStamina, mod, statsOf } from "./growth";
 import { calm } from "./matter";
 import { type Bag, type Crop, CROPS, isCrop, type Item, ITEM } from "./items";
@@ -76,7 +77,7 @@ export const farm = {
     if (b) return this.fillTo(b, Math.min(b.cap!, b.fill!.kg + DASH), "water");
     const plot = this.plotAt(x, z), dry = !!plot && !plot.moist && plot.gone <= 0;
     // 몸에 불이 붙었으면 제게도 뿌려 끈다
-    this.drench(x, z, 0.35, "water", p.state.burn > 0 ? 0 : p.id);
+    this.drench(x, z, 0.35, "water", p.state.burn > 0 ? 0 : p.id, DEPTH.fall);
     if (plot) dry && this.gain(p, "farm", 1), (plot.moist = true);
     else this.spill(x, z, 0.5, "water");
   },

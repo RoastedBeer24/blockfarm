@@ -5,6 +5,20 @@ import { BREEZE, BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from
 import { type Item, isCrop } from "./items";
 import { type Body, nameOf, level, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
 import type { World } from "./world";
+/**
+ * 불이 타는 자리: 그 가운데와, 밑에서 얼마나 위에서 타는가(low). 물은 이 높이까지 닿아야 끈다.
+ * 횃불은 막대가 아니라 머리가 탄다. 상자나 통은 겉면이 타므로 바닥만 젖어서는 꺼지지 않고, 풀처럼 낮은 것은 발치의 물에도 꺼진다.
+ */
+export function flameOf(b: Body): { x: number; z: number; low: number } {
+  if (b.kind === "torch") {
+    const a = b.face ?? 0, k = b.lying ? 0.27 : 0;
+    return { x: b.x - Math.cos(a) * k, z: b.z + Math.sin(a) * k, low: b.lying ? 0 : 0.5 };
+  }
+  const low = b.kind === "grass" || b.mat === "leaf" || b.foe ? 0 : b.kind === "campfire" ? 0.12 : b.mat === "tree" && !b.stump ? 0.9 : b.fix?.wide ? 0.9 : 0.15;
+  return { x: b.x, z: b.z, low };
+}
+/** 물이 닿는 높이: 얕게 고인 것, 발목까지 차는 샘, 튀어 오른 물보라, 위에서 쏟아지는 것. */
+export const DEPTH = { film: 0.05, pool: 0.3, ring: 0.1, fall: 1.3 };
 /** 붙은 뒤 다 탈 때까지의 시간과, 불이 붙기까지 걸리는 배수. */
 export const lastOf = (b: Body): number => BURN[nameOf(b)]?.last ?? b.fix?.fuel ?? NATURE[b.mat].burn ?? 1;
 export const toughOf = (b: Body): number => (BURN[nameOf(b)]?.tough ?? b.fix?.tough ?? 1) * (b.fill?.liquid === "water" && b.fill.kg > b.cap! * 0.3 ? 2 : 1) * (b.moist && b.gone <= 0 ? DAMP : 1);
@@ -36,8 +50,8 @@ export const elements = {
         queue.push(go(q, q.x, q.z, q.r));
         for (const o of [...this.solid, ...this.players]) if (!seen.has(o) && level(q, o.y) && Math.hypot(o.x - q.x, o.z - q.z) < q.r + 0.2 && !("gem" in o && o.gem)) this.jolt(o, queue, go(o, o.x, o.z), true);
       }
-      for (const b of this.solid) if (!seen.has(b) && b.gone <= 0 && !b.by && !b.gem && (first || b.state.wet > 0) && Math.hypot(b.x - a.x, b.z - a.z) < reach + b.r) this.jolt(b, queue, go(b, b.x, b.z), b.state.wet > 0);
-      for (const p of this.players) if (!seen.has(p) && Math.hypot(p.x - a.x, p.z - a.z) < reach) {
+      for (const b of this.solid) if (!seen.has(b) && b.gone <= 0 && !b.by && !b.gem && (first || b.state.wet > 0) && Math.hypot(b.x - a.x, b.z - a.z) < reach + b.r && !this.walls.between(a.x, a.z, b.x, b.z, this.walls.land(a.x, a.z) + 1, 0, b.r)) this.jolt(b, queue, go(b, b.x, b.z), b.state.wet > 0);
+      for (const p of this.players) if (!seen.has(p) && Math.hypot(p.x - a.x, p.z - a.z) < reach && !this.walls.between(a.x, a.z, p.x, p.z, this.walls.land(a.x, a.z) + 1)) {
         const wet = p.state.wet > 0 || !!wetAt(p.x, p.z);
         if (wet || (first && p.id !== by)) this.jolt(p, queue, go(p, p.x, p.z), wet);
       }
@@ -92,7 +106,7 @@ export const elements = {
     if (q) this.flare(q);
     for (const o of [...this.solid, ...this.around(x, z, 3)]) {
       const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1;
-      if (o.gone > 0 || d > r + o.r) continue;
+      if (o.gone > 0 || d > r + o.r || this.walls.between(x, z, o.x, o.z, b.y + 1, 0, o.r)) continue;
       if (o.by) {
         // 들고 있던 기름통에도 불이 옮는다
         if (o.fill?.liquid === "oil" && o.fill.kg > 1) o.state.burn = 8;
@@ -112,7 +126,7 @@ export const elements = {
       const dx = l.x - x, dz = l.z - z, d = Math.hypot(dx, dz) || 1, k = 1 - d / (r + 1.2);
       if (k > 0) (l.vx = (dx / d) * 7 * k), (l.vz = (dz / d) * 7 * k), (l.vy = 3 + 3 * k), (l.t = Math.min(l.t, 0));
     }
-    for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r) this.wound(p, 30, x, z);
+    for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r && !this.walls.between(x, z, p.x, p.z, b.y + 1)) this.wound(p, 30, x, z);
   },
   /** 기름이 고였거나 언 자리는 미끄럽다. */
   slippery(this: World, x: number, z: number, at?: number): boolean {
@@ -191,20 +205,22 @@ export const elements = {
     for (const b of this.busy) if (b.state.burn > 0) lit(b);
     for (const p of this.players) if (p.state.burn > 0) fires.push({ x: p.x, y: p.y, z: p.z, r: 0.25, far: 0.2, me: p, k: 0.8, low: true });
     for (const q of this.puddles) if ((q.burn ?? 0) > 0) fires.push({ x: q.x, y: q.y ?? 0, z: q.z, r: q.r * 0.9, far: 0.4, me: q, k: 1.6, low: true });
+    /** 불길은 벽을 지나지 못한다. 울타리는 넘는다. */
+    const shut = (f: (typeof fires)[number], x: number, z: number, y: number, r: number) => this.walls.between(f.x, f.z, x, z, Math.max(f.y, y) + 0.95, "liquid" in (f.me as object) ? 0 : f.r, r);
     /** 가까울수록 빨리 데워진다. */
     const heat = (gap: number, reach: number) => (gap >= reach ? 0 : gap <= 0 ? 1 : 1 - (0.7 * gap) / reach);
     for (const f of fires) {
       const me = f.me as Body, t = dt * f.k;
       for (const b of this.solid) if (b !== me && b.gone <= 0 && f.y < b.y + b.h + (b.fire ? 1 : 0.75) && b.y < f.y + (f.r > 1 ? 2 : 1.1)) {
         const k = heat(Math.hypot(b.x - f.x, b.z - f.z) - b.r - f.r, 0.36);
-        if (k) this.feed(b, t * k);
+        if (k && !shut(f, b.x, b.z, b.y, b.r)) this.feed(b, t * k);
       }
       for (const b of this.around(f.x, f.z, f.r > 1 ? 3 : 2)) {
         if (b === me || b.gone > 0 || f.y > b.y + b.h + (b.kind === "grass" ? 0.35 : 0.75) || b.y > f.y + 1.6 || (b.kind === "grass" && !f.low)) continue;
         // 풀의 불은 바람을 타고 간다. 바람이 부는 쪽으로는 빨리, 거스르는 쪽으로는 더디게
         const dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), blow = b.kind === "grass" ? 1 + (0.4 * (dx * BREEZE[0] + dz * BREEZE[1])) / (d || 1) : 1;
         const k = heat(d - b.r - f.r, f.far * blow) * blow;
-        if (k) this.feed(b, (b.kind === "grass" ? dt : t) * k);
+        if (k && !shut(f, b.x, b.z, b.y, b.r)) this.feed(b, (b.kind === "grass" ? dt : t) * k);
       }
       for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y > (q.y ?? 0) - 0.3 && f.y < (q.y ?? 0) + 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05) this.flare(q);
       if (f.low) for (const q of this.puddles) if (q.liquid !== "oil" && !q.spring && !(q.ice! > 0) && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r * 0.6 + f.r + 0.35) q.t -= dt * 2;
@@ -225,7 +241,7 @@ export const elements = {
           continue;
         }
         if (f.me === p || me.by === p.id || safe(p) || p.y > f.y + 0.6 || f.y > p.y + 1.2) continue;
-        const k = heat(Math.hypot(p.x - f.x, p.z - f.z) - (me.fix ? me.r : f.r), 0.26), c = k ? warm(p.state, "flesh", dt * k) : null;
+        const k = heat(Math.hypot(p.x - f.x, p.z - f.z) - (me.fix ? me.r : f.r), 0.26), c = k && !shut(f, p.x, p.z, p.y, 0.1) ? warm(p.state, "flesh", dt * k) : null;
         if (c) this.events.push({ type: "change", what: "player", id: p.id, change: c });
       }
     }
@@ -238,15 +254,21 @@ export const elements = {
       if ((q.burn ?? 0) > 0) {
         if ((q.burn! -= dt) <= 0) q.spring ? (q.r = 0.3) : (q.t = 0);
       } else {
-        this.drench(q.x, q.z, q.r, q.liquid);
+        this.drench(q.x, q.z, q.r, q.liquid, 0, q.spring ? DEPTH.pool : DEPTH.film);
         if (q.spring && q.r < q.spring) q.r = Math.min(q.spring, q.r + dt * 0.12);
       }
     }
     this.puddles = this.puddles.filter((q) => q.t > 0 && (q.spring || q.r > 0.12));
   },
-  /** 둘레를 적시거나 기름을 묻힌다. */
-  drench(this: World, x: number, z: number, r: number, liquid: Liquid = "water", but = 0): void {
-    const y = this.walls.land(x, z), same = (o: { y: number }) => o.y > y - 0.3 && o.y < y + 0.5;
+  /** 둘레를 적시거나 기름을 묻힌다. top은 땅에서 그 높이까지 닿는다는 뜻이다. 타는 자리에 닿지 않은 불은 꺼지지 않는다. */
+  drench(this: World, x: number, z: number, r: number, liquid: Liquid = "water", but = 0, top: number = DEPTH.film): void {
+    const y = this.walls.land(x, z), same = (o: { y: number }) => o.y > y - 0.3 && o.y < y + Math.max(0.5, top);
+    /** 이 물이 그 불에 (또는 불이 붙을 자리에) 닿는가. */
+    const touches = (b: Body) => {
+      if (liquid !== "water" || (b.state.burn <= 0 && !b.fire)) return true;
+      const f = flameOf(b);
+      return b.y + f.low <= y + top && Math.hypot(f.x - x, f.z - z) < r + (b.kind === "torch" ? 0.08 : b.r * 0.6);
+    };
     const tell = (what: "body" | "player" | "blade", id: number, c: Change) => c && this.events.push({ type: "change", what, id, change: c });
     const wet = (b: Body) => {
       if (liquid === "oil") return b.state.burn > 0 ? void 0 : smear(b.state, 15);
@@ -257,11 +279,14 @@ export const elements = {
     };
     // 물이 닿은 밭은 그날 젖어 있다
     if (liquid === "water") for (const b of this.around(x, z, 2)) if ((b.fix && isCrop(b.fix.name)) && Math.hypot(b.x - x, b.z - z) < r + 0.3) b.moist = true;
-    for (const b of this.solid) if (b.gone <= 0 && !b.by && same(b) && Math.hypot(b.x - x, b.z - z) < r + b.r * 0.5) wet(b);
-    for (const b of this.around(x, z, 2)) if (b.gone <= 0 && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.fix ? b.r * 0.7 : 0)) wet(b), this.busy.add(b);
+    for (const b of this.solid) if (b.gone <= 0 && !b.by && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.kind === "torch" ? 0.4 : b.r * 0.5) && touches(b)) wet(b);
+    for (const b of this.around(x, z, 2)) if (b.gone <= 0 && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.fix ? b.r * 0.7 : 0) && touches(b)) wet(b), this.busy.add(b);
     for (const p of this.players) if (p.id !== but && same(p) && Math.hypot(p.x - x, p.z - z) < r) {
       if (liquid === "oil") p.state.burn > 0 || smear(p.state, 10);
-      else tell("player", p.id, soak(p.state, 6)), tell("blade", p.id, soak(p.blade, 3));
+      else if (top < 0.25) {
+        // 얕은 웅덩이에서는 발만 젖는다. 몸에 붙은 불도, 달군 날도 그대로다
+        if (p.state.burn <= 0) p.state.wet = Math.max(p.state.wet, 6), (p.state.oil = 0);
+      } else tell("player", p.id, soak(p.state, 6)), tell("blade", p.id, soak(p.blade, 3));
     }
   },
 };
