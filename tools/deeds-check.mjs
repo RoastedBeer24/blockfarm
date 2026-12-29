@@ -135,7 +135,7 @@ const out = await p.evaluate(async () => {
     return held && (what === "내려치기" ? hit : me.hold < 0);
   });
   for (const n of ["rock", "bush", "sign"]) test(`붙박이 ${n} 뽑아 들기`, () => { reset(); const q = beside(fix(n), 0.1); me.stats.str = 20; let up = false; step(110, (i) => ((up ||= w.events.some((e) => e.type === "uproot")), { grab: i === 0 })); me.stats.str = 10; return up && me.hold >= 0 && q.gone > 0; });
-  for (const [k, n] of [["rail", 4], ["gateCherry", 1], ["dike", 4], ["lamp", 1], ["pave", 8], ["gravel", 8]]) test(`${k} 놓고, 치고, 태우고, 걷기`, () => {
+  for (const [k, n] of [["rail", 4], ["gateCherry", 1], ["dike", 4], ["lamp", 1], ["trough", 4], ["sluice", 1], ["pave", 8], ["gravel", 8]]) test(`${k} 놓고, 치고, 태우고, 걷기`, () => {
     reset(17.5, 24.5);
     for (const o of w.solid) if (o.made) o.gone = 1e9;
     for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");
@@ -143,6 +143,7 @@ const out = await p.evaluate(async () => {
     step(70, (i) => ({ item: k, deed: i === 2 ? "lay" : null, at: [15.5, 22.5], to: [15.5 + n - 1, 22.5] }));
     const road = k === "pave" || k === "gravel", laid = road ? Object.keys(w.floors).length : w.tiles.filter((b) => b.gone <= 0).length, first = w.tiles.find((b) => b.gone <= 0);
     if (k === "gateCherry") w.swing(me, first), step(20);
+    if (first?.fill) w.charge(first, 5, k === "sluice" ? "oil" : "water"), step(20);
     if (first) w.damage(first, 5), w.kindle(first), step(60), first.gone <= 0 && w.damage(first, 999), step(20);
     g.bag.pick(0);
     return laid >= Math.min(n, 4) && (!first || first.gone > 0);

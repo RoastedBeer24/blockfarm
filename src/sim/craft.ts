@@ -43,6 +43,10 @@ export const RECIPES: Recipe[] = [
   ...each((w) => ({ make: inWood("rail", w), n: 4, needs: { [inWood("plank", w)]: 2, stick: 1 }, at: "hand", time: 1 })),
   ...each((w) => ({ make: inWood("gate", w), needs: { [inWood("plank", w)]: 3, rope: 1 }, at: "bench", time: 1.2 })),
   { make: "lamp", needs: { "#plank": 2, torch: 1, stone: 1 }, at: "bench", time: 1.4 },
+  { make: "trough", n: 3, needs: { "#plank": 2 }, at: "bench", time: 1.1 },
+  { make: "sluice", needs: { "#plank": 2, rope: 1 }, at: "bench", time: 1.2 },
+  { make: "pump", needs: { "#plank": 4, stone: 4, rope: 1 }, at: "bench", time: 1.8 },
+  { make: "wheel", needs: { "#trunk": 3, "#plank": 10, rope: 3 }, at: "bench", time: 2.4 },
   // 물이 새지 않게 단단한 참나무만 쓴다
   { make: "tub", needs: { plank: 6, rope: 2 }, at: "bench", time: 1.6 },
   { make: "kebab", needs: { skewer: 1, "#veg": 3 }, at: "fire", time: 1.8 },

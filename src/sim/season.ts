@@ -91,6 +91,7 @@ export const season = {
   },
   rainfall(this: World, k: number, dt: number): void {
     for (const b of this.plots) b.moist = true;
+    this.catchRain(dt * k * 0.05);
     const out = (b: Body) => {
       // 가는 불은 금세, 집의 불은 한참 만에 꺼진다. 번개 맞은 나무는 절반쯤이 끝까지 타서 숯이 된다
       const last = b.mat === "tree" ? 90 : b.r > 1 ? 30 : b.kind === "grass" || b.mat === "leaf" ? 1.6 : b.fire ? 6 : 9;

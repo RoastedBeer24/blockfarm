@@ -293,7 +293,7 @@ export const farm = {
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0), b.bed]),
       made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }) })),
-      tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0]), floors: { ...this.floors },
+      tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0]), floors: { ...this.floors },
       worn: agedOf(p.worn), book: { ...this.book },
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
       props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying })),
@@ -345,9 +345,10 @@ export const farm = {
       (b.moist = !!(moist! & 1)), (b.dead = !!(moist! & 2) && b.gone <= 0), (b.giant = !!(moist! & 4) && b.gone <= 0);
       if (b.giant && b.fix!.thicket) (b.h = 1.3), Object.assign(b.fix!.thicket, { r: 1.1, slow: 0.3, h: 1.3 });
     }
-    for (const [name, x, z, left, wood, turn, open] of q.tiles ?? []) if (name in TILES) {
+    for (const [name, x, z, left, wood, turn, open, kg, oil] of q.tiles ?? []) if (name in TILES) {
       const b = this.setTile(name, x + 0.5, z + 0.5, wood || undefined, turn);
       (b.left = left || b.hp), (b.open = !!open), this.link(b.x, b.z);
+      if (b.fill && kg) (b.fill.kg = kg), (b.fill.liquid = oil ? "oil" : "water");
     }
     (this.floors = { ...q.floors }), this.floorsN++;
     for (const g of this.bodies) if (g.kind === "grass" && this.covered(g.x, g.z)) this.lose(g, "harvest");

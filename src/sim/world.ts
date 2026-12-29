@@ -12,6 +12,7 @@ import { LONGSWORD, TOOLS } from "./weapons";
 import type { Wood } from "./woods";
 import { type Pond, WADE } from "./pond";
 import { type Hole, season, type Sort, SWIM, type Weather } from "./season";
+import { channel } from "./channel";
 import { climate } from "./climate";
 import { combat } from "./combat";
 import { elements } from "./elements";
@@ -27,7 +28,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...objects, ...season, ...slime, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...objects, ...season, ...slime, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -179,6 +180,7 @@ export class World {
     for (const p of this.players) this.feel(p);
     this.stream();
     this.flow();
+    if (this.tiles.length) this.channels();
     // 물은 때가 되면 사라지는 것이 아니라 조금씩 줄어든다 (dry). 기름은 마르지 않고 오래 뒤에 스민다
     if (this.n % 30 === 0) this.dry(TICK * 30);
     this.puddles = this.puddles.filter((q) => (q.liquid !== "oil" ? q.t : (q.t -= TICK)) > 0);
@@ -213,7 +215,7 @@ export class World {
     if (p.act === "blow" && m!.plunge && p.air && p.t > m!.to) p.t = m!.to;
     const span = p.act === "blow" ? m!.time : p.act === "roll" ? RULES.roll.time : p.act === "shove" ? RULES.shove.time : p.act === "throw" ? RULES.throw.time : p.act === "pound" ? RULES.pound.time : p.act === "hurt" ? RULES.hurt.time : p.act === "job" ? timing(this, p.job!).time : Infinity;
     // 여럿을 만들 때는 움직이지 않는 한 이어진다
-    if (p.act === "job" && p.job!.deed === "craft" && p.t >= span && p.job!.more! > 0 && !go && !p.want.roll && !p.want.jump && !p.want.use) (p.job!.more!--), (p.job!.done = false), (p.t = 0);
+    if (p.act === "job" && (p.job!.deed === "craft" || p.job!.deed === "pump") && p.t >= span && p.job!.more! > 0 && !go && !p.want.roll && !p.want.jump && !p.want.use) (p.job!.more!--), (p.job!.done = false), (p.t = 0);
     if (p.t >= span || (p.act === "heat" && !(i.heat && this.fireNear(p)))) this.end(p);
     const loose = p.act === "none" || p.act === "heat" || (p.act === "blow" && p.t >= m!.free) || (p.act === "roll" && p.t >= RULES.roll.free) || (p.act === "shove" && p.t >= RULES.shove.free) || (p.act === "throw" && p.t >= RULES.throw.free) || (p.act === "pound" && p.t >= RULES.pound.free);
     // 구르기는 휘두르기 전의 준비 동작도 끊을 수 있다

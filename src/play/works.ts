@@ -2,9 +2,11 @@
 import * as THREE from "three";
 import type { Sprig } from "../render/plants";
 import { SIDES, TILES } from "../sim/tiles";
+import { TROUGH } from "../sim/channel";
 import type { Body } from "../sim/world";
+import { TINT } from "./water";
 
-interface Look { pop: number; shake: number; sx: number; sz: number; char: number; swing: number }
+interface Look { pop: number; shake: number; sx: number; sz: number; char: number; swing: number; work: number; turn: number }
 const grain = (b: Body): string => (b.wood && b.wood !== "oak" ? `-${b.wood}` : "");
 /** 등불의 자리 (기둥에서 옆으로, 높이). */
 export const LANTERN: [number, number] = [0.375, 1.16];
@@ -26,14 +28,34 @@ export class Works {
   private looks = new Map<number, Look>();
   private glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: spotlight(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 64);
   private grid = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false }), 40);
+  /** 홈통에 담긴 물: 칸마다 가운데와 팔. */
+  private water = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uTint: TINT },
+    vertexShader: "attribute float aKind; varying float vKind; varying vec2 vAt; void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vAt = w.xz; vKind = aKind; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: `uniform float uTime; uniform vec3 uTint; varying float vKind; varying vec2 vAt;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
+      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        vec2 p = floor(vAt * 32.0) / 32.0;
+        float still = step(1.5, vKind), n = noise(p * 3.0 + uTime * 0.5 * (1.0 - still)) * 0.6 + noise(p * 7.0 - uTime * 0.7 * (1.0 - still)) * 0.4;
+        vec3 c = mix(vec3(0.12, 0.40, 0.62), vec3(0.34, 0.68, 0.84), floor(n * 5.0) / 5.0) + step(0.74, n) * vec3(0.3, 0.26, 0.2);
+        if (vKind > 0.5 && vKind < 1.5) c = mix(vec3(0.14, 0.09, 0.05), vec3(0.42, 0.27, 0.10), floor(n * 5.0) / 5.0);
+        if (vKind > 1.5) c = mix(vec3(0.50, 0.74, 0.90), vec3(0.80, 0.93, 1.0), step(0.5, n));
+        gl_FragColor = vec4(c * uTint, vKind > 0.5 ? 0.95 : 0.86);
+        #include <colorspace_fragment>
+      }`,
+  }), 2400);
+  private kinds = new THREE.InstancedBufferAttribute(new Float32Array(2400), 1);
   constructor() {
+    this.water.geometry.setAttribute("aKind", this.kinds);
+    (this.water.frustumCulled = false), (this.water.renderOrder = 4), (this.water.visible = false), this.group.add(this.water);
     this.grid.setColorAt(0, new THREE.Color());
     for (const m of [this.glow, this.grid]) (m.frustumCulled = false), (m.count = 0), (m.visible = false), this.group.add(m);
     (this.glow.renderOrder = 5), (this.grid.renderOrder = 6);
   }
   look(id: number): Look {
     let v = this.looks.get(id);
-    if (!v) this.looks.set(id, (v = { pop: 1, shake: 0, sx: 0, sz: 0, char: 0, swing: -1 }));
+    if (!v) this.looks.set(id, (v = { pop: 1, shake: 0, sx: 0, sz: 0, char: 0, swing: -1, work: 0, turn: 0 }));
     return v;
   }
   clear(): void {
@@ -47,10 +69,19 @@ export class Works {
     const l = Math.hypot(b.x - x, b.z - z) || 1;
     Object.assign(this.look(b.id), { shake: 1, sx: (b.x - x) / l, sz: (b.z - z) / l });
   }
-  /** 이번 장에 그릴 조각들. night는 0..1이다. */
-  sprigs(list: Body[], dt: number, night: number, out: Sprig[], burn: (b: Body) => number): void {
+  /** 펌프를 한 번 저었다. */
+  pumped(b: Body): void {
+    this.look(b.id).work = 1;
+  }
+  /** 이번 장에 그릴 조각들. night는 0..1이고, spin은 물레방아가 도는가다. */
+  sprigs(list: Body[], dt: number, night: number, out: Sprig[], burn: (b: Body) => number, spin: boolean): void {
     const o = new THREE.Object3D();
-    let lit = 0;
+    let lit = 0, wet = 0;
+    (this.water.material as THREE.ShaderMaterial).uniforms.uTime.value += dt;
+    const pool = (x: number, z: number, y: number, w: number, d: number, kind: number) => {
+      if (wet >= 2400) return;
+      o.position.set(x, y, z), o.scale.set(w, 1, d), o.updateMatrix(), this.water.setMatrixAt(wet, o.matrix), this.kinds.setX(wet++, kind), o.scale.setScalar(1);
+    };
     for (const b of list) {
       if (b.gone > 0) continue;
       const v = this.look(b.id), name = b.fix!.name, tail = grain(b), l = b.fix!.blocks;
@@ -58,12 +89,41 @@ export class Works {
       const k = burn(b);
       v.char = k > 0 ? Math.min(1, k * 1.6) : Math.max(0, v.char - dt / 14);
       const up = Math.max(0, v.pop), size = up * (1.7 - 0.7 * up), q = Math.sin((1 - v.shake) * 26) * v.shake ** 2 * 0.09;
-      const piece = (model: string, turn: number, x = b.x, z = b.z) => out.push({ model: model + tail, x, z, turn, size, tx: v.sx * q, tz: -v.sz * q, lift: 0, char: v.char, gone: 0 });
+      const piece = (model: string, turn: number, x = b.x, z = b.z, lift = 0, tx = 0, tz = 0) => out.push({ model: model + tail, x, z, turn, size, tx: v.sx * q + tx, tz: -v.sz * q + tz, lift: lift * size, char: v.char, gone: 0 });
       if (name === "gate") {
         const side = b.turn === 1, to = b.open ? 1 : 0;
         v.swing = v.swing < 0 ? to : v.swing + (to - v.swing) * Math.min(1, dt * 9);
         const turn = side ? -Math.PI / 2 : 0, ox = side ? 0 : -0.37, oz = side ? -0.37 : 0;
         piece("bed-gatepost", turn), piece("bed-gateleaf", turn + v.swing * 1.5, b.x + ox, b.z + oz);
+        continue;
+      }
+      if (name === "trough" || name === "sluice") {
+        const on = SIDES.map((_, i) => !l[i + 1].off), f = b.fill!, kind = b.state.ice! > 0 ? 2 : f.liquid === "oil" ? 1 : 0, y = 0.112 + 0.115 * Math.min(1, f.kg / TROUGH), to = b.open ? 1 : 0, ends = on.filter(Boolean).length;
+        piece("bed-trough", 0);
+        SIDES.forEach((_, i) => piece(on[i] || (name === "sluice" && b.open && ends === 1 && on[(i + 2) % 4]) ? "bed-trougharm" : "bed-troughend", TURN[i]));
+        if (name === "sluice") {
+          v.swing = v.swing < 0 ? to : v.swing + (to - v.swing) * Math.min(1, dt * 9);
+          const turn = on[1] || on[3] || !ends ? 0 : Math.PI / 2;
+          piece("bed-sluiceframe", turn), piece("bed-sluicedoor", turn, b.x, b.z, v.swing * 0.2);
+        }
+        if (f.kg > 0.03 && v.pop >= 1) {
+          pool(b.x, b.z, y, 0.32, 0.32, kind);
+          SIDES.forEach(([dx, dz], i) => on[i] && pool(b.x + dx * 0.33, b.z + dz * 0.33, y, dx ? 0.34 : 0.29, dz ? 0.34 : 0.29, kind));
+        }
+        continue;
+      }
+      if (name === "pump" || name === "wheel") {
+        // 이어진 홈통 쪽을 본다
+        const i = SIDES.findIndex(([dx, dz]) => list.some((c) => c.gone <= 0 && c.x === b.x + dx && c.z === b.z + dz && (c.fix!.name === "trough" || c.fix!.name === "sluice"))), [dx, dz] = SIDES[i < 0 ? 2 : i], turn = Math.atan2(dx, dz), c = Math.cos(turn), n = Math.sin(turn);
+        piece(`bed-${name}`, turn);
+        if (name === "pump") {
+          v.work = Math.max(0, v.work - dt * 1.6);
+          const a = -0.35 + Math.sin(v.work * Math.PI) * 0.8;
+          piece("bed-pumphandle", turn, b.x, b.z, 0.93, a * n, a * c);
+        } else {
+          v.turn += (spin && burn(b) <= 0 ? 1 : 0) * dt * 1.1;
+          piece("bed-wheelrim", turn, b.x, b.z, 0.5875, -v.turn * c, v.turn * n);
+        }
         continue;
       }
       piece(`bed-${name}`, 0);
@@ -73,6 +133,7 @@ export class Works {
         this.glow.setMatrixAt(lit++, o.matrix);
       }
     }
+    (this.water.count = wet), (this.water.visible = wet > 0), (this.water.instanceMatrix.needsUpdate = this.kinds.needsUpdate = true);
     (this.glow.count = lit), (this.glow.visible = lit > 0), (this.glow.instanceMatrix.needsUpdate = true);
     (this.glow.material as THREE.MeshBasicMaterial).opacity = Math.min(1, night * 1.1);
   }

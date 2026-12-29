@@ -618,6 +618,67 @@ export const things: ModelDef[] = [
       }),
     ];
   })(),
+  // 홈통: 바닥 판과 네 모서리. 이웃이 없는 쪽은 끝판(end)으로 막고, 있는 쪽은 팔(arm)을 잇는다
+  make("bed-trough", (h) => {
+    h.add("root", [-3.3, 0.6, -3.3], [3.3, 1.7, 3.3], wood(C.wood, -0.1));
+    for (const x of [-1, 1]) for (const z of [-1, 1]) h.add("root", [x * 3.05 - 0.65, 0.4, z * 3.05 - 0.65], [x * 3.05 + 0.65, 4.4, z * 3.05 + 0.65], wood(C.wood));
+  }),
+  make("bed-troughend", (h) => h.add("root", [2.5, 0.8, -2.35], [3.5, 3.9, 2.35], wood(C.pale))),
+  make("bed-trougharm", (h) => {
+    h.add("root", [3.3, 0.7, -2.5], [8, 1.65, 2.5], wood(C.wood, -0.1));
+    for (const s of [-1, 1]) h.add("root", [3.8, 0.5, s * 2.95 - 0.5], [8, 3.8, s * 2.95 + 0.5], wood(C.pale));
+    for (const s of [-1, 1]) h.add("root", [5.6, 0, s * 2.95 - 0.8], [6.8, 4.1, s * 2.95 + 0.8], wood(C.wood));
+  }),
+  // 마개: 홈통 위에 선 틀과 오르내리는 판
+  make("bed-sluiceframe", (h) => {
+    for (const s of [-1, 1]) h.add("root", [-0.8, 0, s * 4.4 - 0.7], [0.8, 10.4, s * 4.4 + 0.7], wood(C.wood));
+    h.add("root", [-1, 10.2, -5.4], [1, 11.6, 5.4], wood(C.pale, 0.08));
+  }),
+  make("bed-sluicedoor", (h) => {
+    h.add("root", [-0.35, 1.75, -2.3], [0.35, 6.2, 2.3], mat(C.iron, { lift: 0.12 })), h.add("root", [-0.3, 6.2, -0.4], [0.3, 11, 0.4], mat(C.iron)), h.add("root", [-0.6, 10.9, -1.4], [0.6, 11.9, 1.4], wood(C.red ?? C.wood));
+  }),
+  make("bed-pump", (h) => {
+    h.add("root", [-3.4, 0, -3.4], [3.4, 1.6, 3.4], rock);
+    h.add("root", [-1.9, 1.6, -1.9], [1.9, 13.2, 1.9], wood(C.wood)), h.add("root", [-2.3, 4, -2.3], [2.3, 5.2, 2.3], mat(C.iron, { lift: 0.1 })), h.add("root", [-2.4, 12.6, -2.4], [2.4, 14, 2.4], mat(C.iron, { lift: 0.1 }));
+    h.add("root", [-0.8, 8.4, 1.9], [0.8, 10, 5.4], mat(C.iron, { lift: 0.05 })), h.add("root", [-0.8, 7.2, 4.2], [0.8, 8.5, 5.4], mat(C.iron, { lift: 0.05 }));
+  }),
+  make("bed-pumphandle", (h) => {
+    h.add("root", [-0.55, -0.6, -7.4], [0.55, 0.6, 1.2], wood(C.pale)), h.add("root", [-0.9, -0.9, -8.6], [0.9, 0.9, -7.2], wood(C.wood)), h.add("root", [-0.4, -2.6, -0.5], [0.4, 0, 0.5], mat(C.iron));
+  }),
+  // 물레방아: 받침과, 가운데를 축으로 도는 바퀴
+  make("bed-wheel", (h) => {
+    for (const s of [-1, 1]) {
+      h.bar("root", [-4.6, 0, s * 4.6], [-0.4, 9.4, s * 4.6], 1.6, 1.4, wood(C.wood)), h.bar("root", [4.6, 0, s * 4.6], [0.4, 9.4, s * 4.6], 1.6, 1.4, wood(C.wood));
+      h.add("root", [-1.4, 8.4, s * 4.6 - 1], [1.4, 10.6, s * 4.6 + 1], wood(C.pale, 0.08));
+    }
+    h.add("root", [-5.6, 0, -5.6], [-3.8, 1.2, 5.6], wood(C.wood)), h.add("root", [3.8, 0, -5.6], [5.6, 1.2, 5.6], wood(C.wood));
+  }),
+  make("bed-wheelrim", (h) => {
+    h.add("root", [-0.8, -0.8, -5.3], [0.8, 0.8, 5.3], wood(C.wood, -0.1));
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) h.add("root", [-7.4, -0.55, s * 2.7 - 0.4], [7.4, 0.55, s * 2.7 + 0.4], wood(C.wood), [0, 0, i * 45]);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4, c = Math.cos(a), q = Math.sin(a);
+      h.add("root", [c * 7.6 - 0.5, q * 7.6 - 1.3, -3.1], [c * 7.6 + 0.5, q * 7.6 + 1.3, 3.1], wood(C.pale), [0, 0, i * 45 + 90]);
+      const b = a + Math.PI / 8, d = Math.cos(b) * 6.6, e = Math.sin(b) * 6.6;
+      for (const s of [-1, 1]) h.add("root", [d - 0.55, e - 2.7, s * 2.7 - 0.62], [d + 0.55, e + 2.7, s * 2.7 + 0.62], wood(C.pale, -0.05), [0, 0, (b * 180) / Math.PI]);
+    }
+  }),
+  make("loot-trough", (h) => {
+    h.add("root", [-5.6, 0.2, -2], [5.6, 1.1, 2], wood(C.wood, -0.1));
+    for (const s of [-1, 1]) h.add("root", [-5.8, 0, s * 2.4 - 0.45], [5.8, 3, s * 2.4 + 0.45], wood(C.pale)), h.add("root", [s * 4 - 0.6, 0, -3.1], [s * 4 + 0.6, 0.6, 3.1], wood(C.wood));
+  }),
+  make("loot-sluice", (h) => {
+    for (const s of [-1, 1]) h.add("root", [s * 3.6 - 0.6, 0, -0.7], [s * 3.6 + 0.6, 7.4, 0.7], wood(C.wood));
+    h.add("root", [-4.6, 7.2, -0.9], [4.6, 8.4, 0.9], wood(C.pale, 0.08)), h.add("root", [-2.9, 0.4, -0.35], [2.9, 4.6, 0.35], mat(C.iron, { lift: 0.12 })), h.add("root", [-0.4, 4.6, -0.3], [0.4, 7.2, 0.3], mat(C.iron));
+  }),
+  make("loot-pump", (h) => {
+    h.add("root", [-2.2, 0, -2.2], [2.2, 1, 2.2], rock), h.add("root", [-1.2, 1, -1.2], [1.2, 7, 1.2], wood(C.wood)), h.add("root", [-1.5, 6.6, -1.5], [1.5, 7.5, 1.5], mat(C.iron, { lift: 0.1 })), h.add("root", [1.2, 4.2, -0.5], [3.6, 5.2, 0.5], mat(C.iron, { lift: 0.05 })), h.bar("root", [-1, 7.4, 0], [-5, 8.6, 0], 0.7, 0.7, wood(C.pale));
+  }),
+  make("loot-wheel", (h) => {
+    h.add("root", [-0.6, 3.8, -1.7], [0.6, 5, 1.7], wood(C.wood));
+    for (let i = 0; i < 4; i++) h.add("root", [-4, 4.05, -0.4], [4, 4.75, 0.4], wood(C.wood), [0, 0, i * 45], [0, 4.4, 0]);
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 + 0.39, x = Math.cos(a) * 3.9, y = Math.sin(a) * 3.9 + 4.4; h.add("root", [x - 0.4, y - 1.65, -1.2], [x + 0.4, y + 1.65, 1.2], wood(C.pale), [0, 0, (a * 180) / Math.PI]); }
+  }),
   make("bed-lamp", (h) => {
     h.add("root", [-2.4, 0, -2.4], [2.4, 2.2, 2.4], rock);
     h.add("root", [-1.2, 2, -1.2], [1.2, 24.6, 1.2], wood(C.wood));
@@ -644,9 +705,9 @@ export const things: ModelDef[] = [
   }),
   make("loot-lamp", (h) => {
     const iron = mat(C.iron, { lift: 0.05 });
-    h.add("root", [-2.6, 7.2, -2.6], [2.6, 8.6, 2.6], iron), h.add("root", [-1.2, 8.6, -1.2], [1.2, 9.6, 1.2], iron), h.add("root", [-2.6, 0, -2.6], [2.6, 1.2, 2.6], iron);
-    for (const x of [-2.4, 1.7]) for (const z of [-2.4, 1.7]) h.add("root", [x, 1.2, z], [x + 0.7, 7.2, z + 0.7], iron);
-    h.add("root", [-1.6, 1.2, -1.6], [1.6, 7.1, 1.6], (t) => pick(C.gold, 0.6 + t.y * 0.05));
+    h.add("root", [-2, 5.4, -2], [2, 6.4, 2], iron), h.add("root", [-0.9, 6.4, -0.9], [0.9, 7.2, 0.9], iron), h.add("root", [-2, 0, -2], [2, 0.9, 2], iron);
+    for (const x of [-1.8, 1.3]) for (const z of [-1.8, 1.3]) h.add("root", [x, 0.9, z], [x + 0.5, 5.4, z + 0.5], iron);
+    h.add("root", [-1.2, 0.9, -1.2], [1.2, 5.3, 1.2], (t) => pick(C.gold, 0.6 + t.y * 0.06));
   }),
   make("loot-pave", (h) => {
     h.add("root", [-4.6, 0, -4], [0.4, 1.5, 0.6], rock), h.add("root", [0.8, 0, -3.8], [4.6, 1.3, 1.6], rock), h.add("root", [-4.4, 0, 1], [-1, 1.4, 4.2], rock), h.add("root", [-0.6, 0, 2], [4.4, 1.6, 4.4], rock);

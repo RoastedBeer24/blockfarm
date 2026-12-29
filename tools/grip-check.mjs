@@ -180,13 +180,14 @@ const rows = await p.evaluate(async ([only, who]) => {
   await act("물뿌리개: 물 주기", "can", by(() => { const q = fix("carrot"); return (q.grown = 0.5), (q.moist = false), (me.can = 5), q; }, 0.1), 60, once({ deed: "water" }));
   await act("물뿌리개: 채우기", "can", () => (reset(5.4, 12.6), (me.can = 0)), 80, once({ deed: "fill" }));
   await act("씻기", 0, () => reset(5.4, 12.6), 90, once({ deed: "wash" }));
+  await act("펌프질", 0, () => { reset(17, 24); for (const o of w.tiles) o.gone = 1e9; w.setTile("pump", 17.5, 22.5); Object.assign(me, { x: 17.5, z: 23.4, yaw: 0 }); }, 120, once({ deed: "pump" }));
   await act("흔들기", 0, by(() => fix("tree-1"), 0.3), 45, once({ deed: "shake" }));
   await act("굽기", 0, by(() => one("campfire")), 130, once({ deed: "cook" }));
   await act("땔감 넣기", 0, by(() => one("campfire")), 60, once({ deed: "stoke" }));
   await act("먹기", 0, () => (reset(), (me.health = 40)), 65, once({ eat: "apple" }));
   await act("팻말 읽기", 0, by(() => fix("sign"), 0.2), 40, once({ deed: "read" }));
   // 가방의 것을 손에 든 채로
-  for (const k of ["torch", "pail", "jar", "crate", "chest", "saw", "trunk", "trunkPine", "benchCherry", "stick", "kebab", "bench", "campfire", "tub", "apple", "seedCarrot", "plank", "rail", "gatePine", "dike", "lamp", "pave", "gravel", "fiber"]) {
+  for (const k of ["torch", "pail", "jar", "crate", "chest", "saw", "trunk", "trunkPine", "benchCherry", "stick", "kebab", "bench", "campfire", "tub", "apple", "seedCarrot", "plank", "rail", "gatePine", "dike", "lamp", "pave", "gravel", "fiber", "trough", "sluice", "pump", "wheel"]) {
     for (const [n, f] of [["서 있기", {}], ["걷기", { mx: 1 }], ["달리기", { mx: 1, run: true }]]) await act(`${k} 들고 ${n}`, 0, () => { reset(); g.bag.slots[5] = k; g.bag.pick(5); }, 60, () => ({ wield: null, item: k, ...f }));
     g.bag.pick(0);
   }

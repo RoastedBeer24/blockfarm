@@ -85,7 +85,7 @@ export const climate = {
       } else if (q.ice! > 0 && t > 5) q.ice = Math.max(0.01, q.ice! - dt * (t - 5) * 0.12);
     }
     // 그릇의 물도 언다. 따뜻한 데로 옮기면 녹는다
-    for (const b of this.solid) {
+    for (const b of [...this.solid, ...this.pipes()]) {
       if (b.gone > 0 || !b.fill || b.fill.liquid === "oil" || b.fill.kg < 0.3 || (sky >= 12 && !(b.state.ice! > 0))) continue;
       const t = this.warmth(b.x, b.z, b.y);
       if (t < -1 && b.state.burn <= 0) {

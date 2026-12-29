@@ -40,7 +40,7 @@ s = await sum(), ok("문과 돌담이 놓인다", s.n === 13, s);
 // 문은 F로 열린다
 const stand = (x, z, yaw) => p.evaluate(([x, z, yaw]) => Object.assign(window.__play.world.now.me, { x, z, yaw, gx: 0, gz: 0 }), [x, z, yaw]), gate = () => p.evaluate(() => window.__play.world.now.tileAt(24.5, 23.5)?.open);
 await p.evaluate(() => window.__play.bag.pick(0)), await stand(24.5, 24.2, 0), await T(500);
-ok("문 앞에 안내가 뜬다", (await p.textContent("#focus")).includes("문 여닫기"), await p.textContent("#focus"));
+ok("문 앞에 안내가 뜬다", (await p.textContent("#focus")).includes("문 열기"), await p.textContent("#focus"));
 await p.keyboard.press("KeyF", { delay: 40 }), await T(900);
 ok("F로 문을 연다", await gate(), await gate());
 // G로 뽑아 가방에 넣는다
@@ -53,6 +53,11 @@ await p.evaluate(() => window.sel("pick")), await stand(21.5, 24.7, Math.PI), aw
 const on = await p.evaluate(() => window.at(21.5, 25.5));
 await p.mouse.move(...on), await T(200), await p.mouse.click(...on, { delay: 60 }), await T(1500);
 s = await sum(), ok("곡괭이로 길을 걷어 낸다", s.f === 5, s);
+// 펌프: 연못가에 세우고 F로 다섯 번 젓는다
+const spot = await p.evaluate(() => { const g = window.__play, w = g.world.now, m = w.me; g.bag.pick(0); for (const o of w.bodies) if (o.fix && Math.hypot(o.x - 40, o.z - 18) < 5 && o.gone <= 0 && !w.tiles.includes(o)) w.lose(o, "harvest"), (o.until = 1e9); for (const k of ["pump", "trough"]) m.bag[k] = 9; for (let x = 36.5; x < 46; x++) if (!w.canLay("pump", x, 17.5) && !w.canLay("trough", x - 1, 17.5) && !w.canLay("trough", x - 2, 17.5)) { w.layTiles(m, "pump", [x, 17.5], null, 0), w.layTiles(m, "trough", [x - 1, 17.5], [x - 2, 17.5], 0); return Object.assign(m, { x, z: 18.4, yaw: 0 }), x; } return 0; });
+await T(700), await p.keyboard.press("KeyF", { delay: 40 }), await T(6500);
+const wet = await p.evaluate(() => window.__play.world.now.pipes().reduce((a, b) => a + b.fill.kg, 0));
+ok("펌프질하면 홈통에 물이 찬다", spot > 0 && wet > 3, [spot, wet]);
 const same = await p.evaluate(() => { const g = window.__play, look = () => JSON.stringify([g.world.now.save().tiles, g.world.now.save().floors]), a = look(); g.host.save(0), g.host.load(0); return a === look(); });
 ok("저장하고 불러와도 그대로다", same);
 // 겹친 면: 가까운 데서 모든 조각과 나무를 붙여 놓고 잰다
@@ -62,6 +67,7 @@ const flick = await p.evaluate(async () => {
   for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");
   for (const k of ["rail", "railPine", "railCherry", "gate", "gatePine", "gateCherry", "dike", "lamp", "pave", "gravel"]) m.bag[k] = 99;
   const grab = (k) => { (g.camera.near = near * k), g.camera.updateProjectionMatrix(), g.renderer.render(g.scene, g.camera); const d = new Uint8Array(c.width * c.height * 4); gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, d); return d; };
+  const step = (n) => { for (let i = 0; i < n; i++) g.tick({}); };
   const sets = [["rail", "gate", "pave"], ["railPine", "gatePine", "gravel"], ["railCherry", "gateCherry", "pave"], ["dike", "gate", "gravel"]];
   for (const [rail, door, road] of sets) for (const open of [false, true]) {
     for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");
@@ -70,6 +76,20 @@ const flick = await p.evaluate(async () => {
     // 계산 밖에서 놓았으므로 베인 풀을 화면에서도 걷는다
     g.farm.wild.forEach((_, n) => w.bodies[g.props.length + n].gone > 0 && g.farm.grow(n, 0));
     if (open) w.swing(m, w.tileAt(22.5, 22.5));
+    for (let i = 0; i < 9; i++) g.draw(0.12, 1), await new Promise((r) => setTimeout(r, 60));
+    grab(1);
+    const a = grab(1), d = grab(0.7);
+    let k = 0;
+    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - d[i]) + Math.abs(a[i + 1] - d[i + 1]) + Math.abs(a[i + 2] - d[i + 2]) > 24) k++;
+    out.push(k);
+  }
+  // 물길: 홈통과 마개, 물, 펌프, 물레방아 (물가가 아니어도 모습만 세운다)
+  for (const t of [400, 720]) {
+    for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");
+    (w.floors = {}), w.floorsN++, (w.puddles = w.puddles.filter((q) => q.spring)), (w.clock = t);
+    for (const k of ["trough", "sluice"]) m.bag[k] = 99;
+    w.layTiles(m, "trough", [20.5, 23.5], [24.5, 23.5], 0), w.layTiles(m, "sluice", [22.5, 24.5], null, 0), w.setTile("wheel", 25.5, 23.5), w.setTile("pump", 20.5, 24.5), w.link(25.5, 23.5), w.link(20.5, 24.5);
+    w.charge(w.tileAt(21.5, 23.5), 7, "water"), step(30);
     for (let i = 0; i < 9; i++) g.draw(0.12, 1), await new Promise((r) => setTimeout(r, 60));
     grab(1);
     const a = grab(1), d = grab(0.7);

@@ -10,17 +10,26 @@ import { type Body, fold, type Player } from "./types";
 import type { World } from "./world";
 
 export interface TileDef {
-  /** 가방의 물건 이름 (나무마다 다르면 꼬리가 붙는다). */
-  item: "rail" | "gate" | "dike" | "lamp";
+  /** 나무마다 따로 있는가. */
+  woods?: boolean;
+  /** 같은 무리끼리 이어진다. */
+  joins?: "fence" | "pipe";
+  /** 물이 담기는가. 물가에만 세우는가 (물가에서 떨어질 수 있는 거리). */
+  holds?: boolean; shore?: number;
   mat: Matter; hp: number; mass: number; h: number;
   /** 가운데 기둥과 이웃으로 뻗는 팔의 두께(반). 0이면 팔이 없다. */
   post: number; arm: number;
 }
 export const TILES: Record<string, TileDef> = {
-  rail: { item: "rail", mat: "wood", hp: 30, mass: 6, h: 0.88, post: 0.12, arm: 0.07 },
-  gate: { item: "gate", mat: "wood", hp: 34, mass: 9, h: 0.9, post: 0.08, arm: 0.07 },
-  dike: { item: "dike", mat: "stone", hp: 130, mass: 16, h: 0.8, post: 0.25, arm: 0.21 },
-  lamp: { item: "lamp", mat: "wood", hp: 28, mass: 9, h: 1.7, post: 0.1, arm: 0 },
+  rail: { woods: true, joins: "fence", mat: "wood", hp: 30, mass: 6, h: 0.88, post: 0.12, arm: 0.07 },
+  gate: { woods: true, joins: "fence", mat: "wood", hp: 34, mass: 9, h: 0.9, post: 0.08, arm: 0.07 },
+  dike: { joins: "fence", mat: "stone", hp: 130, mass: 16, h: 0.8, post: 0.25, arm: 0.21 },
+  lamp: { mat: "wood", hp: 28, mass: 9, h: 1.7, post: 0.1, arm: 0 },
+  // 홈통은 낮아서 걸어 넘는다
+  trough: { joins: "pipe", holds: true, mat: "wood", hp: 26, mass: 5, h: 0.24, post: 0.2, arm: 0.2 },
+  sluice: { joins: "pipe", holds: true, mat: "wood", hp: 26, mass: 6, h: 0.24, post: 0.2, arm: 0.2 },
+  pump: { joins: "pipe", shore: 1.6, mat: "wood", hp: 60, mass: 20, h: 1.15, post: 0.2, arm: 0 },
+  wheel: { joins: "pipe", shore: 1.25, mat: "wood", hp: 90, mass: 45, h: 1.15, post: 0.4, arm: 0 },
 };
 export type Floor = "pave" | "gravel";
 /** 길 위에서 빨라지는 몫. */
@@ -39,7 +48,7 @@ const blocksOf = (name: string, x: number, z: number): Block[] => {
 const cell = (v: number): number => Math.floor(v) + 0.5;
 export const isTile = (b: Body): boolean => !!b.fix && b.fix.name in TILES;
 /** 그것을 챙기면 되는 물건. */
-export const tileItem = (b: Body): Item => (b.fix!.name === "dike" ? "dike" : b.fix!.name === "lamp" ? "lamp" : inWood(b.fix!.name as "rail" | "gate", b.wood));
+export const tileItem = (b: Body): Item => (TILES[b.fix!.name].woods ? inWood(b.fix!.name as "rail" | "gate", b.wood) : (b.fix!.name as Item));
 export const tiles = {
   /** 그 칸에 서 있는 것. */
   tileAt(this: World, x: number, z: number): Body | undefined {
@@ -64,6 +73,8 @@ export const tiles = {
     const floor = !!ITEM[k].floor;
     if (cx < 1 || cz < 1 || cx > this.wide - 1 || cz > this.deep - 1 || this.beyond(cx, cz) || this.walls.land(cx, cz) > 0) return "농장 안에만 놓는다";
     if (this.pond && this.pond.edge(cx, cz) < 0.45) return "연못에는 놓을 수 없다";
+    const near = !floor && TILES[ITEM[k].tile!].shore;
+    if (near && !(this.pond && this.pond.edge(cx, cz) < near) && !this.puddles.some((q) => q.spring && !q.pond && q.liquid === "water" && Math.hypot(q.x - cx, q.z - cz) < q.spring + near)) return "물가에 세운다";
     if (this.puddles.some((q) => q.spring && !q.pond && Math.hypot(q.x - cx, q.z - cz) < q.spring + 0.5)) return "물 위에는 놓을 수 없다";
     if (this.plotAt(cx, cz)) return "밭 위에는 놓지 않는다";
     if (floor ? this.floorAt(cx, cz) === ITEM[k].floor : this.tileAt(cx, cz)) return "이미 놓여 있다";
@@ -95,6 +106,7 @@ export const tiles = {
     }
     Object.assign(b, { gone: 0, until: undefined, state: calm(), ache: 0, mass: d.mass * (wood ? q.mass : 1), hp: Math.round(d.hp * (wood ? q.hard : 1)), turn, open: false });
     b.left = b.hp;
+    d.holds ? (b.fill = { liquid: "water", kg: 0, leak: 0 }) : delete b.fill;
     wood ? (b.wood = wood) : delete b.wood;
     this.link(cx, cz);
     return b;
@@ -104,7 +116,7 @@ export const tiles = {
     for (const [dx, dz] of [[0, 0], ...SIDES]) {
       const b = this.tileAt(cx + dx, cz + dz);
       if (!b) continue;
-      const on = SIDES.map(([i, j]) => { const o = this.tileAt(b.x + i, b.z + j); return !!o && TILES[o.fix!.name].arm > 0; }), l = b.fix!.blocks;
+      const on = SIDES.map(([i, j]) => { const o = this.tileAt(b.x + i, b.z + j); return !!o && !!TILES[o.fix!.name].joins && TILES[o.fix!.name].joins === TILES[b.fix!.name].joins; }), l = b.fix!.blocks;
       if (b.fix!.name === "gate") {
         if ((on[1] || on[3]) && !(on[0] || on[2])) b.turn = 0;
         else if ((on[0] || on[2]) && !(on[1] || on[3])) b.turn = 1;
@@ -158,7 +170,9 @@ export const tiles = {
   },
   /** 문을 여닫는다. 사이에 무엇이 있으면 닫지 않는다. */
   swing(this: World, p: Player, b: Body): void {
-    if (b.gone > 0 || b.fix?.name !== "gate") return;
+    if (b.gone > 0) return;
+    if (b.fix?.name === "sluice") return (b.open = !b.open), void this.events.push({ type: "swung", target: b.id, open: b.open, x: b.x, z: b.z });
+    if (b.fix?.name !== "gate") return;
     const up = b.turn === 1, block = (o: { x: number; z: number; y: number }, r: number) => o.y < 0.9 && Math.abs(o.x - b.x) < (up ? 0.09 : 0.42) + r && Math.abs(o.z - b.z) < (up ? 0.42 : 0.09) + r;
     if (b.open && (this.players.some((q) => block(q, 0.3)) || this.solid.some((o) => o.gone <= 0 && !o.by && block(o, o.r)))) return void this.events.push({ type: "lack", who: p.id, need: "문 사이가 막혀 있다" });
     b.open = !b.open;

@@ -107,7 +107,7 @@ export class Plants {
   async need(name: string): Promise<void> {
     if (this.stands.has(name)) return;
     this.stands.set(name, null);
-    const spare = Array.from({ length: /^bed-(rail|dike|gate)/.test(name) ? MOST_TILES * (name.includes("arm") ? 2 : 1) : name === "bed-rim" ? this.max * 2 : this.max }, () => [0, -50, 0, 0, 0.0001] as [number, number, number, number, number]), crop = name.replace(/^crop-|-mid$/g, "") as Crop, form = CROPS[crop]?.form;
+    const spare = Array.from({ length: /^bed-(rail|dike|gate|trough)/.test(name) ? MOST_TILES * (/arm|end/.test(name) ? 2 : 1) : name === "bed-rim" ? this.max * 2 : this.max }, () => [0, -50, 0, 0, 0.0001] as [number, number, number, number, number]), crop = name.replace(/^crop-|-mid$/g, "") as Crop, form = CROPS[crop]?.form;
     // 단단한 것은 사람이 지나가도 휘지 않는다
     const s = await scatter(name, spare, true, !name.startsWith("bed-") && form !== "tree" && form !== "shrub" && form !== "vine" && form !== "mush", { stump: 0 });
     for (const m of s.meshes) (m.count = 0), (m.frustumCulled = false);

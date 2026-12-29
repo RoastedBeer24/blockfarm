@@ -1,5 +1,6 @@
 // 고인 액체: 웅덩이는 한 자리에 붙은 동그라미가 아니라, 서로 밀고 당기는 작은 덩이들이다.
 // 같은 것끼리는 끌어당겨 한 몸이 되고 두께를 나누며, 물과 기름은 서로 밀어낸다. 지나가는 것에 쓸려 가고, 벽과 놓인 물건을 돌아 흐른다.
+import { isPipe } from "./channel";
 import { DEPTH } from "./elements";
 import { type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Body, dirOf, level, type Player, type Puddle, TICK } from "./types";
@@ -67,7 +68,11 @@ export const liquid = {
         const room = Math.min(kg, into.cap! - into.fill!.kg);
         this.fillTo(into, into.fill!.kg + room, s.liquid);
         if (kg - room > 0.05) this.spill(x, z, kg - room, s.liquid, s.fx, s.fz, DEPTH.fall);
-      } else if (kg > 1e-6) this.spill(x, z, kg, s.liquid, s.fx * 2, s.fz * 2, DEPTH.fall);
+      } else if (kg > 1e-6) {
+        // 홈통에 부으면 이어진 데까지 차오른다
+        const pipe = this.tileAt(x, z), over = isPipe(pipe) ? this.charge(pipe, kg, s.liquid) : kg;
+        if (over > 0.05 || over === kg) this.spill(x, z, over, s.liquid, s.fx * 2, s.fz * 2, DEPTH.fall);
+      }
     }
     this.streams = this.streams.filter((s) => s.t < LAG + RUN);
   },

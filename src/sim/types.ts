@@ -86,7 +86,7 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "uproot" | "lay" | "swing" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
+export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "uproot" | "lay" | "swing" | "pump" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
 /** 만드는 자리: 맨손, 톱질대, 작업대, 불가. */
 export type Bench = "hand" | "saw" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
@@ -210,6 +210,8 @@ export interface Body extends Make {
   made?: boolean;
   /** 놓을 때 돌린 각도. */
   turn?: number;
+  /** 홈통에서 스며든 물 (kg). 모이면 밭이 젖는다. */
+  wick?: number;
   /** 열려 있는 문. */
   open?: boolean;
   /** 담긴 것과 그 무게(kg). leak은 흘러넘친 만큼. */
@@ -297,6 +299,8 @@ export type Happening =
   | { type: "join"; x: number; y: number; z: number; kg: number; pool?: boolean }
   | { type: "freeze"; x: number; y: number; z: number }
   | { type: "feel"; who: number; what: "cold" | "hot" }
+  | { type: "soaked"; target: number; x: number; z: number }
+  | { type: "pumped"; target: number; x: number; z: number }
   | { type: "laid"; who: number; item: Item; cells: [number, number][] }
   | { type: "swung"; target: number; open: boolean; x: number; z: number }
   | { type: "cascade"; x: number; z: number; x1: number; z1: number; liquid: Liquid }
@@ -370,8 +374,8 @@ export interface Save {
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */
   made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State; wood?: Wood; form?: string; size?: number; store?: Partial<Bag>; worn?: Player["worn"] }[];
   worn?: Player["worn"];
-  /** 칸에 맞춰 지은 것 [이름, 칸, 칸, 남은 튼튼함, 나무, 가로세로, 열렸는가]와 깐 길. */
-  tiles?: [string, number, number, number, (Wood | 0)?, number?, number?][]; floors?: Record<string, Floor>;
+  /** 칸에 맞춰 지은 것 [이름, 칸, 칸, 남은 튼튼함, 나무, 가로세로, 열렸는가, 담긴 양, 기름인가]와 깐 길. */
+  tiles?: [string, number, number, number, (Wood | 0)?, number?, number?, number?, number?][]; floors?: Record<string, Floor>;
   /** 도감: 작물마다 거둔 수. */
   book?: Partial<Record<Crop, number>>;
   /** 몸과 연장마다의 상태(불, 물, 기름, 얼음), 물건과 붙박이와 밭의 상태 [무리, 차례, 상태, 다시 찰 때까지], 떨어진 것, 웅덩이. */
