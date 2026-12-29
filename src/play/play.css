@@ -99,7 +99,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #nightsum div b { margin-left: auto; }
 #nightsum .sum { border-top: 2px solid var(--ink); margin-top: 4px; }
 #help { bottom: 180px; }
-#buy { display: inline-flex; gap: 6px; }
 
 .slot.lifted .ic { opacity: 0.3; }
 #drag { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; filter: drop-shadow(0 4px 0 #43304a55); }
@@ -282,3 +281,22 @@ body:has(#skills[hidden]) #offer { bottom: 92px; }
 #focus, #grabtag, .tag { transform-origin: 50% 100%; }
 #tip, #card { transform-origin: 0 0; }
 .focusing #focus, .focusing #grabtag { display: none; }
+
+/* 씨앗 주문: 갈래를 고르고, 카드를 눌러 산다 */
+#bagwin header { display: flex; align-items: flex-start; gap: 6px; }
+#bagwin header .grow { flex: 1; }
+#bagwin #grid { max-height: 262px; overflow-y: auto; }
+#bagwin.shipping #grid { max-height: 158px; }
+#seeds:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 10px 8px; }
+#seeds .kinds { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+#seeds .kinds button { min-height: 30px; padding: 0 4px; font-size: 13px; }
+#seeds .kinds .on { border-image-source: var(--slot-on); color: #b4475f; }
+#seeds .shelf { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 58px; gap: 5px; align-content: start; padding-right: 4px; }
+#seeds .shelf button { min-height: 0; padding: 0 4px; gap: 6px; justify-content: flex-start; text-align: left; position: relative; }
+#seeds .shelf .ic.photo { width: 40px; height: 40px; flex: none; }
+#seeds .shelf span { font-size: 13px; font-weight: 700; line-height: 1.25; min-width: 0; }
+#seeds .shelf small { display: block; font-weight: 600; opacity: 0.75; }
+#seeds .shelf .far { opacity: 0.45; cursor: default; }
+#seeds .shelf u { position: absolute; right: 0; top: -4px; text-decoration: none; font-size: 13px; font-weight: 800; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
+#seeds .note { min-height: 40px; margin-top: 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+#seeds .note b { color: #b4475f; }

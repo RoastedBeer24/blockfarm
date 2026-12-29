@@ -12,7 +12,8 @@ import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import type { BoxDef, ModelDef, RGBA } from "../src/art/model/types";
-import { MODELS } from "../src/art/model/index";
+import { FIELD, MODELS } from "../src/art/model/index";
+import { pack as shrink } from "./pack";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BB_DIR = process.env.BLOCKBENCH_DIR ?? join(ROOT, ".cache/blockbench");
@@ -187,12 +188,12 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
   );
   // 2) 텍스처를 칠해 입히고, 동작을 넣는다
   const tex = png(size, size, paintTexture(def, size, rects, geos));
-  writeFileSync(join(shotDir, `${def.name}-texture.png`), tex);
+  if (!FIELD.has(def.name)) writeFileSync(join(shotDir, `${def.name}-texture.png`), tex);
   await page.evaluate(
     async ({ name, url, anims }: any) => {
       const w = window as any;
       const t = new w.Texture({ name }).fromDataURL(url).add(false);
-      await new Promise((ok) => setTimeout(ok, 300));
+      for (let i = 0; i < 60 && !(t.img?.complete && t.img.naturalWidth); i++) await new Promise((ok) => setTimeout(ok, 10));
       for (const c of w.Cube.all) for (const f in c.faces) c.faces[f].texture = t.uuid;
       w.Canvas.updateAll();
       for (const a of anims) {
@@ -259,8 +260,11 @@ async function build(def: ModelDef, page: any, outDir: string, shotDir: string):
     const w = window as any;
     return { gltf: await w.Codecs.gltf.compile({ encoding: "ascii", scale, embed_textures: true, armature: false, animations: true }), bb: w.Codecs.project.compile() };
   }, EXPORT_SCALE);
-  writeFileSync(join(outDir, `${def.name}.gltf`), out.gltf);
-  writeFileSync(join(outDir, `${def.name}.bbmodel`), out.bb);
+  const crop = FIELD.has(def.name), dir = crop ? join(outDir, "crops") : outDir;
+  if (crop) writeFileSync(join(dir, `${def.name}.json`), shrink(out.gltf, def.name));
+  else writeFileSync(join(dir, `${def.name}.gltf`), out.gltf);
+  writeFileSync(join(dir, `${def.name}.bbmodel`), out.bb);
+  await page.evaluate(() => (window as any).Project?.close(true));
   console.log(`${def.name}: 블록 ${def.boxes.length}개, 텍스처 ${size}x${size}, gltf ${(out.gltf.length / 1024).toFixed(0)} KB`);
 }
 
@@ -272,20 +276,19 @@ const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable
 try {
   const outDir = join(ROOT, "src/art/model/out"), shotDir = join(ROOT, "records/model");
   mkdirSync(shotDir, { recursive: true });
-  mkdirSync(outDir, { recursive: true });
-  const todo = Object.entries(MODELS).filter(([name]) => !only || name.includes(only));
-  // 모델마다 Blockbench를 따로 열어 넷씩 나란히 뽑는다
+  mkdirSync(join(outDir, "crops"), { recursive: true });
+  const todo = Object.entries(MODELS).filter(([name]) => !only || new RegExp(only).test(name));
+  // Blockbench를 넷 열어 나란히 뽑는다
   const work = async () => {
-    for (let job = todo.shift(); job; job = todo.shift()) {
-      const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
-      // Blockbench가 밖으로 보내는 요청(소식, 통계)은 막는다
-      await page.route("**/*", (r: any) => (r.request().url().startsWith(site.url) || r.request().url().startsWith("data:") || r.request().url().startsWith("blob:") ? r.continue() : r.abort()));
-      await page.goto(site.url + "index.html");
-      await page.waitForFunction(() => typeof (window as any).Formats?.free === "object" && typeof (window as any).newProject === "function");
-      await page.waitForTimeout(800);
-      await build(job[1], page, outDir, shotDir);
-      await page.close();
-    }
+    const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+    // Blockbench가 밖으로 보내는 요청(소식, 통계)은 막는다
+    await page.route("**/*", (r: any) => (r.request().url().startsWith(site.url) || r.request().url().startsWith("data:") || r.request().url().startsWith("blob:") ? r.continue() : r.abort()));
+    await page.goto(site.url + "index.html");
+    await page.waitForFunction(() => typeof (window as any).Formats?.free === "object" && typeof (window as any).newProject === "function");
+    await page.waitForTimeout(800);
+    // 창 하나에서 모델을 차례로 뽑는다
+    for (let job = todo.shift(); job; job = todo.shift()) await build(job[1], page, outDir, shotDir);
+    await page.close();
   };
   await Promise.all([work(), work(), work(), work()]);
 } finally {

@@ -1,5 +1,7 @@
-// 물건과 작물의 표. 새 물건은 ITEMS에 한 줄, 새 작물은 CROPS에 한 덩이를 더하면 가방, 출하, 먹기, 땔감, 저장에 저절로 들어간다.
+// 물건과 작물의 표. 새 물건은 ITEMS에 한 줄, 새 작물은 crops.ts에 한 줄을 더하면 가방, 출하, 먹기, 땔감, 저장에 저절로 들어간다.
+import { type Bed, type Crop, type CropDef, CROPS, fed, isCrop, type Seed, worthOf } from "./crops";
 import type { Kind } from "./types";
+export { type Crop, type CropDef, CROPS, isCrop };
 
 export interface ItemDef {
   name: string;
@@ -12,21 +14,13 @@ export interface ItemDef {
   fuel?: number;
   /** 땅에 놓으면 되는 물건의 종류. */
   place?: Kind;
+  /** 놓으면 작물을 심는 자리가 된다. */
+  bed?: Bed;
   /** 심으면 자라는 작물과, 주문할 때의 값. */
   seed?: Crop; cost?: number;
 }
 const item = <T extends Record<string, ItemDef>>(t: T): { [K in keyof T]: ItemDef } => t;
-export type Crop = "carrot" | "tomato" | "cabbage" | "sunflower";
-export const ITEM = item({
-  seedCarrot: { name: "당근 씨앗", price: 8, cost: 20, seed: "carrot", about: "물을 주면 3일 만에 다 자란다" },
-  seedTomato: { name: "토마토 씨앗", price: 20, cost: 50, seed: "tomato", about: "물을 주면 5일 만에 다 자라고, 수확한 뒤에도 2일마다 다시 열린다" },
-  seedCabbage: { name: "양배추 씨앗", price: 14, cost: 35, seed: "cabbage", about: "물을 주면 4일 만에 다 자란다" },
-  seedSunflower: { name: "해바라기 씨앗", price: 12, cost: 30, seed: "sunflower", about: "물을 주면 4일 만에 다 자란다" },
-  carrot: { name: "당근", price: 35, food: 12, raw: true, about: "갓 뽑은 당근" },
-  tomato: { name: "토마토", price: 40, food: 10, raw: true, about: "잘 익은 토마토" },
-  cabbage: { name: "양배추", price: 60, food: 14, raw: true, about: "묵직한 양배추" },
-  sunflower: { name: "해바라기", price: 50, food: 6, raw: true, about: "씨가 꽉 찬 해바라기" },
-  apple: { name: "사과", price: 20, food: 12, raw: true, about: "나무를 흔들면 떨어진다" },
+const GOODS = item({
   roast: { name: "구운 음식", price: 50, food: 45, about: "모닥불에 구웠다" },
   gel: { name: "젤리", price: 8, about: "슬라임이 남긴 끈적한 덩어리" },
   core: { name: "코어", price: 45, about: "슬라임의 속에 있던 결정" },
@@ -44,8 +38,21 @@ export const ITEM = item({
   pail: { name: "양동이", price: 12, place: "pail", about: "물이나 기름을 담아 옮긴다" },
   tub: { name: "큰 통", price: 28, place: "water", about: "물이나 기름을 24kg까지 담는다" },
   jar: { name: "항아리", price: 10, place: "jar", about: "담아서 던지면 깨지며 쏟아진다" },
+  paddy: { name: "논둑", price: 4, bed: "paddy", about: "갈아 둔 빈 밭에 놓으면 물이 고여 논이 된다. 물을 주지 않아도 된다" },
+  log: { name: "버섯 통나무", price: 12, bed: "log", about: "빈 땅에 놓고 버섯을 심는다. 물을 주지 않아도 된다" },
+  pot: { name: "화분", price: 8, bed: "pot", about: "빈 땅에 놓고 추위에 약한 작물을 심는다. 어느 계절에나 자란다" },
 });
-export type Item = keyof typeof ITEM;
+type Goods = keyof typeof GOODS;
+export type Item = Goods | Crop | Seed;
+const span = (c: CropDef): string => `${fed(c.bed) ? "" : "물을 주면 "}${c.days}일 만에 다 자란다${c.again && c.again !== c.days ? `. 그 뒤 ${c.again}일마다 다시 거둔다` : ""}`;
+const grown = Object.fromEntries((Object.keys(CROPS) as Crop[]).flatMap((k) => {
+  const c = CROPS[k], { cost, ...worth } = worthOf(k);
+  return [
+    [c.seed, { name: `${c.name} ${c.form === "tree" || c.form === "shrub" ? "묘목" : "씨앗"}`, price: Math.round(cost * 0.4), cost, seed: k, about: span(c) }],
+    [k, { name: c.name, ...worth, about: c.about }],
+  ] as [string, ItemDef][];
+})) as Record<Crop | Seed, ItemDef>;
+export const ITEM: Record<Item, ItemDef> = { ...grown, ...GOODS };
 export const ALL = Object.keys(ITEM) as Item[];
 export type Bag = Record<Item, number>;
 export const emptyBag = (): Bag => Object.fromEntries(ALL.map((k) => [k, 0])) as Bag;
@@ -54,24 +61,3 @@ export const RAW = ALL.filter((k) => ITEM[k].raw);
 export const FUELS = ALL.filter((k) => ITEM[k].fuel).sort((a, b) => ITEM[a].fuel! - ITEM[b].fuel!);
 /** 알아서 먹을 때의 차례: 많이 채우는 것부터. */
 export const MEALS = ALL.filter((k) => ITEM[k].food).sort((a, b) => ITEM[b].food! - ITEM[a].food!);
-
-export interface CropDef {
-  item: Item; seed: Item;
-  /** 물을 준 날이 이만큼이면 다 자란다. again이면 포기가 남고, 그만큼 뒤에 다시 열린다. */
-  days: number; again?: number;
-  /** 거두는 동작, 걸리는 시간, 손에 들어오는 때, 손놀림이 닿는 때(0..1)들. */
-  clip: string; time: number; at: number; beats: number[];
-  /** 자라는 철: 0 봄, 1 여름, 2 가을, 3 겨울. */
-  when: number[];
-  /** 낫을 쓴다. */
-  sickle?: boolean;
-  /** 헤치고 갈 때의 굵기와 빠르기, 키. */
-  r: number; slow: number; h: number;
-}
-export const CROPS: Record<Crop, CropDef> = {
-  carrot: { when: [0], item: "carrot", seed: "seedCarrot", days: 3, clip: "pull", time: 1.15, at: 0.7, beats: [0.26, 0.44], r: 0.26, slow: 0.75, h: 0.75 },
-  tomato: { when: [1], item: "tomato", seed: "seedTomato", days: 5, again: 2, clip: "pick", time: 1.3, at: 1.02, beats: [0.19, 0.43, 0.67], r: 0.36, slow: 0.55, h: 1.05 },
-  cabbage: { when: [0], item: "cabbage", seed: "seedCabbage", days: 4, clip: "reap", time: 1.2, at: 0.72, beats: [0.3, 0.48], sickle: true, r: 0.4, slow: 0.6, h: 0.5 },
-  sunflower: { when: [1, 2], item: "sunflower", seed: "seedSunflower", days: 4, clip: "snip", time: 1.05, at: 0.48, beats: [0.42], sickle: true, r: 0.22, slow: 0.7, h: 1.5 },
-};
-export const isCrop = (name: string): name is Crop => name in CROPS;

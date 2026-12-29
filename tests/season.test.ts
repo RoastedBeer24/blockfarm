@@ -79,7 +79,7 @@ describe("날씨가 하는 일", () => {
     w.gather(w.me, a), expect(w.me.bag.carrot).toBe(n);
     w.me.bag.seedCarrot = 1;
     const c = w.addPlot(24.5, 22.5);
-    w.sow(w.me, c, "seedCarrot");
+    w.sow(w.me, c.x, c.z, "seedCarrot");
     expect([c.gone > 0, w.me.bag.seedCarrot]).toEqual([true, 1]);
     expect(w.events.some((e) => e.type === "lack" && e.need.includes("봄"))).toBe(true);
   });

@@ -2,6 +2,7 @@
 import type { Skill, Stat, Stats } from "./growth";
 import { type Change, type Matter, soak, type State } from "./matter";
 import { type Block } from "./shape";
+import type { Bed } from "./crops";
 import type { Bag, Item } from "./items";
 import type { Job } from "./jobs";
 import type { Liquid } from "./stuff";
@@ -197,6 +198,10 @@ export interface Body extends Make {
   moist?: boolean; until?: number;
   /** 철이 지나 시들었다. */
   dead?: boolean;
+  /** 심는 자리의 종류. 적지 않으면 밭이다. */
+  bed?: Bed;
+  /** 아홉 칸이 하나로 뭉친 큰 작물. */
+  giant?: boolean;
   /** 수정이 다시 차거나, 나무에 열매가 다시 열릴 때까지. */
   cool?: number;
 }
@@ -271,6 +276,9 @@ export type Happening =
   | { type: "drink"; target: number; liquid: Liquid }
   | { type: "topple"; target: number }
   | { type: "lack"; who: number; need: string }
+  | { type: "bed"; x: number; z: number; bed: Bed }
+  | { type: "many"; who: number; loot: Item; n: number; x: number; z: number }
+  | { type: "giant"; x: number; z: number; crop: string }
   | { type: "swap"; who: number }
   | { type: "waiting"; who: number }
   | { type: "roll" | "jump" | "land" | "spent" | "slam" | "shove" | "throw" | "full"; who: number }
@@ -305,7 +313,7 @@ export const fold = (x: number, z: number) => Math.floor(z) * 1000 + Math.floor(
 export interface Save {
   /** 이 농장의 날씨를 정하는 수, 연못의 얼음과 쌓인 눈. */
   luck?: number; ice?: number; snow?: number;
-  v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?][];
+  v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?, Bed?][];
   stats?: Stats; skills?: Record<Skill, number>; points?: number;
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];

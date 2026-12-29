@@ -25,6 +25,8 @@ node tools/truth-check.mjs    # 보이는 것이 계산과 같은가, 144Hz에�
 node tools/far-check.mjs        # 멀리서 난 소리, 소리의 한계, 안내 상자가 얼굴을 덮는가 (40초쯤)
 node tools/guest-check.mjs      # 손님이 단추로 한 일이 방장의 세상에서도 그대로인가 (30초쯤)
 node tools/midway-check.mjs     # 창을 열었거나 겨누던 중에 하루가 끝나거나 쓰러질 때 (30초쯤)
+node tools/crops-check.mjs show 0,1   # 작물: 모델과 깜빡임(계절), hand 마우스로 심고 거두기, load 400칸의 속도. 나눠서 나란히 돌린다
+node tools/crop-sheet.mjs 폴더 plant 0  # 작물을 한 장에 늘어놓는다. plant, loot, dark(윤곽만)와 계절 0..3
 node tools/season-check.mjs     # 계절과 날씨: 색, 얼음 두께, 번개, 시듦, 저장, 우편함, 깜빡임 (1분). 폴더를 주면 사진을 남긴다. monkey는 FARM=1 SKY=3,blizzard처럼 계절과 날씨를 정해 돌린다
 node tools/farm-check.mjs       # 진짜 농장: 처음 모습, 치우기, 밭, 연못, 깜빡임, 옛 저장 (40초쯤). 다른 도구는 시험장(?yard)에서 돈다. monkey와 rooms는 FARM=1이면 농장에서
 node tools/rooms-check.mjs      # 함께하기의 드문 상황: 네 명, 다섯째, 방이 둘, 오래 말이 없던 손님 (1분쯤)
@@ -164,3 +166,10 @@ npm run build           # 타입 검사와 빌드
 - 날씨가 하는 일은 `sim/season.ts`의 `skies`(1초에 열 번)와 `turn`(새벽)에 넣는다. 세기는 `force("rain", "storm")`처럼 묻는다. 새 상태는 `sync.ts`의 FLAT과 저장에 함께 적는다.
 - 새 모델은 `render/season.ts`의 `coatOf`에서 무엇을 물들일지 정한다. 풀빛인 점만 바뀐다. 철에 사라지는 것은 `shrinks`에 넣는다 (그림자와 테두리도 함께 사라진다).
 - 셰이더에 적는 색은 화면의 색보다 훨씬 어둡게 적는다 (빛이 곱해지기 전의 값이라 0.6이면 이미 흰 눈이다).
+
+## 작물을 더할 때
+1. `src/sim/crops.ts`의 ROWS에 한 줄: 이름, 갈래, 모양, 심는 곳, 날, 철, 특징, 레벨, 설명. 거두는 동작은 모양에서 온다.
+2. `src/art/model/crops.ts`의 ART에 같은 이름으로 모습을 적는다. 부품은 `plant.ts`에 있다. 거두면 없어지는 열매는 `fruit` 뼈에, 겨울에 남는 가지는 `bough` 뼈에 놓는다.
+3. `npx tsx tools/model.ts "crop-이름|loot-이름"`으로 뽑고 `npx vite build` 뒤 `crop-sheet.mjs`로 본다.
+4. `npx vitest run tests/crops.test.ts`와 `crops-check.mjs`를 돌린다.
+- 새 자리(bed)를 더하면 `farm.ts`의 `canSet`, `plants.ts`의 SEAT, `main.ts`의 `crops`를 함께 고친다.

@@ -33,7 +33,7 @@ export const JOBS: Record<Deed, JobDef> = {
   lift: { name: "들기" }, heat: { name: "날 달구기", needs: "blade" },
   chop: { name: "베기", chore: 1, needs: 1 }, mine: { name: "캐기", chore: 2, needs: 2 }, clear: { name: "베어 내기", chore: 3, needs: 3 },
   harvest: { name: "수확하기", near: 0.62, run: (w, p, b) => w.gather(p, b!) },
-  plant: { name: "심기", clip: "sow", time: 0.9, at: 0.5, near: 0.62, run: (w, p, b, j) => w.sow(p, b!, j.item!) },
+  plant: { name: "심기", clip: "sow", time: 0.9, at: 0.5, near: 0.62, run: (w, p, _b, j) => w.sow(p, j.x, j.z, j.item!) },
   water: { name: "물 주기", needs: "can", clip: "water", time: 0.75, at: 0.35, near: 0.72, run: (w, p, _b, j) => w.sprinkle(p, j.x, j.z) },
   till: { name: "밭 갈기", clip: "hoe", time: 0.72, at: 0.34, tool: HOE, run: (w, _p, _b, j) => w.till(j.x, j.z) },
   raze: { name: "밭 없애기", needs: 2, clip: "hoe", time: 0.85, at: 0.4, run: (w, _p, _b, j) => w.raze(j.x, j.z) },
@@ -89,7 +89,7 @@ export function fits(p: Player, deed: Deed): boolean {
 /** 그 일에 쓸 물건을 가방에서 고른다. want는 손에 들고 있는 것. */
 export function supply(p: Player, deed: Deed, want: Grip): Item | undefined {
   // 씨앗은 손에 든 것만 심는다
-  if (deed === "plant") return isItem(want) && ITEM[want].seed && p.bag[want] > 0 ? want : undefined;
+  if (deed === "plant") return isItem(want) && (ITEM[want].seed || ITEM[want].bed) && p.bag[want] > 0 ? want : undefined;
   const from = JOBS[deed].uses;
   if (!from) return undefined;
   return isItem(want) && from.includes(want) && p.bag[want] > 0 ? want : from.find((k) => p.bag[k] > 0);

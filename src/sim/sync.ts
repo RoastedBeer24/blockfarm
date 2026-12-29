@@ -50,7 +50,7 @@ export const sync = {
   restoreAll(this: World, s: Snapshot): void {
     const q = structuredClone(s);
     q.bodies.forEach((o, i) => {
-      const { fix, shape, ...plain } = o, b = this.bodies[i] ?? (fix && isCrop(fix.name) ? this.addPlot(o.x, o.z) : this.add(o.kind, o.x, o.z, o.y));
+      const { fix, shape, ...plain } = o, b = this.bodies[i] ?? (fix && isCrop(fix.name) ? this.addPlot(o.x, o.z, o.bed) : this.add(o.kind, o.x, o.z, o.y));
       if (b.id !== i) throw new Error(`몸의 차례가 어긋난다: ${i} ${o.kind}`);
       for (const k of Object.keys(b) as (keyof Body)[]) if (k !== "fix" && k !== "shape" && !(k in plain)) delete b[k];
       Object.assign(b, plain);

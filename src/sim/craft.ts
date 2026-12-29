@@ -26,6 +26,9 @@ export const RECIPES: Recipe[] = [
   { make: "crate", needs: { plank: 4 }, at: "bench", time: 1.2 },
   { make: "pail", needs: { plank: 2, rope: 1 }, at: "bench", time: 1.2 },
   { make: "tub", needs: { plank: 6, rope: 2 }, at: "bench", time: 1.6 },
+  { make: "paddy", n: 4, needs: { stone: 2, straw: 1 }, at: "hand", time: 0.9 },
+  { make: "log", needs: { plank: 3 }, at: "hand", time: 1.1 },
+  { make: "pot", needs: { stone: 3, plank: 1 }, at: "hand", time: 1.1 },
   { make: "coal", needs: { plank: 2 }, at: "fire", time: 1.6 },
   { make: "jar", needs: { shard: 3 }, at: "fire", time: 1.8 },
 ];
@@ -191,7 +194,6 @@ export const craft = {
     if (!b) return;
     if (b.gone <= 0) this.lose(b, "cut");
     b.moist = false;
-    this.plots.splice(this.plots.indexOf(b), 1);
-    this.events.push({ type: "till", target: b.id, x: b.x, z: b.z, on: false });
+    this.clearPlot(b);
   },
 };

@@ -1,6 +1,7 @@
 // 화면 틀과 아이콘 (임시판). 모두 pixelfx의 화가로 그려 그림 주소로 굳힌다. 아이콘은 24칸 네모이고 1배나 2배로만 보인다.
 import { hex, noise2, type Painter } from "pixelfx";
 import { outline, paint, type Pix } from "../art/pix";
+import type { Item } from "../sim/items";
 
 const INK = "#43304a", c = (s: string) => hex(s);
 const url = (p: Pix): string => {
@@ -62,9 +63,10 @@ const packet = (p: Painter, hue: string) => {
   p.rect(-1, -5, 2, 3, LEAF);
   for (const [x, y] of [[-4, 8], [0, 9], [4, 8]]) p.circle(x, y, 1, WOOD2);
 };
-export type Icon = "w-sun" | "w-rain" | "w-storm" | "w-wind" | "w-heat" | "w-snow" | "w-blizzard" | "undo" | "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
+type Drawn = "w-sun" | "w-rain" | "w-storm" | "w-wind" | "w-heat" | "w-snow" | "w-blizzard" | "undo" | "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
+export type Icon = Drawn | Item;
 const cloudy = (p: Painter, tone = WHITE, low = c("#c3cbe0")) => (p.circle(-4, -2, 4.6, tone), p.circle(3, -3, 5.6, tone), p.rect(-9, -2, 18, 5, tone), p.rect(-9, 1, 18, 2, low));
-const DRAW: Record<Icon, (p: Painter) => void> = {
+const DRAW: Record<Drawn, (p: Painter) => void> = {
   "w-sun": (p) => DRAW.sun(p),
   "w-rain": (p) => { for (const x of [-6, 0, 6]) p.beam(x + 1, 4, x - 1, 9, 1.8, c("#4f9fcd")); cloudy(p); },
   "w-storm": (p) => (p.poly([[1, 1], [-5, 7], [-1, 7], [-3, 11], [5, 5], [1, 5]], GOLD), cloudy(p, c("#8d93b0"), c("#6d7394"))),
@@ -194,8 +196,13 @@ const shot = new Set<string>();
 export function usePhotos(list: Record<string, string>): void {
   for (const [k, v] of Object.entries(list)) shot.add(k), document.documentElement.style.setProperty(`--i-${k}`, `url(${v})`);
 }
+/** 그림이 늦게 찍히는 것(작물)의 이름과, 찍어 달라고 하는 곳. */
+const later = new Set<string>();
+let ask: (n: string) => void = () => {};
+export const photoLater = (names: string[], f: (n: string) => void): void => (names.forEach((n) => later.add(n)), void (ask = f));
+const photo = (n: string): boolean => shot.has(n) || (later.has(n) && (ask(n), true));
 /** 아이콘 하나의 글월. 크기는 1배(24)나 2배(48). */
-export const icon = (n: Icon, k: 1 | 2 = 1): string => `<i class="ic${k === 2 ? " big" : ""}${shot.has(n) ? " photo" : ""}" style="background-image:var(--i-${n})"></i>`;
+export const icon = (n: Icon, k: 1 | 2 = 1): string => `<i class="ic${k === 2 ? " big" : ""}${photo(n) ? " photo" : ""}" style="background-image:var(--i-${n})"></i>`;
 
 /** 둥근 단추: 나무 테에 양피지. */
 const coin = (d: number, on: boolean) => paint(d, d, d / 2, d / 2, (p) => p.shade(-d / 2, -d / 2, d / 2, d / 2, (x, y) => {

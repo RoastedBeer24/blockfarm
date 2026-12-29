@@ -39,8 +39,11 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
   if (d.fuel) facts.push(["땔감", span(d.fuel)]);
   if (d.seed) {
     const c = CROPS[d.seed];
-    facts.push(["심는 철", c.when.map((s) => SEASONS[s]).join(", ")], ["성장 기간", `${c.days}일${c.again ? `, 그 뒤 ${c.again}일마다` : ""}`], ["주문", `${d.cost}골드`]);
+    facts.push(["심는 곳", { soil: "밭", paddy: "논", shore: "물가", log: "버섯 통나무", tree: "빈 땅", pot: "화분" }[c.bed]], ["심는 철", c.when.length > 3 ? "언제나" : c.when.map((s) => SEASONS[s]).join(", ")], ["성장 기간", `${c.days}일${c.again && c.again !== c.days ? `, 그 뒤 ${c.again}일마다` : ""}`], ["주문", `${d.cost}골드`]);
   }
+  const crop = d.seed ? CROPS[d.seed] : null, traits = crop && [crop.trellis && "받침대를 타고 오른다", crop.year && "해마다 다시 난다", crop.many && "여러 개 나온다", crop.big && "아홉 칸에 모아 심으면 커지기도 한다"].filter(Boolean);
+  if (traits?.length) facts.push(["특징", traits.join(", ")]);
+  if (d.bed) facts.push(["쓰기", d.bed === "paddy" ? "빈 밭을 가리켜 놓는다" : "빈 땅을 가리켜 놓는다"]);
   if (d.place) facts.push(["쓰기", "땅을 가리켜 놓는다"]);
   if (p.worn[t]?.length) facts.push(["사용하던 것", `${p.worn[t]!.length}개`]);
   if (used.length) facts.push(["재료", used.join(", ")]);

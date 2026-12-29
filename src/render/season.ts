@@ -1,6 +1,7 @@
 // 계절의 빛깔과 쌓인 눈: 그림은 봄의 것 하나만 두고, 그릴 때 풀빛을 계절의 색으로 바꾸고 윗면에 눈을 얹는다.
 import * as THREE from "three";
 import { MAP } from "../maps";
+import { CROPS, isCrop } from "../sim/crops";
 
 /** 걸은 자리, 불에 녹은 자리. 칸마다 여덟 점. */
 const DOTS = 8, TW = MAP.w * DOTS, TH = MAP.h * DOTS, marks = new Uint8Array(TW * TH);
@@ -21,7 +22,10 @@ const U = {
 };
 /** 무엇을 어떻게 바꾸는가: 땅, 풀, 늘 푸른 나무, 잎이 지는 나무, 덤불, 꽃, 눈만 쌓이는 것. */
 export type Coat = "ground" | "grass" | "ever" | "leaf" | "blossom" | "brush" | "flower" | "lily" | "plain";
-export const coatOf = (name: string): Coat => name === "tree-0" ? "ever" : name === "tree-1" ? "leaf" : name === "tree-blossom" ? "blossom" : name === "tuft" || name === "reed" ? "grass" : name === "flower" || name === "lily" ? name : name === "bush" || name === "branch" || name.startsWith("weed") ? "brush" : "plain";
+/** 잎이 지지 않는 나무와 덤불. */
+export const EVER = new Set<string>(["olive", "juniper", "holly", "orange", "lemon", "kumquat", "tea", "coffee", "cacao"]);
+const cropCoat = (id: string): Coat => (isCrop(id) && (CROPS[id].form === "tree" || CROPS[id].form === "shrub") && !EVER.has(id) ? "leaf" : "plain");
+export const coatOf = (name: string): Coat => name.startsWith("crop-") ? cropCoat(name.slice(5).replace(/-mid$/, "")) : name === "tree-0" ? "ever" : name === "tree-1" ? "leaf" : name === "tree-blossom" ? "blossom" : name === "tuft" || name === "reed" ? "grass" : name === "flower" || name === "lily" ? name : name === "bush" || name === "branch" || name.startsWith("weed") ? "brush" : "plain";
 /** 겨울이면 잎이 지는 나무인가. */
 export const BARE = new Set(["tree-1", "tree-blossom"]);
 /** 철이 지나면 사라지는 것(꽃, 물 위의 잎)을 그림자와 테두리에서도 줄인다. */

@@ -223,6 +223,7 @@ export class Menu {
       if (all || this.tab === "body") (h.look.size = SIZE[0] + Math.random() * (SIZE[1] - SIZE[0])), (h.look.build = BUILD[0] + Math.random() * (BUILD[1] - BUILD[0])), (h.look.pose = any(POSES)[0]);
       h.dress(), this.draw();
     } else if (a === "season") h.world()?.leap(i), this.draw();
+    else if (a === "ripen" || a === "gift") h.world()?.[a](), this.tell(a === "ripen" ? "심은 작물이 모두 자랐다" : "가방에 씨앗을 넣었다");
     else if (a === "sort") {
       const w = h.world();
       if (w) w.forced = (d.k || null) as Sort | null;
@@ -239,7 +240,7 @@ export class Menu {
     const w = this.host.world();
     if (!w?.seasons || this.trail[0] === "title" || this.host.room()) return "";
     const now = Math.floor((w.day - 1) / 28) % 4, on = (q: boolean) => (q ? "on" : "");
-    return `<div class="trial"><b>시험: 계절과 날씨 바꿔 보기</b><div class="pick">${SEASONS.map((n, i) => `<button data-act="season" data-i="${i}" class="${on(i === now)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="sort" data-k="" class="${on(!w.forced)}">무작위</button>${(Object.entries(WEATHER) as [Sort, string][]).map(([k, n]) => `<button data-act="sort" data-k="${k}" class="${on(w.forced === k)}">${n}</button>`).join("")}</div></div>`;
+    return `<div class="trial"><b>시험: 계절과 날씨, 작물</b><div class="pick">${SEASONS.map((n, i) => `<button data-act="season" data-i="${i}" class="${on(i === now)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="sort" data-k="" class="${on(!w.forced)}">무작위</button>${(Object.entries(WEATHER) as [Sort, string][]).map(([k, n]) => `<button data-act="sort" data-k="${k}" class="${on(w.forced === k)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="ripen">작물 모두 키우기</button><button data-act="gift">이 계절 씨앗 받기</button></div></div>`;
   }
   private undoable(): void {
     const b = this.box.querySelector<HTMLButtonElement>('[data-act="undo"]');

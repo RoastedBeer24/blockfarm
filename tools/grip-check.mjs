@@ -174,6 +174,9 @@ const rows = await p.evaluate(async ([only, who]) => {
     const s = "seed" + n[0].toUpperCase() + n.slice(1);
     await act(`심기 ${k}`, 0, () => { const q = w.plots.find((q) => q.gone > 0) ?? w.plots[0]; if (q.gone <= 0) w.lose(q, "harvest"); reset(q.x + 0.6, q.z), (me.yaw = Math.PI / 2); }, 70, (i) => ({ deed: i === 0 ? "plant" : null, item: s }));
   }
+  // 새 수확 동작: 쪼그려 따기, 캐기, 건지기, 안아 들기, 나무 흔들기. 큰 것과 작은 것을 하나씩
+  for (const [n, k] of [["lettuce", "상추"], ["romaine", "로메인"], ["potato", "감자"], ["yam", "얌"], ["lotus", "연근"], ["taro", "토란"], ["pumpkin", "호박"], ["watermelon", "수박"], ["bamboo", "죽순"], ["corn", "옥수수"], ["bellpepper", "단고추"], ["burdock", "우엉"], ["leek", "리크"], ["pineapple", "파인애플"], ["cassava", "카사바"]])
+    await act(`수확 ${k}`, 3, by(() => { const q = w.plots.at(-1); return w.raise(q, n, 1), q; }, 0.1), 95, once({ deed: "harvest" }));
   await act("물뿌리개: 물 주기", "can", by(() => { const q = fix("carrot"); return (q.grown = 0.5), (q.moist = false), (me.can = 5), q; }, 0.1), 60, once({ deed: "water" }));
   await act("물뿌리개: 채우기", "can", () => (reset(5.4, 12.6), (me.can = 0)), 80, once({ deed: "fill" }));
   await act("씻기", 0, () => reset(5.4, 12.6), 90, once({ deed: "wash" }));
@@ -222,7 +225,7 @@ const rows = await p.evaluate(async ([only, who]) => {
 await b.close();
 /** 칸(1/16) 단위. 이만큼까지는 옷이 접히거나 스치는 정도로 본다. */
 // 땅에 박거나 스치는 것이 맞는 동작
-const DIG = { "곡괭이: 구르기": 2.5, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "곡괭이: 밭 없애기": 5 };
+const DIG = { "곡괭이: 구르기": 2.5, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "수확 감자": 5, "수확 얌": 5, "수확 카사바": 5, "곡괭이: 밭 없애기": 5 };
 const LIMIT = 1.2, all = process.argv.includes("all");
 let bad = 0;
 // (아무렇게나 섞을 때는 도구 끝이 두어 장 땅을 스치기도 한다)

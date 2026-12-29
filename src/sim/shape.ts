@@ -33,7 +33,11 @@ export const STEP = 0.26;
 export class Walls {
   private cells = new Map<number, Block[]>();
   constructor(blocks: Block[], private w: number, private h: number, private high: (x: number, z: number) => boolean) {
-    for (const b of blocks) {
+    for (const b of blocks) this.add(b);
+  }
+  /** 나중에 생긴 벽(심은 나무의 줄기)을 더한다. */
+  add(b: Block): void {
+    {
       const xs = b.p.map((q) => q[0]), zs = b.p.map((q) => q[1]);
       for (let z = Math.floor(Math.min(...zs) - 0.6); z <= Math.max(...zs) + 0.6; z++)
         for (let x = Math.floor(Math.min(...xs) - 0.6); x <= Math.max(...xs) + 0.6; x++) {

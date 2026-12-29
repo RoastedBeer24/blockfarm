@@ -97,6 +97,8 @@ const flick = await p.evaluate(() => {
     out[`${s} ${sort}`] = [[13.3, 13], [40, 16.8], [26, 28], [20, 43]].map(([x, z]) => {
       put(x, z), run(12, {}, 3);
       for (let i = 0; i < 12; i++) g.draw(0.1, 1);
+      // 쏟아지는 비와 눈은 다음 장이면 딴 자리에 있으므로 빼고 잰다
+      for (const k of ["rain", "snow", "storm", "leaves", "gale"]) g.weather[k].visible = false;
       grab(1);
       const a = grab(1), b = grab(0.7);
       let n = 0;
@@ -120,7 +122,7 @@ const trial = await p.evaluate(async () => {
   return { n, s: Math.floor((w.day - 1) / 28) % 4, forced: w.forced };
 });
 await shot("trial");
-ok("설정에서 계절과 날씨를 바꿔 본다", trial.n === 12 && trial.s === 2 && trial.forced === "wind", trial);
+ok("설정에서 계절과 날씨를 바꿔 본다", trial.n === 14 && trial.s === 2 && trial.forced === "wind", trial);
 ok("화면의 오류가 없다", !errs.length, errs.slice(0, 5));
 console.log(bad ? `실패 ${bad}` : "모두 통과");
 await b.close(), process.exit(bad ? 1 : 0);

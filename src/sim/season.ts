@@ -1,6 +1,7 @@
 // 계절과 날씨: 달력, 하루하루의 날씨 뽑기, 비와 번개와 바람과 눈이 하는 일, 언 연못. World에 붙는 함수들이다 (docs/seasons.md).
 import { lastOf } from "./elements";
 import { calm, soak } from "./matter";
+import { fed } from "./crops";
 import { CROPS, isCrop } from "./items";
 import { DEEP, WADE } from "./pond";
 import { BREEZE } from "./stuff";
@@ -82,7 +83,7 @@ export const season = {
     if (this.force("heat") && this.clock >= 840 && this.parched !== this.day) {
       this.parched = this.day;
       if (this.plots.some((b) => b.moist)) this.events.push({ type: "parched" });
-      for (const b of this.plots) b.moist = false;
+      for (const b of this.plots) if (!fed(b.bed)) b.moist = false;
     }
   },
   rainfall(this: World, k: number, dt: number): void {
@@ -145,7 +146,13 @@ export const season = {
       this.ice = date === 1 ? 0.16 : Math.min(1, this.ice + (cold ? 0.1 : 0.07));
       this.snow = Math.max(0.45, this.snow - (cold ? 0 : 0.06));
     } else (this.ice = 0), (this.snow = 0);
-    for (const b of this.plots) if (b.gone <= 0 && !b.dead && isCrop(nameOf(b)) && !this.grows(nameOf(b))) (b.dead = true), (b.state = calm());
+    for (const b of this.plots) if (b.gone <= 0 && !b.dead && isCrop(nameOf(b)) && !this.grows(nameOf(b)) && b.bed !== "pot") {
+      const c = CROPS[nameOf(b) as keyof typeof CROPS];
+      // 해마다 나는 것은 열매만 지고 포기는 남는다
+      if (c.year) b.grown = Math.min(b.grown ?? 1, 1 - (c.again ?? 1) / c.days);
+      else (b.dead = true), (b.giant = false);
+      b.state = calm();
+    }
     // 바람이 불고 난 아침에는 치웠던 자리에 나뭇가지가 새로 떨어져 있다
     if (was === "wind") {
       const gone = this.bodies.filter((b) => b.gone > 0 && nameOf(b) === "branch" && !this.plotAt(b.x, b.z) && !this.solid.some((o) => o.gone <= 0 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + b.r + 0.1));
@@ -159,7 +166,7 @@ export const season = {
   },
   /** 철이 아닐 때 하는 말. */
   offSeason(this: World, crop: keyof typeof CROPS): string {
-    return seasonOf(this.day) === WINTER ? "겨울에는 바깥에서 자라지 않는다" : `지금은 자라지 않는다. ${CROPS[crop].when.map((s) => SEASONS[s]).join("과 ")}에 심는다`;
+    return `지금은 자라지 않는다. ${CROPS[crop].when.map((s) => SEASONS[s]).join("과 ")}에 심는다`;
   },
   /** 시험: 계절을 바로 옮긴다. 겨울이면 한겨울의 얼음과 눈으로 시작한다. */
   leap(this: World, s: number): void {
@@ -167,6 +174,17 @@ export const season = {
     this.sky = null;
     this.turn();
     if (s === WINTER) this.ice = Math.min(1, 0.16 + dateOf(this.day) * 0.075);
+  },
+
+  /** 시험: 심은 것을 모두 다 키운다. */
+  ripen(this: World): void {
+    for (const b of this.plots) if (b.gone <= 0 && !b.dead && (b.bed === "pot" || this.grows(nameOf(b)))) b.grown = 1;
+  },
+  /** 시험: 이 계절의 씨앗과 심는 자리를 가방에 넣는다. */
+  gift(this: World): void {
+    const p = this.players[0];
+    for (const c of Object.values(CROPS)) if (this.grows(c.item)) p.bag[c.seed] += c.big ? 9 : 2;
+    for (const k of ["paddy", "log", "pot"] as const) p.bag[k] += 12;
   },
 
   // ---- 언 연못

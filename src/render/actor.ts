@@ -8,16 +8,26 @@ import { type Channel, dye } from "../art/dye";
 import { dodge, outline } from "./dodge";
 import { fit, type Piece } from "./fit";
 import { GREEN, gelMaterials, wobble } from "./gel";
+import { CROPS, type Form, isCrop } from "../sim/crops";
+import FIELD from "../art/model/out/crops/all.pack?raw";
 import { coatOf, seasonal, shrink, shrinks } from "./season";
 import { bodyStencil, dropEdgeOn, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelsOf, pixelTexture, skipOwnShadow } from "./models";
 
 const FILES = import.meta.glob("../art/model/out/*.gltf", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+/** 작물의 모델은 수가 많아 한데 묶어 눌러 두었다 (tools/pack.ts). 처음 쓸 때 한 번 푼다. */
+let field: Promise<Record<string, object>> | null = null;
+const unpack = (): Promise<Record<string, object>> => (field ??= (async () => {
+  const raw = Uint8Array.from(atob(FIELD), (c) => c.charCodeAt(0));
+  return JSON.parse(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+})());
 const cache = new Map<string, Promise<Model>>();
 export function part(name: string): Promise<Model> {
   let m = cache.get(name);
   const src = FILES[`../art/model/out/${name}.gltf`];
-  if (!src) throw new Error(`모델이 없다: ${name}`);
-  if (!m) cache.set(name, (m = loadModel(src)));
+  if (!m) cache.set(name, (m = src ? loadModel(src) : unpack().then((all) => {
+    if (!all[name]) throw new Error(`모델이 없다: ${name}`);
+    return loadModel(all[name]);
+  })));
   return m;
 }
 
@@ -403,19 +413,26 @@ const SWAY: Record<string, [number, number]> = {
   tuft: [0.3, 2.3], flower: [0.24, 2], bush: [0.045, 1.5], "tree-0": [0.026, 0.95], "tree-1": [0.026, 0.95], "tree-blossom": [0.03, 1.05],
   carrot: [0.12, 2], tomato: [0.05, 1.6], sunflower: [0.075, 1.3], cabbage: [0.03, 1.8], sprout: [0.12, 2.2],
 };
+/** 작물은 모양마다 다르게 흔들린다. */
+const BLOW: Record<Form, [number, number]> = { root: [0.1, 2], tuber: [0.09, 1.9], mud: [0.07, 1.6], leaf: [0.05, 1.8], head: [0.03, 1.8], grain: [0.13, 1.7], fruit: [0.05, 1.6], vine: [0.015, 1.2], gourd: [0.02, 1.6], stalk: [0.09, 1.5], low: [0.12, 2.1], herb: [0.1, 1.9], shrub: [0.04, 1.4], tree: [0.022, 1], mush: [0, 1], water: [0.03, 1.2] };
+const swayOf = (name: string): [number, number] => {
+  const crop = name.startsWith("crop-") ? name.slice(5).replace(/-mid$/, "") : "";
+  return isCrop(crop) ? BLOW[CROPS[crop].form] : SWAY[name.startsWith("sprout-") && name !== "sprout-mush" ? "sprout" : name] ?? [0, 1];
+};
 /** 셰이더 조각: 사람 곁에서 옆으로 눕고(push), 바람에 흔들린다(sway).
  * 바람은 밑동에서부터 높이에 곧게 비례해 기울인다. 그래야 블록 사이가 벌어지거나 겹친 면이 새지 않는다. 돌풍은 자리마다 차례로 지나간다. 뿌리는 그대로 두고 높은 데일수록 많이 휜다. */
-const bend = (vertexShader: string, push: boolean, [sway, pace]: [number, number]): string =>
-  vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 uPusher;\nuniform vec2 uWind;").replace("#include <project_vertex>", `
+// 눕는 정도(x), 흔들리는 빠르기(y), 사람을 피하는가(z)는 uSway로 받는다. 글월에 숫자로 박으면 물건마다 셰이더를 새로 만들어 느려진다
+const bend = (vertexShader: string): string =>
+  vertexShader.replace("#include <common>", "#include <common>\nuniform vec4 uPusher;\nuniform vec2 uWind;\nuniform vec3 uSway;").replace("#include <project_vertex>", `
     vec4 stand = instanceMatrix * vec4(transformed, 1.0), foot = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
     vec2 away = stand.xz - uPusher.xz;
-    float gap = length(foot.xz - uPusher.xz), lean = clamp(1.0 - gap / uPusher.w, 0.0, 1.0) * step(abs(foot.y - uPusher.y), 0.7) * ${push ? "1.0" : "0.0"};
+    float gap = length(foot.xz - uPusher.xz), lean = clamp(1.0 - gap / uPusher.w, 0.0, 1.0) * step(abs(foot.y - uPusher.y), 0.7) * uSway.z;
     float tall = max(0.0, stand.y - foot.y);
     stand.xz += normalize(foot.xz - uPusher.xz + vec2(0.001)) * lean * min(tall, 1.2) * 0.62;
     stand.y -= lean * tall * 0.3;
     float ph = dot(foot.xz, vec2(0.34, 0.21)), own = fract(foot.x * 3.7 + foot.z * 5.3) * 6.283, gust = 0.5 + 0.5 * sin(uWind.x * 0.62 - ph);
-    float blow = uWind.y * (1.0 - lean) * (0.22 + 0.78 * gust * gust) * (0.5 + 0.5 * sin(uWind.x * ${pace.toFixed(2)} - ph * 2.0 + own));
-    stand.xz += (vec2(${BREEZE.join(", ")}) * blow + vec2(${-BREEZE[1]}, ${BREEZE[0]}) * 0.22 * uWind.y * sin(uWind.x * ${(pace * 0.73).toFixed(2)} + own)) * tall * ${sway.toFixed(3)};
+    float blow = uWind.y * (1.0 - lean) * (0.22 + 0.78 * gust * gust) * (0.5 + 0.5 * sin(uWind.x * uSway.y - ph * 2.0 + own));
+    stand.xz += (vec2(${BREEZE.join(", ")}) * blow + vec2(${-BREEZE[1]}, ${BREEZE[0]}) * 0.22 * uWind.y * sin(uWind.x * uSway.y * 0.73 + own)) * tall * uSway.x;
     vec4 mvPosition = modelViewMatrix * stand;
     gl_Position = projectionMatrix * mvPosition;`);
 /**
@@ -500,7 +517,7 @@ export async function scatter(name: string, at: [number, number, number, number,
       at.computeBoundingBox();
       // 열매: 크기가 정한 만큼인 네모난 블록. 딴 뒤에는 이것만 숨긴다
       const size = at.boundingBox!.getSize(new THREE.Vector3()), fruit = !!burn?.fruit && [size.x, size.y, size.z].every((v) => Math.abs(v - burn.fruit!) < 0.02);
-      for (let i = 0; i < at.attributes.position.count; i++) leaf.push(fruit ? 2 : o.name.startsWith("bough") ? 0.3 : at.boundingBox!.min.y >= (burn?.stump || -9) ? 1 : 0);
+      for (let i = 0; i < at.attributes.position.count; i++) leaf.push(fruit ? 2 : o.name.startsWith("fruit") ? 2 : o.name.startsWith("bough") ? 0.3 : at.boundingBox!.min.y >= (burn?.stump || -9) ? 1 : 0);
     }
   });
   const map = pixelTexture(pixelsOf(m.image));
@@ -508,16 +525,18 @@ export async function scatter(name: string, at: [number, number, number, number,
   body.castShadow = body.receiveShadow = true;
   body.renderOrder = 1;
   const all: THREE.InstancedMesh[] = [body];
-  const sway = SWAY[name] ?? [0, 1], moves = soft || !!sway[0];
+  const sway = swayOf(name), moves = soft || !!sway[0];
+  const lean = { value: new THREE.Vector3(sway[0], sway[1], soft ? 1 : 0) };
   const flexible = (mat: THREE.Material): void => {
     const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
     mat.onBeforeCompile = (sh, r) => {
       base.call(mat, sh, r);
       sh.uniforms.uPusher = PUSHER;
       sh.uniforms.uWind = WIND;
-      sh.vertexShader = bend(sh.vertexShader, soft, sway);
+      sh.uniforms.uSway = lean;
+      sh.vertexShader = bend(sh.vertexShader);
     };
-    mat.customProgramCacheKey = () => key + ` bend${soft}${sway}`;
+    mat.customProgramCacheKey = () => `${key} bend`;
   };
   if (moves) flexible(body.material);
   // 그림자도 같이 흔들린다

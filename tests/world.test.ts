@@ -387,7 +387,8 @@ describe("현실성", () => {
     expect(w.loot.length + p.bag.plank).toBeGreaterThan(3);
   });
   it("작물은 거두고 다시 심고, 물 준 날만 자란다", () => {
-    const w = make(), p = w.join(1, 15, 15), c = w.addFixture(15.8, 15, 0, 0.3, 0.6, "leaf", 1, { name: "carrot", blocks: [], safe: true });
+    const w = make(), p = w.join(1, 14.7, 15.5), c = w.addPlot(15.5, 15.5);
+    w.raise(c, "carrot", 1);
     p.yaw = E;
     run(w, 0.5, (n) => ({ wield: 3, deed: n === 1 ? "harvest" : null }));
     // 뽑아 올리기 전에는 아직 손에 없다
@@ -401,7 +402,7 @@ describe("현실성", () => {
     // 물 준 날만 자란다
     w.dawn("sleep");
     expect(c.grown).toBe(0);
-    Object.assign(p, { x: 15, z: 15, yaw: E });
+    Object.assign(p, { x: 14.7, z: 15.5, yaw: E });
     run(w, 1, (n) => ({ deed: n === 0 ? "water" : null, item: "can" }));
     expect(c.moist).toBe(true);
     w.dawn("sleep");

@@ -4,9 +4,12 @@ import * as THREE from "three";
 import { Actor } from "./actor";
 
 /** 보는 각도: 물건은 비스듬히 위에서, 긴 연장은 옆에서 보며 대각선으로 눕힌다. */
-export interface Pose { model: string; long?: boolean; yaw?: number; pitch?: number }
-const OUT = 96, BIG = OUT * 3;
-export async function shoot(renderer: THREE.WebGLRenderer, list: Record<string, Pose>): Promise<Record<string, string>> {
+/** on은 앞에 작게 겹쳐 놓는 것 (씨앗 주머니 앞의 수확물). */
+export interface Pose { model: string; on?: string; long?: boolean; yaw?: number; pitch?: number }
+/** 하나는 남겨 두어 다음에 찍을 때 셰이더를 도로 쓴다. */
+let keep: Actor | null = null;
+export async function shoot(renderer: THREE.WebGLRenderer, list: Record<string, Pose>, OUT = 96): Promise<Record<string, string>> {
+  const BIG = OUT * 3;
   const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60), sun = new THREE.DirectionalLight("#fff0d2", 2.3);
   sun.position.set(-3, 5, 5);
   scene.add(new THREE.HemisphereLight("#fff8ee", "#b4aedd", 2.3), sun);
@@ -16,6 +19,14 @@ export async function shoot(renderer: THREE.WebGLRenderer, list: Record<string, 
   const actors = await Promise.all(Object.entries(list).map(async ([name, pose]) => {
     const a = new Actor();
     await a.wear([pose.model]);
+    if (pose.on) {
+      const b = new Actor();
+      await b.wear([pose.on]);
+      b.group.updateMatrixWorld(true);
+      const q = new THREE.Box3().setFromObject(b.group), s = q.getSize(new THREE.Vector3()), k = 0.3 / Math.max(s.x, s.y * 0.92, s.z * 0.8), c = q.getCenter(new THREE.Vector3());
+      // 주머니 앞에 바닥을 맞춰 가운데보다 조금 오른쪽에 둔다
+      b.group.scale.setScalar(k), b.group.position.set(0.05 - c.x * k, -0.01 - q.min.y * k, 0.24 - c.z * k), a.group.add(b.group);
+    }
     return [name, pose, a] as const;
   }));
   const was = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
@@ -63,5 +74,8 @@ export async function shoot(renderer: THREE.WebGLRenderer, list: Record<string, 
   renderer.setRenderTarget(was.target);
   renderer.setClearColor(was.color, was.alpha);
   target.dispose();
+  // 다 찍은 뒤에 함께 치운다. 하나씩 치우면 셰이더가 매번 새로 만들어진다
+  keep ??= actors[0]?.[2] ?? null;
+  for (const [, , a] of actors) a !== keep && a.dispose();
   return out;
 }

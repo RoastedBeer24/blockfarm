@@ -13,7 +13,7 @@ describe("글과 계산", () => {
   it("씨앗의 글에 적힌 날수가 맞다", () => {
     for (const k of ALL) if (ITEM[k].seed) {
       const c = CROPS[ITEM[k].seed!], n = [...ITEM[k].about.matchAll(/(\d+)일/g)].map((m) => +m[1]);
-      expect(n, k).toEqual(c.again ? [c.days, c.again] : [c.days]);
+      expect(n, k).toEqual(c.again && c.again !== c.days ? [c.days, c.again] : [c.days]);
     }
   });
   it("도구와 그릇의 글에 적힌 수가 맞다", () => {

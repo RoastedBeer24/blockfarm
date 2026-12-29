@@ -1,6 +1,8 @@
 // 모델을 줄여 싣는다. Blockbench가 뽑은 .gltf는 블록마다 꼭짓점 24개를 모두 적지만, 블록은 언제나 반듯한 상자이고 적는 차례도 같다.
 // 그래서 상자의 두 끝과 여섯 면의 그림 자리만 남긴다. 푸는 것은 src/render/models.ts의 loadModel이다.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import type { Plugin } from "vite";
 
 type Num = number[];
@@ -44,6 +46,11 @@ export const packer = (): Plugin => ({
   enforce: "pre",
   load(id) {
     const [file, query] = id.split("?");
+    // 작물의 모델 수백 개는 한데 묶어 눌러 싣는다. 처음 쓸 때 한 번 푼다 (actor.ts의 part)
+    if (file.endsWith("crops/all.pack")) {
+      const dir = dirname(file), all = readdirSync(dir).filter((f) => f.endsWith(".json")).sort();
+      return `export default "${gzipSync(`{${all.map((f) => `"${f.slice(0, -5)}":${readFileSync(join(dir, f), "utf8")}`).join(",")}}`, { level: 9 }).toString("base64")}"`;
+    }
     if (!file.endsWith(".gltf") || query !== "raw") return null;
     this.addWatchFile(file);
     return `export default ${JSON.stringify(pack(readFileSync(file, "utf8"), file))}`;

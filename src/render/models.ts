@@ -25,8 +25,8 @@ const FINE = 1e5, DOT = 100, CORNERS = "1111101011000100110000010101100111110011
 const NORMALS = [1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, 0, -1], INDEX = [0, 2, 1, 2, 3, 1];
 const fine = (l: number[]) => l.map((v) => v / FINE);
 
-export async function loadModel(text: string): Promise<Model> {
-  const g = JSON.parse(text) as Packed;
+export async function loadModel(text: string | object): Promise<Model> {
+  const g = (typeof text === "string" ? JSON.parse(text) : text) as Packed;
   // 텍스처: 그림은 data: 주소로 읽을 수 있다
   const img = new Image();
   await new Promise<void>((ok, fail) => {

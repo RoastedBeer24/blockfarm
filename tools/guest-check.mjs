@@ -50,7 +50,7 @@ ok(`만들기(${made}): 재료가 줄고 두 창이 같다`, !!made && same(s) &
 await c.evaluate(() => { const g = window.__play; g.bag.show("ship"); });
 await c.waitForTimeout(200);
 await c.evaluate(() => { const g = window.__play, i = g.bag.slots.indexOf("carrot"), e = document.querySelectorAll("#grid .slot")[i], q = e.getBoundingClientRect(); e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, clientX: q.x + 5, clientY: q.y + 5, pointerId: 1 })); });
-await c.waitForTimeout(500), await press('#buy [data-k="seedCarrot"]'), await c.waitForTimeout(500), (s = await both());
+await c.waitForTimeout(500), await press('#toseed'), await c.waitForTimeout(500), await press('#seeds [data-kind="all"]'), await c.waitForTimeout(500), await press('#seeds [data-k="seedCarrot"]'), await c.waitForTimeout(500), (s = await both());
 ok("출하와 주문: 돈과 상자가 함께 바뀐다", same(s) && s[0].shipped.carrot === 1 && s[0].bag.carrot === 3 && s[0].money === 480, JSON.stringify([s[0].shipped, s[0].money, s[0].bag.carrot]));
 await c.evaluate(() => { const g = window.__play; g.bag.show("bag"); [...document.querySelectorAll("#bagwin button")].find((e) => e.textContent === "인물").click(); });
 await c.waitForTimeout(250);
