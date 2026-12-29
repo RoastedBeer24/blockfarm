@@ -186,7 +186,7 @@ const rows = await p.evaluate(async ([only, who]) => {
   await act("먹기", 0, () => (reset(), (me.health = 40)), 65, once({ eat: "apple" }));
   await act("팻말 읽기", 0, by(() => fix("sign"), 0.2), 40, once({ deed: "read" }));
   // 가방의 것을 손에 든 채로
-  for (const k of ["torch", "pail", "jar", "crate", "bench", "campfire", "tub", "apple", "seedCarrot", "plank"]) {
+  for (const k of ["torch", "pail", "jar", "crate", "chest", "bench", "campfire", "tub", "apple", "seedCarrot", "plank"]) {
     for (const [n, f] of [["서 있기", {}], ["걷기", { mx: 1 }], ["달리기", { mx: 1, run: true }]]) await act(`${k} 들고 ${n}`, 0, () => { reset(); g.bag.slots[5] = k; g.bag.pick(5); }, 60, () => ({ wield: null, item: k, ...f }));
     g.bag.pick(0);
   }

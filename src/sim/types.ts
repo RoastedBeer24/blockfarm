@@ -2,7 +2,7 @@
 import type { Skill, Stat, Stats } from "./growth";
 import { type Change, type Matter, soak, type State } from "./matter";
 import { type Block } from "./shape";
-import type { Bed } from "./crops";
+import type { Bed, Crop } from "./crops";
 import type { Bag, Item } from "./items";
 import type { Job } from "./jobs";
 import type { Liquid } from "./stuff";
@@ -63,7 +63,9 @@ export interface Input {
   /** 출하하거나 살 것. */
   /** sell은 상자에 넣고, back은 도로 꺼내고, buy는 씨앗을 주문하고, undo는 주문을 무른다. all이면 있는 대로 모두. */
   /** toss는 하나를 바닥에 내던진다. */
-  trade: { toss?: Item; sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean } | null;
+  trade: { toss?: Item; sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean;
+    /** 보관 상자(box는 몸의 번호): 넣기, 꺼내기, 같은 것 모두 넣기, 모두 꺼내기. */
+    box?: number; put?: Item; take?: Item; same?: boolean; empty?: boolean } | null;
   /** 연장을 바꾼다: 다음(1)이나 앞(-1). */
   swap: number;
   /** 놓을 물건을 돌린 각도. */
@@ -79,7 +81,7 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "sleep" | "ship" | "read";
+export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
 /** 만드는 자리: 맨손, 작업대, 불가. */
 export type Bench = "hand" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
@@ -129,7 +131,7 @@ export interface Player {
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
   ox?: number; oz?: number;
 }
-export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "spark" | "frost";
+export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "chest" | "spark" | "frost";
 interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
   /** 처음부터 타고 있으며, 꺼져도 사라지지 않는다. 땔감은 이만큼(초)이다. */
   fire?: number;
@@ -159,6 +161,7 @@ export const KINDS: Record<Kind, Make> = {
   torch: { r: 0.12, h: 0.7, mass: 1.5, mat: "wood", hp: 40, fire: 480 },
   campfire: { r: 0.42, h: 0.35, mass: 90, mat: "wood", hp: Infinity, fixed: true, fire: 600 },
   bench: { r: 0.5, h: 0.78, mass: 38, mat: "wood", hp: 60 },
+  chest: { r: 0.46, h: 0.7, mass: 34, mat: "wood", hp: 70 },
   spark: { r: 0.32, h: 0.95, mass: 200, mat: "stone", hp: Infinity, fixed: true, gem: "spark" },
   frost: { r: 0.32, h: 0.95, mass: 200, mat: "stone", hp: Infinity, fixed: true, gem: "frost" },
 };
@@ -186,6 +189,8 @@ export interface Body extends Make {
   turn?: number;
   /** 담긴 것과 그 무게(kg). leak은 흘러넘친 만큼. */
   fill?: { liquid: Liquid; kg: number; leak: number };
+  /** 보관 상자에 든 것과, 그 가운데 쓰던 것. */
+  store?: Partial<Bag>; worn?: Player["worn"];
   /** 붙박이가 아닌데 모양대로 벽이 되는 것 (허수아비). */
   shape?: Block[];
   /** 누워서 구르는가, 구르는 쪽. */
@@ -224,8 +229,10 @@ export interface Zone { name: string; x0: number; z0: number; x1: number; z1: nu
 export interface Loot { id: number; kind: Item; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number;
   /** 일부러 떨군 사람. 한 번 물러났다 와야 그 사람에게 도로 끌려온다. */
   shy?: number;
-  /** 쓰던 세간이면 남은 튼튼함과 땔감. */
-  old?: [number, number] }
+  /** 쓰던 물건이면 남은 튼튼함과 땔감. */
+  old?: [number, number];
+  /** 한 묶음에 든 수. 적지 않으면 하나다. */
+  n?: number }
 /** 헤치고 지나가는 것: 작물과 덤불. slow는 그 안에서 걷는 빠르기의 몫, h는 높이. */
 export interface Thicket { x: number; z: number; r: number; h: number; slow: number; off?: boolean }
 export interface Puddle { id: number; x: number; z: number; r: number; t: number;
@@ -250,7 +257,8 @@ export type Happening =
   | { type: "swing"; who: number; move: Blow; yaw: number }
   | { type: "knock"; target: number; x: number; y: number; z: number }
   | { type: "crouch" | "leap" | "splat" | "hop" | "slain" | "spawn"; target: number }
-  | { type: "got"; who: number; loot: Loot["kind"] }
+  | { type: "got"; who: number; loot: Loot["kind"]; n?: number }
+  | { type: "first"; who: number; crop: Crop }
   | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][] }
   | { type: "late" }
   | { type: "till"; target: number; x: number; z: number; on: boolean }
@@ -318,11 +326,13 @@ export interface Save {
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */
-  made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State }[];
+  made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State; store?: Partial<Bag>; worn?: Player["worn"] }[];
   worn?: Player["worn"];
+  /** 도감: 작물마다 거둔 수. */
+  book?: Partial<Record<Crop, number>>;
   /** 몸과 연장마다의 상태(불, 물, 기름, 얼음), 물건과 붙박이와 밭의 상태 [무리, 차례, 상태, 다시 찰 때까지], 떨어진 것, 웅덩이. */
   body?: State; blades?: State[]; states?: ["r" | "p" | "l", number, State | null, number][];
-  loot?: [Item, number, number, [number, number]?][]; puddles?: Omit<Puddle, "id">[];
+  loot?: [Item, number, number, ([number, number] | null)?, number?][]; puddles?: Omit<Puddle, "id">[];
 }
 /** 앞에 있는 것 하나와 그것으로 할 수 있는 일. key는 골라 둘 때의 열쇠, spot은 표시할 자리. */
 export interface Found { key: string; v: number; target: Body | null; place: Place | null; spot: { x: number; z: number; r: number } | null; list: Offer[] }

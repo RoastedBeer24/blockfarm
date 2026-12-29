@@ -1,9 +1,10 @@
 // 툴바와 가방: 열두 칸씩 석 줄. 맨 윗줄이 툴바다. 무엇이 몇 개인지는 계산(World)이 갖고, 여기서는 칸의 차례와 고른 칸만 갖는다.
 import { KINDS_OF, type Sort } from "../sim/crops";
 import { levelOf } from "../sim/growth";
-import { type Bag, CROPS, type Crop, isCrop, ITEM, type Item, SEEDS } from "../sim/items";
+import { ALL, type Bag, CROPS, type Crop, isCrop, ITEM, type Item, SEEDS } from "../sim/items";
 import { CAN } from "../sim/stuff";
-import type { Player, World } from "../sim/world";
+import { held, STORE } from "../sim/chest";
+import type { Input, Player, World } from "../sim/world";
 import { keyShort, options } from "./options";
 import { type Icon, icon } from "./ui";
 
@@ -16,6 +17,7 @@ export const isTool = (t: Thing | null): t is Tool => !!t && t in TOOLS;
 export const ROW = 12, SIZE = 72;
 /** 처음 하는 사람에게 권하는 씨앗. 계절마다 쉽고 쓸모 있는 다섯. */
 const EASY = new Set<Crop>(["carrot", "potato", "lettuce", "wheat", "strawberry", "tomato", "corn", "cucumber", "sunflower", "blueberry", "pumpkin", "sweetpotato", "soybean", "apple", "grape", "cornsalad", "lacinato", "snowdrop", "enoki", "microgreens"]);
+export type Open = "" | "bag" | "ship" | "chest";
 type Kind = "easy" | "all" | "bed" | Sort;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 
@@ -24,26 +26,49 @@ export const PLACES = { soil: "밭에 심는다", paddy: "논에 심는다 (밭�
 /** 처음 가방: 연장만 툴바에 있다. */
 export const freshSlots = (): (Thing | null)[] => [...(["sword", "axe", "pick", "sickle", "hoe", "can"] as Thing[]), ...Array(SIZE - 6).fill(null)];
 
+/** 갈래의 차례: 연장, 씨앗, 작물, 나머지. */
+const rank = (t: Thing | null): number => {
+  if (!t) return 9e3;
+  if (isTool(t)) return 0;
+  const seed = ITEM[t].seed, crop = seed ?? (isCrop(t) ? t : null);
+  return crop ? (seed ? 100 : 1000) + Object.keys(KINDS_OF).indexOf(CROPS[crop].sort) * 10 : 5000;
+};
 export class BagView {
   slots = freshSlots();
   at = 0;
-  /** 가방이 열렸는가. ship이면 출하 상자다. */
-  open: "" | "bag" | "ship" = "";
+  /** 가방이 열렸는가. ship이면 출하 상자, chest면 보관 상자(box는 몸의 번호)다. */
+  open: Open = "";
+  box = -1;
   /** 끌고 있는 칸. 조금이라도 끌어야 옮기는 것이다. */
   private held = -1;
   private over = -1;
   private drag: { x: number; y: number; id: number; moved: boolean; el: HTMLElement } | null = null;
   private seen = -1;
-  onTrade: (t: { toss?: Item; sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean }) => void = () => {};
+  onTrade: (t: NonNullable<Input["trade"]>) => void = () => {};
   onPick: () => void = () => {};
   /** 물건의 설명 (hint.ts의 tell). */
   tell: (t: Thing) => { name: string; about: string; facts: [string, string][] } = (t) => ({ name: this.name(t), about: "", facts: [] });
-  onShow: (what: "" | "bag" | "ship") => void = () => {};
+  onShow: (what: Open) => void = () => {};
   private last = "";
   /** 상자에 넣고 꺼낼 때 있는 대로 모두 옮기는가. */
   private bulk = false;
 
+  /** 보관 상자에서는 있는 대로 옮기는 것이 먼저다. Shift를 누르면 반대로 한다. */
+  private whole = true;
+
   constructor() {
+    $("#whole").onclick = () => ((this.whole = !this.whole), (this.last = ""));
+    $("#same").onclick = () => this.onTrade({ box: this.box, same: true });
+    $("#empty").onclick = () => this.onTrade({ box: this.box, empty: true });
+    for (let i = 0; i < STORE; i++) {
+      const b = document.createElement("button");
+      b.className = "slot";
+      $("#chest .cells").append(b);
+    }
+    $("#chest .cells").addEventListener("click", (e) => {
+      const take = (e.target as HTMLElement).closest<HTMLElement>("[data-thing]")?.dataset.thing as Item | undefined;
+      if (take) this.onTrade({ box: this.box, take, all: this.whole !== e.shiftKey });
+    });
     $("#bulk").onclick = () => ((this.bulk = !this.bulk), (this.last = ""));
     const take = (id: string, f: (k: Item, all: boolean) => void) => $(id).addEventListener("click", (e) => {
       const k = (e.target as HTMLElement).closest<HTMLElement>("[data-k]")?.dataset.k as Item | undefined;
@@ -72,6 +97,10 @@ export class BagView {
       (this.seen = i), (this.last = "");
       if (this.open === "ship") {
         if (t && !isTool(t)) this.onTrade({ sell: t, all: this.bulk || e.shiftKey });
+        return;
+      }
+      if (this.open === "chest") {
+        if (t && !isTool(t)) this.onTrade({ box: this.box, put: t, all: this.whole !== e.shiftKey });
         return;
       }
       if (!t) return;
@@ -130,12 +159,6 @@ export class BagView {
   private look: Item | null = null;
   /** 가방의 차례를 갈래대로 맞춘다. 툴바는 그대로 둔다. */
   tidy(): void {
-    const sorts = Object.keys(KINDS_OF), rank = (t: Thing | null): number => {
-      if (!t) return 9e3;
-      if (isTool(t)) return 0;
-      const seed = ITEM[t].seed, crop = seed ?? (isCrop(t) ? t : null);
-      return crop ? (seed ? 100 : 1000) + sorts.indexOf(CROPS[crop].sort) * 10 : 5000;
-    };
     const rest = this.slots.slice(ROW).map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map((q) => q.t);
     (this.slots = [...this.slots.slice(0, ROW), ...rest]), (this.last = "");
   }
@@ -177,9 +200,9 @@ export class BagView {
   get now(): Thing | null {
     return this.slots[this.at];
   }
-  show(what: "" | "bag" | "ship"): void {
+  show(what: Open, box = -1): void {
     this.letGo();
-    (this.open = what), (this.seen = -1), (this.seeding = false);
+    (this.open = what), (this.box = box), (this.seen = -1), (this.seeding = false);
     $("#bagwin").hidden = !what;
     document.body.classList.toggle("paused", !!what);
     this.onShow(what);
@@ -193,9 +216,11 @@ export class BagView {
     }
   }
   draw(w: World): void {
-    const p = w.me;
+    const p = w.me, box = this.open === "chest" ? w.bodies[this.box] : null;
+    // 상자가 없어지거나 멀어지면 닫는다
+    if (this.open === "chest" && !w.opens(p, box)) this.show("");
     this.sync(p);
-    const look = JSON.stringify([this.slots, this.at, this.open, this.held, this.over, this.seen, this.bulk, this.seeding, this.kind, this.look, p.can, p.bag, w.money, w.shipped, w.ordered, w.day]);
+    const look = JSON.stringify([this.slots, this.at, this.open, this.held, this.over, this.seen, this.bulk, this.whole, box?.store, this.seeding, this.kind, this.look, p.can, p.bag, w.money, w.shipped, w.ordered, w.day]);
     if (look === this.last) return;
     this.last = look;
     const fill = (b: HTMLElement, i: number) => {
@@ -209,18 +234,32 @@ export class BagView {
     [...$("#toolbar").children].forEach((b, i) => fill(b as HTMLElement, i));
     if (!this.open) return;
     [...$("#grid").children].forEach((b, i) => fill(b as HTMLElement, i));
-    const ship = this.open === "ship", t = this.seen >= 0 ? this.slots[this.seen] : null, sum = (Object.entries(w.shipped) as [Item, number][]).reduce((a, [k, n]) => a + w.worth(k) * n, 0);
+    const ship = this.open === "ship", into = this.open === "chest", t = this.seen >= 0 ? this.slots[this.seen] : null, sum = (Object.entries(w.shipped) as [Item, number][]).reduce((a, [k, n]) => a + w.worth(k) * n, 0);
     const seeds = ship && this.seeding;
-    $("#bagname").textContent = ship ? "출하 상자" : "가방";
+    $("#bagname").textContent = ship ? "출하 상자" : into ? "보관 상자" : "가방";
     $("#bagwin").classList.toggle("shipping", ship);
+    $("#bagwin").classList.toggle("storing", into), ($("#chest").hidden = !into);
     ($("#toseed").hidden = !ship), ($("#seeds").hidden = !seeds), ($("#tidy").hidden = seeds);
     $("#toseed").classList.toggle("on", seeds), ship && $("#bagname").classList.toggle("on", !seeds);
     $("#grid").hidden = $("#about").hidden = seeds;
     if (seeds) ($("#ship").hidden = true), this.shelf(w);
-    $("#tocraft").hidden = ship;
-    const q = t && this.tell(t);
-    $("#about").innerHTML = t && q ? `<div class="big">${icon(t as Icon, 2)}<div><b>${q.name}</b><small>${q.about}</small></div></div>${ship ? "" : `<div class="facts">${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}</div>`}` : `<p>${ship ? "넣을 것을 누른다. 자기 전에는 다시 꺼낼 수 있다. 돈은 다음 날 아침에 들어온다" : "끌어다 놓아 자리를 바꾼다. 두 번 누르면 지금 고른 툴바 칸으로 온다. 창 밖으로 끌어 놓으면 하나씩 버린다. 맨 윗줄이 툴바다"}</p>`;
+    $("#tocraft").hidden = ship || into;
+    // 보관 상자에서는 자리가 좁아 쓰는 법만 적는다. 물건의 설명은 툴팁이 한다
+    const q = t && !into && this.tell(t);
+    $("#about").innerHTML = t && q ? `<div class="big">${icon(t as Icon, 2)}<div><b>${q.name}</b><small>${q.about}</small></div></div>${ship ? "" : `<div class="facts">${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}</div>`}` : `<p>${into ? "누르면 옮긴다. Shift를 누른 채 누르면 " + (this.whole ? "하나만" : "모두") + " 옮긴다" : ship ? "넣을 것을 누른다. 자기 전에는 다시 꺼낼 수 있다. 돈은 다음 날 아침에 들어온다" : "끌어다 놓아 자리를 바꾼다. 두 번 누르면 지금 고른 툴바 칸으로 온다. 창 밖으로 끌어 놓으면 하나씩 버린다. 맨 윗줄이 툴바다"}</p>`;
     $("#ship").hidden = !ship || seeds;
+    if (into && box) {
+      const store = box.store ?? {}, list = (Object.keys(store) as Item[]).filter((k) => store[k]! > 0).sort((a, b) => rank(a) - rank(b) || ALL.indexOf(a) - ALL.indexOf(b));
+      [...$("#chest .cells").children].forEach((el, i) => {
+        const b = el as HTMLElement, k = list[i];
+        k ? (b.dataset.thing = k) : delete b.dataset.thing;
+        b.setAttribute("aria-label", k ? `${ITEM[k].name} 꺼내기` : "빈 칸");
+        b.innerHTML = k ? icon(k as Icon) + (store[k]! > 1 ? `<b>${store[k]}</b>` : "") : "";
+      });
+      $("#stored").textContent = `${held(box)} / ${STORE}칸`;
+      ($("#same") as HTMLButtonElement).disabled = !list.some((k) => p.bag[k] > 0), ($("#empty") as HTMLButtonElement).disabled = !list.length;
+      $("#whole").textContent = this.whole ? "한 번에 모두" : "한 번에 하나";
+    }
     if (ship) {
       const list = (bag: Partial<Bag>, what: string) => (Object.entries(bag) as [Item, number][]).filter(([, n]) => n > 0).map(([k, n]) => `<button data-k="${k}" data-thing="${k}" aria-label="${ITEM[k].name} ${what}">${icon(k as Icon)}${n}</button>`).join("") || "없음";
       $("#sum").textContent = `상자에 든 것 ${sum}골드`;

@@ -15,6 +15,8 @@ export const MAX_PLOTS = 400;
 const BACK: Partial<Record<Bed, Item>> = { paddy: "paddy", log: "log", pot: "pot" };
 /** 큰 작물 아홉 포기가 하룻밤 사이에 뭉칠 몫. */
 const MERGE = 0.12;
+/** 쓰던 물건의 목록을 옮겨 적는다. */
+const agedOf = (w: Player["worn"] | null | undefined): Player["worn"] => Object.fromEntries(Object.entries(w ?? {}).map(([k, l]) => [k, l!.map((v) => [...v] as [number, number])]));
 export const farm = {
   /** 그 칸의 밭. */
   plotAt(this: World, x: number, z: number): Body | undefined {
@@ -171,6 +173,9 @@ export const farm = {
       if (n > 1) this.events.push({ type: "many", who: p.id, loot: c.item, n, x: b.x, z: b.z });
     }
     this.gain(p, "farm", b.giant ? 30 : 8);
+    const name = nameOf(b) as Crop;
+    if (!this.book[name]) this.events.push({ type: "first", who: p.id, crop: name });
+    this.book[name] = (this.book[name] ?? 0) + n;
     // 덤: 지혜로운 눈과 익은 솜씨가 하나 더 찾아낸다
     if (this.dice() < 0.05 * Math.max(0, mod(p.stats.wis)) + 0.02 * levelOf(p.skills.farm)) p.bag[c.item]++, this.events.push({ type: "got", who: p.id, loot: c.item });
     if (c.form !== "tree" && c.form !== "shrub" && this.dice() < (c.again ? 0.12 : 0.4)) p.bag[c.seed]++;
@@ -263,15 +268,15 @@ export const farm = {
     });
     return {
       body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
-      loot: this.loot.filter((l) => l.t < 1e8).map((l) => (l.old ? [l.kind, n3(l.x), n3(l.z), l.old] : [l.kind, n3(l.x), n3(l.z)])),
+      loot: this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1] : [l.kind, n3(l.x), n3(l.z)])),
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
       stats: { ...p.stats }, skills: { ...p.skills }, points: p.points,
       luck: this.luck, ice: n3(this.ice), snow: n3(this.snow),
       v: 3, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0), b.bed]),
-      made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state } })),
-      worn: Object.fromEntries(Object.entries(p.worn).map(([k, l]) => [k, l!.map((v) => [...v])])),
+      made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }) })),
+      worn: agedOf(p.worn), book: { ...this.book },
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
       props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying })),
     };
@@ -289,7 +294,9 @@ export const farm = {
     (this.day = q.day), (this.money = q.money), (p.can = q.can), (this.clock = q.clock ?? DAY.from);
     (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered }), (this.orders = []);
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;
-    p.worn = Object.fromEntries(Object.entries(q.worn ?? {}).map(([k, l]) => [k, l!.map((v) => [...v] as [number, number])]));
+    p.worn = agedOf(q.worn);
+    // 도감이 없던 저장은 가방에 있는 작물부터 적는다
+    this.book = q.book ? { ...q.book } : Object.fromEntries((Object.keys(CROPS) as Crop[]).filter((k) => p.bag[CROPS[k].item] > 0).map((k) => [k, p.bag[CROPS[k].item]]));
     (this.luck = q.luck ?? 1 + Math.floor(Math.abs(q.money * 7 + q.day * 31)) % 9973), (this.ice = q.ice ?? 0), (this.snow = q.snow ?? 0);
     // 다른 땅에서 하던 저장이면 가진 것과 날짜만 이어 오고, 땅은 처음부터 시작한다
     if ((q.map ?? "yard") !== this.map) return void (this.events = []);
@@ -323,6 +330,7 @@ export const farm = {
       const b = this.build(o.kind, o.x, o.z, o.y);
       Object.assign(b, { left: o.left || b.hp, fuel: o.fuel, turn: o.turn });
       Object.assign(b.state, o.state);
+      if (b.kind === "chest") (b.store = Object.fromEntries(Object.entries(o.store ?? {}).filter(([k, n]) => k in ITEM && n! > 0))), (b.worn = agedOf(o.worn));
       if (o.lying) (b.lying = true), (b.h = b.rolls ? 0.72 : b.r * 2);
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
     }
@@ -339,7 +347,7 @@ export const farm = {
       if (b.fix) this.busy.add(b);
     }
     if (q.puddles) this.puddles = q.puddles.map((o) => ({ ...o, id: ++this.wells }));
-    this.loot = (q.loot ?? []).filter(([k]) => k in ITEM).map(([kind, x, z, old]) => ({ ...(old && { old }), id: ++this.drops, kind, x, y: this.walls.land(x, z), z, vx: 0, vy: 0, vz: 0, t: 1 }));
+    this.loot = (q.loot ?? []).filter(([k]) => k in ITEM).map(([kind, x, z, old, n]) => ({ ...(old && { old }), ...(n! > 1 && { n }), id: ++this.drops, kind, x, y: this.walls.land(x, z), z, vx: 0, vy: 0, vz: 0, t: 1 }));
     this.events = [];
   },
 };

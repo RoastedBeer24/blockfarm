@@ -35,6 +35,7 @@ const GOODS = item({
   campfire: { name: "모닥불", price: 14, place: "campfire", about: "땅에 놓고 불을 붙인다. 굽고, 숯을 만든다. 땔감을 넣으면 오래 간다" },
   bench: { name: "작업대", price: 30, place: "bench", about: "가까이 서면 나무로 된 물건을 만들 수 있다" },
   crate: { name: "나무 상자", price: 15, place: "crate", about: "쌓거나 밟고 올라설 수 있다" },
+  chest: { name: "보관 상자", price: 34, place: "chest", about: "가방의 물건을 넣어 둔다. 마흔여덟 칸이고, 한 칸에 같은 것이 몇 개든 들어간다" },
   pail: { name: "양동이", price: 12, place: "pail", about: "물이나 기름을 담아 옮긴다" },
   tub: { name: "큰 통", price: 28, place: "water", about: "물이나 기름을 24kg까지 담는다" },
   jar: { name: "항아리", price: 10, place: "jar", about: "담아서 던지면 깨지며 쏟아진다" },

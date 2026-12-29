@@ -249,9 +249,4 @@ export const combat = {
     (p.dx = (p.x - x) / l), (p.dz = (p.z - z) / l);
     this.events.push({ type: "hurt", who: p.id, amount: n });
   },
-  equip(this: World, p: Player, i: number): void {
-    if (p.tool === i) return;
-    (p.tool = i), (p.weapon = TOOLS[i]), (p.combo = 0), (p.blade = p.blades[i]);
-    this.events.push({ type: "swap", who: p.id });
-  },
 };

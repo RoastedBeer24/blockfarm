@@ -21,6 +21,7 @@ export const LEAVE: Record<string, Leave> = {
   bin: { broke: ["plank", "plank"], ash: ["coal"] },
 barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", "plank"], ash: ["coal"] }, oil: { broke: ["plank", "plank"], ash: ["coal"] },
   pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { ash: ["coal"] }, bench: { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },
+  chest: { broke: ["plank", "plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },
 };
 /**
  * 타는 빠르기. last는 붙은 뒤 다 탈 때까지(초), tough는 불이 붙기까지 재질의 몇 배가 걸리는가.
@@ -29,7 +30,7 @@ barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", 
 export const BURN: Record<string, { last: number; tough?: number }> = {
   grass: { last: 2.5 }, carrot: { last: 5, tough: 2.2 }, tomato: { last: 9, tough: 1.8 }, cabbage: { last: 8, tough: 3.5 }, sunflower: { last: 8, tough: 1.5 }, bush: { last: 13, tough: 1.4 }, "weed-0": { last: 4 }, "weed-1": { last: 4 }, branch: { last: 14, tough: 0.8 }, mailbox: { last: 16, tough: 1.2 },
   scarecrow: { last: 10 }, dummy: { last: 14 },
-  sign: { last: 16, tough: 1.2 }, pail: { last: 13 }, post: { last: 22, tough: 1.5 }, crate: { last: 22, tough: 1.1 }, fence: { last: 26, tough: 1.4 }, bench: { last: 38, tough: 1.4 }, barrel: { last: 32, tough: 1.1 }, water: { last: 32 }, oil: { last: 32 }, bin: { last: 42, tough: 1.8 },
+  sign: { last: 16, tough: 1.2 }, pail: { last: 13 }, post: { last: 22, tough: 1.5 }, crate: { last: 22, tough: 1.1 }, fence: { last: 26, tough: 1.4 }, bench: { last: 38, tough: 1.4 }, chest: { last: 38, tough: 1.6 }, barrel: { last: 32, tough: 1.1 }, water: { last: 32 }, oil: { last: 32 }, bin: { last: 42, tough: 1.8 },
   "tree-0": { last: 60, tough: 2 }, "tree-1": { last: 50, tough: 2 }, "tree-blossom": { last: 45, tough: 1.8 }, house: { last: 120, tough: 3.5 },
 };
 /** 바람이 부는 쪽. 풀과 나무가 흔들리는 쪽과 불이 번지는 쪽이 같다. */
@@ -38,7 +39,7 @@ export const BREEZE: [number, number] = [0.86, 0.5];
 export const DAMP = 2;
 /** 기름 바른 검에 불을 붙이면 더해지는 화염 피해의 몫과, 타는 시간. */
 export const FLAME_EDGE = { share: 0.7, keep: 14 };
-/** 나무가 넘어가 땅에 닿을 때까지와, 누워 있다가 널빤지로 나뉠 때까지(초). 남는 밑동의 높이(칸). */
+/** 나무가 넘어가 땅에 닿을 때까지와, 누워 있다가 판자로 나뉠 때까지(초). 남는 밑동의 높이(칸). */
 export const FALL = { down: 1.35, lie: 0.9, stump: 0.6 };
 /** 수정이 터지는 넓이와 다시 차는 시간. */
 export const GEM = { spark: { r: 1.7, cool: 5 }, frost: { r: 2, cool: 7 } };

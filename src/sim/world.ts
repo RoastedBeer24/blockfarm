@@ -3,7 +3,7 @@
 import { growth, maxHealth, maxStamina, plain, type Stats } from "./growth";
 import { calm, type Matter, throwFar, warm } from "./matter";
 import { type Block, Walls } from "./shape";
-import { type Bag, emptyBag, type Item } from "./items";
+import { type Bag, type Crop, emptyBag, type Item } from "./items";
 import { JOBS, timing } from "./jobs";
 import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
@@ -16,13 +16,14 @@ import { elements } from "./elements";
 import { liquid } from "./liquid";
 import { objects } from "./objects";
 import { slime } from "./slime";
+import { chest } from "./chest";
 import { craft, RECIPES } from "./craft";
 import { sync } from "./sync";
 import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...combat, ...craft, ...growth, ...elements, ...farm, ...liquid, ...objects, ...season, ...slime, ...sync, ...work };
+const SYSTEMS = { ...chest, ...combat, ...craft, ...growth, ...elements, ...farm, ...liquid, ...objects, ...season, ...slime, ...sync, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -40,6 +41,8 @@ export class World {
   /** 며칠째인가, 지금 몇 분인가, 가진 돈, 출하 상자에 든 것, 주문한 씨앗. */
   day = 1; clock = DAY.from; money = 300;
   shipped: Partial<Bag> = {}; ordered: Partial<Bag> = {};
+  /** 도감: 작물마다 거둔 수. 농장의 것이라 함께하는 사람과 같이 채운다. */
+  book: Partial<Record<Crop, number>> = {};
   /** 누가 무엇을 주문했는가. 돈은 함께 쓰지만 온 것은 주문한 사람이 받는다. */
   orders: [number, Item][] = [];
   /** 일군 밭. tillable은 일굴 수 있는 땅인지 알려 준다 (지도가 정한다). */

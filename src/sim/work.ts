@@ -135,6 +135,7 @@ export const work = {
   },
   /** 출하 상자에 넣거나 씨앗을 주문한다. 값은 다음 날 아침에 셈한다. */
   trade(this: World, p: Player, t: NonNullable<Input["trade"]>): void {
+    if (t.box !== undefined) return this.chestTrade(p, t);
     const move = (from: Partial<Bag>, to: Partial<Bag>, k: Item) => {
       const n = t.all ? from[k] ?? 0 : Math.min(1, from[k] ?? 0);
       (from[k] = (from[k] ?? 0) - n), (to[k] = (to[k] ?? 0) + n);
@@ -244,7 +245,7 @@ export const work = {
       else if (!b.fixed) {
         // 똑바로 서 있고 얼지도 타지도 않는 그릇이라야 담긴 것을 쓴다
         const pack = this.packable(b), full = !!b.fill && !b.lying && !(b.state.ice! > 0) && b.state.burn <= 0;
-        put(near(b.x, b.z, b.r, 0.8), b, [tub === b && dip && o("draw", b), b.kind === "bench" && o("craft", b), full && b.fill!.kg >= DASH && b.fill!.liquid === "water" && p.can < CAN && o("fill", b, true, `${Math.round(b.fill!.kg)}kg`), grip === "flint" && b.state.burn <= 0 && this.tinder(b) && o("light", b), wet, b.mat === "stone" && o("mine", b), full && b.fill!.liquid === "water" && b.fill!.kg >= 1 && o("wash", b), full && b.fill!.liquid === "oil" && b.fill!.kg >= 0.3 && o("coat", b), pack !== null && b.state.burn <= 0 && o("stow", b, !pack, pack)]);
+        put(near(b.x, b.z, b.r, 0.8), b, [tub === b && dip && o("draw", b), b.kind === "bench" && o("craft", b), b.kind === "chest" && o("open", b, b.state.burn <= 0, "타고 있다"), full && b.fill!.kg >= DASH && b.fill!.liquid === "water" && p.can < CAN && o("fill", b, true, `${Math.round(b.fill!.kg)}kg`), grip === "flint" && b.state.burn <= 0 && this.tinder(b) && o("light", b), wet, b.mat === "stone" && o("mine", b), full && b.fill!.liquid === "water" && b.fill!.kg >= 1 && o("wash", b), full && b.fill!.liquid === "oil" && b.fill!.kg >= 0.3 && o("coat", b), pack !== null && b.state.burn <= 0 && o("stow", b, !pack, pack)]);
       }
     }
     for (const q of this.places) {

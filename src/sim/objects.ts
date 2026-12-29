@@ -73,6 +73,7 @@ export const objects = {
       if (b.fix.thicket) b.fix.thicket.off = true;
     }
     if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it, b.x, b.z, b.y);
+    if (b.store && how !== "harvest") this.unload(b);
     if (how === "cut" && ((b.kind === "grass" && this.dice() < 0.3) || ((b.dead || nameOf(b).startsWith("weed")) && this.dice() < 0.5))) this.drop("straw", b.x, b.z, b.y);
     if (how === "broke") this.noise(b.x, b.z);
     if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6, Math.max(0.9, b.y - this.walls.land(b.x, b.z) + 0.9)), this.fillTo(b, 0);
@@ -454,7 +455,7 @@ export const objects = {
       // 불타는 모닥불에 떨어진 땔감은 그대로 땔감이 된다
       const fuel = ITEM[l.kind].fuel, fire = fuel && l.t < 1e8 && l.vy <= 0 ? this.solid.find((o) => o.kind === "campfire" && o.gone <= 0 && o.state.burn > 0 && Math.abs(o.y - l.y) < 0.6 && Math.hypot(o.x - l.x, o.z - l.z) < o.r + 0.16) : undefined;
       if (fire) {
-        (l.t = 1e9), (fire.state.burn = Math.min(1200, fire.state.burn + fuel!));
+        (l.t = 1e9), (fire.state.burn = Math.min(1200, fire.state.burn + fuel! * (l.n ?? 1)));
         this.events.push({ type: "spark", who: 0, x: fire.x, z: fire.z, ok: true });
         continue;
       }
@@ -470,10 +471,12 @@ export const objects = {
           continue;
         }
         if (d < 1.5 && d > 0.3) (l.x += (dx / d) * 6 * TICK), (l.z += (dz / d) * 6 * TICK);
-        if (d <= 0.4 && l.t < 1e8) (l.t = 1e9), p.bag[l.kind]++, l.old && (p.worn[l.kind] ??= []).push(l.old), this.events.push({ type: "got", who: p.id, loot: l.kind });
+        if (d <= 0.4 && l.t < 1e8) (l.t = 1e9), (p.bag[l.kind] += l.n ?? 1), l.old && (p.worn[l.kind] ??= []).push(l.old), this.events.push({ type: "got", who: p.id, loot: l.kind, ...(l.n && { n: l.n }) });
       }
     }
     // 주울 때까지 남아 있는다. 너무 많으면 오래된 것부터 없앤다
-    this.loot = this.loot.filter((l) => l.t < 1e8).slice(-120);
+    this.loot = this.loot.filter((l) => l.t < 1e8);
+    // 묶음은 상자에서 쏟아진 것이라 남긴다
+    for (let over = this.loot.length - 120, i = 0; over > 0 && i < this.loot.length; ) this.loot[i].n ? i++ : (this.loot.splice(i, 1), over--);
   },
 };

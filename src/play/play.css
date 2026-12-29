@@ -300,3 +300,23 @@ body:has(#skills[hidden]) #offer { bottom: 92px; }
 #seeds .shelf u { position: absolute; right: 0; top: -4px; text-decoration: none; font-size: 13px; font-weight: 800; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
 #seeds .note { min-height: 40px; margin-top: 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
 #seeds .note b { color: #b4475f; }
+
+/* 보관 상자: 위는 상자, 아래는 가방 */
+#bagwin.storing .win { height: 556px; }
+#chest .cells { display: grid; grid-template-columns: repeat(12, 48px); justify-content: center; }
+#chest .line { display: flex; align-items: center; gap: 6px; margin: 4px 14px; }
+#chest .line span { flex: 1; font-weight: 700; }
+#chest .line button { min-height: 34px; font-size: 14px; }
+#bagwin.storing #grid { max-height: 206px; }
+#bagwin.storing #about { min-height: 0; margin: 6px 14px 0; font-size: 14px; }
+#bagwin.storing #about p { margin: 0; }
+/* 작물 도감 */
+#bagbook:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 10px 8px; }
+#bagbook .kinds { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+#bagbook .kinds button { min-height: 32px; padding: 0 6px; font-size: 14px; }
+#bagbook .kinds .on { border-image-source: var(--slot-on); color: #b4475f; }
+#bagbook .pages { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(11, 48px); grid-auto-rows: 48px; justify-content: center; align-content: start; }
+#bagbook .unknown .ic { filter: brightness(0); opacity: 0.28; }
+#bagbook .note { min-height: 78px; margin-top: 8px; font-size: 14px; display: flex; align-items: center; gap: 12px; }
+#bagbook .note .ic { flex: none; }
+#bagbook .note b { color: #b4475f; font-size: 16px; }

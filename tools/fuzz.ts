@@ -12,7 +12,7 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
   let r=s*7919+13; const R=()=>((r=(r*48271)%2147483647),r/2147483647), I=(n:number)=>Math.floor(R()*n);
   const w:any=(V as any).village?.()?.w??(V as any).village?.()??(Object.values(V).find(v=>typeof v==="function") as any)(); const W=w.w??w; const p=W.players[0]??W.join(1,15,15);
   for(const k of ALL) p.bag[k]=6;
-  for(const k of ["barrel","water","oil","pail","jar","crate","torch","campfire","boulder","spark","frost","bench"] as any[]) W.add(k,6+R()*18,6+R()*18);
+  for(const k of ["barrel","water","oil","pail","jar","crate","torch","campfire","boulder","spark","frost","bench","chest"] as any[]) W.add(k,6+R()*18,6+R()*18);
   // 능력치도 저마다 다르게, 반은 미끄럽지 않은 몬스터로 (들고 던질 수 있게)
   p.stats=statsOf([0,0,0,0,0,0].map(()=>8+I(11))); p.points=6; const grippy=s%2===0;
   /** 세간의 수: 가방, 바닥, 상자, 세상에 있는 것. 만들지 않았는데 늘면 어디선가 복제된 것이다. */

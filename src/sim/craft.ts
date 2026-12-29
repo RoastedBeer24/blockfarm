@@ -1,4 +1,5 @@
 // 제작: 재료로 만들고, 만든 것을 놓고, 도로 챙긴다. 불을 붙이고 끄는 것도 여기 있다. World에 붙는 함수들이다.
+import { held } from "./chest";
 import { mod } from "./growth";
 import { type Item, ITEM } from "./items";
 import type { Job } from "./jobs";
@@ -24,6 +25,7 @@ export const RECIPES: Recipe[] = [
   { make: "campfire", needs: { stone: 4, plank: 3 }, at: "hand", time: 1.4 },
   { make: "bench", needs: { plank: 8, stone: 2 }, at: "hand", time: 1.6 },
   { make: "crate", needs: { plank: 4 }, at: "bench", time: 1.2 },
+  { make: "chest", needs: { plank: 10, stone: 1 }, at: "bench", time: 1.8 },
   { make: "pail", needs: { plank: 2, rope: 1 }, at: "bench", time: 1.2 },
   { make: "tub", needs: { plank: 6, rope: 2 }, at: "bench", time: 1.6 },
   { make: "paddy", n: 4, needs: { stone: 2, straw: 1 }, at: "hand", time: 0.9 },
@@ -105,6 +107,7 @@ export const craft = {
     const used = this.bodies.find((b) => b.made && b.kind === kind && b.gone > 0), b = used ?? this.add(kind, x, z, y);
     b.made = true;
     Object.assign(b, { x, y, z, homeX: x, homeY: y, homeZ: z, vx: 0, vy: 0, vz: 0, gone: 0, until: undefined, by: 0, left: b.hp, lying: false, h: KINDS[kind].h, state: calm(), ache: 0, still: 0, fuel: b.fire });
+    if (kind === "chest") (b.store = {}), (b.worn = {});
     if (b.fill) this.fillTo(b, 0);
     return b;
   },
@@ -141,7 +144,7 @@ export const craft = {
   packable(b: Body): string | null {
     if (!PACK[b.kind]) return null;
     if (b.state.burn > 0) return b.fire ? "불을 꺼야 가방에 넣을 수 있다" : "타고 있다";
-    return (b.fill?.kg ?? 0) > 0.5 ? "비워야 가방에 넣을 수 있다" : "";
+    return (b.fill?.kg ?? 0) > 0.5 || (b.store && held(b)) ? "비워야 가방에 넣을 수 있다" : "";
   },
   stow(this: World, p: Player, b: Body): void {
     if (b.gone > 0 || b.by || this.packable(b) !== "") return;

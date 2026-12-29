@@ -51,6 +51,34 @@ const leaves = (h: Hand, n: number, y: number, len: number, up: number, r = C.le
   }
 };
 
+/** 보관 상자: 뚜껑(lid)이 뒤쪽 경첩을 축으로 열린다. 속은 비어 있어 열면 안이 보인다. */
+const chest = (): ModelDef => {
+  const h = sculpt(), side = wood(C.wood), rim = wood(C.pale, 0.05), iron = mat(C.iron, { lift: 0.12 }), dark = from("#4a3a34"), inner: Paint = (t) => pick(dark, 0.35 + t.y * 0.05);
+  // 바닥과 네 벽. 바닥은 풀이 뚫고 나와 보이지 않게 높다. 앞뒤 벽은 옆 벽 사이에 끼운다
+  h.add("root", [-5.9, 0.6, -4], [5.9, 5, 4], inner);
+  for (const s of [-1, 1]) {
+    h.add("root", [s * 6.45 - 0.55, 0.5, -4.9], [s * 6.45 + 0.55, 6.6, 4.9], (t) => (t.nx * s < -0.5 ? inner(t) : side(t)));
+    h.add("root", [-5.9, 0.5, s * 4.45 - 0.45], [5.9, 6.55, s * 4.45 + 0.45], (t) => (t.nz * s < -0.5 ? inner(t) : side(t)));
+    // 받침 나무와 위쪽 테
+    h.add("root", [-7.3, 0, s * 4.7 - 0.6], [7.3, 1.5, s * 4.7 + 0.6], rim);
+    h.add("root", [s * 6.8 - 0.5, 0.05, -4.1], [s * 6.8 + 0.5, 1.45, 4.1], rim);
+    // 앞뒤를 감은 쇠띠
+    for (const x of [-4.3, 4.3]) h.add("root", [x - 0.8, 1.5, s * 5.05 - 0.25], [x + 0.8, 6.5, s * 5.05 + 0.25], iron);
+  }
+  // 뚜껑: 앞뒤로 둥글게 세 층
+  h.add("lid", [-7.05, 6.75, -5.1], [7.05, 8.7, 5.1], rim);
+  h.add("lid", [-6.8, 8.7, -4.5], [6.8, 10, 4.5], side);
+  h.add("lid", [-6.6, 10, -2.9], [6.6, 11, 2.9], side);
+  for (const x of [-4.3, 4.3]) {
+    h.add("lid", [x - 0.8, 6.9, -5.4], [x + 0.8, 9, 5.4], iron);
+    h.add("lid", [x - 0.8, 9, -4.8], [x + 0.8, 10.3, 4.8], iron);
+    h.add("lid", [x - 0.8, 10.3, -3.2], [x + 0.8, 11.3, 3.2], iron);
+  }
+  h.add("lid", [-1.3, 5, 5.15], [1.3, 8.2, 5.95], mat(C.gold));
+  h.add("lid", [-0.4, 5.7, 5.8], [0.4, 6.9, 6.1], flat(dark[1]));
+  return { name: "chest", bones: [{ name: "root", pivot: [0, 0, 0] }, { name: "lid", parent: "root", pivot: [0, 6.75, -5.1] }], boxes: h.boxes, anims: [], density: 2 };
+};
+
 /** 여덟 모의 테. 바깥 반지름 r, 안쪽 반지름 q. */
 const ring = (h: Hand, r: number, q: number, lo: number, hi: number, p: Paint) => {
   for (let i = 0; i < 8; i++) h.add("root", [-r * 0.415, lo, q], [r * 0.415, hi, r], p, [0, i * 45, 0], [0, 0, 0]);
@@ -81,6 +109,7 @@ const barrel = (h: Hand, wet: boolean) => {
 };
 
 export const things: ModelDef[] = [
+  chest(),
   tree("tree-0", C.leaf, 0),
   tree("tree-1", C.leaf2, 1),
   tree("tree-blossom", C.blossom, 2),

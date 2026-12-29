@@ -66,6 +66,7 @@ export const JOBS: Record<Deed, JobDef> = {
     w.events.push({ type: "ate", who: p.id, item: j.item!, amount: ITEM[j.item!].food! });
   } },
   ship: { name: "출하하기", clip: "open", time: 0.4, at: 0.22, near: 0.8 },
+  open: { name: "열기", clip: "open", time: 0.4, at: 0.22, near: 0.85 },
   read: { name: "읽기", clip: "open", time: 0.4, at: 0.1, near: 0.8 },
   sleep: { name: "잠자기", clip: "open", time: 0.7, at: 0.45, near: 0.8, run: (w, p) => w.rest(p) },
 };

@@ -191,7 +191,7 @@ const out = await p.evaluate(async () => {
     step(140);
     return me.bag[r.make] === (r.needs[r.make] ?? was) + (r.n ?? 1);
   });
-  for (const k of ["torch", "campfire", "bench", "crate", "pail", "tub", "jar"]) test(`놓고 챙기기 ${k}`, () => {
+  for (const k of ["torch", "campfire", "bench", "crate", "chest", "pail", "tub", "jar"]) test(`놓고 챙기기 ${k}`, () => {
     reset(17, 24);
     for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest");
     step(60, (i) => ({ deed: i === 0 ? "place" : null, item: k, at: [17, 23.1] }));
@@ -248,7 +248,7 @@ const out = await p.evaluate(async () => {
   test("아무 순서로나 섞어 하기", () => {
     const w = g.world.now, me = w.players[0];
     let r = 77;
-    const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), todo = ["lift", "harvest", "plant", "stoke", "wash", "draw", "cook", "coat", "chop", "mine", "clear", "shake", "water", "fill", "ship", "read", "till", "raze", "place", "stow", "light", "snuff", "sleep"], placed = ["torch", "campfire", "bench", "crate", "pail", "tub", "jar"], spots = [[5.4, 12.6], [27.2, 18.4], [14.5, 14.1], [8, 9.8], [24.4, 18.4], [36, 31], [12.6, 9.7], [21, 16]];
+    const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), todo = ["lift", "harvest", "plant", "stoke", "wash", "draw", "cook", "coat", "chop", "mine", "clear", "shake", "water", "fill", "ship", "open", "read", "till", "raze", "place", "stow", "light", "snuff", "sleep"], placed = ["torch", "campfire", "bench", "crate", "chest", "pail", "tub", "jar"], spots = [[5.4, 12.6], [27.2, 18.4], [14.5, 14.1], [8, 9.8], [24.4, 18.4], [36, 31], [12.6, 9.7], [21, 16]];
     let ox = me.x, oz = me.z, last = "", mx = 0, mz = 0;
     w.flowing = false;
     for (let n = 0; n < 60 * 90; n++) {

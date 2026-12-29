@@ -52,6 +52,18 @@ await c.waitForTimeout(200);
 await c.evaluate(() => { const g = window.__play, i = g.bag.slots.indexOf("carrot"), e = document.querySelectorAll("#grid .slot")[i], q = e.getBoundingClientRect(); e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, clientX: q.x + 5, clientY: q.y + 5, pointerId: 1 })); });
 await c.waitForTimeout(500), await press('#toseed'), await c.waitForTimeout(500), await press('#seeds [data-kind="all"]'), await c.waitForTimeout(500), await press('#seeds [data-k="seedCarrot"]'), await c.waitForTimeout(500), (s = await both());
 ok("출하와 주문: 돈과 상자가 함께 바뀐다", same(s) && s[0].shipped.carrot === 1 && s[0].bag.carrot === 3 && s[0].money === 480, JSON.stringify([s[0].shipped, s[0].money, s[0].bag.carrot]));
+// 보관 상자: 손님이 F로 열어 넣고 꺼낸다
+await set(() => { const w = window.__play.world.now, m = w.players.find((q) => q.id === 2); for (const q of w.solid) if (q.made && q.kind === "chest") w.lose(q, "harvest"); // 곁에 다른 볼일이 없는 빈자리
+  for (let i = 0, x = 0, z = 0; i < 400; i++) if (((x = 6 + (i % 20)), (z = 8 + Math.floor(i / 20))), !w.solid.some((o) => o.gone <= 0 && Math.hypot(o.x - x, o.z - z) < 2.5) && !w.around(x, z, 3).some((o) => o.gone <= 0 && o.kind !== "grass" && Math.hypot(o.x - x, o.z - z) < 2) && !w.places.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2) && !w.puddles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2) && w.walls.land(x, z) === 0) { w.build("chest", x, z), (m.x = x), (m.z = z - 0.85), (m.y = 0), (m.yaw = Math.PI); break; } });
+await c.evaluate(() => window.__play.bag.show("")), await c.waitForTimeout(400), await c.keyboard.press("KeyF", { delay: 60 });
+const chest = () => Promise.all([a, c].map((p) => p.evaluate(() => { const w = window.__play.world.now, m = w.players.find((q) => q.id === 2); return [w.solid.find((q) => q.kind === "chest" && q.gone <= 0)?.store, m.bag.stone, m.bag.carrot]; })));
+const got = await until(c, () => window.__play.bag.open === "chest"), had = (await chest())[1];
+const slot = (k) => c.evaluate((k) => { const g = window.__play, e = document.querySelectorAll("#grid .slot")[g.bag.slots.indexOf(k)], q = e.getBoundingClientRect(); e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, clientX: q.x + 5, clientY: q.y + 5, pointerId: 1 })); }, k);
+await slot("stone"), await c.waitForTimeout(500), await slot("carrot"), await c.waitForTimeout(500);
+const put = await chest();
+await press('#chest [data-thing="carrot"]'), await c.waitForTimeout(500);
+const back = await chest();
+ok("보관 상자: 넣고 꺼낸 것이 두 창에서 같다", got && same(put) && same(back) && put[0][0].stone === had[1] && put[0][1] === 0 && back[0][0].carrot === undefined && back[0][2] === had[2], JSON.stringify([had, put, back]));
 await c.evaluate(() => { const g = window.__play; g.bag.show("bag"); [...document.querySelectorAll("#bagwin button")].find((e) => e.textContent === "인물").click(); });
 await c.waitForTimeout(250);
 const raised = await c.evaluate(() => { const e = [...document.querySelectorAll("#bagwin button")].find((q) => q.offsetWidth && !q.disabled && /^\+/.test(q.textContent.trim())); e?.click(); return !!e; });

@@ -31,6 +31,8 @@ import { Hint, tell } from "./hint";
 import { Menu } from "./menu";
 import { keyName, options } from "./options";
 import { adopt, AUTO, copyLook, type Kept, keep, peek } from "./saves";
+import { held as storedKinds } from "../sim/chest";
+import { BookView } from "./book";
 import { Station } from "./station";
 import { Workshop } from "./workshop";
 import { TOOLS } from "../sim/weapons";
@@ -253,6 +255,7 @@ function describe(b: Body): string[] {
   if (b.foe?.soak && b.foe.full > 0.15) out.push(LIQUIDS[b.foe.soak].into.about);
   else out.push(ABOUT[b.mat]);
   if (b.gem) out[1] = b.gem === "spark" ? "치면 번개가 튄다. 물을 타고 번지니 젖은 몸으로 가까이 서지 말 것" : "치면 냉기가 퍼져 불을 끄고 물을 얼린다";
+  if (b.store) out.push(storedKinds(b) ? `${storedKinds(b)}가지가 들어 있다` : "비어 있다");
   if ((s.ice ?? 0) > 0) out.push("얼어 있다. 타격에 약하다");
   if (b.fill?.liquid === "oil" && b.fill.kg > 1) out.push("불이 붙으면 터진다");
   if (b.kind === "campfire" || b.kind === "torch") out[1] = s.burn > 0 ? `${about(s.burn)}쯤 더 탄다` : (b.fuel ?? 0) > 0 ? `꺼져 있다. 부싯돌이나 다른 불로 붙인다. ${Math.max(1, Math.round(b.fuel! / 60))}분쯤 탄다` : "땔감이 다 탔다";
@@ -584,7 +587,7 @@ function apply(): void {
   $("#help").innerHTML = pc.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join("");
 }
 
-const NAMES: Record<Kind, string> = { fixture: "", slime: "초록 슬라임", dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", bench: "작업대", campfire: "모닥불", crate: "상자", spark: "번개 수정", frost: "서리 수정" };
+const NAMES: Record<Kind, string> = { fixture: "", slime: "초록 슬라임", dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", bench: "작업대", campfire: "모닥불", crate: "나무 상자", chest: "보관 상자", spark: "번개 수정", frost: "서리 수정" };
 // 불가와 샘에는 풀이 나지 않게 자리를 넓게 잡는다
 const clear = [{ name: "사람", ...START, r: 0.6, h: 1.8 }, ...[...YARD.campfire, ...YARD.torch].map(([x, z], i) => ({ name: "모닥불", x, z, r: i < YARD.campfire.length ? 1.25 : 0.8, h: 0.9 })), ...SPRINGS.map((q) => ({ name: "샘", x: q.x, z: q.z, r: q.r, h: 0.9 }))];
 // 기름통은 물통과 같은 모델이다
@@ -719,7 +722,7 @@ function autosave(): void {
 }
 addEventListener("pagehide", () => (autosave(), net.on && net.stop()));
 document.addEventListener("visibilitychange", () => document.hidden && autosave());
-const front = new Menu(host), station = new Station(), shop = new Workshop(), hint = new Hint();
+const front = new Menu(host), station = new Station(), shop = new Workshop(), hint = new Hint(), book = new BookView();
 station.onPick = (deed, item, b) => (order = { deed, item, mark: `b${b.id}` });
 /** 놓을 물건을 돌려 둔 각도. */
 let spin = 0;
@@ -729,31 +732,34 @@ const rotate = () => ((spin = (spin + Math.PI / 4) % (Math.PI * 2)), sound.lift(
 controls.onTwist = () => !!setting() && !paused() && (rotate(), true);
 /** 만들 것. 다음 계산에서 시작한다. */
 let making: Input["craft"] = null;
-/** 가방 창의 탭: 가방, 손으로 만드는 것, 인물. */
-function page(craft: boolean, about = false): void {
+/** 가방 창의 탭: 가방, 손으로 만드는 것, 도감, 인물. */
+function page(tab: "bag" | "craft" | "book" | "who"): void {
+  const craft = tab === "craft", about = tab === "who", read = tab === "book";
   if (!bag.open) bag.show("bag");
   shop.show(craft ? "hand" : null);
-  $("#about").hidden = craft || about;
-  $("#bagwho").hidden = !about, ($("#grid").hidden = about), $("#towho").classList.toggle("on", about);
-  $("#tocraft").classList.toggle("on", craft), $("#bagname").classList.toggle("on", !craft && !about);
+  book.show(read, world.now);
+  $("#about").hidden = tab !== "bag", ($("#tidy").hidden = about || read);
+  $("#bagwho").hidden = !about, ($("#grid").hidden = about || read);
+  for (const [id, on] of [["#towho", about], ["#tocraft", craft], ["#tobook", read], ["#bagname", tab === "bag"]] as const) $(id).classList.toggle("on", on);
 }
 bag.tell = (t) => tell(t, world.now!);
 bag.onShow = (what) => {
-  $("#towho").hidden = what === "ship";
-  if (what === "bag") return page(false);
+  $("#towho").hidden = $("#tobook").hidden = what !== "bag";
+  if (what === "bag") return page("bag");
   if (shop.at === "hand") shop.show(null);
-  $("#about").hidden = $("#grid").hidden = false, ($("#bagwho").hidden = true), ($("#towho").hidden = what === "ship"), $("#towho").classList.remove("on");
+  $("#about").hidden = $("#grid").hidden = false, ($("#bagwho").hidden = true), book.show(false, null), $("#towho").classList.remove("on"), $("#tobook").classList.remove("on");
   $("#bagname").classList.add("on"), $("#tocraft").classList.remove("on");
 };
 shop.onMake = (make, count) => (bag.open && bag.show(""), (making = { make, count }));
-controls.onCraft = () => (front.open || night || station.at || (shop.at && shop.at !== "hand") ? 0 : shop.at ? bag.show("") : (controls.drop(), page(true)));
-$("#tocraft").onclick = () => page(true);
-$("#towho").onclick = () => page(false, true);
+controls.onCraft = () => (front.open || night || station.at || (shop.at && shop.at !== "hand") ? 0 : shop.at ? bag.show("") : (controls.drop(), page("craft")));
+$("#tocraft").onclick = () => page("craft");
+$("#towho").onclick = () => page("who");
+$("#tobook").onclick = () => page("book");
 $("#bagwho").addEventListener("click", (e) => {
   const k = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-raise]")?.dataset.raise as Stat | undefined;
   if (k) (raising = k), sound.got(1), net.on || tick();
 });
-$("#bagname").onclick = () => bag.open === "bag" && page(false);
+$("#bagname").onclick = () => bag.open === "bag" && page("bag");
 /** 메인 화면: 뒤로 농장이 보인다. */
 function title(): void {
   net.on && net.stop();
@@ -1073,7 +1079,8 @@ function advance(w: World, inputs: Map<number, Input>): void {
         fx.goo(b.x, 0.4, b.z, 0, 0, 34, b.foe!.soak), fx.slam(b.x, 0, b.z);
         if (g) (g.id = -1), (g.actor.group.visible = false);
       } else if (e.type !== "spawn" && near) sound.jelly(e.type === "crouch" ? 0.7 : e.type === "leap" ? 1.3 : 1);
-    } else if (e.type === "got") sound.got(e.loot === "core" ? 1 : 0), fx.sparks(p.x, p.y + 0.9, p.z, 3);
+    } else if (e.type === "got") sound.got(e.loot === "core" ? 1 : 0), fx.sparks(p.x, p.y + 0.9, p.z, 3), e.n && number(p.x, p.z, `+${e.n}`, "heal", 0.2);
+    else if (e.type === "first") e.who === w.self && say(`도감에 새로 적었다: ${CROPS[e.crop].name}`, 4);
     else if (e.type === "hit") {
       const foe = !!body(e.target).foe, g = gelOf(e.target);
       fx.hit(e.x, e.y, e.z, e.dx, e.dz, e.precise && !e.weak);
@@ -1199,7 +1206,7 @@ function offer(w: World): void {
   }
   const put1 = held ? null : setting();
   if (put1 && !html && p.act === "none") put($("#offer"), `${able || !w.handy(p, put1) ? "" : `<b>${lift}</b>${icon("lift")}꺼내 들기`}<b>${keyOf("skill3")}</b>돌리기`), ($("#offer").hidden = !ring.hidden);
-  bag.draw(w), develop();
+  bag.draw(w), book.draw(w), develop();
   if (!!w.me.down !== wasDown && (wasDown = !!w.me.down)) setDown();
   station.draw(w);
   shop.draw(w);
@@ -1285,6 +1292,7 @@ function jobDone(deed: keyof typeof JOBS, target: number, w: World, p: Player): 
     sound.splash(), fx.drip(fx0, 0.8, fz0, 18, 1, 1, oil);
   } else if (deed === "wash") sound.splash(), fx.drip(p.x, p.y + 1.6, p.z, 16, 0.9);
   else if (deed === "ship") sound.work(), muted || bag.show("ship");
+  else if (deed === "open") sound.work(), peeked.set(target, performance.now() + 1400), muted || bag.show("chest", target);
   else if (deed === "read") sound.lift(), say(told(w, w.bodies[p.job?.target ?? -1] ?? null), 6);
   else if (deed === "sleep") sound.work();
   else if (deed === "cook") sound.hiss(), fx.smoke(x, 0.8, z, 0.5);
@@ -1562,6 +1570,13 @@ function foreseen(w: World, b: Body, yaw: number): [number, number, number][] {
 }
 /** 모닥불의 불길: 화면에서 옆으로, 앞으로 떨어진 자리와 크기, 굵기. 여러 갈래가 저마다 솟아 한 불이 된다. */
 const TONGUES = [[0, -0.06, 0.86, 0.8], [-0.19, 0.02, 0.68, 0.78], [0.18, 0, 0.63, 0.82], [0.06, 0.16, 0.48, 0.98], [-0.1, 0.18, 0.42, 0.92]] as const;
+/** 보관 상자의 뚜껑. 내가 열어 둔 동안, 남이 열었으면 잠깐 들린다. */
+const peeked = new Map<number, number>(), lids = new Map<number, number>();
+function raise(d: Prop, b: Body, dt: number): void {
+  const lid = d.actor.bone("lid"), open = !b.by && ((bag.open === "chest" && bag.box === b.id) || (peeked.get(b.id) ?? 0) > performance.now()), was = lids.get(b.id) ?? 0, now = was + (+open - was) * Math.min(1, dt * (open ? 11 : 15));
+  lids.set(b.id, now);
+  if (lid) lid.rotation.x = -1.2 * (now < 0.002 ? 0 : now);
+}
 /** 물건마다 기우뚱한 정도. 화면에서만 쓴다. */
 const sways: Record<number, { x: number; z: number; wx: number; wz: number; vx: number; vz: number }> = {};
 /** 횃불을 든 왼팔의 각도 (위팔, 아래팔). */
@@ -1759,6 +1774,7 @@ function draw(dt: number, k: number): void {
       }
     } else if (d.stand.rotation.order === "YXZ" && !b.by) d.stand.rotation.set(0, 0, 0, "XYZ");
     d.actor.update(dt);
+    if (b.kind === "chest") raise(d, b, dt);
     const total = b.fire ? 0 : lastOf(b);
     sooty[i] = b.state.burn > 0 && total ? Math.max(sooty[i] ?? 0, Math.min(1, b.hp < 1e6 ? 1 - b.left / b.hp : 1 - b.state.burn / total)) : Math.max(0, (sooty[i] ?? 0) - dt / 20);
     // 꺼진 불은 식은 빛깔이다

@@ -47,7 +47,7 @@ const step = (north: number[], west: number[]) => (x: number, z: number): boolea
   return z < (north[Math.floor(x)] ?? 3) - 1 || x < (west[Math.floor(z)] ?? 2) - 1;
 };
 const digits = (s: string) => [...s].map(Number);
-const none: MapDef["loose"] = { dummy: [], barrel: [], water: [], oil: [], pail: [], jar: [], boulder: [], torch: [], campfire: [], crate: [], bench: [], spark: [], frost: [] };
+const none: MapDef["loose"] = { dummy: [], barrel: [], water: [], oil: [], pail: [], jar: [], boulder: [], torch: [], campfire: [], crate: [], bench: [], chest: [], spark: [], frost: [] };
 /** 울타리 한 줄: 한 칸짜리를 잇는다. 뺄 구간을 적으면 그 사이가 들머리가 된다. */
 const rail = (from: number, to: number, at: (k: number) => Spot, gap: [number, number] = [0, 0]): Spot[] => Array.from({ length: to - from }, (_, i) => from + i).filter((k) => k < gap[0] || k >= gap[1]).map(at);
 
@@ -124,7 +124,7 @@ export const YARD: MapDef = {
     torch: [[27.3, 20, 0], [29.6, 19, 0]],
     campfire: [[28.4, 17.8, 0]],
     crate: [[10.1, 11.9, 0.3], [11.2, 17.6, -0.2], [24.9, 19.7, 0.5]],
-    bench: [],
+    bench: [], chest: [],
     spark: [[24.9, 21.9, 0.4], [33.2, 30.8, 1]],
     frost: [[21, 22, 0.8], [30.4, 28.2, 2]],
   },

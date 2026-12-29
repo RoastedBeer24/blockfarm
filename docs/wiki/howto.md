@@ -25,6 +25,7 @@ node tools/truth-check.mjs    # 보이는 것이 계산과 같은가, 144Hz에�
 node tools/far-check.mjs        # 멀리서 난 소리, 소리의 한계, 안내 상자가 얼굴을 덮는가 (40초쯤)
 node tools/guest-check.mjs      # 손님이 단추로 한 일이 방장의 세상에서도 그대로인가 (30초쯤)
 node tools/midway-check.mjs     # 창을 열었거나 겨누던 중에 하루가 끝나거나 쓰러질 때 (30초쯤)
+node tools/chest-check.mjs      # 보관 상자와 도감: F로 열기, 넣고 꺼내기, 닫히는 때, 창 크기, 뚜껑의 깜빡임 (20초쯤). 폴더를 주면 사진을 남긴다
 node tools/crops-check.mjs show 0,1   # 작물: 모델과 깜빡임(계절), hand 마우스로 심고 거두기, load 400칸의 속도. 나눠서 나란히 돌린다
 node tools/crop-sheet.mjs 폴더 plant 0  # 작물을 한 장에 늘어놓는다. plant, loot, dark(윤곽만)와 계절 0..3
 node tools/season-check.mjs     # 계절과 날씨: 색, 얼음 두께, 번개, 시듦, 저장, 우편함, 깜빡임 (1분). 폴더를 주면 사진을 남긴다. monkey는 FARM=1 SKY=3,blizzard처럼 계절과 날씨를 정해 돌린다
@@ -173,3 +174,8 @@ npm run build           # 타입 검사와 빌드
 3. `npx tsx tools/model.ts "crop-이름|loot-이름"`으로 뽑고 `npx vite build` 뒤 `crop-sheet.mjs`로 본다.
 4. `npx vitest run tests/crops.test.ts`와 `crops-check.mjs`를 돌린다.
 - 새 자리(bed)를 더하면 `farm.ts`의 `canSet`, `plants.ts`의 SEAT, `main.ts`의 `crops`를 함께 고친다.
+
+## 물건을 담는 상자를 더할 때
+- 든 것은 `Body.store`에 두고, 옮기는 것은 `Input.trade`에 `box`(몸의 번호)를 적어 보낸다. 화면에서 바로 고치면 함께하는 사람과 어긋난다.
+- 새 상자는 `chest.ts`의 `opens`와 `craft.ts`의 `build`가 그 종류를 알아보게 한다. 여닫는 뚜껑은 모델에 뼈 `lid`를 두면 `main.ts`의 `raise`가 돌린다.
+- 없어지는 길(부서짐, 탐, 가방에 넣기, 저장)마다 든 것이 어디로 가는지 정한다. `tests/chest.test.ts`가 수가 늘거나 줄지 않는지 센다.
