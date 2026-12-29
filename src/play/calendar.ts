@@ -1,6 +1,7 @@
 // 달력: 가방 창의 탭. 한 계절이 한 장이고, 지난 날씨와 심은 작물이 다 자랄 날을 보인다. 화면에서만 셈한다.
 import { rangeOf, skyOf } from "../sim/climate";
 import { type Crop, CROPS, isCrop } from "../sim/items";
+import { stepOf } from "../sim/manure";
 import { dateOf, LONG, seasonOf, SEASONS, WEATHER, WINTER, yearOf } from "../sim/season";
 import { type Body, nameOf, type World } from "../sim/world";
 import { type Icon, icon } from "./ui";
@@ -14,9 +15,9 @@ export function ripeOn(w: World, b: Body): number {
   // 자라는 셈은 날이 바뀐 뒤의 계절로 한다 (farm.ts의 grow, season.ts의 turn)
   for (let d = w.day + 1; d <= w.day + LONG * 4; d++) {
     const on = b.bed === "pot" || !w.seasons || c.when.includes(seasonOf(d) as never);
-    if (on) g += 1 / c.days;
+    if (on) g += stepOf(c, g, b.rich);
     else if (!c.year) return 0;
-    else if (seasonOf(d) !== WINTER) g = Math.min(1 - (c.again ?? 1) / c.days, g + 1 / c.days);
+    else if (seasonOf(d) !== WINTER) g = Math.min(1 - (c.again ?? 1) / c.days, g + stepOf(c, g, b.rich));
     if (g > 1 - 1e-6) return d;
   }
   return 0;

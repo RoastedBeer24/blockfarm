@@ -663,6 +663,44 @@ export const things: ModelDef[] = [
       for (const s of [-1, 1]) h.add("root", [d - 0.55, e - 2.7, s * 2.7 - 0.62], [d + 0.55, e + 2.7, s * 2.7 + 0.62], wood(C.pale, -0.05), [0, 0, (b * 180) / Math.PI]);
     }
   }),
+  // 밭에 깐 짚: 얇은 줄기가 높이를 달리해 포개진다. 같은 높이에 면이 겹치지 않는다
+  make("bed-mulch", (h) => {
+    const hay: Paint = (t) => pick(C.straw, cel(t) - 0.05 - hash(Math.floor(t.x), Math.floor(t.z), 5) * 0.35);
+    for (let i = 0; i < 26; i++) {
+      const a = hash(i, 1), x = (hash(i, 2) - 0.5) * 11, z = (Math.floor(i / 2) / 12 - 0.5) * 12.4, l = 2.6 + a * 2, y = 0.35 + i * 0.028;
+      h.add("root", [x - l, y, z - 0.42], [x + l, y + 0.5, z + 0.42], hay, [0, (hash(i, 3) - 0.5) * 64, 0]);
+    }
+  }),
+  // 퇴비통: 사이가 벌어진 판자를 네 기둥에 두른 통. 속은 비어 있다
+  make("bed-composter", (h) => {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) h.add("root", [x * 5.3 - 0.75, 0, z * 5.3 - 0.75], [x * 5.3 + 0.75, 11.6, z * 5.3 + 0.75], wood(C.wood));
+    for (const [i, y] of [0.8, 3.6, 6.4, 9.2].entries()) for (const s of [-1, 1]) {
+      h.add("root", [-4.5, y, s * 5.3 - 0.4], [4.5, y + 1.9, s * 5.3 + 0.4], wood(C.pale, i % 2 ? 0.05 : -0.04)), h.add("root", [s * 5.3 - 0.4, y, -4.5], [s * 5.3 + 0.4, y + 1.9, 4.5], wood(C.pale, i % 2 ? -0.04 : 0.05));
+    }
+  }),
+  // 통에 든 것: 삭는 중인 풀과, 다 된 퇴비. 게임이 든 만큼 들어 올린다
+  make("bed-binheap", (h) => {
+    const mix: Paint = (t) => pick(hash(Math.floor(t.x / 1.5), Math.floor(t.z / 1.5), 2) < 0.4 ? C.moss : hash(Math.floor(t.x), Math.floor(t.z / 2), 4) < 0.5 ? C.straw : C.leaf, cel(t) - 0.1);
+    h.add("root", [-4.7, 0, -4.7], [4.7, 1.4, 4.7], mix), h.add("root", [-3.2, 1.3, -2.8], [2.4, 2.3, 3], mix, [0, 14, 0]);
+  }),
+  make("bed-binsoil", (h) => {
+    const muck = from("#54402c"), soil: Paint = (t) => pick(muck, cel(t) - (hash(Math.floor(t.x), Math.floor(t.z), 6) < 0.25 ? 0.3 : 0));
+    h.add("root", [-4.7, 0, -4.7], [4.7, 1.4, 4.7], soil), h.add("root", [-3, 1.3, -3], [2.6, 2.4, 2.4], soil, [0, 20, 0]);
+  }),
+  make("loot-compost", (h) => {
+    const muck = from("#54402c"), soil: Paint = (t) => pick(muck, cel(t) - (hash(Math.floor(t.x * 1.5), Math.floor(t.z * 1.5), Math.floor(t.y)) < 0.25 ? 0.3 : 0));
+    h.add("root", [-4, 0, -3.6], [4, 2, 3.6], soil), h.add("root", [-2.9, 1.9, -2.5], [2.7, 3.7, 2.6], soil, [0, 12, 0]), h.add("root", [-1.5, 3.6, -1.4], [1.4, 4.8, 1.4], soil, [0, 30, 0]);
+    h.bar("root", [-3.2, 2, 1.6], [-0.6, 4, 2.6], 0.5, 0.5, mat(C.straw)), h.add("root", [1, 3.6, 0.6], [3, 4.1, 1.8], mat(C.leaf), [0, 25, 14]);
+  }),
+  make("loot-ash", (h) => {
+    const grey = from("#a9a6ab"), dust: Paint = (t) => pick(grey, cel(t) - (hash(Math.floor(t.x), Math.floor(t.z), Math.floor(t.y)) < 0.2 ? 0.4 : 0));
+    h.add("root", [-4, 0, -3.4], [4, 1.3, 3.4], dust, [0, 8, 0]), h.add("root", [-2.7, 1.2, -2.3], [2.5, 2.6, 2.3], dust, [0, 24, 0]), h.add("root", [-1.2, 2.5, -1.1], [1.1, 3.4, 1.1], dust);
+    h.bar("root", [1.4, 1.2, 1], [3.6, 2.4, 2.8], 0.8, 0.8, flat(C.iron[0]));
+  }),
+  make("loot-composter", (h) => {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) h.add("root", [x * 3.2 - 0.5, 0, z * 3.2 - 0.5], [x * 3.2 + 0.5, 6.8, z * 3.2 + 0.5], wood(C.wood));
+    for (const y of [0.5, 2.6, 4.7]) for (const s of [-1, 1]) h.add("root", [-2.7, y, s * 3.2 - 0.25], [2.7, y + 1.4, s * 3.2 + 0.25], wood(C.pale)), h.add("root", [s * 3.2 - 0.25, y, -2.7], [s * 3.2 + 0.25, y + 1.4, 2.7], wood(C.pale, 0.04));
+  }),
   make("loot-trough", (h) => {
     h.add("root", [-5.6, 0.2, -2], [5.6, 1.1, 2], wood(C.wood, -0.1));
     for (const s of [-1, 1]) h.add("root", [-5.8, 0, s * 2.4 - 0.45], [5.8, 3, s * 2.4 + 0.45], wood(C.pale)), h.add("root", [s * 4 - 0.6, 0, -3.1], [s * 4 + 0.6, 0.6, 3.1], wood(C.wood));

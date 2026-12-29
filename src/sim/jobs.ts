@@ -7,6 +7,7 @@ import { CROPS, type Crop, type Item, ITEM, RAW, FUELS } from "./items";
 import { FLAME_EDGE } from "./stuff";
 import { type Body, type Deed, type Grip, nameOf, type Player } from "./types";
 import { isTile } from "./tiles";
+import { ROTS } from "./manure";
 import type { World } from "./world";
 
 export interface Job { /** 칸에 맞춰 놓는 끝 칸. */ to?: [number, number] | null;  deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 이 일만 따로 정한 설 자리. */ near?: number; /** 쓰는 물건. */ item?: Item; /** 놓을 물건을 돌린 각도. */ turn?: number; /** 만드는 것의 차례(RECIPES)와, 이어서 더 만들 횟수. */ recipe?: number; more?: number; /** 만드는 데 걸리는 시간의 몫 (지능). */ pace?: number; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number}
@@ -44,6 +45,8 @@ export const JOBS: Record<Deed, JobDef> = {
   uproot: { name: "뽑기", clip: "pull", time: 0.95, at: 0.62, near: 0.72, run: (w, p, b) => b && w.graspable(b) && (isTile(b) ? w.pullTile(p, b) : w.hoistUp(p, w.loosen(b))) },
   lay: { name: "놓기", clip: "sow", time: 0.62, at: 0.3, run: (w, p, _b, j) => w.layTiles(p, j.item!, [j.x, j.z], j.to ?? null, j.turn ?? 0) },
   pump: { name: "펌프질하기", clip: "scoop", time: 0.85, at: 0.45, near: 0.8, run: (w, p, b) => b && b.gone <= 0 && w.pumpUp(p, b) },
+  dig: { name: "퇴비 꺼내기", clip: "sow", time: 0.62, at: 0.3, near: 0.85, run: (w, p, b) => b && w.digOut(p, b) },
+  rot: { name: "퇴비 재료 넣기", clip: "toss", time: 0.7, at: 0.34, near: 0.95, uses: ROTS, run: (w, p, b, j) => b && w.rotIn(p, b, j.item!) },
   swing: { name: "여닫기", clip: "open", time: 0.4, at: 0.22, near: 0.75, run: (w, p, b) => b && w.swing(p, b) },
   light: { name: "불 붙이기", clip: "coat", time: 0.8, at: 0.5, near: 0.85, run: (w, p, b, j) => void w.events.push({ type: "spark", who: p.id, x: j.x, z: j.z, ok: w.strikeFire(j.x, j.z, b) }) },
   snuff: { name: "불 끄기", clip: "toss", time: 0.7, at: 0.36, near: 0.95, run: (w, _p, b) => w.snuff(b!) },

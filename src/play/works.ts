@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { Sprig } from "../render/plants";
 import { SIDES, TILES } from "../sim/tiles";
+import { BIN } from "../sim/manure";
 import { TROUGH } from "../sim/channel";
 import type { Body } from "../sim/world";
 import { TINT } from "./water";
@@ -74,7 +75,7 @@ export class Works {
     this.look(b.id).work = 1;
   }
   /** 이번 장에 그릴 조각들. night는 0..1이고, spin은 물레방아가 도는가다. */
-  sprigs(list: Body[], dt: number, night: number, out: Sprig[], burn: (b: Body) => number, spin: boolean): void {
+  sprigs(list: Body[], dt: number, night: number, out: Sprig[], burn: (b: Body) => number, spin: boolean, day: number): void {
     const o = new THREE.Object3D();
     let lit = 0, wet = 0;
     (this.water.material as THREE.ShaderMaterial).uniforms.uTime.value += dt;
@@ -124,6 +125,19 @@ export class Works {
           v.turn += (spin && burn(b) <= 0 ? 1 : 0) * dt * 1.1;
           piece("bed-wheelrim", turn, b.x, b.z, 0.5875, -v.turn * c, v.turn * n);
         }
+        continue;
+      }
+      if (name === "mulch") {
+        // 칸마다 돌려 깔아 같은 무늬가 이어지지 않게 한다
+        const r = Math.abs(Math.floor(b.x) * 7 + Math.floor(b.z) * 13);
+        piece("bed-mulch", ((r % 4) * Math.PI) / 2);
+        continue;
+      }
+      if (name === "composter") {
+        // 든 만큼 차오르고, 다 된 것이 있으면 검은 흙이 보인다
+        const q = b.brew ?? [], n = q.reduce((a, v) => a + v[0], 0), done = q.some((v) => v[1] <= day);
+        piece("bed-composter", 0);
+        if (n) piece(done ? "bed-binsoil" : "bed-binheap", 0, b.x, b.z, 0.06 + 0.42 * Math.min(1, n / BIN));
         continue;
       }
       piece(`bed-${name}`, 0);

@@ -1,4 +1,5 @@
 // 계산이 다루는 것들의 모양과 숫자. 함수는 두지 않는다.
+import type { Rich } from "./manure";
 import type { Skill, Stat, Stats } from "./growth";
 import { type Change, type Matter, soak, type State } from "./matter";
 import { type Block } from "./shape";
@@ -86,7 +87,7 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "uproot" | "lay" | "swing" | "pump" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
+export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "uproot" | "lay" | "swing" | "pump" | "rot" | "dig" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
 /** 만드는 자리: 맨손, 톱질대, 작업대, 불가. */
 export type Bench = "hand" | "saw" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
@@ -212,6 +213,10 @@ export interface Body extends Make {
   turn?: number;
   /** 홈통에서 스며든 물 (kg). 모이면 밭이 젖는다. */
   wick?: number;
+  /** 밭에 섞은 거름과, 짚 덕에 물이 하루 더 남았는가. */
+  rich?: Rich; kept?: boolean;
+  /** 퇴비통에 넣은 것: [수, 다 되는 날]. */
+  brew?: [number, number][];
   /** 열려 있는 문. */
   open?: boolean;
   /** 담긴 것과 그 무게(kg). leak은 흘러넘친 만큼. */
@@ -367,15 +372,15 @@ export interface Save {
   luck?: number; ice?: number; snow?: number;
   /** 땅의 판. 1은 돌담이 생긴 뒤의 것이고, 적지 않은 것은 나무 울타리가 있던 때의 것이다. */
   lay?: number;
-  v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?, Bed?][];
+  v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?, Bed?, Rich?][];
   stats?: Stats; skills?: Record<Skill, number>; points?: number;
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */
   made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State; wood?: Wood; form?: string; size?: number; store?: Partial<Bag>; worn?: Player["worn"] }[];
   worn?: Player["worn"];
-  /** 칸에 맞춰 지은 것 [이름, 칸, 칸, 남은 튼튼함, 나무, 가로세로, 열렸는가, 담긴 양, 기름인가]와 깐 길. */
-  tiles?: [string, number, number, number, (Wood | 0)?, number?, number?, number?, number?][]; floors?: Record<string, Floor>;
+  /** 칸에 맞춰 지은 것 [이름, 칸, 칸, 남은 튼튼함, 나무, 가로세로, 열렸는가, 담긴 양, 기름인가, 퇴비통에 든 것]과 깐 길. */
+  tiles?: [string, number, number, number, (Wood | 0)?, number?, number?, number?, number?, [number, number][]?][]; floors?: Record<string, Floor>;
   /** 도감: 작물마다 거둔 수. */
   book?: Partial<Record<Crop, number>>;
   /** 몸과 연장마다의 상태(불, 물, 기름, 얼음), 물건과 붙박이와 밭의 상태 [무리, 차례, 상태, 다시 찰 때까지], 떨어진 것, 웅덩이. */

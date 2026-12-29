@@ -81,10 +81,12 @@ export const objects = {
     if (how === "broke" && nameOf(b) === "branch" && b.fix && this.dice() < 0.5) this.drop("stick", b.x, b.z, b.y);
     if (how === "broke" && nameOf(b) === "rock" && this.dice() < 0.15) this.drop("flint", b.x, b.z, b.y);
     if (how === "cut" && nameOf(b) === "bush") this.drop("stick", b.x, b.z, b.y);
+    if (how === "ash") this.cinder(b);
+    if (b.brew?.length && how !== "harvest") how === "ash" ? (b.brew = []) : this.emptyBin(b, null);
     if (b.store && how !== "harvest") this.unload(b);
     if (b.kind === "giant" && how !== "harvest") this.splitGiant(b);
-    // 짚은 곡식의 마른 줄기에서만, 들풀에서는 섬유가 나온다 (docs/materials.md 6장)
-    if (how === "cut" && b.dead && isCrop(nameOf(b)) && CROPS[nameOf(b) as Crop].straw) this.drop("straw", b.x, b.z, b.y);
+    // 짚은 곡식의 마른 줄기에서만, 들풀과 다른 시든 작물에서는 섬유가 나온다 (docs/materials.md 6장)
+    if (how === "cut" && b.dead && isCrop(nameOf(b))) this.drop(CROPS[nameOf(b) as Crop].straw ? "straw" : "fiber", b.x, b.z, b.y);
     if (how === "cut" && b.fix) for (let i = nameOf(b) === "reed" ? 2 : nameOf(b).startsWith("weed") ? 1 : 0; i > 0; i--) this.drop("fiber", b.x, b.z, b.y);
     if (how === "broke") this.noise(b.x, b.z);
     if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6, Math.max(0.9, b.y - this.walls.land(b.x, b.z) + 0.9)), this.fillTo(b, 0);
@@ -97,9 +99,9 @@ export const objects = {
     if (b.fix!.thicket) b.fix!.thicket.off = true;
     this.busy.delete(b);
   },
-  drop(this: World, kind: Item, x: number, z: number, y = 0): void {
+  drop(this: World, kind: Item, x: number, z: number, y = 0, n = 1): void {
     const a = this.dice() * 6.28;
-    this.loot.push({ id: ++this.drops, kind, x, y: y + 0.4, z, vx: Math.cos(a) * 1.6, vy: 4.4, vz: Math.sin(a) * 1.6, t: 0 });
+    this.loot.push({ id: ++this.drops, kind, x, y: y + 0.4, z, vx: Math.cos(a) * 1.6, vy: 4.4, vz: Math.sin(a) * 1.6, t: 0, ...(n > 1 && { n }) });
   },
   /** 담긴 것을 앞에 끼얹는다. 큰 통은 여러 번 나눠 붓는다. */
   tip(this: World, p: Player, b: Body): void {

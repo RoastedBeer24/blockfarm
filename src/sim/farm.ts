@@ -10,6 +10,7 @@ import { LASTING } from "./hoist";
 import { CAN, DASH, DAY, type Liquid } from "./stuff";
 import { type Body, fold, nameOf, type Night, type Player, RULES, type Save, TICK } from "./types";
 import { isTile, TILES } from "./tiles";
+import { ASHY, stepOf } from "./manure";
 import type { World } from "./world";
 
 export const MAX_PLOTS = 400;
@@ -45,7 +46,8 @@ export const farm = {
   },
   /** 심는 자리를 없앤다. 놓아서 만든 것이면 도로 떨어진다. */
   clearPlot(this: World, b: Body): void {
-    const back = BACK[b.bed ?? "soil"];
+    const back = BACK[b.bed ?? "soil"], m = this.mulchOf(b);
+    if (m) this.lose(m, "harvest"), this.drop("straw", b.x, b.z);
     this.plots.splice(this.plots.indexOf(b), 1);
     if (back) this.drop(back, b.x, b.z);
     this.events.push({ type: "till", target: b.id, x: b.x, z: b.z, on: false });
@@ -97,6 +99,7 @@ export const farm = {
     const used = this.bodies.find((b) => b.x === cx && b.z === cz && b.gone > 0 && !!b.fix && isCrop(b.fix.name) && !this.plots.includes(b) && !!b.fix.blocks.length === trunk);
     if (used) {
       (used.gone = 1e9), (used.grown = 0), (used.moist = false), (used.giant = false);
+      delete used.rich, delete used.kept;
       kind ? (used.bed = kind) : delete used.bed;
       this.plots.push(used);
       return used;
@@ -129,7 +132,7 @@ export const farm = {
   grow(this: World, b: Body, c: CropDef): void {
     const on = b.bed === "pot" || this.grows(c.item);
     if (!on && (!c.year || (this.seasons && seasonOf(this.day) === WINTER))) return;
-    b.grown = Math.min(on ? 1 : 1 - (c.again ?? 1) / c.days, (b.grown ?? 1) + 1 / c.days);
+    b.grown = Math.min(on ? 1 : 1 - (c.again ?? 1) / c.days, (b.grown ?? 1) + stepOf(c, b.grown ?? 1, b.rich));
     if (b.grown > 1 - 1e-6) b.grown = 1;
   },
   sow(this: World, p: Player, x: number, z: number, seed: Item): void {
@@ -193,8 +196,9 @@ export const farm = {
     if (!this.book[name]) this.events.push({ type: "first", who: p.id, crop: name });
     this.book[name] = (this.book[name] ?? 0) + n;
     // 덤: 지혜로운 눈과 익은 솜씨가 하나 더 찾아낸다
-    if (this.dice() < 0.05 * Math.max(0, mod(p.stats.wis)) + 0.02 * levelOf(p.skills.farm)) p.bag[c.item]++, this.events.push({ type: "got", who: p.id, loot: c.item });
+    if (this.dice() < 0.05 * Math.max(0, mod(p.stats.wis)) + 0.02 * levelOf(p.skills.farm) + (b.rich === "ash" ? ASHY : 0)) p.bag[c.item]++, this.events.push({ type: "got", who: p.id, loot: c.item });
     if (c.form !== "tree" && c.form !== "shrub" && this.dice() < (c.again ? 0.12 : 0.4)) p.bag[c.seed]++;
+    this.exhaust(b);
     if (c.again && !b.giant) b.grown = 1 - c.again / c.days;
     else this.lose(b, "harvest");
   },
@@ -232,7 +236,9 @@ export const farm = {
       const name = nameOf(b);
       if (b.fix && isCrop(name)) {
         if (b.gone <= 0 && (b.moist || fed(b.bed)) && !b.dead) this.grow(b, CROPS[name]);
-        b.moist = b.bed === "paddy";
+        // 짚을 깐 밭은 물이 하루 더 간다
+        b.kept = !!b.moist && !b.kept && !fed(b.bed) && !!this.mulchOf(b);
+        b.moist = b.bed === "paddy" || b.kept;
         if (b.gone <= 0) b.state = calm();
         continue;
       }
@@ -291,9 +297,9 @@ export const farm = {
       luck: this.luck, ice: n3(this.ice), snow: n3(this.snow),
       v: 3, lay: 1, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
-      plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0), b.bed]),
+      plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0) + (b.kept ? 8 : 0), b.bed, b.rich]),
       made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }) })),
-      tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0]), floors: { ...this.floors },
+      tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0, b.brew?.map((q) => [...q])]), floors: { ...this.floors },
       worn: agedOf(p.worn), book: { ...this.book },
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
       props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying })),
@@ -338,16 +344,18 @@ export const farm = {
     });
     for (const b of this.plots) this.lose(b, "harvest");
     this.plots = [];
-    for (const [x, z, crop, grown, moist, bed] of q.plots) {
+    for (const [x, z, crop, grown, moist, bed, rich] of q.plots) {
       if (this.beyond(x + 0.5, z + 0.5)) continue;
       const b = this.addPlot(x + 0.5, z + 0.5, bed ?? undefined);
       if (crop && isCrop(crop)) this.raise(b, crop, grown);
-      (b.moist = !!(moist! & 1)), (b.dead = !!(moist! & 2) && b.gone <= 0), (b.giant = !!(moist! & 4) && b.gone <= 0);
+      if (rich) b.rich = rich;
+      (b.moist = !!(moist! & 1)), (b.kept = !!(moist! & 8)), (b.dead = !!(moist! & 2) && b.gone <= 0), (b.giant = !!(moist! & 4) && b.gone <= 0);
       if (b.giant && b.fix!.thicket) (b.h = 1.3), Object.assign(b.fix!.thicket, { r: 1.1, slow: 0.3, h: 1.3 });
     }
-    for (const [name, x, z, left, wood, turn, open, kg, oil] of q.tiles ?? []) if (name in TILES) {
+    for (const [name, x, z, left, wood, turn, open, kg, oil, brew] of q.tiles ?? []) if (name in TILES) {
       const b = this.setTile(name, x + 0.5, z + 0.5, wood || undefined, turn);
       (b.left = left || b.hp), (b.open = !!open), this.link(b.x, b.z);
+      if (b.brew && brew) b.brew = brew.map((v) => [...v]);
       if (b.fill && kg) (b.fill.kg = kg), (b.fill.liquid = oil ? "oil" : "water");
     }
     (this.floors = { ...q.floors }), this.floorsN++;

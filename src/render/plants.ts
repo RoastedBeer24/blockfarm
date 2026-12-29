@@ -1,6 +1,7 @@
 // 밭과 작물 그리기: 일군 칸이 늘고 줄어도 되게, 칸마다 땅 그림을 따로 칠하고 작물은 종류별로 모아 그린다.
 import * as THREE from "three";
 import { BRIM, paintFloor, paintPlot, TILE } from "../art/ground";
+import type { Rich } from "../sim/manure";
 import { type Floor, MOST_FLOORS, MOST_TILES } from "../sim/tiles";
 import { TINT } from "../play/water";
 import { type Bed, type Crop, CROPS, type Form } from "../sim/crops";
@@ -107,7 +108,7 @@ export class Plants {
   async need(name: string): Promise<void> {
     if (this.stands.has(name)) return;
     this.stands.set(name, null);
-    const spare = Array.from({ length: /^bed-(rail|dike|gate|trough)/.test(name) ? MOST_TILES * (/arm|end/.test(name) ? 2 : 1) : name === "bed-rim" ? this.max * 2 : this.max }, () => [0, -50, 0, 0, 0.0001] as [number, number, number, number, number]), crop = name.replace(/^crop-|-mid$/g, "") as Crop, form = CROPS[crop]?.form;
+    const spare = Array.from({ length: /^bed-(rail|dike|gate|trough|mulch)/.test(name) ? MOST_TILES * (/arm|end/.test(name) ? 2 : 1) : name === "bed-rim" ? this.max * 2 : this.max }, () => [0, -50, 0, 0, 0.0001] as [number, number, number, number, number]), crop = name.replace(/^crop-|-mid$/g, "") as Crop, form = CROPS[crop]?.form;
     // 단단한 것은 사람이 지나가도 휘지 않는다
     const s = await scatter(name, spare, true, !name.startsWith("bed-") && form !== "tree" && form !== "shrub" && form !== "vine" && form !== "mush", { stump: 0 });
     for (const m of s.meshes) (m.count = 0), (m.frustumCulled = false);
@@ -120,13 +121,13 @@ export class Plants {
     for (const s of this.stands.values()) s?.settle();
   }
   /** 땅: 칸의 자리와 젖었는지. */
-  ground(plots: { x: number; z: number; moist: boolean }[]): void {
+  ground(plots: { x: number; z: number; moist: boolean; rich?: Rich }[]): void {
     const at = new Map(plots.map((p) => [`${Math.floor(p.x)},${Math.floor(p.z)}`, p])), has = (x: number, y: number) => at.has(`${x},${y}`), wet = (x: number, y: number) => !!at.get(`${Math.floor(x)},${Math.floor(y)}`)?.moist;
     this.sheet.draw(plots.map((p) => {
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
       let key = `${cx},${cz}`;
-      for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) key += has(cx + k, cz + j) ? (at.get(`${cx + k},${cz + j}`)!.moist ? 2 : 1) : 0;
-      return { cx, cz, key, paint: () => paintPlot(cx, cz, has, wet) };
+      for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) key += has(cx + k, cz + j) ? (at.get(`${cx + k},${cz + j}`)!.moist ? 2 : 1) + (at.get(`${cx + k},${cz + j}`)!.rich ?? "") : 0;
+      return { cx, cz, key, paint: () => paintPlot(cx, cz, has, wet, (x, y) => at.get(`${x},${y}`)?.rich) };
     }));
   }
   private paved: unknown = null;

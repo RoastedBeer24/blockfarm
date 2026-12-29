@@ -3,6 +3,7 @@ import { type Bed, type Crop, type CropDef, CROPS, fed, isCrop, type Seed, worth
 import type { Kind } from "./types";
 import { inWood, WOOD_KEYS, type Wood, type Wooden, WOODS } from "./woods";
 import type { Floor } from "./tiles";
+import type { Rich } from "./manure";
 export { type Crop, type CropDef, CROPS, isCrop };
 
 export interface ItemDef {
@@ -20,6 +21,8 @@ export interface ItemDef {
   bed?: Bed;
   /** 칸에 맞춰 놓는 것의 이름(tiles.ts의 TILES)과, 바닥에 까는 길. */
   tile?: string; floor?: Floor;
+  /** 밭에 섞는 거름. */
+  rich?: Rich;
   /** 무슨 나무인가와, 나무를 뺀 물건의 이름. */
   wood?: Wood; base?: WoodenBase;
   /** 심으면 자라는 작물과, 주문할 때의 값. */
@@ -37,8 +40,11 @@ const GOODS = item({
   stick: { name: "나뭇가지", price: 2, fuel: 40, about: "꼬치를 깎거나 횃불과 모닥불을 만든다" },
   firewood: { name: "장작", price: 5, fuel: 160, about: "통나무를 도끼로 쪼갠 것. 땔감으로 쓴다" },
   skewer: { name: "꼬치", price: 2, about: "나뭇가지를 깎아 만들었다. 모닥불에서 재료를 꿰어 굽는다" },
-  straw: { name: "짚", price: 2, fuel: 30, about: "밀이나 벼 같은 곡식의 마른 줄기. 빨리 타는 땔감이고, 끈도 만든다" },
-  fiber: { name: "섬유", price: 1, fuel: 24, about: "잡초와 부들에서 얻는 질긴 풀잎. 끈과 횃불을 만든다" },
+  straw: { name: "짚", price: 2, fuel: 30, tile: "mulch", about: "밀이나 벼 같은 곡식의 마른 줄기. 밭에 깔면 물이 이틀 가고 무더위에도 마르지 않는다. 대신 불이 쉽게 번진다" },
+  fiber: { name: "섬유", price: 1, fuel: 24, about: "잡초와 부들에서 얻는 질긴 풀잎. 끈과 횃불을 만들고, 퇴비통에 넣는다" },
+  compost: { name: "퇴비", price: 6, rich: "compost", about: "밭에 섞으면 자라는 날이 4분의 1 줄어든다. 한 칸에 하나를 쓰고, 거두면 사라진다" },
+  ash: { name: "재", price: 1, rich: "ash", about: "풀이 타고 남은 것. 밭에 섞으면 추가 수확이 나올 가능성이 커진다. 거두면 사라진다" },
+  composter: { name: "퇴비통", price: 20, tile: "composter", about: "섬유, 짚, 남는 작물을 넣으면 3일 뒤 같은 수의 퇴비가 된다. 서른 개까지 들어간다" },
   stone: { name: "돌", price: 3, about: "바위에서 캔 돌" },
   shard: { name: "항아리 조각", price: 1, about: "깨진 항아리에서 나온 조각. 다시 구우면 항아리가 된다" },
   rope: { name: "끈", price: 6, about: "섬유나 짚을 꼬아 만든 끈" },

@@ -6,6 +6,7 @@ import { fits, HOE, isItem, type Job, JOBS, supply } from "./jobs";
 import { CAN, DASH, type Liquid, POOL, POUR } from "./stuff";
 import { type Body, type Deed, dirOf, type Found, type Input, isBrush, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
 import { TOOLS } from "./weapons";
+import { BIN, ROTS } from "./manure";
 import { STROKES } from "./channel";
 import { HAND, isTile } from "./tiles";
 import type { World } from "./world";
@@ -239,6 +240,10 @@ export const work = {
       if (b.gone > 0) continue;
       if (isTile(b)) {
         if (name === "pump") put(near(b.x, b.z, 0.25, 1), b, [o("pump", b, b.state.burn <= 0 && (!this.pond || this.ice <= 0.3), b.state.burn > 0 ? "타고 있다" : "연못이 얼어 있다")]);
+        if (name === "composter") {
+          const q = this.binOf(b), hot = b.state.burn > 0, some = ROTS.some((k) => p.bag[k] > 0);
+          put(near(b.x, b.z, 0.36, 0.95), b, [q.done > 0 && o("dig", b, !hot, "타고 있다"), o("rot", b, !hot && some && q.all < BIN, hot ? "타고 있다" : q.all >= BIN ? "가득 찼다" : "넣을 섬유나 작물이 없다")]);
+        }
         if (name === "gate" || name === "sluice") put(near(b.x, b.z, 0.2, 0.95), b, [o("swing", b, b.state.burn <= 0, "타고 있다")]);
         continue;
       }

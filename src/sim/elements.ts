@@ -289,7 +289,7 @@ export const elements = {
       tell("body", b.id, c);
     };
     // 물이 닿은 밭은 그날 젖어 있다
-    if (liquid === "water") for (const b of this.around(x, z, 2)) if ((b.fix && isCrop(b.fix.name)) && Math.hypot(b.x - x, b.z - z) < r + 0.3) b.moist = true;
+    if (liquid === "water") for (const b of this.around(x, z, 2)) if ((b.fix && isCrop(b.fix.name)) && Math.hypot(b.x - x, b.z - z) < r + 0.3) (b.moist = true), (b.kept = false);
     for (const b of this.solid) if (b.gone <= 0 && !b.by && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.kind === "torch" ? 0.4 : b.r * (b.h > 1 ? 1.05 : 0.5)) && touches(b)) wet(b);
     for (const b of this.around(x, z, 2)) if (b.gone <= 0 && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.fix ? b.r * 0.7 : 0) && touches(b)) wet(b), this.busy.add(b);
     for (const p of this.players) if (p.id !== but && same(p) && Math.hypot(p.x - x, p.z - z) < r) {

@@ -86,11 +86,11 @@ export const season = {
     if (this.clock >= 840 && this.clock < 1080 && this.air() >= SCORCH - 1 && this.parched !== this.day) {
       this.parched = this.day;
       if (this.plots.some((b) => b.moist)) this.events.push({ type: "parched" });
-      for (const b of this.plots) if (!fed(b.bed)) b.moist = false;
+      for (const b of this.plots) if (!fed(b.bed) && !this.mulchOf(b)) b.moist = false;
     }
   },
   rainfall(this: World, k: number, dt: number): void {
-    for (const b of this.plots) b.moist = true;
+    for (const b of this.plots) (b.moist = true), (b.kept = false);
     this.catchRain(dt * k * 0.05);
     const out = (b: Body) => {
       // 가는 불은 금세, 집의 불은 한참 만에 꺼진다. 번개 맞은 나무는 절반쯤이 끝까지 타서 숯이 된다

@@ -58,12 +58,26 @@ const spot = await p.evaluate(() => { const g = window.__play, w = g.world.now, 
 await T(700), await p.keyboard.press("KeyF", { delay: 40 }), await T(6500);
 const wet = await p.evaluate(() => window.__play.world.now.pipes().reduce((a, b) => a + b.fill.kg, 0));
 ok("펌프질하면 홈통에 물이 찬다", spot > 0 && wet > 3, [spot, wet]);
+// 거름: 밭 여섯 칸에 짚과 퇴비를 끌어 깔고, 퇴비통에 넣는다
+await p.evaluate(() => { const g = window.__play, w = g.world.now, m = w.me; for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest"); (w.floors = {}), w.floorsN++; for (const o of w.bodies) if (o.fix && Math.hypot(o.x - 23, o.z - 24) < 8 && o.gone <= 0) w.lose(o, "harvest"), (o.until = 1e9); w.loot = []; for (let i = 0; i < 6; i++) w.raise(w.addPlot(21.5 + (i % 3), 22.5 + Math.floor(i / 3)), "tomato", 0.5); Object.assign(m, { x: 22.5, z: 24.9, y: 0, gx: 0, gz: 0 }), Object.assign(m.bag, { straw: 9, compost: 9, composter: 1, fiber: 9 }); }), await T(1800);
+await drag("straw", [21.5, 22.5], [23.5, 22.5]), await drag("compost", [21.5, 23.5], [23.5, 23.5]), await drag("composter", [22.5, 26.5], [22.5, 26.5]);
+s = await p.evaluate(() => { const w = window.__play.world.now; return [w.tiles.filter((b) => b.gone <= 0).map((b) => b.fix.name).sort().join(), w.plots.filter((b) => b.rich).length, w.me.bag.straw, w.me.bag.compost]; });
+ok("짚과 퇴비가 끈 칸에 깔린다", JSON.stringify(s) === JSON.stringify(["composter,mulch,mulch,mulch", 3, 6, 6]), s);
+await p.evaluate(() => window.__play.bag.pick(0)), await stand(22.5, 25.6, Math.PI), await T(500), await p.keyboard.press("KeyF", { delay: 40 }), await T(700);
+ok("퇴비통 창이 열린다", (await p.textContent("#station")).includes("퇴비 5개"), await p.textContent("#station"));
+await p.click('#station [data-item="fiber"]'), await T(1500);
+s = await p.evaluate(() => { const w = window.__play.world.now; return w.binOf(w.tiles.find((b) => b.brew && b.gone <= 0)).all; });
+ok("고른 것이 퇴비통에 들어간다", s === 5, s);
 const same = await p.evaluate(() => { const g = window.__play, look = () => JSON.stringify([g.world.now.save().tiles, g.world.now.save().floors]), a = look(); g.host.save(0), g.host.load(0); return a === look(); });
 ok("저장하고 불러와도 그대로다", same);
 // 겹친 면: 가까운 데서 모든 조각과 나무를 붙여 놓고 잰다
 const flick = await p.evaluate(async () => {
   const g = window.__play, w = g.world.now, m = w.me, out = [], gl = g.renderer.getContext(), c = gl.canvas, near = g.camera.near;
   g.hold(true), Object.assign(m, { x: 22.5, z: 25.4 }), (g.dist = 8);
+  for (const o of [...w.plots]) w.raze(o.x, o.z);
+  w.loot = [];
+  // 카메라가 다가가는 도중에 재면 무늬 경계의 반올림이 섞인다. 멈춘 뒤에 잰다
+  for (let i = 0; i < 40; i++) g.draw(0.12, 1);
   for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");
   for (const k of ["rail", "railPine", "railCherry", "gate", "gatePine", "gateCherry", "dike", "lamp", "pave", "gravel"]) m.bag[k] = 99;
   const grab = (k) => { (g.camera.near = near * k), g.camera.updateProjectionMatrix(), g.renderer.render(g.scene, g.camera); const d = new Uint8Array(c.width * c.height * 4); gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, d); return d; };
@@ -90,6 +104,20 @@ const flick = await p.evaluate(async () => {
     for (const k of ["trough", "sluice"]) m.bag[k] = 99;
     w.layTiles(m, "trough", [20.5, 23.5], [24.5, 23.5], 0), w.layTiles(m, "sluice", [22.5, 24.5], null, 0), w.setTile("wheel", 25.5, 23.5), w.setTile("pump", 20.5, 24.5), w.link(25.5, 23.5), w.link(20.5, 24.5);
     w.charge(w.tileAt(21.5, 23.5), 7, "water"), step(30);
+    for (let i = 0; i < 9; i++) g.draw(0.12, 1), await new Promise((r) => setTimeout(r, 60));
+    grab(1);
+    const a = grab(1), d = grab(0.7);
+    let k = 0;
+    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - d[i]) + Math.abs(a[i + 1] - d[i + 1]) + Math.abs(a[i + 2] - d[i + 2]) > 24) k++;
+    out.push(k);
+  }
+  // 거름: 짚 위에 작물, 재와 퇴비를 섞은 밭, 빈 통과 찬 통
+  for (const day of [0, 9]) {
+    for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");
+    for (const o of [...w.plots]) w.raze(o.x, o.z);
+    (w.loot = []), (w.puddles = w.puddles.filter((q) => q.spring));
+    for (let i = 0; i < 12; i++) { const b = w.addPlot(20.5 + (i % 4), 22.5 + Math.floor(i / 4)); i % 3 && w.raise(b, ["carrot", "cabbage", "tomato", "wheat"][i % 4], day ? 1 : 0.1), (b.moist = i % 2 === 0), i < 6 ? w.setTile("mulch", b.x, b.z) : (b.rich = i % 2 ? "ash" : "compost"); }
+    w.setTile("composter", 25.5, 23.5).brew = [[20, day ? 0 : 99]], w.setTile("composter", 25.5, 24.5), step(5);
     for (let i = 0; i < 9; i++) g.draw(0.12, 1), await new Promise((r) => setTimeout(r, 60));
     grab(1);
     const a = grab(1), d = grab(0.7);

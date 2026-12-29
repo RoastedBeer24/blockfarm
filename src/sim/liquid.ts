@@ -264,7 +264,7 @@ export const liquid = {
     // 밭에 닿은 물은 흙에 스민다
     for (const q of all) if (!q.spring && kind(q) === "water" && !(q.ice! > 0) && q.r > 0.1) {
       const b = this.plotAt(q.x, q.z);
-      if (b) (b.moist = true), (q.r = spread(Math.max(0, weigh(q.r) - dt * 0.5)));
+      if (b) (b.moist = true), (b.kept = false), (q.r = spread(Math.max(0, weigh(q.r) - dt * 0.5)));
     }
     this.trace();
   },

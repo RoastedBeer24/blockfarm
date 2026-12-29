@@ -28,7 +28,8 @@ function toLine(px: number, py: number, line: [number, number][]): number {
 }
 
 /** 밭의 한 픽셀. 밭이 아니면 0. 이랑과 가장자리가 세계의 자리로 정해지므로 칸마다 따로 칠해도 이어진다. */
-function soilAt(x: number, y: number, has: (cx: number, cy: number) => boolean, wet: (x: number, y: number) => boolean): number {
+const MUCK = ramp(["#2e211d", "#3d2c23", "#4d3a29", "#61492f", "#7a6238"]), CINDER = ramp(["#6d6a70", "#86838a", "#9d9aa0", "#b4b1b5", "#cac7c9"]);
+function soilAt(x: number, y: number, has: (cx: number, cy: number) => boolean, wet: (x: number, y: number) => boolean, rich?: (cx: number, cy: number) => string | undefined): number {
   const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), me = has(cx, cy);
   let d = 20;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -44,14 +45,21 @@ function soilAt(x: number, y: number, has: (cx: number, cy: number) => boolean, 
   let s = f < 0.16 ? 0.4 : f < 0.34 ? 1.4 : f < 0.62 ? 3 : f < 0.8 ? 2.2 : 1.2;
   s += noise2(x / 5, y / 3, 33) * 0.55;
   if (rnd(Math.floor(x / 3), Math.floor(y / 2), 35) < 0.05) s += 1;
+  // 거름: 퇴비는 검은 흙덩이로, 재는 옅은 잿빛으로 고랑에 흩어져 있다
+  const add = e > 3.4 && rich?.(cx, cy);
+  if (add) {
+    const bx = Math.floor(x / 3), by = Math.floor(y / 3), k = rnd(bx, by, add === "ash" ? 37 : 36), patch = noise2(x / 9, y / 7, 38);
+    if (add === "compost" && k < 0.42 + patch * 0.3) return step(MUCK, (k < 0.08 ? 3.6 : 1.2) + (f > 0.34 && f < 0.7 ? 0.8 : 0));
+    if (add === "ash" && k < 0.34 + patch * 0.45) return step(CINDER, (R === WET ? 0.4 : 1.6) + (f > 0.34 && f < 0.7 ? 0.9 : 0));
+  }
   return step(R, e < 3.4 ? Math.min(s, 1) : s);
 }
 /** 칸 둘레로 삐져나오는 가장자리 (픽셀). */
 export const BRIM = 5;
 /** 밭 한 칸의 그림 (한 변 TILE + BRIM * 2). */
-export const paintPlot = (cx: number, cy: number, has: (x: number, y: number) => boolean, wet: (x: number, y: number) => boolean): Pix => {
+export const paintPlot = (cx: number, cy: number, has: (x: number, y: number) => boolean, wet: (x: number, y: number) => boolean, rich?: (cx: number, cy: number) => string | undefined): Pix => {
   const n = TILE + BRIM * 2;
-  return paint(n, n, 0, 0, (p) => p.shade(0, 0, n, n, (sx, sy) => soilAt(cx * TILE - BRIM + Math.floor(sx), cy * TILE - BRIM + Math.floor(sy), has, wet)));
+  return paint(n, n, 0, 0, (p) => p.shade(0, 0, n, n, (sx, sy) => soilAt(cx * TILE - BRIM + Math.floor(sx), cy * TILE - BRIM + Math.floor(sy), has, wet, rich)));
 };
 
 const SLAB = ramp(["#6f7183", "#888a9c", "#a2a3b2", "#b9bac6", "#d0d1da"]);

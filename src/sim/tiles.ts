@@ -4,6 +4,7 @@
 import { isItem } from "./jobs";
 import { inWood, type Wood, WOODS } from "./woods";
 import { type Item, ITEM } from "./items";
+import { spreads } from "./manure";
 import { calm, type Matter } from "./matter";
 import type { Block } from "./shape";
 import { type Body, fold, type Player } from "./types";
@@ -16,6 +17,8 @@ export interface TileDef {
   joins?: "fence" | "pipe";
   /** 물이 담기는가. 물가에만 세우는가 (물가에서 떨어질 수 있는 거리). */
   holds?: boolean; shore?: number;
+  /** 넣은 것이 퇴비가 되는가. 땅에 깔려 아무것도 막지 않는가. */
+  rots?: boolean; flat?: boolean;
   mat: Matter; hp: number; mass: number; h: number;
   /** 가운데 기둥과 이웃으로 뻗는 팔의 두께(반). 0이면 팔이 없다. */
   post: number; arm: number;
@@ -30,6 +33,9 @@ export const TILES: Record<string, TileDef> = {
   sluice: { joins: "pipe", holds: true, mat: "wood", hp: 26, mass: 6, h: 0.24, post: 0.2, arm: 0.2 },
   pump: { joins: "pipe", shore: 1.6, mat: "wood", hp: 60, mass: 20, h: 1.15, post: 0.2, arm: 0 },
   wheel: { joins: "pipe", shore: 1.25, mat: "wood", hp: 90, mass: 45, h: 1.15, post: 0.4, arm: 0 },
+  composter: { rots: true, mat: "wood", hp: 50, mass: 14, h: 0.72, post: 0.36, arm: 0 },
+  // 밭에 깐 짚. 물건은 짚(straw) 그대로다
+  mulch: { flat: true, mat: "straw", hp: 6, mass: 1, h: 0.08, post: 0, arm: 0 },
 };
 export type Floor = "pave" | "gravel";
 /** 길 위에서 빨라지는 몫. */
@@ -42,13 +48,16 @@ const rect = (x0: number, z0: number, x1: number, z1: number, hi: number): Block
 /** 그 칸의 벽들. 문은 [가로 문짝, 세로 문짝, 가로 기둥 둘, 세로 기둥 둘]이다. */
 const blocksOf = (name: string, x: number, z: number): Block[] => {
   const { post: r, arm: a, h } = TILES[name], bar = (dx: number, dz: number, w: number, d: number) => rect(x + dx - w, z + dz - d, x + dx + w, z + dz + d, h);
+  if (TILES[name].flat) return [];
   if (name === "gate") return [bar(0, 0, 0.42, a), bar(0, 0, a, 0.42), bar(-0.44, 0, 0.06, r), bar(0.44, 0, 0.06, r), bar(0, -0.44, r, 0.06), bar(0, 0.44, r, 0.06)];
   return [bar(0, 0, r, r), ...(a ? SIDES.map(([dx, dz]) => bar(dx * 0.25, dz * 0.25, dx ? 0.25 : a, dz ? 0.25 : a)) : [])];
 };
+/** 칸에 맞춰 끌어 놓는 물건인가. */
+export const laysOut = (k: Item): boolean => !!(ITEM[k].tile || ITEM[k].floor || ITEM[k].rich);
 const cell = (v: number): number => Math.floor(v) + 0.5;
 export const isTile = (b: Body): boolean => !!b.fix && b.fix.name in TILES;
 /** 그것을 챙기면 되는 물건. */
-export const tileItem = (b: Body): Item => (TILES[b.fix!.name].woods ? inWood(b.fix!.name as "rail" | "gate", b.wood) : (b.fix!.name as Item));
+export const tileItem = (b: Body): Item => (b.fix!.name === "mulch" ? "straw" : TILES[b.fix!.name].woods ? inWood(b.fix!.name as "rail" | "gate", b.wood) : (b.fix!.name as Item));
 export const tiles = {
   /** 그 칸에 서 있는 것. */
   tileAt(this: World, x: number, z: number): Body | undefined {
@@ -60,7 +69,7 @@ export const tiles = {
   /** 끌어 고른 칸들. 서 있는 것은 긴 쪽으로 한 줄, 길은 네모로 채운다. */
   cellsOf(k: Item, from: [number, number], to: [number, number] | null): [number, number][] {
     const [x0, z0] = from.map(cell), [x1, z1] = (to ?? from).map(cell), dx = x1 - x0, dz = z1 - z0, sx = Math.sign(dx), sz = Math.sign(dz), out: [number, number][] = [];
-    if (ITEM[k].floor) {
+    if (ITEM[k].floor || spreads(k)) {
       for (let j = 0; j <= Math.abs(dz); j++) for (let i = 0; i <= Math.abs(dx); i++) if (out.length < FIELD) out.push([x0 + i * sx, z0 + j * sz]);
       return out;
     }
@@ -70,6 +79,7 @@ export const tiles = {
   },
   /** 그 칸에 놓을 수 있는가. 빈 글이면 된다. */
   canLay(this: World, k: Item, cx: number, cz: number): string {
+    if (spreads(k)) return this.canSpread(k, cx, cz);
     const floor = !!ITEM[k].floor;
     if (cx < 1 || cz < 1 || cx > this.wide - 1 || cz > this.deep - 1 || this.beyond(cx, cz) || this.walls.land(cx, cz) > 0) return "농장 안에만 놓는다";
     if (this.pond && this.pond.edge(cx, cz) < 0.45) return "연못에는 놓을 수 없다";
@@ -101,12 +111,13 @@ export const tiles = {
     if (!b) {
       const blocks = blocksOf(name, cx, cz);
       for (const o of blocks) this.walls.add(o);
-      b = this.addFixture(cx, cz, 0, Math.max(0.2, d.post), d.h, d.mat, d.hp, { name, blocks, once: true, ...(d.mat === "wood" && d.arm > 0 && { wide: 0.32 }) });
+      b = this.addFixture(cx, cz, 0, Math.max(0.2, d.post), d.h, d.mat, d.hp, { name, blocks, once: true, ...(d.flat && { safe: true, wide: 0.32 }), ...(d.mat === "wood" && d.arm > 0 && { wide: 0.32 }) });
       this.tiles.push(b);
     }
     Object.assign(b, { gone: 0, until: undefined, state: calm(), ache: 0, mass: d.mass * (wood ? q.mass : 1), hp: Math.round(d.hp * (wood ? q.hard : 1)), turn, open: false });
     b.left = b.hp;
     d.holds ? (b.fill = { liquid: "water", kg: 0, leak: 0 }) : delete b.fill;
+    d.rots ? (b.brew = []) : delete b.brew;
     wood ? (b.wood = wood) : delete b.wood;
     this.link(cx, cz);
     return b;
@@ -122,12 +133,12 @@ export const tiles = {
         else if ((on[0] || on[2]) && !(on[1] || on[3])) b.turn = 1;
         const up = b.turn === 1;
         l.forEach((q, i) => (q.off = i === 0 ? up || !!b.open : i === 1 ? !up || !!b.open : i < 4 ? up : !up));
-      } else (l[0].off = false), on.forEach((v, i) => l[i + 1] && (l[i + 1].off = !v));
+      } else if (l.length) (l[0].off = false), on.forEach((v, i) => l[i + 1] && (l[i + 1].off = !v));
     }
   },
   /** 고른 칸들에 놓는다. 막힌 칸은 건너뛴다. */
   layTiles(this: World, p: Player, k: Item, from: [number, number], to: [number, number] | null, turn: number): void {
-    const cells: [number, number][] = [], floor = ITEM[k].floor;
+    const cells: [number, number][] = [], { floor, rich } = ITEM[k];
     let why = "";
     for (const [x, z] of this.cellsOf(k, from, to)) {
       if (p.bag[k] <= 0) break;
@@ -139,7 +150,8 @@ export const tiles = {
         if (old) p.bag[old]++;
         this.floors[`${Math.floor(x)},${Math.floor(z)}`] = floor;
         this.floorsN++;
-      } else {
+      } else if (rich) this.plotAt(x, z)!.rich = rich;
+      else {
         const b = this.setTile(ITEM[k].tile!, x, z, ITEM[k].wood, Math.round(Math.abs(turn) / (Math.PI / 2)) % 2), worn = p.worn[k]?.pop();
         if (worn) b.left = Math.min(b.hp, worn[0]);
       }
@@ -165,6 +177,7 @@ export const tiles = {
     const k = tileItem(b);
     if (b.left < b.hp) (p.worn[k] ??= []).push([b.left, 0]);
     p.bag[k]++;
+    if (b.brew?.length) this.emptyBin(b, p);
     this.lose(b, "harvest");
     this.events.push({ type: "stowed", who: p.id, target: b.id });
   },
@@ -187,6 +200,6 @@ export const tiles = {
   },
   /** 손에 든 것이 칸에 맞춰 놓는 것인가. */
   layable(p: Player): Item | null {
-    return isItem(p.grip) && (ITEM[p.grip].tile || ITEM[p.grip].floor) && p.bag[p.grip] > 0 ? p.grip : null;
+    return isItem(p.grip) && laysOut(p.grip) && p.bag[p.grip] > 0 ? p.grip : null;
   },
 };
