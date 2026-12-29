@@ -2,7 +2,7 @@
 import { calm, canLift, flightTime, impact, NATURE, THROW, throwFar } from "./matter";
 import { pushOut } from "./shape";
 import { LEAVE } from "./stuff";
-import { type Item, isCrop } from "./items";
+import { type Item, ITEM, isCrop } from "./items";
 import { isItem } from "./jobs";
 import type { Liquid } from "./stuff";
 import { type Body, dirOf, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
@@ -147,6 +147,8 @@ export const objects = {
       if (Math.hypot(sx - x, sz - z) > 0.06 || this.crowd(b, sx, sz, p.y)) continue;
       this.free(p, b);
       (b.x = sx), (b.z = sz), (b.y = p.y + 0.1);
+      b.vx = b.vz = 0;
+      if (b.fill) b.fill.leak = 0;
       return void this.events.push({ type: "put", who: p.id, target: b.id });
     }
     this.events.push({ type: "full", who: p.id });
@@ -168,10 +170,21 @@ export const objects = {
     b.y = p.y + (small ? 0.6 : 1.92);
     // 달리면 넘쳐흐른다. 기름이면 불길이 따라올 자국이 남는다
     const f = b.fill;
-    if (f && f.kg > b.cap! * 0.25 && p.speed > 4 && !p.air) {
-      f.leak += TICK * 1.3;
+    if (f && f.kg > b.cap! * 0.25 && !p.air) {
+      // 가득할수록, 갑자기 돌거나 멈출수록 많이 넘친다
+      const jerk = Math.hypot(p.gx - (b.vx || 0), p.gz - (b.vz || 0));
+      if (p.speed > 4) f.leak += TICK * 1.3;
+      if (jerk > 0.55) f.leak += jerk * 0.035 * (f.kg / b.cap!);
+      (b.vx = p.gx), (b.vz = p.gz);
       if (f.leak >= 0.8) (f.leak = 0), this.fillTo(b, f.kg - 0.8), this.spill(p.x, p.z, 0.8, f.liquid), this.events.push({ type: "drip", x: p.x, y: b.y, z: p.z, liquid: f.liquid });
     }
+  },
+  /** 뛰었다 내려서면 그릇의 것이 출렁여 넘친다. */
+  jostle(this: World, p: Player, b: Body): void {
+    const f = b.fill;
+    if (!f || f.kg < b.cap! * 0.4 || b.state.ice! > 0) return;
+    const kg = Math.min(f.kg, 0.5 + (f.kg / b.cap!) * 0.9);
+    this.fillTo(b, f.kg - kg), this.spill(p.x, p.z, kg, f.liquid), this.events.push({ type: "drip", x: p.x, y: b.y, z: p.z, liquid: f.liquid });
   },
   fling(this: World, p: Player, b: Body): void {
     const [fx, fz] = dirOf(p.yaw), { up, high } = THROW, t = flightTime;
@@ -424,6 +437,13 @@ export const objects = {
         if ((l.y += l.vy * TICK) < floor) (l.y = floor), (l.vy = l.vy < -2 ? -l.vy * 0.35 : 0), (l.vx *= 0.5), (l.vz *= 0.5);
       }
       if (l.t < 0.6) continue;
+      // 불타는 모닥불에 떨어진 땔감은 그대로 땔감이 된다
+      const fuel = ITEM[l.kind].fuel, fire = fuel && l.t < 1e8 && l.vy <= 0 ? this.solid.find((o) => o.kind === "campfire" && o.gone <= 0 && o.state.burn > 0 && Math.abs(o.y - l.y) < 0.6 && Math.hypot(o.x - l.x, o.z - l.z) < o.r + 0.16) : undefined;
+      if (fire) {
+        (l.t = 1e9), (fire.state.burn = Math.min(1200, fire.state.burn + fuel!));
+        this.events.push({ type: "spark", who: 0, x: fire.x, z: fire.z, ok: true });
+        continue;
+      }
       for (const p of this.players) {
         const dx = p.x - l.x, dz = p.z - l.z, d = Math.hypot(dx, dz);
         if (l.shy === p.id) {

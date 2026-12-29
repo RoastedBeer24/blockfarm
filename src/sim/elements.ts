@@ -107,6 +107,11 @@ export const elements = {
         if (o.gone <= 0) this.feed(o, 1);
       }
     }
+    // 떨어져 있던 것도 날려 간다
+    for (const l of this.loot) {
+      const dx = l.x - x, dz = l.z - z, d = Math.hypot(dx, dz) || 1, k = 1 - d / (r + 1.2);
+      if (k > 0) (l.vx = (dx / d) * 7 * k), (l.vz = (dz / d) * 7 * k), (l.vy = 3 + 3 * k), (l.t = Math.min(l.t, 0));
+    }
     for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r) this.wound(p, 30, x, z);
   },
   /** 기름이 고였거나 언 자리는 미끄럽다. */

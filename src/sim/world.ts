@@ -348,6 +348,7 @@ export class World {
         else {
           if (q) this.end(p);
           this.events.push({ type: "land", who: p.id });
+          if (held) this.jostle(p, held);
         }
       }
       // 떨어지며 옆에 걸린 것에서 비켜선다

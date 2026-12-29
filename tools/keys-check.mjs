@@ -23,4 +23,6 @@ await put();await p.evaluate(()=>{const g=__play,w=g.world.now,m=w.me;m.bag.crat
 await K("Digit2");await T(300);await K("KeyG");await T(500);s=await st();ok("연장을 바꿔도 G로 내려놓기",s.hold<0,s);
 await p.evaluate(()=>window.dispatchEvent(new Event("blur")));await p.keyboard.down("KeyD");await p.evaluate(()=>window.dispatchEvent(new Event("blur")));await T(500);s=await st();ok("창을 벗어나면 멈춘다",s.sp<.3,s);await p.keyboard.up("KeyD");
 for(let i=0;i<14;i++)await K("Digit"+(1+i%5),10);await T(500);s=await p.evaluate(()=>[__play.bag.at,__play.world.now.me.tool]);ok("연장을 빠르게 바꿔도 맞는다",s[0]===s[1],s);
+// 하나뿐이던 키를 빼앗으면 맞바꾸고, 둘째 키는 그대로다
+await p.evaluate(()=>{__play.front.go("pause",false);__play.front.go("keys")});await T(200);await p.click('[data-act="bind"][data-k="act"][data-at="0"]');await K("KeyG");await T(200);s=await p.evaluate(()=>[...document.querySelectorAll('[data-act=bind]')].filter(e=>["act","grab"].includes(e.dataset.k)).map(e=>e.textContent).join(" "));ok("키를 맞바꾼다",s==="G 오른쪽 클릭 F 없음",s);
 console.log("실패",bad);await b.close();process.exit(bad ? 1 : 0);

@@ -87,7 +87,7 @@ const STAR = star(false), NEEDLE = star(true);
 
 interface Card { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; frames: THREE.Texture[]; t: number; life: number; face: boolean }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; spin: number; c: THREE.Color }
-const BITS = 320, WHITE = new THREE.Color(), BLUE2 = new THREE.Color("#a9e0f6"), BLACK = new THREE.Color("#5a3614");
+const SCARS = 120, BITS = 320, WHITE = new THREE.Color(), BLUE2 = new THREE.Color("#a9e0f6"), BLACK = new THREE.Color("#5a3614");
 export class Fx {
   readonly group = new THREE.Group();
   private cards: Card[] = [];
@@ -102,7 +102,9 @@ export class Fx {
   land: (x: number, z: number) => number = () => 0;
   private marks: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   private dots = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: "#fff3c4" }), 24);
-  private scars: { m: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; t: number }[] = [];
+  /** 그을린 자리들. 한 번에 묶어 그린다. 오래된 것은 작아지며 사라진다. */
+  private scars: { x: number; y: number; z: number; r: number; turn: number; t: number }[] = [];
+  private soot = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: SCORCH[0], transparent: true, depthWrite: false }), SCARS);
   private seed = 1;
   constructor() {
     this.beads.frustumCulled = this.dots.frustumCulled = false;
@@ -113,7 +115,10 @@ export class Fx {
     this.cubes.frustumCulled = false;
     this.cubes.count = 0;
     this.cubes.setColorAt(0, new THREE.Color());
-    this.group.add(this.cubes);
+    this.soot.frustumCulled = false;
+    this.soot.count = 0;
+    this.soot.renderOrder = 3;
+    this.group.add(this.cubes, this.soot);
   }
   private rnd(): number {
     const v = Math.sin(this.seed++ * 91.7) * 43758.5453;
@@ -263,12 +268,12 @@ export class Fx {
   }
   /** 그을린 자리. 한참 뒤에 옅어진다. */
   scorch(x: number, y: number, z: number, r: number): void {
-    const m = this.flat(SCORCH[0], r * 2);
-    m.position.set(x, y + 0.018 + (this.scars.length % 5) * 0.001, z);
-    m.rotation.z = this.rnd() * 6;
-    m.renderOrder = 3;
-    this.group.add(m);
-    this.scars.push({ m, t: 0 });
+    if (this.scars.length >= SCARS) this.scars.shift();
+    this.scars.push({ x, y: y + 0.018 + (this.scars.length % 5) * 0.001, z, r, turn: this.rnd() * 6, t: 0 });
+  }
+  /** 풀이 탄 자리: 작은 그을음. 많이 타면 드문드문만 남긴다. */
+  char(x: number, y: number, z: number): void {
+    if (this.rnd() < Math.max(0.15, 0.75 - this.scars.length * 0.008)) this.scorch(x, y, z, 0.22 + this.rnd() * 0.24);
   }
   private flat(map: THREE.Texture, size: number): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
@@ -386,11 +391,13 @@ export class Fx {
       this.cubes.setColorAt(i, b.c);
     });
     this.bolts = this.bolts.filter((b) => ((b.g.visible = Math.floor(b.t * 30) % 3 !== 2), (b.t += dt) < 0.24 || (this.group.remove(b.g), false)));
-    for (let i = this.scars.length - 1; i >= 0; i--) {
-      const s = this.scars[i];
-      s.m.material.opacity = Math.min(1, (45 - (s.t += dt)) / 8);
-      if (s.t > 45) this.group.remove(s.m), s.m.geometry.dispose(), s.m.material.dispose(), this.scars.splice(i, 1);
-    }
+    this.scars = this.scars.filter((s) => (s.t += dt) < 45);
+    this.scars.forEach((s, i) => {
+      o.position.set(s.x, s.y, s.z), o.rotation.set(-Math.PI / 2, 0, s.turn), o.scale.setScalar(s.r * 2 * Math.min(1, (45 - s.t) / 8) ** 0.5), o.updateMatrix();
+      this.soot.setMatrixAt(i, o.matrix);
+    });
+    this.soot.count = this.scars.length;
+    this.soot.instanceMatrix.needsUpdate = true;
     this.wet = this.wet.filter((b) => {
       b.vy -= 15 * dt;
       b.x += b.vx * dt, b.y += b.vy * dt, b.z += b.vz * dt;

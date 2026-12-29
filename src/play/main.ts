@@ -1009,7 +1009,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
     } else if (e.type === "bump") sound.bump(e.power), e.power > 5 && fx.dust(e.x, e.z, e.y);
     else if (e.type === "cut") fx.cut(e.x, e.y, e.z, e.x - p.x, e.z - p.z), sound.cut(), growing.delete(wild(e.target)), farm.grow(wild(e.target), 0);
     else if (e.type === "ash" && wild(e.target) < 0) fx.scorch(e.x, 0, e.z, 0.7), fx.smoke(e.x, e.y + 0.3, e.z), fx.ash(e.x, e.y + 0.3, e.z);
-    else if (e.type === "ash") fx.ash(e.x, e.y, e.z), growing.delete(wild(e.target)), farm.grow(wild(e.target), 0);
+    else if (e.type === "ash") fx.char(e.x, e.y, e.z), fx.ash(e.x, e.y, e.z), growing.delete(wild(e.target)), farm.grow(wild(e.target), 0);
     else if (e.type === "broke") {
       const m = body(e.target).mat;
       fx.shards(e.x, e.y, e.z, m === "clay" ? "clay" : m === "stone" ? "stone" : "wood");
@@ -1459,6 +1459,8 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   // 쓰러진 사람은 주저앉아 있고 (누우면 곁의 물건에 파묻힌다), 잠자리에 든 사람은 보이지 않는다
   // 다친 뒤 잠깐은 깜박이며 다치지 않는다
   me.group.visible = !p.bed && !(p.mercy > 0 && p.act !== "hurt" && Math.floor(p.mercy * 14) % 2);
+  // 젖은 몸에서는 물이 뚝뚝 떨어진다
+  if (p.state.wet > 0 && !p.bed && Math.random() < dt * (1.5 + p.speed * 1.2) * Math.min(1, p.state.wet / 4)) fx.drip(x + (Math.random() - 0.5) * 0.35, y + 0.3 + Math.random() * 0.6, z + (Math.random() - 0.5) * 0.35, 1, 0.25, 0.75);
   // 물을 밟으면 물결이 인다
   const wet = p.speed > 0.2 ? w.puddles.find((q) => Math.abs((q.y ?? 0) - p.y) < 0.2 && Math.hypot(x - q.x, z - q.z) < q.r * 0.9) : undefined;
   if (wet && (hero.wade -= p.speed * dt) < 0) (hero.wade = 0.7), ripple(x, p.y, z, 1.2), fx.drip(x, p.y + 0.12, z, p.speed > 4 ? 9 : 5, p.speed > 4 ? 1.4 : 0.9, 0.8, wet.liquid === "oil"), sound.drip();

@@ -80,12 +80,12 @@ describe("가방의 그릇", () => {
     expect([p.hold, p.bag["pail" as Item]]).toEqual([-1, 1]);
   });
   it("떨군 것은 물러났다 와야 도로 줍는다", () => {
-    const { w, p } = start("wood" as Item);
-    run(w, 3, (n) => ({ trade: n === 0 ? { toss: "wood" as Item } : null }));
-    expect([p.bag["wood" as Item], w.loot.length]).toEqual([0, 1]);
+    const { w, p } = start("plank" as Item);
+    run(w, 3, (n) => ({ trade: n === 0 ? { toss: "plank" as Item } : null }));
+    expect([p.bag["plank" as Item], w.loot.length]).toEqual([0, 1]);
     run(w, 1.2, () => ({ mz: 1 }));
     run(w, 3, () => (Math.abs(p.z - w.loot[0]?.z) > 0.1 ? { mz: -1, mx: Math.sign((w.loot[0]?.x ?? p.x) - p.x) * 0.2 } : {}));
-    expect(p.bag["wood" as Item]).toBe(1);
+    expect(p.bag["plank" as Item]).toBe(1);
   });
 });
 
@@ -256,5 +256,43 @@ describe("거두기", () => {
     };
     for (const c of ["cabbage", "sunflower"] as const) expect([go(c, 3), go(c, 0), go(c, 1), go(c, 3, "plank" as Item)], c).toEqual(["거둠", "낫", "낫", "낫"]);
     for (const c of ["carrot", "tomato"] as const) expect([go(c, 3), go(c, 0), go(c, 3, "plank" as Item)], c).toEqual(["거둠", "거둠", "거둠"]);
+  });
+});
+
+describe("현실성", () => {
+  const carry = (kg: number) => {
+    const w = make(), p = hero(w), b = w.add("pail", 3, 3);
+    w.fillTo(b, kg, "water"), (p.hold = b.id), (b.by = 1);
+    return { w, p, b };
+  };
+  it("가득 든 물은 뛰어내리거나 갑자기 돌면 넘치고, 천천히 걸으면 넘치지 않는다", () => {
+    const jump = carry(8), turn = carry(8), walk = carry(8), low = carry(2);
+    run(jump.w, 1.5, (n) => ({ jump: n === 2, high: true }));
+    run(turn.w, 3, (n) => ({ mx: n % 40 < 20 ? 1 : -1 }));
+    run(walk.w, 2, () => ({ mx: 1 }));
+    run(low.w, 1.5, (n) => ({ jump: n === 2, high: true }));
+    expect(jump.b.fill!.kg).toBeLessThan(7.5);
+    expect(turn.b.fill!.kg).toBeLessThan(7.5);
+    expect(walk.b.fill!.kg).toBe(8);
+    expect(low.b.fill!.kg).toBe(2);
+  });
+  it("타는 모닥불에 떨군 땔감은 땔감이 된다. 돌은 옆에 남는다", () => {
+    const w = make();
+    w.join(1, 3, 3);
+    const f = w.add("campfire", 15, 15);
+    f.state.burn = 100;
+    for (const kind of ["plank", "stone"] as Item[]) w.loot.push({ id: ++w.drops, kind, x: 15, y: 1.4, z: 15, vx: 0, vy: 0, vz: 0, t: 0 });
+    run(w, 3);
+    expect(f.state.burn).toBeGreaterThan(200);
+    expect(w.loot.map((l) => l.kind)).toEqual(["stone"]);
+  });
+  it("폭발은 떨어져 있던 것을 날린다", () => {
+    const w = make();
+    w.join(1, 3, 3);
+    w.loot.push({ id: ++w.drops, kind: "stone" as Item, x: 15.8, y: 0, z: 15, vx: 0, vy: 0, vz: 0, t: 5 });
+    const b = w.add("oil", 15, 15);
+    w.fillTo(b, 10, "oil"), (b.state.burn = 7.5);
+    run(w, 2);
+    expect(w.loot.find((l) => l.kind === ("stone" as Item))!.x).toBeGreaterThan(16.3);
   });
 });

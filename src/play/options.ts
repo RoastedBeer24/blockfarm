@@ -58,9 +58,12 @@ export const saveOptions = (): void => store.set(KEEP, JSON.stringify(options));
 /** 키를 건다. 다른 일에 걸려 있었으면 거기서 뺀다. 뺀 일의 이름을 준다. */
 export function rebind(action: Action, at: number, code: string): string | null {
   let from: string | null = null;
+  const was = options.bind[action][at];
   for (const [a, name] of ACTIONS) if (options.bind[a].includes(code)) {
     if (a !== action) from = name;
     options.bind[a] = options.bind[a].filter((k) => k !== code);
+    // 하나뿐이던 키를 빼앗기면 맞바꾼다. 누를 수 없는 조작이 생기지 않는다
+    if (a !== action && !options.bind[a].length && was) options.bind[a] = [was];
   }
   const list = options.bind[action];
   list[Math.min(at, list.length)] = code;
