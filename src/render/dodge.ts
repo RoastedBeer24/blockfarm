@@ -13,7 +13,7 @@ export const HEAD = block("head", [-5.5, 0.6, -5], [5.5, 10, 4.6]), TRUNK = bloc
 /** 오른 허벅지. 도구만 비켜 간다 (손은 늘 그 곁에 늘어뜨린다). */
 const THIGH = block("legR", [-1.3, -4.7, -1.35], [1.4, 0, 1.35]);
 /** 팔뚝에서 재는 두 점(손과 손목)의 높이와 굵기. */
-const HAND: [number, number][] = [[-4, 1.1], [-2, 0.9]];
+const HAND: [number, number][] = [[-4, 1.1], [-2, 0.9]], CUFF = 1.15;
 
 const at = new THREE.Vector3(), to = new THREE.Vector3(), base = new THREE.Vector3(), q = new THREE.Vector3(), m = new THREE.Matrix4(), spare = new THREE.Vector3(), turn = new THREE.Quaternion(), up = new THREE.Quaternion();
 /**
@@ -52,8 +52,8 @@ export function outline(geos: THREE.BufferGeometry[], hold: THREE.Vector3): THRE
   }
   return [...bins.values()];
 }
-/** keep은 돌리기 전에 뼈의 각도를 적어 둔다 (다음 장에서 되돌린다). */
-export function dodge(root: THREE.Object3D, bones: Map<string, THREE.Bone>, tool: THREE.Vector3[], keep: (b: THREE.Bone) => void): void {
+/** sleeve0은 팔뚝의 굵기의 반 (모델 단위). keep은 돌리기 전에 뼈의 각도를 적어 둔다 (다음 장에서 되돌린다). */
+export function dodge(root: THREE.Object3D, bones: Map<string, THREE.Bone>, tool: THREE.Vector3[], sleeve0: number, keep: (b: THREE.Bone) => void): void {
   const head = bones.get("head"), trunk = bones.get("body");
   if (!head || !trunk) return;
   root.updateMatrixWorld(true);
@@ -63,9 +63,11 @@ export function dodge(root: THREE.Object3D, bones: Map<string, THREE.Bone>, tool
     if (!arm || !fore) continue;
     for (let n = 0; n < 12; n++) {
       let worst = 0.004, from: [number, number] | null = null;
-      for (const [y, r] of HAND) for (const [b, inv, w] of blocks) {
-        const d = exit(b, inv, w, b === HEAD ? r * U : 0.2 * U, side, at.set(0, y * U, 0).applyMatrix4(fore.matrixWorld), spare);
-        if (d > worst) (worst = d), (from = [y, r]), exit(b, inv, w, b === HEAD ? r * U : 0.2 * U, side, at, to);
+      for (const [y, thin] of HAND) for (const [b, inv, w] of blocks) {
+        // 소매가 넓은 옷은 그만큼 더 비켜 간다
+        const r = thin + Math.max(0, Math.min(1.2, sleeve0 - CUFF)), body = 0.2 + Math.max(0, Math.min(0.8, sleeve0 - CUFF));
+        const d = exit(b, inv, w, (b === HEAD ? r : body) * U, side, at.set(0, y * U, 0).applyMatrix4(fore.matrixWorld), spare);
+        if (d > worst) (worst = d), (from = [y, r]), exit(b, inv, w, (b === HEAD ? r : body) * U, side, at, to);
       }
       if (!from) break;
       if (!n) keep(arm);

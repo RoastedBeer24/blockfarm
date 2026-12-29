@@ -192,6 +192,8 @@ export class Actor {
       mesh(mergeGeometries(solid.skin.filter((q) => !q.userData.held)), g, 15);
     }
     const arm = solid.skin.filter((q) => q.userData.held);
+    this.cuff = 0;
+    for (const q of pieces) if (q.bone === "foreR") q.skin.computeBoundingBox(), (this.cuff = Math.max(this.cuff, (q.skin.boundingBox!.max.x - q.skin.boundingBox!.min.x) * 8));
     this.tool = outline(arm, bones.get("held") ? new THREE.Vector3().setFromMatrixPosition(bones.get("held")!.matrixWorld) : new THREE.Vector3());
     this.ember = null;
     if (this.hands && arm.length) {
@@ -341,6 +343,8 @@ export class Actor {
   twist = 0;
   /** 든 것의 윤곽 (비켜 들 때 잰다). */
   private tool: THREE.Vector3[] = [];
+  /** 팔뚝(소매까지) 굵기의 반. 모델 단위. */
+  private cuff = 1.15;
   readonly over = new Map<string, [number, number, number]>();
   private under = new Map<THREE.Bone, THREE.Quaternion>();
   update(dt: number): void {
@@ -367,7 +371,7 @@ export class Actor {
     if (grip) this.under.has(grip) || this.under.set(grip, grip.quaternion.clone()), grip.rotateZ(this.twist);
     if (this.glow > 0 && this.skin) this.skin.emissive.setScalar((this.glow = Math.max(0, this.glow - dt * 7)) * 0.2);
     if (this.ember) this.ember.opacity = this.hot * 0.92;
-    if (this.hands) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1), dodge(this.group, this.bones, this.tool, (b) => void (this.under.has(b) || this.under.set(b, b.quaternion.clone())));
+    if (this.hands) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1), dodge(this.group, this.bones, this.tool, this.cuff, (b) => void (this.under.has(b) || this.under.set(b, b.quaternion.clone())));
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.6 + ((this.blink * 7919) % 1) * -2.4;
     const shut = this.blink < 0;

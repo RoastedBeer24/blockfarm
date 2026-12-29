@@ -75,7 +75,7 @@ export class Felling {
       f.actor.update(dt);
       if (after < 0 && k > 0.35) {
         const h = 1.6 + ((f.t * 977) % 1) * 1.6, w = ((f.t * 631) % 1) - 0.5;
-        if ((f.t * 60) % 3 < 1) shed(f.at.x + f.dir.x * Math.sin(a) * h - f.dir.z * w * 1.6, Math.cos(a) * h + 0.6, f.at.z + f.dir.z * Math.sin(a) * h + f.dir.x * w * 1.6, f.name.endsWith("!"));
+        if (Math.floor(f.t * 20) !== Math.floor((f.t - dt) * 20)) shed(f.at.x + f.dir.x * Math.sin(a) * h - f.dir.z * w * 1.6, Math.cos(a) * h + 0.6, f.at.z + f.dir.z * Math.sin(a) * h + f.dir.x * w * 1.6, f.name.endsWith("!"));
       }
       return true;
     });
