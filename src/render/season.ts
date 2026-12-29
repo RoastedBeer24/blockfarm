@@ -80,8 +80,8 @@ export function seasonal<T extends THREE.Material>(mat: T, coat: Coat, inst = tr
         ${["ground", "grass", "brush", "flower"].includes(coat) ? `// 추운 새벽의 서리: 풀과 잎 끝부터 하얗다
         if (uFrost > 0.0 && vUpS > 0.2) {
           vec2 iceS = floor(vAtS.xz * 16.0) / 16.0;
-          float whiteS = step(1.0 - uFrost * 0.75, softS(iceS * 1.3) * 0.6 + grainS(iceS * 16.0) * 0.5) * step(diffuseColor.r, diffuseColor.g * 1.15);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.64, 0.72), whiteS * (0.35 + 0.35 * uFrost));
+          float whiteS = step(1.0 - uFrost * 0.6, softS(iceS * 1.3) * 0.6 + grainS(iceS * 16.0) * 0.5) * step(diffuseColor.r, diffuseColor.g * 1.15);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.64, 0.72), whiteS * (0.22 + 0.26 * uFrost));
         }` : ""}
         if (uSnow > 0.0 && vUpS > ${coat === "ground" ? "0.8" : "0.55"} && vAtS.y > ${coat === "ground" ? "-0.06" : "0.1"}) {
           vec2 cellS = floor(vAtS.xz * 16.0) / 16.0;

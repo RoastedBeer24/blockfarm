@@ -5,6 +5,7 @@
 ```
 npm run dev                        # 개발 서버. /play.html이 게임, /는 그림 시안 보기
 npm test                           # 계산 시험 (src/sim)
+node tools/guide-check.mjs         # 처음 안내와 달력을 끝까지 해 본다 (폴더를 적으면 사진도 남긴다)
 npx tsx tools/fuzz.ts 1 60          # 마구 조작하며 말이 안 되는 상태를 찾는다 (씨앗, 판수). 끝에 []가 나오면 깨끗하다
 node tools/play-check.mjs          # 빌드한 시험판을 키보드와 마우스로 눌러 본다. 겹침과 깜빡임도 잰다
 node tools/play-shot.mjs open      # 정해진 입력으로 돌리며 찍는다 (records/play)

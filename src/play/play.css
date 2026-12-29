@@ -9,8 +9,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #wait { position: fixed; inset: 0; display: grid; place-items: center; font-size: 16px; background: #a9dcee; }
 #stamina.tired { animation: tired 0.25s steps(2) infinite; }
 @keyframes tired { 50% { filter: sepia(1) hue-rotate(-60deg) saturate(3); } }
-#help { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; width: max-content; max-width: calc(100vw - 24px); padding: 1px 8px; border: 10px solid transparent; border-image: var(--panel) 5 fill / 10px; pointer-events: none; }
+/* 처음 안내의 쪽지 */
+#help { position: fixed; left: 12px; top: 58px; display: flex; align-items: flex-start; gap: 8px; width: max-content; max-width: 330px; padding: 2px 2px 2px 6px; border: 10px solid transparent; border-image: var(--panel) 5 fill / 10px; z-index: 4; }
+#help small { display: block; color: #8a6a5a; font-size: 12px; }
 #help b { color: #b4475f; }
+#help button { font: inherit; font-size: 14px; line-height: 1; padding: 4px 6px; color: inherit; background: none; border: 0; cursor: pointer; }
+#help button:hover { color: #b4475f; }
 #skills button { position: relative; width: 56px; height: 56px; padding: 0; display: grid; place-items: center; font: inherit; font-size: 11px; color: inherit; border: 0; background: var(--coin28) center / 100% 100%; image-rendering: pixelated; cursor: pointer; touch-action: none; }
 #skills b { position: absolute; left: -2px; top: -4px; font-size: 15px; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
 #skills span { position: absolute; bottom: -9px; font-size: 13px; white-space: nowrap; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
@@ -102,16 +106,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #nightsum div { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 #nightsum div b { margin-left: auto; }
 #nightsum .sum { border-top: 2px solid var(--ink); margin-top: 4px; }
-#help { bottom: 180px; }
 
 .slot.lifted .ic { opacity: 0.3; }
 #drag { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; filter: drop-shadow(0 4px 0 #43304a55); }
 #bars { bottom: 60px; }
 #menubtn { position: fixed; left: calc(50% + 358px); bottom: 26px; width: 48px; height: 48px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; z-index: 3; }
 #skills button.aim { background-image: var(--coin28on); }
-#station, #menu { position: fixed; inset: 0; display: grid; place-items: center; background: #2a1c30a8; z-index: 25; }
-#station[hidden], #menu[hidden] { display: none; }
+#station, #menu, #letter { position: fixed; inset: 0; display: grid; place-items: center; background: #2a1c30a8; z-index: 25; }
+#station[hidden], #menu[hidden], #letter[hidden] { display: none; }
 #station .win { width: 420px; }
+#letter .win { width: 440px; }
+#letter p { margin: 0 0 12px; line-height: 1.6; }
+#letter button { display: block; margin: 0 auto; }
 #station p { margin: 4px 0 10px; }
 .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
 .win button.on { border-image-source: var(--slot-on) !important; }
@@ -157,8 +163,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 .titled #bars, .titled #clock, .titled #toolbar, .titled #bagbtn, .titled #menubtn, .titled #skills, .titled #help, .titled #focus, .titled #grabtag, .titled #offer, .titled #chips, .titled #say, .titled #foes, .titled #nums, .studio #bars, .studio #clock, .studio #toolbar, .studio #bagbtn, .studio #menubtn, .studio #skills, .studio #help, .studio #focus, .studio #grabtag, .studio #chips, .studio #say, .studio #foes, .studio #nums, .studio #offer { display: none !important; }
 #help[hidden] { display: none; }
 @media (max-height: 420px) { #menu .row { min-height: 44px; } #menu h1 { font-size: 30px; } #menu .sub { margin: 2px 0 6px; } #menu.look .win { width: 400px; } }
-#help { max-width: calc(100vw - 250px); }
-#help { top: 12px; bottom: auto; max-width: calc(100vw - 380px); }
 @media (max-width: 1000px) { #bars { bottom: 96px; } }
 
 #ship { display: block; }
@@ -273,12 +277,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 /* 스킬 단추가 없을 때는 안내를 툴바 바로 위로 내려 사람과 대상을 가리지 않는다 */
 body:has(#skills[hidden]) #offer { bottom: 92px; }
 /* 창은 글자와 칸까지 함께 커진다 (main.ts의 size가 --ui를 정한다) */
-#bagwin .win, #station .win, #craft .win, #night .win { zoom: var(--ui, 1); max-width: none; max-height: none; }
+#bagwin .win, #letter .win, #station .win, #craft .win, #night .win { zoom: var(--ui, 1); max-width: none; max-height: none; }
 #drag .ic { zoom: var(--ui, 1); }
 #bagwin header #close { margin-bottom: 8px; }
 /* 놀이 화면의 것들도 큰 화면에서는 함께 커진다 (--hud) */
 #toolbar, #skills, #offer, #clock, #bars, #bagbtn, #menubtn, #chips, #say, #help, #menu .win { zoom: var(--hud, 1); }
-#help { max-width: calc(100vw / var(--hud, 1) - 380px); }
 #say { max-width: calc(88vw / var(--hud, 1)); }
 #menu .win { max-width: calc((100vw - 16px) / var(--hud, 1)); max-height: calc((100vh - 16px) / var(--hud, 1)); }
 #menu.look .win { height: calc((100dvh - 16px) / var(--hud, 1)); }
@@ -333,3 +336,26 @@ body:has(#skills[hidden]) #offer { bottom: 92px; }
 .two .detail .wood { font-size: 13px; opacity: 0.8; margin: 2px 0 6px; }
 .win .two .make button { min-height: 36px; padding: 0 6px; font-size: 14px; }
 #bagcraft:not([hidden]) ~ #grid { max-height: 126px !important; }
+
+/* 달력: 가방 창의 탭 */
+#bagcal:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 10px 8px; }
+#bagcal .kinds { display: flex; gap: 4px; margin-bottom: 6px; }
+#bagcal .kinds button { min-height: 32px; padding: 0 12px; font-size: 14px; }
+#bagcal .kinds .on { border-image-source: var(--slot-on); color: #b4475f; }
+#bagcal .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+#bagcal h4 { margin: 0; text-align: center; font-size: 13px; font-weight: normal; }
+#bagcal .days button { position: relative; height: 66px; min-height: 0; padding: 0; font: inherit; color: inherit; border: 6px solid transparent; border-image: var(--slot) 5 fill / 6px; background: none; cursor: default; overflow: hidden; }
+#bagcal .days .now { border-image-source: var(--slot-on); }
+#bagcal .days .past { opacity: 0.55; }
+#bagcal .days .pick { outline: 2px solid #b4475f; outline-offset: -2px; }
+#bagcal .days s { position: absolute; left: 1px; top: -3px; text-decoration: none; font-size: 14px; }
+#bagcal .days .sky { position: absolute; right: -2px; top: -4px; zoom: 0.8; }
+#bagcal .days .crops { position: absolute; left: 0; right: 0; bottom: -4px; display: flex; justify-content: center; gap: 2px; }
+#bagcal em { position: relative; font-style: normal; line-height: 0; }
+#bagcal em .ic { zoom: 0.95; }
+#bagcal em b { position: absolute; right: -3px; bottom: 5px; font-size: 12px; line-height: 0.5; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
+#bagcal em.lost { background: #d8324a66; }
+#bagcal u { text-decoration: none; align-self: end; }
+#bagcal .lost { color: #c2242f; }
+#bagcal .note { min-height: 68px; margin-top: 8px; font-size: 14px; }
+#bagcal .note b { color: #b4475f; font-size: 16px; }

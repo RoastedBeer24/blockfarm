@@ -9,6 +9,8 @@ import { AUTO, copyLook, empty, erase, type Kept, keepOutfits, latest, OUTFITS, 
 import { type Icon, icon } from "./ui";
 
 export interface Host {
+  /** 처음 안내를 처음부터 다시 보인다. */
+  guide(): void;
   look: Look; name: string;
   /** 새로 시작하거나 남의 방에 들어갈 때의 능력치. */
   stats: Stats;
@@ -230,7 +232,7 @@ export class Menu {
       this.draw();
     } else if (a === "flag") {
       const k = d.k as "shake" | "shadow" | "help";
-      (options[k] = !options[k]), saveOptions(), h.apply(), this.draw();
+      (options[k] = !options[k]), saveOptions(), k === "help" && options.help && h.guide(), h.apply(), this.draw();
     } else if (a === "sharp") (options.sharp = +d.v! as 1), saveOptions(), h.apply(), this.draw();
     else if (a === "bind") (this.wait = { action: d.k as Action, at: +d.at! }), (this.note = ""), this.draw();
     else if (a === "unbind") twice("unbind") && ((options.bind = defaults()), saveOptions(), h.apply(), (this.sure = ""), (this.note = "처음 조작으로 되돌렸다"), this.draw());
@@ -336,7 +338,7 @@ export class Menu {
       const flag = (k: "shake" | "shadow" | "help", t: string) => `<div class="row"><span>${t}</span><button data-act="flag" data-k="${k}" aria-pressed="${options[k]}">${options[k] ? "켬" : "끔"}</button></div>`;
       html = head("설정") + `<label class="row"><span>소리 크기</span><input type="range" min="0" max="1" step="0.05" value="${options.volume}" data-set="volume"></label>`
         + `<div class="row"><span>선명도</span><div class="pick">${([[1, "낮음"], [1.5, "보통"], [2, "높음"]] as const).map(([v, t]) => `<button data-act="sharp" data-v="${v}" class="${options.sharp === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`
-        + flag("shadow", "그림자") + flag("shake", "화면 흔들림") + flag("help", "조작 도움말") + `<p>끊기면 선명도와 그림자를 먼저 낮춘다</p>` + this.trial();
+        + flag("shadow", "그림자") + flag("shake", "화면 흔들림") + flag("help", "처음 안내") + `<p>끊기면 선명도와 그림자를 먼저 낮춘다</p>` + this.trial();
     } else if (s === "keys") {
       const cell = (a: Action, at: number) => {
         const on = this.wait?.action === a && this.wait.at === at;
@@ -359,7 +361,7 @@ export class Menu {
         : `<div class="grid">${PRESETS.map((q, i) => tile("preset", `data-i="${i}"`, String(i), q.name, false)).join("")}</div>`);
       else if (tab.id === "body") html += `<label class="row"><span>키</span><input type="range" min="${SIZE[0]}" max="${SIZE[1]}" step="0.01" value="${l.size}" data-set="size"></label><label class="row"><span>체격</span><input type="range" min="${BUILD[0]}" max="${BUILD[1]}" step="0.01" value="${l.build}" data-set="build"></label>${swatches(["skin"])}<div class="row"><span>서 있는 자세</span></div><div class="grid">${POSES.map(([k, n]) => tile("pose", `data-k="${k}"`, k, n, l.pose === k)).join("")}</div>`;
       else html += `<div class="subs">${chips("sub", tab.slots.map((k) => [k, SLOTS.find((q) => q.slot === k)!.name]), this.slot)}</div>${swatches(slot.colors)}${slot.slot === "bang" && BARE.has(l.parts.hair) ? "<p>지금 고른 뒷머리는 이마가 드러나 앞머리가 보이지 않는다</p>" : ""}<div class="grid">${slot.items.map(([k, n]) => tile("part", `data-slot="${slot.slot}" data-k="${k}"`, k, n, l.parts[slot.slot] === k)).join("")}</div>`;
-      html += `${note}<footer>${this.fresh >= 0 ? button("back", "back", "그만두기") + button("begin", "play", this.fresh === JOIN ? "들어간다" : "시작한다") : button("back", "back", "다 됐다")}</footer>`;
+      html += (this.fresh >= 0 && this.fresh !== JOIN ? `<div class="row"><span>처음 안내</span><button data-act="flag" data-k="help" aria-pressed="${options.help}">${options.help ? "받기" : "건너뛰기"}</button></div>` : "") + `${note}<footer>${this.fresh >= 0 ? button("back", "back", "그만두기") + button("begin", "play", this.fresh === JOIN ? "들어간다" : "시작한다") : button("back", "back", "다 됐다")}</footer>`;
     }
     this.box.innerHTML = html;
     this.box.scrollTop = top;

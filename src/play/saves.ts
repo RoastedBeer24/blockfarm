@@ -5,7 +5,7 @@ import { ITEM } from "../sim/items";
 import { type Thing, WIELD } from "./bag";
 import { store } from "./options";
 
-export interface Kept { w: Save; slots: (Thing | null)[]; look: Look; name: string; at: number; /** 저절로 저장한 것이면 하던 칸. */ from?: number }
+export interface Kept { w: Save; slots: (Thing | null)[]; look: Look; name: string; at: number; /** 저절로 저장한 것이면 하던 칸. */ from?: number; /** 처음 안내에서 해 본 것과 우편함을 읽은 날. 없는 옛 저장은 안내를 마친 것으로 친다. */ guide?: number; mail?: number }
 export const SLOTS_N = 3;
 /** 저절로 저장하는 칸. 손으로 저장한 칸은 건드리지 않는다. */
 export const AUTO = 3;

@@ -113,6 +113,8 @@ ok("깜빡임이 없다", Object.values(flick).flat().every((n) => n <= 20), fli
 // 설정의 바꿔 보기
 await p.evaluate(() => (__play.hold(false), 0));
 const trial = await p.evaluate(async () => {
+  // 앞에서 우편함을 읽어 편지가 펼쳐져 있다
+  document.querySelector("#letter button")?.click();
   document.querySelector("#menubtn").click();
   [...document.querySelectorAll("#menu button")].find((q) => /설정/.test(q.textContent))?.click();
   const n = document.querySelectorAll("#menu .trial button").length;

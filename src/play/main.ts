@@ -36,6 +36,8 @@ import { packOf } from "../sim/craft";
 import { inWood, type Wood } from "../sim/woods";
 import { held as storedKinds } from "../sim/chest";
 import { BookView } from "./book";
+import { CalendarView } from "./calendar";
+import { Guide, GUIDED, LETTER } from "./guide";
 import { Station } from "./station";
 import { Workshop } from "./workshop";
 import { TOOLS } from "../sim/weapons";
@@ -216,7 +218,7 @@ addEventListener("resize", size);
 const controls = new Controls($("#view"), [...document.querySelectorAll<HTMLElement>("#skills button")]);
 controls.onWake = () => sound.wake();
 controls.idle = () => paused();
-controls.onMenu = () => (shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : bag.open ? bag.show("") : night ? endNight() : front.open ? front.back() : (controls.drop(), front.go("pause", false)));
+controls.onMenu = () => (!$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : bag.open ? bag.show("") : night ? endNight() : front.open ? front.back() : (controls.drop(), front.go("pause", false)));
 controls.onTurn = (by) => {
   // 겹쳐 있을 때 휠로 대상을 바꾼다
   const all = world.now!.targets(world.now!.me), i = Math.max(0, all.findIndex((q) => q.key === ringMark));
@@ -471,7 +473,7 @@ function read(w: World): Input {
     else if (pick && JOBS[pick.deed].uses) station.show({ target: b!, name: nameOf(b!), tab: pick.deed, tabs: uses, first: isItem(out.item) ? out.item : null });
     else if (pick?.deed === "craft") shop.show(b!.kind === "campfire" ? "fire" : (b!.kind as "bench" | "saw"));
     else if (pick?.deed === "heat") stoke = true;
-    else if (pick?.deed === "read") say(told(w, pick.target), 6);
+    else if (pick?.deed === "read") peruse(w, pick.target);
     else if (pick) out.deed = pick.deed;
   }
   if (!controls.grip) ringMark = null;
@@ -605,15 +607,12 @@ function drawRoom(dt: number): void {
 
 // ---- 설정과 조작을 화면에 옮긴다
 const keyOf = (a: keyof typeof options.bind) => keyName(options.bind[a].find((k) => !k.startsWith("Mouse")) ?? options.bind[a][0]);
-let helping = 0;
 function apply(): void {
   sound.volume = options.volume;
   sun.castShadow = options.shadow;
   size();
   document.querySelectorAll("#skills b").forEach((b, i) => (b.textContent = keyOf(`skill${i + 1}` as "skill1")));
-  const pc = [[["up", "left", "down", "right"].map((a) => keyOf(a as "up")).join(""), "이동"], [keyOf("run"), "달리기, 톡 치면 구르기"], [keyOf("jump"), "점프"], [keyName(options.bind.use[0]), "손에 든 것 쓰기"], [keyOf("act"), "상호작용, 누르고 있으면 고르기"], [keyOf("grab"), "들기, 놓기, 누른 채 끌어 던지기"], [keyOf("shove"), "밀치기"], [keyOf("focus"), "누른 채 살피기"], [["skill1", "skill2", "skill3"].map((a) => keyOf(a as "skill1")).join(" "), "스킬, 누르고 있으면 겨누기"], [keyOf("bag"), "가방"], [keyOf("craft"), "만들기"], ["Esc", "멈춤"]];
   bag.refresh();
-  $("#help").innerHTML = pc.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join("");
 }
 
 const NAMES: Record<Kind, string> = { fixture: "", slime: "초록 슬라임", dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", bench: "작업대", campfire: "모닥불", crate: "나무 상자", chest: "보관 상자", log: "통나무", saw: "톱질대", branch: "나뭇가지", stone: "돌", rock: "바위", bush: "덤불", sign: "팻말", mailbox: "우편함", bin: "출하 상자", giant: "큰 작물", bit: "", spark: "번개 수정", frost: "서리 수정" };
@@ -695,7 +694,7 @@ const host = {
   save: (i: number) => {
     if (net.role === "guest") return;
     const w = world.now!;
-    keep(i, { w: w.save(), slots: bag.slots, look: copyLook(look0), name: host.name, at: Date.now() });
+    keep(i, { w: w.save(), slots: bag.slots, look: copyLook(look0), name: host.name, at: Date.now(), guide: guide.done, mail: guide.mail });
     host.slot = i;
   },
   load: (i: number) => {
@@ -731,6 +730,7 @@ const host = {
   },
   shots: (list: Shot[]) => booth.ask(list),
   apply: () => apply(),
+  guide: () => guide.start(0, guide.mail),
 };
 /** 함께하기. 방장의 세상에서 놀고, 손님의 세상은 방장이 보내 준다. */
 const net = new Net();
@@ -750,11 +750,12 @@ function autosave(): void {
   const w = world.now;
   if (!playing || !w) return;
   since = 0;
-  keep(AUTO, { w: w.save(), slots: bag.slots, look: copyLook(look0), name: host.name, at: Date.now(), from: host.slot });
+  keep(AUTO, { w: w.save(), slots: bag.slots, look: copyLook(look0), name: host.name, at: Date.now(), from: host.slot, guide: guide.done, mail: guide.mail });
 }
 addEventListener("pagehide", () => (autosave(), net.on && net.stop()));
 document.addEventListener("visibilitychange", () => document.hidden && autosave());
-const front = new Menu(host), station = new Station(), shop = new Workshop(), hint = new Hint(), book = new BookView();
+const front = new Menu(host), station = new Station(), shop = new Workshop(), hint = new Hint(), book = new BookView(), calendar = new CalendarView(), guide = new Guide();
+calendar.mail = () => guide.mail;
 station.onPick = (deed, item, b) => (order = { deed, item, mark: `b${b.id}` });
 /** 놓을 물건을 돌려 둔 각도. */
 let spin = 0;
@@ -765,28 +766,29 @@ controls.onTwist = () => !!setting() && !paused() && (rotate(), true);
 /** 만들 것. 다음 계산에서 시작한다. */
 let making: Input["craft"] = null;
 /** 가방 창의 탭: 가방, 손으로 만드는 것, 도감, 인물. */
-function page(tab: "bag" | "craft" | "book" | "who"): void {
-  const craft = tab === "craft", about = tab === "who", read = tab === "book";
+function page(tab: "bag" | "craft" | "book" | "cal" | "who"): void {
+  const craft = tab === "craft", about = tab === "who", read = tab === "book", days = tab === "cal";
   if (!bag.open) bag.show("bag");
   shop.show(craft ? "hand" : null);
-  book.show(read, world.now);
-  $("#about").hidden = tab !== "bag", ($("#tidy").hidden = about || read);
-  $("#bagwho").hidden = !about, ($("#grid").hidden = about || read);
-  for (const [id, on] of [["#towho", about], ["#tocraft", craft], ["#tobook", read], ["#bagname", tab === "bag"]] as const) $(id).classList.toggle("on", on);
+  book.show(read, world.now), calendar.show(days, world.now), guide.did(3);
+  $("#about").hidden = tab !== "bag", ($("#tidy").hidden = about || read || days);
+  $("#bagwho").hidden = !about, ($("#grid").hidden = about || read || days);
+  for (const [id, on] of [["#towho", about], ["#tocraft", craft], ["#tobook", read], ["#tocal", days], ["#bagname", tab === "bag"]] as const) $(id).classList.toggle("on", on);
 }
 bag.tell = (t) => tell(t, world.now!);
 bag.onShow = (what) => {
-  $("#towho").hidden = $("#tobook").hidden = what !== "bag";
+  $("#towho").hidden = $("#tobook").hidden = $("#tocal").hidden = what !== "bag";
   if (what === "bag") return page("bag");
   if (shop.at === "hand") shop.show(null);
-  $("#about").hidden = $("#grid").hidden = false, ($("#bagwho").hidden = true), book.show(false, null), $("#towho").classList.remove("on"), $("#tobook").classList.remove("on");
+  $("#about").hidden = $("#grid").hidden = false, ($("#bagwho").hidden = true), book.show(false, null), calendar.show(false, null), $("#tocal").classList.remove("on"), $("#towho").classList.remove("on"), $("#tobook").classList.remove("on");
   $("#bagname").classList.add("on"), $("#tocraft").classList.remove("on");
 };
 shop.onMake = (make, count) => (bag.open && bag.show(""), (making = { make, count }));
-controls.onCraft = () => (front.open || night || station.at || (shop.at && shop.at !== "hand") ? 0 : shop.at ? bag.show("") : (controls.drop(), page("craft")));
+controls.onCraft = () => (front.open || !$("#letter").hidden || night || station.at || (shop.at && shop.at !== "hand") ? 0 : shop.at ? bag.show("") : (controls.drop(), page("craft")));
 $("#tocraft").onclick = () => page("craft");
 $("#towho").onclick = () => page("who");
 $("#tobook").onclick = () => page("book");
+$("#tocal").onclick = () => page("cal");
 $("#bagwho").addEventListener("click", (e) => {
   const k = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-raise]")?.dataset.raise as Stat | undefined;
   if (k) (raising = k), sound.got(1), net.on || tick();
@@ -822,20 +824,21 @@ function enter(i: number, q: Kept | null): void {
     bag.slots = Array.from({ length: bag.slots.length }, (_, k) => q.slots[k] ?? null);
     for (const t of freshSlots()) if (t && !bag.slots.includes(t)) bag.slots[bag.slots.indexOf(null)] = t;
     settleScars(w);
-  } else (w.luck = 1 + Math.floor(Math.random() * 1e6)), (p.stats = { ...host.stats }), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
+    guide.start(q.guide ?? GUIDED, q.mail ?? 0);
+  } else guide.start(options.help && MAP.seasons ? 0 : GUIDED, 0), (w.luck = 1 + Math.floor(Math.random() * 1e6)), (p.stats = { ...host.stats }), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
   enterView(w);
 }
 /** 들어온 세상을 내 자리에서 보기 시작한다. */
 function enterView(w: World): void {
   const p = w.me;
-  rest(w), (helping = 30);
+  rest(w);
   view.set(p.x, 0.7, p.z), (me.group.rotation.y = p.yaw);
   void dress();
   controls.drop();
 }
 controls.onSlot = (i) => bag.pick(i);
 controls.onWheel = (by) => bag.pick(bag.at + by);
-controls.onBag = () => (front.open ? 0 : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : night ? endNight() : (controls.drop(), bag.show(bag.open ? "" : "bag")));
+controls.onBag = () => (front.open ? 0 : !$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : night ? endNight() : (controls.drop(), bag.show(bag.open ? "" : "bag")));
 $("#menubtn").innerHTML = icon("menu", 2);
 $("#menubtn").onclick = () => controls.onMenu();
 $("#bagbtn").innerHTML = icon("bag", 2);
@@ -845,6 +848,7 @@ bag.onPick = () => sound.lift();
 bag.onTrade = (t) => ((sale = t), sound.got(1), net.on || tick());
 /** 하던 것을 모두 내려놓는다: 연 창, 겨누던 것, 시키려던 일. 밤이 지나거나, 쓰러지거나, 다른 세상으로 갈 때. */
 function setDown(): void {
+  $("#letter").hidden = true;
   if (bag.open) bag.show("");
   if (station.at) station.show(null);
   if (shop.at) shop.show(null);
@@ -871,7 +875,7 @@ $("#night").onclick = endNight;
 /** 멈춘 때: 가방을 열었거나 밤이 지나는 중. */
 /** 세상이 멈추는가. 함께할 때는 멈추지 않는다. */
 const frozen = () => paused() && !net.on;
-const paused = () => !!bag.open || night || front.open || !!station.at || !!shop.at;
+const paused = () => !!bag.open || !$("#letter").hidden || night || front.open || !!station.at || !!shop.at;
 
 /** 풀의 번호: 놓은 물건 다음부터. */
 const wild = (target: number) => (target - props.length < farm.wild.length ? target - props.length : -1);
@@ -983,6 +987,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
       sprigEvent(e, soilBody);
       if (e.type !== "scorch") continue;
     }
+    if ((e.type === "cut" || e.type === "broke") && p.act !== "none" && Math.hypot(e.x - p.x, e.z - p.z) < 2.5) guide.did(2);
     if (fix >= 0 && "x" in e && (e.type === "hit" || e.type === "knock" || e.type === "cut" || e.type === "ash" || e.type === "broke" || e.type === "grow")) {
       const b = body(e.target), v = scarOf(fix), name = farm.fixed[fix].thing.name, tree = name.startsWith("tree");
       if (e.type === "hit" || e.type === "knock") {
@@ -1260,7 +1265,7 @@ function offer(w: World): void {
   const small = !held && !put1 && !able ? palm(w) : null;
   if (small && !html && p.act === "none" && !ITEM[small].seed) put($("#offer"), `<b>${lift}</b>${icon("lift")}${ITEM[small].name} 쥐기`), ($("#offer").hidden = !ring.hidden);
   if (put1 && !html && p.act === "none") put($("#offer"), `${able || !w.handy(p, put1) ? "" : `<b>${lift}</b>${icon("lift")}꺼내 들기`}<b>${keyOf("skill3")}</b>돌리기`), ($("#offer").hidden = !ring.hidden);
-  bag.draw(w), book.draw(w), develop();
+  bag.draw(w), book.draw(w), calendar.draw(w), develop();
   if (!!w.me.down !== wasDown && (wasDown = !!w.me.down)) setDown();
   station.draw(w);
   gateway(w);
@@ -1350,7 +1355,7 @@ function jobDone(deed: keyof typeof JOBS, target: number, w: World, p: Player): 
   } else if (deed === "wash") sound.splash(), dabble(fx0, fz0), fx.drip(p.x, p.y + 1.6, p.z, 16, 0.9);
   else if (deed === "ship") sound.work(), muted || bag.show("ship");
   else if (deed === "open") sound.work(), peeked.set(target, performance.now() + 1400), muted || bag.show("chest", target);
-  else if (deed === "read") sound.lift(), say(told(w, w.bodies[p.job?.target ?? -1] ?? null), 6);
+  else if (deed === "read") sound.lift(), peruse(w, w.bodies[p.job?.target ?? -1] ?? null);
   else if (deed === "sleep") sound.work();
   else if (deed === "cook") sound.hiss(), fx.smoke(x, 0.8, z, 0.5);
   else if (deed === "stoke") sound.crackle(1), fx.sparks(x, 0.5, z, 14);
@@ -1564,6 +1569,17 @@ function loot(w: World): void {
 }
 /** 지금 하늘의 모습. 비가 그친 뒤면 맑음이다. 밤낮은 시계의 그림이 따로 알려 준다. */
 const skyNow = (w: World) => { const k = w.today().kind; return w.force(k) > 0 || k === "wind" || k === "heat" ? k : "sun"; };
+/** 팻말이나 우편함을 읽는다. 우편함은 처음과, 곧바로 한 번 더 열 때 전 주인의 편지를 보인다. */
+let reread = 0;
+function peruse(w: World, b: Body | null): void {
+  const mail = b?.fix?.name === "mailbox" || b?.kind === "mailbox", letter = mail && (!guide.mail || performance.now() < reread);
+  say(told(w, b) + (mail && !letter ? ". 한 번 더 열면 편지를 다시 읽는다" : ""), 6);
+  if (!mail) return;
+  (guide.mail = w.day), guide.did(1), (reread = letter ? 0 : performance.now() + 6000);
+  if (letter && !front.open && !night) controls.drop(), ($("#letter .win").innerHTML = `${LETTER.map((t) => `<p>${t}</p>`).join("")}<button>접어 둔다</button>`), ($("#letter").hidden = false), $("#letter button").focus();
+}
+addEventListener("keydown", (e) => { if (!$("#letter").hidden && !e.repeat && options.bind.act.includes(e.code)) ($("#letter").hidden = true), e.stopImmediatePropagation(); }, true);
+$("#letter").addEventListener("click", (e) => (e.target as HTMLElement).closest("button, .win") !== $("#letter .win") && ($("#letter").hidden = true));
 /** 팻말과 우편함에 적힌 글. 우편함에는 내일 날씨가 와 있다. */
 function told(w: World, b: Body | null): string {
   if (b?.fix?.name !== "mailbox" && b?.kind !== "mailbox") return MAP.sign;
@@ -2034,8 +2050,9 @@ function draw(dt: number, k: number): void {
   // 메인 화면에서는 농장을 천천히 훑는다
   const t0 = performance.now() / 9000;
   document.body.classList.contains("titled") ? look(dt, MAP.view.x + Math.sin(t0) * 5, MAP.view.z + Math.cos(t0 * 0.8) * 2.5) : look(dt, x + p.gx * 0.16, z + p.gz * 0.16, y);
-  if (!paused()) (helping = Math.max(0, helping - dt)), (since += dt) > 60 && autosave();
-  $("#help").hidden = !options.help || helping <= 0 || !ring.hidden;
+  if (!paused()) (since += dt) > 60 && autosave();
+  if (!paused() && !p.job) guide.walk(p.speed * dt);
+  guide.draw(w, dt, paused() || !playing || !ring.hidden);
   hud(dt, p.stamina, p.tired > 0, p.health);
   offer(w);
   focus(w);
