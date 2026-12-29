@@ -885,8 +885,12 @@ function advance(w: World, inputs: Map<number, Input>): void {
     const whose = "who" in e && typeof e.who === "number" ? e.who : e.type === "change" && e.what !== "body" ? e.id : w.self, p = w.players.find((q) => q.id === whose) ?? p0, was = [shake, pain] as const;
     hero = p === p0 ? myself : others.get(p.id) ?? myself;
     muted = p !== p0;
+    (after.shake = was[0]), (after.pain = was[1]);
     if (muted && (e.type === "got" || e.type === "spent" || Math.hypot(p.x - p0.x, p.z - p0.z) > 15)) continue;
-    if (muted) (after.shake = was[0]), (after.pain = was[1]);
+    // 어디서 난 일인가: 일곱 칸까지는 그대로 들리고, 멀어질수록 작아져 스물두 칸이면 들리지 않는다. 화면도 그만큼만 흔들린다
+    const spot = "x" in e ? e : ("target" in e && w.bodies[e.target]) || p;
+    sound.near = Math.max(0, Math.min(1, 1 - (Math.hypot(spot.x - p0.x, spot.z - p0.z) - 7) / 15)) ** 1.5;
+
     const fix = "target" in e && fixAt(e.target) >= 0 && fixAt(e.target) < farm.fixed.length ? fixAt(e.target) : -1;
     if (e.type === "felled") {
       const v = scarOf(fix);
@@ -1047,7 +1051,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
     } else if (e.type === "grow") wild(e.target) >= 0 ? growing.set(wild(e.target), 0) : fx.dust(e.x, e.z, e.y);
     else if (e.type === "scorch") fix < 0 && !plant && number(body(e.target).x, body(e.target).z, String(e.amount), "fire");
     else if (e.type === "hurt") number(p.x, p.z, String(e.amount), "me", p.y), e.amount > 4 && (sound.hurt(), (pain = 1), (shake = 0.08), (shakeX = 1), (shakeZ = 0.3));
-    
+
     else if (e.type === "spent") sound.spent();
     else if (e.type === "splash") {
       const q = w.puddles.find((r) => r.id === e.puddle);
@@ -1072,6 +1076,8 @@ function advance(w: World, inputs: Map<number, Input>): void {
     console.error(e.type, err);
   } finally {
     if (muted) (shake = after.shake), (pain = after.pain);
+    else if (shake > after.shake) shake = after.shake + (shake - after.shake) * sound.near;
+    sound.near = 1;
     muted = false;
   }
   for (const h of [myself, ...others.values()]) {
@@ -1093,6 +1099,19 @@ const put = (el: HTMLElement, html: string) => el.dataset.now !== html && ((el.d
 const skillKeys = [...document.querySelectorAll<HTMLElement>("#skills button")], SHORT = ["돌진", "회전", "자루"];
 const press = (el: Element, on: boolean) => el.classList.toggle("aim", on);
 skillKeys.forEach((b, i) => (b.insertAdjacentHTML("afterbegin", icon((["dash", "spin", "pommel"] as const)[i], 1)), (b.querySelector("span")!.textContent = SHORT[i])));
+/** 안내 상자를 그 자리 위에 띄운다. 내 머리를 덮거나 다른 상자와 겹치면 그 위로 비켜 올린다. */
+function pin(el: HTMLElement, x: number, y: number, z: number, other: HTMLElement | null = null): void {
+  const px = (v: THREE.Vector3): [number, number] => (v.project(camera), [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]);
+  const [cx, bottom] = px(at.set(x, y, z)), W = (el.offsetWidth * HUD.k) / 2, H = el.offsetHeight * HUD.k, me0 = me.group.position;
+  const [hx, top] = px(at.set(me0.x, me0.y + 1.95, me0.z)), [, chin] = px(at.set(me0.x, me0.y + 1.05, me0.z)), half = (chin - top) * 0.75;
+  let by = bottom;
+  if (Math.abs(cx - hx) < W + half && by > top && by - H < chin) by = top - 4;
+  if (other) {
+    const q = other.getBoundingClientRect();
+    if (cx + W > q.left && cx - W < q.right && by > q.top && by - H < q.bottom) by = q.top - 4;
+  }
+  el.style.transform = `translate(${cx}px, ${by}px) translate(-50%, -100%) scale(${HUD.k})`;
+}
 function offer(w: World): void {
   const p = w.me, held = p.hold >= 0 ? w.bodies[p.hold] : null, hot = p.blade.hot, act = keyOf("act"), o = held ? null : options0(w), best = o && usual(o);
   let html = "";
@@ -1118,8 +1137,7 @@ function offer(w: World): void {
     const b = spotted.target, q = spotted.place, fx0 = q?.x ?? b?.x ?? p.x, fz0 = q?.z ?? b?.z ?? p.z, high = q ? 2 : b ? Math.min(2.2, b.gone > 0 ? 0.3 : b.h * (b.grown && b.grown < 1 ? b.grown : 1)) : 0.4;
     put($("#focus"), `<b>${keyOf("act")}</b>${icon(f.deed)}${f.name}${f.note ? `<small>${f.note}</small>` : ""}${b && b === grabs ? `<b class="also">${lift}</b>${icon("lift")}들기` : ""}`);
     $("#focus").classList.toggle("no", !f.ok);
-    at.set(fx0, high + 0.35, fz0).project(camera);
-    $("#focus").style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%) scale(${HUD.k})`;
+    pin($("#focus"), fx0, high + 0.35, fz0);
     if (b && b.r < 1) mark = { x: b.x, y: 0, z: b.z, r: Math.max(0.34, b.r + 0.12), kind: "good" };
   }
   // 들 수 있는 것이 상호작용할 것과 다르면 그 위에 따로 띄운다
@@ -1127,8 +1145,7 @@ function offer(w: World): void {
   $("#grabtag").hidden = !apart;
   if (apart) {
     put($("#grabtag"), `<b>${lift}</b>${icon("lift")}들기<small>${kg(apart.mass)}</small>`);
-    at.set(apart.x, apart.y + Math.min(2.2, apart.h) + 0.3, apart.z).project(camera);
-    $("#grabtag").style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%) scale(${HUD.k})`;
+    pin($("#grabtag"), apart.x, apart.y + Math.min(2.2, apart.h) + 0.3, apart.z, f ? $("#focus") : null);
     mark ??= { x: apart.x, y: apart.y, z: apart.z, r: apart.r + 0.12, kind: "good" };
   }
   const put1 = held ? null : setting();

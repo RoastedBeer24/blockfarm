@@ -1,4 +1,15 @@
 // 효과음. 파일 없이 그 자리에서 만든다. 처음 누르기 전에는 브라우저가 소리를 막는다.
+/** 한계를 넘는 소리를 찢어지지 않게 둥글게 누른다. 0.6까지는 손대지 않는다. */
+function soft(ac: AudioContext): AudioNode {
+  const TOP = 8, n = 4097, down = ac.createGain(), curve = new Float32Array(n), w = ac.createWaveShaper();
+  for (let i = 0; i < n; i++) {
+    const v = ((i / (n - 1)) * 2 - 1) * TOP, a = Math.abs(v);
+    curve[i] = a < 0.6 ? v : Math.sign(v) * (0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35));
+  }
+  (down.gain.value = 1 / TOP), (w.curve = curve);
+  down.connect(w).connect(ac.destination);
+  return down;
+}
 export class Sound {
   private ac: AudioContext | null = null;
   private noise: AudioBuffer | null = null;
@@ -17,7 +28,7 @@ export class Sound {
         this.ac = new AudioContext();
         this.out = this.ac.createGain();
         this.out.gain.value = this.loud * 0.72;
-        this.out.connect(this.ac.destination);
+        this.out.connect(soft(this.ac));
         this.noise = this.ac.createBuffer(1, this.ac.sampleRate, this.ac.sampleRate);
         const d = this.noise.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -27,9 +38,21 @@ export class Sound {
       this.on = false;
     }
   }
+  /** 지금 내는 소리가 얼마나 가까운가 (0..1). 사건을 풀 때마다 정한다. */
+  near = 1;
+  private recent: number[] = [];
+  /** 거의 동시에 나는 소리가 많으면 저마다 줄인다. 두셋까지는 그대로다. */
+  private share(): number {
+    const t = this.ac!.currentTime;
+    this.recent = this.recent.filter((q) => t - q < 0.12);
+    this.recent.push(t);
+    return Math.min(1, 2.2 / Math.sqrt(this.recent.length + 1));
+  }
   /** 바람 소리: 걸러 낸 잡음이 높이를 옮겨 간다. */
   private air(len: number, from: number, to: number, gain: number, q = 1.2, wait = 0): void {
     if (!this.on || !this.ac || !this.noise || !this.out || this.ac.state !== "running") return;
+    if (this.near < 0.03) return;
+    gain *= this.near * this.share();
     const t = this.ac.currentTime + wait, s = this.ac.createBufferSource(), f = this.ac.createBiquadFilter(), g = this.ac.createGain();
     s.buffer = this.noise;
     f.type = "bandpass";
@@ -44,6 +67,8 @@ export class Sound {
   }
   private tone(len: number, from: number, to: number, gain: number, type: OscillatorType = "sine"): void {
     if (!this.on || !this.ac || !this.out || this.ac.state !== "running") return;
+    if (this.near < 0.03) return;
+    gain *= this.near * this.share();
     const t = this.ac.currentTime, o = this.ac.createOscillator(), g = this.ac.createGain();
     o.type = type;
     o.frequency.setValueAtTime(from, t);
