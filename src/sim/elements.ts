@@ -3,6 +3,7 @@ import { maxHealth, mod } from "./growth";
 import { calm, type Change, chill, NATURE, pass, smear, soak, warm } from "./matter";
 import { BREEZE, BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Item, isCrop } from "./items";
+import { SCORCH } from "./climate";
 import { spread, weigh } from "./liquid";
 import { WOODS } from "./woods";
 import { type Body, nameOf, level, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
@@ -180,7 +181,7 @@ export const elements = {
   feed(this: World, b: Body, t: number): boolean {
     // 비가 오면 새 불이 붙지 않고, 무더위에는 쉽게 붙는다
     if (this.pouring > 0.25 && b.state.burn <= 0) return false;
-    if (this.seasons && this.force("heat")) t *= 1.6;
+    if (this.seasons && this.air() >= SCORCH - 2) t *= 1.6;
     if (b.state.burn <= 0 && this.blazing() >= RULES.fires) return false;
     // 땔감이 다 된 것은 더 넣어야 붙는다
     if (b.fuel === 0) return false;

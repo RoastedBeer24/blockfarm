@@ -92,8 +92,10 @@ export const liquid = {
   /** 마르는 빠르기. 보통 날이 1이다. */
   drying(this: World): number {
     if (!this.seasons) return 1;
-    if (this.pouring > 0.1 || this.snow > 0.3) return 0;
-    return (1 + this.force("heat")) * (1 + 0.5 * this.force("wind"));
+    const t = this.air();
+    if (this.pouring > 0.1 || t < 0) return 0;
+    // 17도가 보통이다. 더우면 두 배까지, 서늘하면 절반까지
+    return Math.max(0.4, Math.min(2.2, 2 ** ((t - 17) / 13))) * (1 + 0.5 * this.force("wind"));
   },
   /** 그 자리의 물이 이어질 연못이 있는가 (얼지 않은 물). 음수면 연못 안이다. */
   brim(this: World, x: number, z: number, y = 0): number {

@@ -167,6 +167,12 @@ export class Fx {
   steam(x: number, y: number, z: number): void {
     this.card(STEAM, 48, 56, 0.7, true).position.set(x, y + 0.3, z);
   }
+  /** 추울 때의 입김. 보는 쪽으로 작게 피어오른다. */
+  breath(x: number, y: number, z: number, dx: number, dz: number): void {
+    const m = this.card(STEAM, 48, 56, 0.9, true);
+    m.scale.setScalar(0.4), (m.material.opacity = 0.6);
+    m.position.set(x + dx * 0.12, y + 0.12, z + dz * 0.12);
+  }
   smoke(x: number, y: number, z: number, k = 0.75): void {
     // 뭉치마다 크기와 좌우, 머무는 때가 다르다
     const m = this.card(SMOKE, 48, 56, 0.9 + this.rnd() * 0.6, true), big = 0.75 + this.rnd() * 0.6;

@@ -64,6 +64,8 @@ export const JOBS: Record<Deed, JobDef> = {
     if (!(p.bag[j.item!] > 0)) return;
     p.bag[j.item!]--;
     p.health = Math.min(maxHealth(p), p.health + ITEM[j.item!].food!);
+    // 갓 구운 것은 몸을 데운다
+    if (j.item === "roast" || j.item!.startsWith("kebab")) (p.snug = 150), (p.cold = Math.max(0, p.cold - 0.5));
     w.events.push({ type: "ate", who: p.id, item: j.item!, amount: ITEM[j.item!].food! });
   } },
   ship: { name: "출하하기", clip: "open", time: 0.4, at: 0.22, near: 0.8 },

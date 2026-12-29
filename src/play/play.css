@@ -59,7 +59,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #orb { position: absolute; transform: translate(-50%, 50%); line-height: 0; }
 #time { font-size: 18px; }
 #sky { position: absolute; right: 2px; bottom: 0; line-height: 0; }
-#money { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 16px; margin-top: 2px; }
+#purse { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 2px; font-size: 16px; }
+#temp:empty { display: none; }
+#temp.cold { color: #3f78b8; }
+#temp.hot { color: #c2442f; }
+#money { display: flex; justify-content: center; align-items: center; gap: 4px; }
 #chips { position: fixed; left: 12px; top: 12px; display: flex; gap: 4px; pointer-events: none; font-size: 13px; }
 #toolbar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; padding: 0; border: 10px solid transparent; border-image: var(--panel) 5 fill / 10px; z-index: 3; }
 .slot { position: relative; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; font: inherit; color: inherit; border: 6px solid transparent; border-image: var(--slot) 5 fill / 6px; background: none; cursor: pointer; touch-action: none; }

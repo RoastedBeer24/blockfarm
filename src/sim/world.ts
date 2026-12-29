@@ -12,6 +12,7 @@ import { LONGSWORD, TOOLS } from "./weapons";
 import type { Wood } from "./woods";
 import { type Pond, WADE } from "./pond";
 import { type Hole, season, type Sort, SWIM, type Weather } from "./season";
+import { climate } from "./climate";
 import { combat } from "./combat";
 import { elements } from "./elements";
 import { liquid } from "./liquid";
@@ -25,7 +26,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...chest, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...objects, ...season, ...slime, ...sync, ...work };
+const SYSTEMS = { ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...objects, ...season, ...slime, ...sync, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -106,7 +107,7 @@ export class World {
     const p: Player = {
       id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, stats, skills: { farm: 0, gather: 0, fight: 0 }, points: 0, still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
-      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), ...(this.kit ?? { seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 }) }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
+      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, feels: 17, cold: 0, snug: 0, numb: false, sweat: false, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), ...(this.kit ?? { seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 }) }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
     };
     (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
@@ -406,7 +407,7 @@ export class World {
       }
     }
     p.rest = Math.max(0, p.rest - TICK);
-    if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * TICK);
+    if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * this.pant(p) * TICK);
   }
   /** 사람이 설 수 있는 자리로 맞춘다. */
   fit(p: Player, x: number, z: number): [number, number] {

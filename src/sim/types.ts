@@ -110,6 +110,8 @@ export interface Player {
   hold: number; far: number;
   /** 헤치고 가는 정도: 1이면 막힘이 없고, 덤불 속에서는 작아진다. */
   brush: number;
+  /** 서 있는 자리의 온도, 몸이 언 정도(0..1), 몸이 데워진 남은 시간(초), 손이 곱았는가, 땀이 나는가 (climate.ts). */
+  feels: number; cold: number; snug: number; numb: boolean; sweat: boolean;
   state: State; blade: State;
   /** 연장마다 따로 뜨겁고 젖는다. blade는 지금 든 것이다. */
   blades: State[];
@@ -288,6 +290,8 @@ export type Happening =
   | { type: "till"; target: number; x: number; z: number; on: boolean }
   /** 물이 물에 닿았다: 연못에 떨어지거나 흘러들고, pool이면 웅덩이에 더 부어졌다. */
   | { type: "join"; x: number; y: number; z: number; kg: number; pool?: boolean }
+  | { type: "freeze"; x: number; y: number; z: number }
+  | { type: "feel"; who: number; what: "cold" | "hot" }
   | { type: "cascade"; x: number; z: number; x1: number; z1: number; liquid: Liquid }
   | { type: "made"; who: number; item: Item; amount: number }
   | { type: "built"; target: number }

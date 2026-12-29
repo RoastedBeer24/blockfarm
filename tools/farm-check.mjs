@@ -15,6 +15,8 @@ await p.goto(page), await p.evaluate(() => window.__play.ready);
 const r = await p.evaluate(async () => {
   const g = window.__play, out = {};
   g.begin(), g.hold(true), (g.renderer.render = () => {});
+  // 바람 부는 날 뒤에는 나뭇가지가 새로 떨어지므로 맑은 날로 둔다
+  (g.world.now.forced = "sun"), (g.world.now.sky = null);
   const w = g.world.now, m = w.me, near = (x, z) => ([m.x, m.z] = w.fit(m, x, z), (m.y = 0)), run = (n, f = {}) => { for (let i = 0; i < n; i++) g.tick(typeof f === "function" ? f(i) : f), i % 6 === 0 && g.draw(0.1, 1); };
   const name = (q) => q.fix?.name ?? q.kind, all = (re) => w.bodies.filter((q) => re.test(name(q)));
   out.겹침 = g.clashes();

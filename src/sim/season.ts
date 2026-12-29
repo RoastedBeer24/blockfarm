@@ -1,6 +1,7 @@
 // 계절과 날씨: 달력, 하루하루의 날씨 뽑기, 비와 번개와 바람과 눈이 하는 일, 언 연못. World에 붙는 함수들이다 (docs/seasons.md).
 import { lastOf } from "./elements";
 import { woodOf } from "./woods";
+import { SCORCH, skyOf } from "./climate";
 import { calm, soak } from "./matter";
 import { fed } from "./crops";
 import { CROPS, isCrop } from "./items";
@@ -63,7 +64,7 @@ export const season = {
   today(this: World): Weather {
     if (!this.seasons) return { kind: "sun", from: 0, to: 1600 };
     if (this.forced) return { kind: this.forced, from: 0, to: 1600 };
-    if (this.sky?.day !== this.day || this.sky.luck !== this.luck) this.sky = { day: this.day, luck: this.luck, w: weatherOf(this.luck, this.day) };
+    if (this.sky?.day !== this.day || this.sky.luck !== this.luck) this.sky = { day: this.day, luck: this.luck, w: skyOf(this.luck, this.day) };
     return this.sky.w;
   },
   /** 그 날씨가 지금 얼마나 센가 (0..1). 시작과 끝은 서서히 바뀐다. */
@@ -80,8 +81,9 @@ export const season = {
     if (snow > 0) this.snow = Math.min(1, this.snow + snow * dt * (this.force("blizzard") ? 0.006 : 0.0035));
     if (this.force("storm") > 0.5 && (this.thunder -= dt) <= 0) (this.thunder = 14 + this.dice() * 26), this.lightning();
     if (this.force("wind") > 0.5 && (this.gust -= dt) <= 0) (this.gust = 6 + this.dice() * 7), this.blowAway();
-    // 무더위: 한낮이 지나면 물 준 밭이 마른다
-    if (this.force("heat") && this.clock >= 840 && this.parched !== this.day) {
+    if (this.n % 30 === 0) this.weatherAll(0.5);
+    // 몹시 더우면 한낮이 지나 물 준 밭이 마른다
+    if (this.clock >= 840 && this.clock < 1080 && this.air() >= SCORCH - 1 && this.parched !== this.day) {
       this.parched = this.day;
       if (this.plots.some((b) => b.moist)) this.events.push({ type: "parched" });
       for (const b of this.plots) if (!fed(b.bed)) b.moist = false;

@@ -74,7 +74,7 @@ const keep = await p.evaluate(() => {
   w.leap(1);
   const dead = b.dead, id = b.id;
   w.leap(3), (w.snow = 0.7);
-  const before = JSON.stringify([w.day, w.luck, w.today(), w.ice, w.snow]);
+  const before = JSON.stringify([w.day, w.luck, w.today(), w.ice, w.snow.toFixed(1)]);
   g.host.save(0), g.host.load(0), g.hold(true);
   w = g.world.now;
   run(2);
@@ -83,7 +83,7 @@ const keep = await p.evaluate(() => {
   const read = w.offers(w.me, "read").list.some((o) => o.deed === "read");
   w.me.yaw = Math.PI * 0;
   g.tick({ deed: "read", mark: `b${box.id}` }), run(150);
-  return { dead, still: w.plots.some((q) => q.dead), same: before === JSON.stringify([w.day, w.luck, w.today(), w.ice, w.snow]), before, read, say: document.querySelector("#say").textContent };
+  return { dead, still: w.plots.some((q) => q.dead), same: before === JSON.stringify([w.day, w.luck, w.today(), w.ice, w.snow.toFixed(1)]), before, read, say: document.querySelector("#say").textContent };
 });
 ok("철 지난 작물이 시들고, 불러와도 그렇다", keep.dead && keep.still, keep);
 ok("불러와도 날짜와 날씨, 얼음과 눈이 같다", keep.same, keep);

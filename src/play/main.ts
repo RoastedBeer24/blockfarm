@@ -8,8 +8,9 @@ import { MAP } from "../maps";
 import { SURFACE } from "../sim/pond";
 import { PondView } from "./pond";
 import { Weather } from "./weather";
-import { BARE, coatOf, EVER, refill, setSeason, tread as snowStep, wipe } from "../render/season";
-import { dateName, dateOf, seasonOf, WEATHER, weatherOf, WINTER } from "../sim/season";
+import { BARE, coatOf, EVER, refill, setFrost, setSeason, tread as snowStep, wipe } from "../render/season";
+import { COLD, HOT, rangeOf, skyOf } from "../sim/climate";
+import { dateName, dateOf, seasonOf, WEATHER, WINTER } from "../sim/season";
 import { Farm, FIELD, FIXED, H, high, onPath, SOFT, W } from "../render/farm";
 import { makeStage } from "../render/stage";
 import { ALL, CROPS, type Crop, isCrop, type Item, ITEM } from "../sim/items";
@@ -319,13 +320,13 @@ function focus(w: World): void {
   }
   for (const l of w.loot) if (l.t < 1e8 && !far(l.x, l.z)) see(l.x, l.z, l.y, 0.4, 0.35, null, () => [ITEM[l.kind].name, ITEM[l.kind].about, "가까이 가면 줍는다"]);
   for (const q of w.places) if (q.kind === "well") see(q.x, q.z, 0, 1.6, q.r + 0.1, null, () => ["우물", "물뿌리개를 채우고, 그릇으로 뜨고, 씻을 수 있다"]);
-  see(p.x, p.z, p.y, 1.7, 0.4, null, () => [host.name || "나", `체력 ${Math.ceil(p.health)}/${maxHealth(p)}`, ...(p.hold >= 0 ? [`${withEul(nameOf(w.bodies[p.hold]))} 들고 있다`] : []), ...(p.state.wet > 0 ? ["젖어 있다"] : []), ...((p.state.oil ?? 0) > 0 ? ["기름이 묻었다"] : [])]);
+  see(p.x, p.z, p.y, 1.7, 0.4, null, () => [host.name || "나", `체력 ${Math.ceil(p.health)}/${maxHealth(p)}`, ...(p.hold >= 0 ? [`${withEul(nameOf(w.bodies[p.hold]))} 들고 있다`] : []), ...(p.state.wet > 0 ? ["젖어 있다"] : []), ...(w.seasons ? [`서 있는 곳은 ${Math.round(p.feels)}도${p.cold >= 0.5 ? ". 몸이 얼어 스태미나가 느리게 찬다" : p.sweat ? ". 더워서 스태미나가 느리게 찬다" : p.snug > 0 ? ". 몸이 따뜻하다" : ""}`] : []), ...((p.state.oil ?? 0) > 0 ? ["기름이 묻었다"] : [])]);
   if (!best) {
     // 아무것도 없으면 바닥의 액체를 본다
     const up = ground(at0.x, at0.y, RISE)?.clone(), top = !!up && high(up.x, up.z) > 0, g = top ? up! : ground(at0.x, at0.y, 0), q = g && w.puddles.find((k) => level(k, top ? RISE : 0) && Math.hypot(k.x - g.x, k.z - g.z) < k.r);
     if (q) {
       const oil = q.liquid === "oil", name = oil ? "기름" : (q.ice ?? 0) > 0 ? "얼음" : "물";
-      best = { d: 0, b: null, lines: [q.pond ? "연못" : q.spring ? `${name} 샘` : `고인 ${name}`, (q.burn ?? 0) > 0 ? "불타고 있다" : oil ? "미끄럽고 불이 잘 붙는다. 물과 섞이지 않는다" : (q.ice ?? 0) > 0 ? "미끄럽다. 불 근처에서 녹는다" : "불을 끄고 번개를 옮긴다", q.spring ? "마르지 않는다" : `${about(q.t)}쯤 뒤에 마른다`], spot: { x: g!.x, y: q.y ?? 0, z: g!.z, r: 0.3 } };
+      best = { d: 0, b: null, lines: [q.pond ? "연못" : q.spring ? `${name} 샘` : `고인 ${name}`, (q.burn ?? 0) > 0 ? "불타고 있다" : oil ? "미끄럽고 불이 잘 붙는다. 물과 섞이지 않는다" : (q.ice ?? 0) > 0 ? "언 물이다" : "불을 끄고 번개를 옮긴다", q.spring ? "마르지 않는다" : oil ? `${about(q.t)}쯤 뒤에 땅에 스민다` : w.fate(q)], spot: { x: g!.x, y: q.y ?? 0, z: g!.z, r: 0.3 } };
     }
   }
   if (!best) return;
@@ -1056,6 +1057,8 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "swap") {
       sound.lift(), muted || void dress();
     } else if (e.type === "pour") sound.splash();
+    else if (e.type === "freeze") Math.hypot(e.x - p.x, e.z - p.z) < 9 && (sound.creak(false), fx.ice(e.x, e.y + 0.02, e.z));
+    else if (e.type === "feel") e.who === w.self && say(e.what === "cold" ? "몸이 얼었다. 불 곁에 서거나 구운 음식을 먹으면 녹는다" : "더워서 땀이 난다. 씻거나 물에 들어가면 시원해진다", 4);
     else if (e.type === "join") {
       // 많을수록 물결이 크다. 물뿌리개처럼 여러 갈래로 떨어지면 잔물결이 여럿 인다
       rippleAt(e.x, e.y, e.z, Math.min(3.2, 0.7 + e.kg * 0.55));
@@ -1232,7 +1235,7 @@ function offer(w: World): void {
   skillKeys.forEach((b, i) => (b.classList.toggle("off", !!held || p.tired > 0 || p.stamina <= 0), press(b, controls.ready === i), b.classList.toggle("on", p.act === "blow" && p.move === p.weapon.skills[i])));
   const now = ZONES.find((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1)?.name ?? "";
   if (now !== zone && (zone = now)) say(now);
-  const chips = [hot > 0 && `<b>${icon("hot")}${Math.ceil(hot)}</b>`, p.state.burn > 0 && `<b>${icon("burn")}불탐</b>`, p.state.wet > 0 && `<b>${icon("wet")}${Math.ceil(p.state.wet)}</b>`, p.blade.burn > 0 && `<b>${icon("flame")}${Math.ceil(p.blade.burn)}</b>`, (p.blade.oil ?? 0) > 0 && `<b>${icon("coat")}${Math.ceil(p.blade.oil!)}</b>`, (p.state.ice ?? 0) > 0 && `<b>${icon("ice")}</b>`, (p.state.oil ?? 0) > 0 && `<b>${icon("tar")}${Math.ceil(p.state.oil!)}</b>`].filter(Boolean).join("");
+  const chips = [hot > 0 && `<b>${icon("hot")}${Math.ceil(hot)}</b>`, p.state.burn > 0 && `<b>${icon("burn")}불탐</b>`, p.state.wet > 0 && `<b>${icon("wet")}${Math.ceil(p.state.wet)}</b>`, p.blade.burn > 0 && `<b>${icon("flame")}${Math.ceil(p.blade.burn)}</b>`, (p.blade.oil ?? 0) > 0 && `<b>${icon("coat")}${Math.ceil(p.blade.oil!)}</b>`, (p.state.ice ?? 0) > 0 && `<b>${icon("ice")}</b>`, p.cold >= 0.5 && `<b>${icon("ice")}추움</b>`, p.sweat && `<b>${icon("sun")}더움</b>`, (p.state.oil ?? 0) > 0 && `<b>${icon("tar")}${Math.ceil(p.state.oil!)}</b>`].filter(Boolean).join("");
   put($("#chips"), chips);
   // 앞의 것 위에 할 일을 띄운다
   const f = !held && o && !aiming && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") && best && (best.ok || best.deed === "sleep" || best.deed === "water" || best.deed === "plant" || best.deed === "harvest") ? best : null, spotted = f && w.offers(p, undefined, ringMark);
@@ -1275,6 +1278,8 @@ function offer(w: World): void {
   // 맑은 날은 해와 달의 그림으로 넉넉하다. 흐리면 해가 옅어진다
   $("#orb").style.opacity = `${1 - weather.cloud * 0.65}`;
   put($("#sky"), w.seasons && skyNow(w) !== "sun" ? icon(`w-${skyNow(w)}` as Icon) : "");
+  put($("#temp"), w.seasons ? `${Math.round(w.me.feels)}도` : "");
+  $("#temp").classList.toggle("cold", w.me.feels < 3), $("#temp").classList.toggle("hot", w.me.feels >= HOT - 2);
   $("#dial").style.background = `#${(scene.background as THREE.Color).getHexString()}`;
 }
 
@@ -1562,8 +1567,9 @@ const skyNow = (w: World) => { const k = w.today().kind; return w.force(k) > 0 |
 /** 팻말과 우편함에 적힌 글. 우편함에는 내일 날씨가 와 있다. */
 function told(w: World, b: Body | null): string {
   if (b?.fix?.name !== "mailbox" && b?.kind !== "mailbox") return MAP.sign;
-  const q = w.forced ? { kind: w.forced, from: 0, to: 1600 } : weatherOf(w.luck, w.day + 1), when = q.kind === "sun" || q.kind === "wind" || q.kind === "heat" ? "" : q.from > 0 ? "오후부터 " : q.to < 1500 ? "오전에 " : "하루 종일 ";
-  return `내일 날씨: ${when}${WEATHER[q.kind]}`;
+  const q = w.forced ? { kind: w.forced, from: 0, to: 1600 } : skyOf(w.luck, w.day + 1), when = q.kind === "sun" || q.kind === "wind" || q.kind === "heat" ? "" : q.from > 0 ? "오후부터 " : q.to < 1500 ? "오전에 " : "하루 종일 ";
+  const [lo, hi] = rangeOf(w.luck, w.day + 1, q.kind);
+  return `내일 날씨: ${when}${WEATHER[q.kind]}, ${lo}도에서 ${hi}도`;
 }
 /** 계절의 옷을 땅과 나무에 입힌다. 달라졌을 때만 한다. */
 let dressed = "", bareNow = false, stripped: boolean | null = null;
@@ -2010,6 +2016,12 @@ function draw(dt: number, k: number): void {
   pondView?.draw(frozen() ? 0 : dt, w.ice, w.holes, w.force("rain", "storm"));
   weather.draw(w, frozen() ? 0 : dt, view.x, view.z, fx.land);
   WIND.value.y = 1 + Math.max(w.force("wind") * 1.5, w.force("blizzard") * 1.8, w.force("storm") * 0.8);
+  setFrost(w.seasons && w.snow < 0.2 && w.pouring <= 0 ? Math.max(0, Math.min(1, (3 - w.air()) / 5)) * Math.max(0, Math.min(1, (620 - w.clock) / 120)) : 0);
+  // 추우면 입김이 나오고, 더우면 땀이 흐른다
+  if (w.seasons) for (const q of w.players) if (!q.down && !q.bed && Math.hypot(q.x - view.x, q.z - view.z) < 12) {
+    if (q.feels < COLD + 4 && beats(0.45)) fx.breath(q.x - Math.sin(q.yaw) * 0.5, q.y + 1.12, q.z - Math.cos(q.yaw) * 0.5, -Math.sin(q.yaw), -Math.cos(q.yaw));
+    if (q.sweat && q.speed > 3 && beats(1.5)) fx.drip(q.x, q.y + 1.6, q.z, 2, 0.5);
+  }
   pools.shore = w.ice <= 0.05;
   above.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
   pools.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
