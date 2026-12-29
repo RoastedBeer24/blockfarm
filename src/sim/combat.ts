@@ -1,11 +1,11 @@
 // 싸움: 휘두르기, 밀치기, 베어 넘기기, 다치기. World에 붙는 함수들이다 (world.ts가 모은다).
-import { seasonOf } from "./season";
 import { levelOf, might, mod } from "./growth";
 import { calm, HOT_EDGE, NATURE, shoveFar } from "./matter";
 import { FALL, FLAME_EDGE, LIQUIDS } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { type Act, type Body, dirOf, type Input, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
 import { type Blow, CRIT, TOOLS } from "./weapons";
+import { inWood, type Wood, woodOf } from "./woods";
 import type { World } from "./world";
 export const combat = {
   begin(this: World, p: Player, act: Act): void {
@@ -132,7 +132,7 @@ export const combat = {
     const coal = b.burnt ? 4 : b.state.burn > 0 ? 2 : 0, burnt = !!b.burnt;
     this.cutdown(b);
     this.events.push({ type: "felled", target: b.id, x: b.x, y: b.y, z: b.z, dx, dz, burnt });
-    this.falls.push({ x: b.x, z: b.z, dx, dz, t: FALL.down, by, lying: false, coal });
+    this.falls.push({ x: b.x, z: b.z, dx, dz, t: FALL.down, by, lying: false, coal, wood: woodOf(b.fix!.name) });
   },
   /** 밑동만 남긴다. 그대로 두면 거기서 다시 자란다. */
   cutdown(this: World, b: Body): void {
@@ -150,12 +150,14 @@ export const combat = {
     for (const q of b.fix!.blocks) q.off = true;
     this.events.push({ type: "broke", target: b.id, x: b.x, y: b.y, z: b.z });
     this.noise(b.x, b.z);
-    for (let k = 0; k < 2; k++) this.drop(coal ? "coal" : "plank", b.x, b.z, b.y);
+    if (coal) this.drop("coal", b.x, b.z, b.y), this.drop("coal", b.x, b.z, b.y);
+    else this.drop(inWood("trunk", woodOf(b.fix!.name)), b.x, b.z, b.y);
   },
-  /** 누워 있던 나무가 널빤지로 나뉜다. */
-  logs(this: World, f: { x: number; z: number; dx: number; dz: number; coal: number }): void {
+  /** 누워 있던 나무가 통나무와 나뭇가지로 나뉜다. 탄 만큼은 숯이다. */
+  logs(this: World, f: { x: number; z: number; dx: number; dz: number; coal: number; wood?: Wood }): void {
     this.events.push({ type: "logs", x: f.x, z: f.z, dx: f.dx, dz: f.dz, coal: f.coal });
-    for (let k = 0; k < 4; k++) this.drop(k < f.coal ? "coal" : "plank", f.x + f.dx * (0.9 + k * 0.6), f.z + f.dz * (0.9 + k * 0.6));
+    const trunk = inWood("trunk", f.wood), rest: Item[] = f.coal > 3 ? ["coal", "coal", "coal", "coal"] : f.coal ? ["coal", "coal", trunk] : [trunk, trunk, trunk, "stick", ...(this.dice() < 0.5 ? ["stick" as Item] : [])];
+    rest.forEach((it, k) => this.drop(it, f.x + f.dx * (0.9 + k * 0.5), f.z + f.dz * (0.9 + k * 0.5)));
   },
   timber(this: World, f: { x: number; z: number; dx: number; dz: number; by: number; coal: number }): void {
     const hit = (x: number, z: number, r: number) => {
@@ -221,14 +223,12 @@ export const combat = {
       this.shake(b, fx, fz, p.y);
     }
   },
-  /** 나무가 흔들려 열매가 떨어진다. */
+  /** 나무가 흔들려 마른 나뭇가지가 떨어진다. 열매는 심은 나무에서만 난다. */
   shake(this: World, b: Body, fx: number, fz: number, y: number): void {
     this.events.push({ type: "knock", target: b.id, x: b.x - fx * b.r, y, z: b.z - fz * b.r });
     if ((b.cool ?? 0) > this.n * TICK || b.state.burn > 0 || b.burnt || b.stump) return;
-    // 사과는 가을에만 열린다
-    if (this.seasons && seasonOf(this.day) !== 2) return;
     b.cool = this.n * TICK + 60;
-    for (let k = 0; k < 2; k++) this.drop("apple", b.x - fx * 0.7, b.z - fz * 0.7, 1.4);
+    this.drop("stick", b.x - fx * 0.7, b.z - fz * 0.7, 1.4);
   },
   damage(this: World, b: Body, n: number): void {
     if ((b.left -= n) <= 0) b.foe ? this.slay(b) : b.state.burn <= 0 ? this.lose(b, "broke") : b.fill?.liquid === "oil" && b.fill.kg > 1 ? this.blast(b) : this.lose(b, "ash");

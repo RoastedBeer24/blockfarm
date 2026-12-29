@@ -8,7 +8,7 @@ interface Leave {
   /** 며칠 뒤 아침에 돌아오는가. 적지 않으면 다음 날이다. 심는 것은 저절로 돌아오지 않는다. */
   days?: number;
 }
-const TREE: Leave = { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"], days: 3 };
+const TREE: Leave = { broke: ["stick", "stick"], ash: ["coal", "coal"], days: 3 };
 /** 이름(붙박이의 모델 이름이나 물건의 종류)마다 남는 것. */
 export const LEAVE: Record<string, Leave> = {
   "tree-0": TREE, "tree-1": TREE, "tree-blossom": TREE, bush: { days: 2 },
@@ -16,12 +16,13 @@ export const LEAVE: Record<string, Leave> = {
   fence: { broke: ["plank"], ash: ["coal"] }, post: { broke: ["plank"], ash: ["coal"] },
   crate: { broke: ["plank", "plank"], ash: ["coal"] }, sign: { broke: ["plank"], ash: ["coal"] },
   scarecrow: { broke: ["plank", "straw"], ash: ["coal"] },
-  "stone-0": { broke: ["stone"] }, "stone-1": { broke: ["stone"] }, branch: { broke: ["plank"], ash: ["coal"] }, mailbox: { broke: ["plank"], ash: ["coal"] },
-  rock: { broke: ["stone", "stone", "stone"], days: 2 }, boulder: { broke: ["stone", "stone"] },
+  "stone-0": { broke: ["stone"] }, "stone-1": { broke: ["stone"] }, branch: { broke: ["stick"], ash: ["coal"] }, mailbox: { broke: ["plank"], ash: ["coal"] },
+  rock: { broke: ["stone", "stone", "stone", "stone"], days: 2 }, boulder: { broke: ["stone", "stone"] },
   bin: { broke: ["plank", "plank"], ash: ["coal"] },
 barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", "plank"], ash: ["coal"] }, oil: { broke: ["plank", "plank"], ash: ["coal"] },
   pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { ash: ["coal"] }, bench: { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },
   chest: { broke: ["plank", "plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },
+  log: { broke: ["firewood", "firewood"], ash: ["coal", "coal"] }, saw: { broke: ["firewood", "firewood"], ash: ["coal", "coal"] },
 };
 /**
  * 타는 빠르기. last는 붙은 뒤 다 탈 때까지(초), tough는 불이 붙기까지 재질의 몇 배가 걸리는가.
@@ -30,7 +31,7 @@ barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", 
 export const BURN: Record<string, { last: number; tough?: number }> = {
   grass: { last: 2.5 }, carrot: { last: 5, tough: 2.2 }, tomato: { last: 9, tough: 1.8 }, cabbage: { last: 8, tough: 3.5 }, sunflower: { last: 8, tough: 1.5 }, bush: { last: 13, tough: 1.4 }, "weed-0": { last: 4 }, reed: { last: 6, tough: 1.4 }, lily: { last: 4, tough: 60 }, "weed-1": { last: 4 }, branch: { last: 14, tough: 0.8 }, mailbox: { last: 16, tough: 1.2 },
   scarecrow: { last: 10 }, dummy: { last: 14 },
-  sign: { last: 16, tough: 1.2 }, pail: { last: 13 }, post: { last: 22, tough: 1.5 }, crate: { last: 22, tough: 1.1 }, fence: { last: 26, tough: 1.4 }, bench: { last: 38, tough: 1.4 }, chest: { last: 38, tough: 1.6 }, barrel: { last: 32, tough: 1.1 }, water: { last: 32 }, oil: { last: 32 }, bin: { last: 42, tough: 1.8 },
+  sign: { last: 16, tough: 1.2 }, pail: { last: 13 }, post: { last: 22, tough: 1.5 }, crate: { last: 22, tough: 1.1 }, fence: { last: 26, tough: 1.4 }, bench: { last: 38, tough: 1.4 }, chest: { last: 38, tough: 1.6 }, log: { last: 55, tough: 1.7 }, saw: { last: 38, tough: 1.6 }, barrel: { last: 32, tough: 1.1 }, water: { last: 32 }, oil: { last: 32 }, bin: { last: 42, tough: 1.8 },
   "tree-0": { last: 60, tough: 2 }, "tree-1": { last: 50, tough: 2 }, "tree-blossom": { last: 45, tough: 1.8 }, house: { last: 120, tough: 3.5 },
 };
 /** 바람이 부는 쪽. 풀과 나무가 흔들리는 쪽과 불이 번지는 쪽이 같다. */

@@ -77,6 +77,20 @@ const flick = await p.evaluate(async () => {
     for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - d[i]) + Math.abs(a[i + 1] - d[i + 1]) + Math.abs(a[i + 2] - d[i + 2]) > 24) k++;
     out.push(k);
   }
+  // 나무마다 다른 물건과 톱질대, 떨어진 재료
+  g.bag.show("");
+  for (const q of boxes) w.lose(q, "harvest");
+  for (const wood of ["oak", "pine", "cherry"]) {
+    const l = ["log", "crate", "bench", "pail", "saw"].map((k, i) => w.build(k, m.x - 2.4 + i * 1.25, m.z + 1.5, 0, k === "saw" ? undefined : wood));
+    w.loot = ["stick", "firewood", "skewer", "kebab", "kebabMush", "kebabFruit", "roast"].map((kind, i) => ({ id: 8000 + i, kind, x: m.x - 2.4 + i * 0.8, y: 0, z: m.z - 1.4, vx: 0, vy: 0, vz: 0, t: 1, shy: 1 }));
+    for (let i = 0; i < 6; i++) g.draw(0.05, 1), await new Promise((r) => setTimeout(r, 40));
+    grab(1);
+    const a = grab(1), d = grab(0.7);
+    let k = 0;
+    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - d[i]) + Math.abs(a[i + 1] - d[i + 1]) + Math.abs(a[i + 2] - d[i + 2]) > 24) k++;
+    out.push(k);
+    for (const q of l) w.lose(q, "harvest");
+  }
   return out;
 });
 ok("깜빡임이 없다", flick.every((n) => n <= 20), flick), console.log("  ", JSON.stringify(flick));

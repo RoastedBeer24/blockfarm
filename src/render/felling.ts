@@ -1,5 +1,5 @@
 // 쓰러지는 나무: 밑동은 제자리에 남고, 그 위의 줄기와 잎이 친 쪽으로 넘어간다.
-// 처음에는 버티다가 제 무게로 점점 빨라지고, 가지가 땅에 닿아 한 번 튄 뒤 누워 있다가 널빤지로 나뉜다. 때는 계산(FALL)과 같다.
+// 처음에는 버티다가 제 무게로 점점 빨라지고, 가지가 땅에 닿아 한 번 튄 뒤 누워 있다가 통나무로 나뉜다. 때는 계산(FALL)과 같다.
 import * as THREE from "three";
 import { FALL } from "../sim/stuff";
 import { Actor } from "./actor";
@@ -66,7 +66,7 @@ export class Felling {
       if (after > 0) a -= Math.abs(Math.sin(after * 10)) * 0.11 * Math.exp(-after * 6);
       // 많이 기울면 줄기 끝이 밑동에서 미끄러져 땅으로 내려온다
       const s = Math.max(0, Math.min(1, (a - 0.75) / 0.5)), slide = s * s * (3 - 2 * s), g = f.actor.group;
-      // 마지막에는 잠깐에 작아지며 널빤지에게 자리를 내준다
+      // 마지막에는 잠깐에 작아지며 통나무에게 자리를 내준다
       const last = Math.max(0, 1 - (end - f.t) / 0.16), size = f.size * (1 - last * 0.75);
       q.setFromAxisAngle(f.axis, a).multiply(own.setFromAxisAngle(up, f.turn));
       g.quaternion.copy(q);

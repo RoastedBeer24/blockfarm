@@ -364,7 +364,7 @@ describe("현실성", () => {
     expect(b.fill!.kg).toBe(0);
     expect(e.some((q) => q.type === "drip")).toBe(true);
   });
-  it("부순 상자는 널빤지를, 탄 상자는 숯을 남긴다", () => {
+  it("부순 상자는 판자를, 탄 상자는 숯을 남긴다", () => {
     const left = (hot: boolean) => {
       const w = make(), p = w.join(1, 3, 3), b = w.add("crate", 15, 15);
       hot ? (b.state.burn = 9) : (b.left = 1);
@@ -376,7 +376,7 @@ describe("현실성", () => {
     expect(left(true)).toContain("coal");
     expect(left(true)).not.toContain("plank");
   });
-  it("나무는 도끼로만 쓰러지고, 널빤지를 남기고, 쓰러지며 깔아뭉갠다", () => {
+  it("나무는 도끼로만 쓰러지고, 통나무를 남기고, 쓰러지며 깔아뭉갠다", () => {
     const w = make(), p = w.join(1, 15, 15), t = w.addFixture(16, 15, 0, 0.3, 3, "tree", 150, { name: "tree-0", blocks: [], stump: true }), c = w.addFixture(18, 15, 0, 0.35, 0.6, "wood", 30, { name: "crate", blocks: [] });
     run(w, 6, (n) => ({ use: n % 60 === 0, aim: E }));
     expect(t.gone).toBe(0);
@@ -384,7 +384,7 @@ describe("현실성", () => {
     const e = run(w, 8, (n) => ({ swap: n === 50 ? 1 : 0, use: n > 60 && n % 60 === 0, aim: E }));
     expect(e.some((q) => q.type === "felled")).toBe(true);
     expect(c.gone).toBeGreaterThan(0);
-    expect(w.loot.length + p.bag.plank).toBeGreaterThan(3);
+    expect(w.loot.filter((l) => l.kind === "trunkPine").length + p.bag.trunkPine).toBe(3);
   });
   it("작물은 거두고 다시 심고, 물 준 날만 자란다", () => {
     const w = make(), p = w.join(1, 14.7, 15.5), c = w.addPlot(15.5, 15.5);
@@ -587,12 +587,12 @@ describe("하루", () => {
     a.w.shake(a.tree, 1, 0, 0), a.w.kindle(a.f), (a.p.blades[0].burn = 9), a.w.spill(8, 8, 10, "oil");
     run(a.w, 1);
     c.w.load(JSON.parse(JSON.stringify(a.w.save())));
-    expect(c.w.loot.map((l) => l.kind)).toEqual(["apple", "apple"]);
+    expect(c.w.loot.map((l) => l.kind)).toEqual(["stick"]);
     expect(c.p.blade.burn).toBeCloseTo(a.p.blade.burn, 2);
     expect(c.f.state.burn).toBeGreaterThan(5);
     expect(new Set(c.w.puddles.map((q) => q.liquid))).toEqual(new Set(["oil"]));
     c.w.shake(c.tree, 1, 0, 0);
-    expect(c.w.loot).toHaveLength(2);
+    expect(c.w.loot).toHaveLength(1);
   });
   it("떨어진 것은 주울 때까지 남고, 출하와 주문은 무를 수 있다", () => {
     const w = farm(), p = w.join(1, 15, 15);
@@ -795,12 +795,13 @@ describe("번개와 얼음과 폭발", () => {
     run(w, 2, (n) => ({ use: n === 0, aim: E, far: 4 }));
     expect(w.puddles.some((q) => q.liquid === "oil")).toBe(true);
   });
-  it("나무를 흔들어 딴 사과를 구워 먹는다", () => {
+  it("나무를 흔들면 나뭇가지가 떨어지고, 사과를 구워 먹는다", () => {
     const w = make(), p = w.join(1, 15, 15), t = w.addFixture(16, 15, 0, 0.3, 3, "tree", 150, { name: "tree-0", blocks: [] });
     run(w, 3, (n) => ({ shove: n === 0, aim: E, mx: n > 40 ? 0.4 : 0 }));
     for (const l of w.loot) (l.x = p.x), (l.z = p.z);
     run(w, 1);
-    expect(p.bag.apple).toBeGreaterThan(0);
+    expect(p.bag.stick).toBeGreaterThan(0);
+    p.bag.apple = 1;
     expect(t.gone).toBe(0);
     w.add("campfire", p.x - 1, p.z);
     run(w, 2, (n) => ({ deed: n === 0 ? "cook" : null }));

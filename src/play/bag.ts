@@ -22,7 +22,7 @@ type Kind = "easy" | "all" | "bed" | Sort;
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 
 /** 심는 곳을 알려 주는 말. */
-export const PLACES = { soil: "밭에 심는다", paddy: "논에 심는다 (밭에 논둑을 놓는다)", shore: "연못의 얕은 가장자리에 심는다", log: "버섯 통나무에 심는다", tree: "빈 땅에 바로 심는다", pot: "화분에 심는다. 계절을 가리지 않는다" };
+export const PLACES = { soil: "밭에 심는다", paddy: "논에 심는다 (밭에 논둑을 놓는다)", shore: "연못의 얕은 가장자리에 심는다", log: "버섯 재배목에 심는다", tree: "빈 땅에 바로 심는다", pot: "화분에 심는다. 계절을 가리지 않는다" };
 /** 처음 가방: 연장만 툴바에 있다. */
 export const freshSlots = (): (Thing | null)[] => [...(["sword", "axe", "pick", "sickle", "hoe", "can"] as Thing[]), ...Array(SIZE - 6).fill(null)];
 
@@ -241,7 +241,8 @@ export class BagView {
     $("#bagwin").classList.toggle("storing", into), ($("#chest").hidden = !into);
     ($("#toseed").hidden = !ship), ($("#seeds").hidden = !seeds), ($("#tidy").hidden = seeds);
     $("#toseed").classList.toggle("on", seeds), ship && $("#bagname").classList.toggle("on", !seeds);
-    $("#grid").hidden = $("#about").hidden = seeds;
+    // 가방 창의 탭(만들기, 도감, 인물)이 가린 것은 건드리지 않는다
+    if (this.open !== "bag") $("#grid").hidden = $("#about").hidden = seeds;
     if (seeds) ($("#ship").hidden = true), this.shelf(w);
     $("#tocraft").hidden = ship || into;
     // 보관 상자에서는 자리가 좁아 쓰는 법만 적는다. 물건의 설명은 툴팁이 한다

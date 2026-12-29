@@ -155,6 +155,10 @@ export class Sound {
   fall(): void {
     this.air(0.9, 300, 1300, 0.4, 0.7);
   }
+  /** 톱질 한 번. */
+  rasp(): void {
+    this.air(0.16, 2600, 1500, 0.4, 2.2), this.air(0.13, 1700, 2500, 0.28, 2.2, 0.17);
+  }
   work(): void {
     this.tone(0.08, 260, 180, 0.35, "triangle");
     this.air(0.08, 1500, 700, 0.25, 1.2, 0.12);

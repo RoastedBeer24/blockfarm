@@ -9,6 +9,7 @@ import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
 import { level, type Body, dirOf, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
 import { LONGSWORD, TOOLS } from "./weapons";
+import type { Wood } from "./woods";
 import { type Pond, WADE } from "./pond";
 import { type Hole, season, type Sort, SWIM, type Weather } from "./season";
 import { combat } from "./combat";
@@ -71,7 +72,7 @@ export class World {
   wells = 0;
   /** 물을 긷는 곳. */
   springs: { x: number; z: number; r: number }[] = [];
-  falls: { x: number; z: number; dx: number; dz: number; t: number; by: number; lying: boolean; /** 널빤지 넷 가운데 숯이 되는 수. */ coal: number }[] = [];
+  falls: { x: number; z: number; dx: number; dz: number; t: number; by: number; lying: boolean; wood?: Wood; /** 널빤지 넷 가운데 숯이 되는 수. */ coal: number }[] = [];
   /** 방금 타고 있던 자리. 슬라임이 피한다. */
   flames: { x: number; z: number; r: number }[] = [];
   /** 한 칸보다 큰 붙박이 (집). 칸으로 찾지 않고 늘 본다. */
@@ -318,7 +319,7 @@ export class World {
       const c = p.blade.burn > 0 ? null : warm(p.blade, "iron", TICK);
       if (c) this.events.push({ type: "change", what: "blade", id: p.id, change: c });
     } else if (p.act === "job") {
-      const q = p.job!, near = JOBS[q.deed].near, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+      const q = p.job!, near = q.near ?? JOBS[q.deed].near, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
       // 손이 닿는 자리로 반걸음 옮긴다. 멀면 끌려가지 않는다
       if (near && !q.still && p.t < 0.22 && d > 0.05 && Math.abs(near - d) < 0.8) (vx = (dx / d) * (near - d) * 9), (vz = (dz / d) * (near - d) * 9);
       const cold = (JOBS[q.deed].fire || (q.deed === "craft" && RECIPES[q.recipe!].at === "fire")) && !q.done && (this.bodies[q.target]?.state.burn ?? 0) <= 0;

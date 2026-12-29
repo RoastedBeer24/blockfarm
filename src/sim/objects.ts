@@ -2,6 +2,7 @@
 import { calm, canLift, flightTime, impact, NATURE, THROW, throwFar } from "./matter";
 import { pushOut } from "./shape";
 import { LEAVE } from "./stuff";
+import { inWood, WOODS } from "./woods";
 import { type Item, ITEM, isCrop } from "./items";
 import { isItem } from "./jobs";
 import type { Liquid } from "./stuff";
@@ -41,7 +42,7 @@ export const objects = {
     if (b.fill?.kg) b.fill.leak = 1;
   },
   fillTo(this: World, b: Body, kg: number, liquid = b.fill!.liquid): void {
-    b.mass = KINDS[b.kind].mass + kg;
+    b.mass = KINDS[b.kind].mass * WOODS[b.wood ?? "oak"].mass + kg;
     Object.assign(b.fill!, { kg, liquid });
   },
   kick(this: World, b: Body, dx: number, dz: number, v: number, who: number): void {
@@ -72,7 +73,10 @@ export const objects = {
       for (const q of b.fix.blocks) if (!stays) q.off = true;
       if (b.fix.thicket) b.fix.thicket.off = true;
     }
-    if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it, b.x, b.z, b.y);
+    if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it === "plank" ? inWood("plank", b.wood) : it, b.x, b.z, b.y);
+    if (how === "broke" && nameOf(b) === "branch" && this.dice() < 0.5) this.drop("stick", b.x, b.z, b.y);
+    if (how === "broke" && nameOf(b) === "rock" && this.dice() < 0.15) this.drop("flint", b.x, b.z, b.y);
+    if (how === "cut" && nameOf(b) === "bush") this.drop("stick", b.x, b.z, b.y);
     if (b.store && how !== "harvest") this.unload(b);
     if (how === "cut" && ((b.kind === "grass" && this.dice() < 0.3) || ((b.dead || nameOf(b).startsWith("weed") || nameOf(b) === "reed") && this.dice() < 0.5))) this.drop("straw", b.x, b.z, b.y);
     if (how === "broke") this.noise(b.x, b.z);

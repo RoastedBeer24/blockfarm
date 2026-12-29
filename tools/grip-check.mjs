@@ -186,7 +186,7 @@ const rows = await p.evaluate(async ([only, who]) => {
   await act("먹기", 0, () => (reset(), (me.health = 40)), 65, once({ eat: "apple" }));
   await act("팻말 읽기", 0, by(() => fix("sign"), 0.2), 40, once({ deed: "read" }));
   // 가방의 것을 손에 든 채로
-  for (const k of ["torch", "pail", "jar", "crate", "chest", "bench", "campfire", "tub", "apple", "seedCarrot", "plank"]) {
+  for (const k of ["torch", "pail", "jar", "crate", "chest", "saw", "trunk", "trunkPine", "benchCherry", "stick", "kebab", "bench", "campfire", "tub", "apple", "seedCarrot", "plank"]) {
     for (const [n, f] of [["서 있기", {}], ["걷기", { mx: 1 }], ["달리기", { mx: 1, run: true }]]) await act(`${k} 들고 ${n}`, 0, () => { reset(); g.bag.slots[5] = k; g.bag.pick(5); }, 60, () => ({ wield: null, item: k, ...f }));
     g.bag.pick(0);
   }
@@ -196,7 +196,7 @@ const rows = await p.evaluate(async ([only, who]) => {
     for (const [n, f] of [["서 있기", {}], ["달리기", { mx: 1, run: true }], ["뛰어오르기", { jump: true }], ["구르기", { roll: true, mx: 1 }], ["밀치기", { shove: true }], ["던지기", { use: true, aim: 0.4, far: 3 }]]) await act(`집은 ${k}: ${n}`, 0, () => { reset(), (me.hold = q.id), (q.by = 1), (q.gone = 0), (q.state.burn = 0); }, 50, () => f);
   }
   for (const k of ["torch", "pail", "crate"]) await act(`${k} 놓기`, 0, () => reset(17, 24), 50, (i) => ({ item: k, deed: i === 0 ? "place" : null, at: [17, 23.1] }));
-  for (const r of g.shop.recipes) await act(`만들기 ${r.make}`, 0, () => { reset(17, 24); for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest"); w.build("bench", 18.2, 24), (w.build("campfire", 15.7, 24).state.burn = 200); }, 100, once({ craft: { make: r.make, count: 1 } }));
+  for (const r of g.shop.recipes) await act(`만들기 ${r.make}`, 0, () => { reset(17, 24); for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest"); w.build("bench", 18.2, 24), w.build("saw", 17, 22.8), (w.build("campfire", 15.7, 24).state.burn = 200); }, 100, once({ craft: { make: r.make, count: 1 } }));
   // 아무렇게나: 도구와 물건을 바꿔 가며 치고 뛰고 구르고 줍는다. 섞이는 순서에서만 생기는 어긋남을 찾는다
   let r = +(only.match(/아무렇게나(\d+)/)?.[1] ?? 7);
   const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), KIT = ["sword", "axe", "pick", "sickle", "hoe", "can", "torch", "pail", "crate", "apple", "seedCarrot", "plank"];

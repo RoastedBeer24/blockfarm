@@ -72,7 +72,7 @@ export const farm = {
       const e = this.pond ? -this.pond.edge(cx, cz) : -1;
       return this.ice > 0 ? no("연못이 얼어 있다") : !plot && e > 0.15 && e < 1.45 && !this.weedy(cx, cz) && this.plots.length < MAX_PLOTS ? yes : no(!plot && e > 0.15 && e < 1.45 && this.weedy(cx, cz) ? "부들이나 연잎을 먼저 치운다" : "연못의 얕은 가장자리에 심는다");
     }
-    if (!plot || (plot.bed ?? "soil") !== c.bed) return no({ soil: "갈아 둔 빈 밭에 심는다", paddy: "논에 심는다. 논둑을 밭에 놓으면 논이 된다", log: "버섯 통나무에 심는다", pot: "화분에 심는다" }[c.bed]);
+    if (!plot || (plot.bed ?? "soil") !== c.bed) return no({ soil: "갈아 둔 빈 밭에 심는다", paddy: "논에 심는다. 논둑을 밭에 놓으면 논이 된다", log: "버섯 재배목에 심는다", pot: "화분에 심는다" }[c.bed]);
     return plot.gone > 0 ? yes : no("이미 심은 자리다");
   },
   /** 둘레의 바깥인가. */
@@ -288,7 +288,7 @@ export const farm = {
       v: 3, lay: 1, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0), b.bed]),
-      made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }) })),
+      made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }) })),
       worn: agedOf(p.worn), book: { ...this.book },
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
       props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying })),
@@ -352,7 +352,7 @@ export const farm = {
     });
     for (const o0 of q.made ?? []) {
       const o = back(o0);
-      const b = this.build(o.kind, o.x, o.z, o.y);
+      const b = this.build(o.kind, o.x, o.z, o.y, o.wood);
       Object.assign(b, { left: o.left || b.hp, fuel: o.fuel, turn: o.turn });
       Object.assign(b.state, o.state);
       if (b.kind === "chest") (b.store = Object.fromEntries(Object.entries(o.store ?? {}).filter(([k, n]) => k in ITEM && n! > 0))), (b.worn = agedOf(o.worn));

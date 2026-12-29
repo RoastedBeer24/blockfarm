@@ -163,12 +163,12 @@ describe("부딪힘", () => {
     }
     expect(out.join(" | ")).toBe("");
   });
-  it("던진 것에 맞은 나무가 흔들리고 사과를 떨군다", () => {
+  it("던진 것에 맞은 나무가 흔들리고 나뭇가지를 떨군다", () => {
     const { w } = wall("tree-0");
     hold(w, "crate");
     w.players[0].x = 11.4;
     expect(run(w, 2, (k) => ({ use: k === 0, aim: E, far: 9 })).some((q) => q.type === "knock")).toBe(true);
-    expect(w.loot.some((l) => l.kind === "apple") || w.players[0].bag.apple > 0).toBe(true);
+    expect(w.loot.some((l) => l.kind === "stick") || w.players[0].bag.stick > 0).toBe(true);
   });
   it("불타는 것을 던지면 울타리와 나무에도 옮는다", () => {
     for (const n of ["fence", "tree-0"]) {

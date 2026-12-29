@@ -320,3 +320,12 @@ body:has(#skills[hidden]) #offer { bottom: 92px; }
 #bagbook .note { min-height: 78px; margin-top: 8px; font-size: 14px; display: flex; align-items: center; gap: 12px; }
 #bagbook .note .ic { flex: none; }
 #bagbook .note b { color: #b4475f; font-size: 16px; }
+
+/* 만들기: 어느 나무로 만들지 고르기 */
+.two .woods { display: flex; gap: 4px; margin: 4px 0; }
+.win .two .woods button { min-height: 32px; padding: 0 6px; font-size: 13px; }
+.win .two .woods .on { border-image-source: var(--slot-on); color: #b4475f; }
+.win .two .woods .cant { opacity: 0.55; }
+.two .detail .wood { font-size: 13px; opacity: 0.8; margin: 2px 0 6px; }
+.win .two .make button { min-height: 36px; padding: 0 6px; font-size: 14px; }
+#bagcraft:not([hidden]) ~ #grid { max-height: 126px !important; }

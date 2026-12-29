@@ -281,7 +281,7 @@ describe("현실성", () => {
     w.join(1, 3, 3);
     const f = w.add("campfire", 15, 15);
     f.state.burn = 100;
-    for (const kind of ["plank", "stone"] as Item[]) w.loot.push({ id: ++w.drops, kind, x: 15, y: 1.4, z: 15, vx: 0, vy: 0, vz: 0, t: 0 });
+    for (const kind of ["firewood", "stone"] as Item[]) w.loot.push({ id: ++w.drops, kind, x: 15, y: 1.4, z: 15, vx: 0, vy: 0, vz: 0, t: 0 });
     run(w, 3);
     expect(f.state.burn).toBeGreaterThan(200);
     expect(w.loot.map((l) => l.kind)).toEqual(["stone"]);

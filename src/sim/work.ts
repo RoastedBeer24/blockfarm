@@ -122,7 +122,7 @@ export const work = {
   scoopUp(this: World, p: Player): void {
     const from = this.canDraw(p);
     if (!from) return;
-    const b = this.bodies[p.hold], full = KINDS[b.kind].mass + b.cap!, want = Math.min(b.cap!, b.cap! - Math.max(0, full - p.stats.str * 4)) - b.fill!.kg;
+    const b = this.bodies[p.hold], full = b.mass - b.fill!.kg + b.cap!, want = Math.min(b.cap!, b.cap! - Math.max(0, full - p.stats.str * 4)) - b.fill!.kg;
     const tub = this.tub(p, b);
     if (tub) {
       // 큰 그릇에서 떠내면 그만큼 줄어든다
@@ -245,7 +245,7 @@ export const work = {
       else if (!b.fixed) {
         // 똑바로 서 있고 얼지도 타지도 않는 그릇이라야 담긴 것을 쓴다
         const pack = this.packable(b), full = !!b.fill && !b.lying && !(b.state.ice! > 0) && b.state.burn <= 0;
-        put(near(b.x, b.z, b.r, 0.8), b, [tub === b && dip && o("draw", b), b.kind === "bench" && o("craft", b), b.kind === "chest" && o("open", b, b.state.burn <= 0, "타고 있다"), full && b.fill!.kg >= DASH && b.fill!.liquid === "water" && p.can < CAN && o("fill", b, true, `${Math.round(b.fill!.kg)}kg`), grip === "flint" && b.state.burn <= 0 && this.tinder(b) && o("light", b), wet, b.mat === "stone" && o("mine", b), full && b.fill!.liquid === "water" && b.fill!.kg >= 1 && o("wash", b), full && b.fill!.liquid === "oil" && b.fill!.kg >= 0.3 && o("coat", b), pack !== null && b.state.burn <= 0 && o("stow", b, !pack, pack)]);
+        put(near(b.x, b.z, b.r, 0.8), b, [tub === b && dip && o("draw", b), (b.kind === "bench" || b.kind === "saw") && o("craft", b), b.kind === "log" && o("chop", b), b.kind === "chest" && o("open", b, b.state.burn <= 0, "타고 있다"), full && b.fill!.kg >= DASH && b.fill!.liquid === "water" && p.can < CAN && o("fill", b, true, `${Math.round(b.fill!.kg)}kg`), grip === "flint" && b.state.burn <= 0 && this.tinder(b) && o("light", b), wet, b.mat === "stone" && o("mine", b), full && b.fill!.liquid === "water" && b.fill!.kg >= 1 && o("wash", b), full && b.fill!.liquid === "oil" && b.fill!.kg >= 0.3 && o("coat", b), pack !== null && b.state.burn <= 0 && o("stow", b, !pack, pack)]);
       }
     }
     for (const q of this.places) {

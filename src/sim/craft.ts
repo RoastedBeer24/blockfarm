@@ -1,7 +1,8 @@
 // 제작: 재료로 만들고, 만든 것을 놓고, 도로 챙긴다. 불을 붙이고 끄는 것도 여기 있다. World에 붙는 함수들이다.
 import { held } from "./chest";
 import { mod } from "./growth";
-import { type Item, ITEM } from "./items";
+import { anyOf, type Crop, CROPS, type Item, ITEM, type Tag } from "./items";
+import { inWood, WOOD_KEYS, type Wood, woodOf, WOODS } from "./woods";
 import type { Job } from "./jobs";
 import { calm, canLift, NATURE } from "./matter";
 import { type Bench, type Body, dirOf, type Kind, KINDS, type Player, RULES } from "./types";
@@ -11,27 +12,36 @@ export interface Recipe {
   make: Item;
   /** 한 번에 나오는 수. */
   n?: number;
-  needs: Partial<Record<Item, number>>;
-  /** 어디서 만드는가: 맨손, 작업대, 불가. */
+  needs: Partial<Record<Item | Tag, number>>;
+  /** 어디서 만드는가: 맨손, 톱질대, 작업대, 불가. */
   at: Bench;
   /** 하나를 만드는 데 걸리는 시간 (초). */
   time: number;
 }
 /** 제작표. 새 것은 여기에 한 줄, 새 물건이면 ITEM에도 한 줄. 놓는 물건이면 ITEM에 place를 적는다. */
+const each = (f: (w: Wood) => Recipe): Recipe[] => WOOD_KEYS.map(f);
 export const RECIPES: Recipe[] = [
   { make: "rope", needs: { straw: 3 }, at: "hand", time: 0.9 },
   { make: "flint", needs: { stone: 2 }, at: "hand", time: 0.9 },
-  { make: "torch", n: 2, needs: { plank: 1, straw: 2 }, at: "hand", time: 0.9 },
-  { make: "campfire", needs: { stone: 4, plank: 3 }, at: "hand", time: 1.4 },
-  { make: "bench", needs: { plank: 8, stone: 2 }, at: "hand", time: 1.6 },
-  { make: "crate", needs: { plank: 4 }, at: "bench", time: 1.2 },
-  { make: "chest", needs: { plank: 10, stone: 1 }, at: "bench", time: 1.8 },
-  { make: "pail", needs: { plank: 2, rope: 1 }, at: "bench", time: 1.2 },
-  { make: "tub", needs: { plank: 6, rope: 2 }, at: "bench", time: 1.6 },
+  { make: "skewer", n: 2, needs: { stick: 1 }, at: "hand", time: 0.8 },
+  { make: "torch", n: 2, needs: { stick: 1, straw: 2 }, at: "hand", time: 0.9 },
+  { make: "campfire", needs: { stone: 4, stick: 4 }, at: "hand", time: 1.4 },
+  { make: "saw", needs: { "#trunk": 2, stone: 2 }, at: "hand", time: 1.6 },
+  ...each((w) => ({ make: inWood("bench", w), needs: { [inWood("plank", w)]: 8, stone: 2 }, at: "hand", time: 1.6 })),
   { make: "paddy", n: 4, needs: { stone: 2, straw: 1 }, at: "hand", time: 0.9 },
-  { make: "log", needs: { plank: 3 }, at: "hand", time: 1.1 },
-  { make: "pot", needs: { stone: 3, plank: 1 }, at: "hand", time: 1.1 },
-  { make: "coal", needs: { plank: 2 }, at: "fire", time: 1.6 },
+  { make: "log", needs: { "#trunk": 1 }, at: "hand", time: 1.1 },
+  { make: "pot", needs: { stone: 3 }, at: "hand", time: 1.1 },
+  // 톱질대에서 켠다
+  ...each((w) => ({ make: inWood("plank", w), n: 3, needs: { [inWood("trunk", w)]: 1 }, at: "saw", time: 1.9 })),
+  ...each((w) => ({ make: inWood("crate", w), needs: { [inWood("plank", w)]: 4 }, at: "bench", time: 1.2 })),
+  ...each((w) => ({ make: inWood("chest", w), needs: { [inWood("plank", w)]: 10, stone: 1 }, at: "bench", time: 1.8 })),
+  ...each((w) => ({ make: inWood("pail", w), needs: { [inWood("plank", w)]: 2, rope: 1 }, at: "bench", time: 1.2 })),
+  // 물이 새지 않게 단단한 참나무만 쓴다
+  { make: "tub", needs: { plank: 6, rope: 2 }, at: "bench", time: 1.6 },
+  { make: "kebab", needs: { skewer: 1, "#veg": 3 }, at: "fire", time: 1.8 },
+  { make: "kebabMush", needs: { skewer: 1, "#mush": 3 }, at: "fire", time: 1.8 },
+  { make: "kebabFruit", needs: { skewer: 1, "#fruit": 3 }, at: "fire", time: 1.8 },
+  { make: "coal", n: 2, needs: { "#trunk": 1 }, at: "fire", time: 1.8 },
   { make: "jar", needs: { shard: 3 }, at: "fire", time: 1.8 },
 ];
 /** 놓을 수 있는 물건의 수. */
@@ -39,37 +49,46 @@ export const MOST = 60;
 /** 밤사이에 타 없어지는 시간(초): 새벽 2시부터 6시까지. */
 export const NIGHT = 168;
 /** 물건의 종류마다 챙기면 되는 것. */
-const PACK = Object.fromEntries((Object.keys(ITEM) as Item[]).filter((k) => ITEM[k].place).map((k) => [ITEM[k].place, k])) as Partial<Record<Kind, Item>>;
+const PACK = Object.fromEntries((Object.keys(ITEM) as Item[]).filter((k) => ITEM[k].place).map((k) => [`${ITEM[k].place} ${ITEM[k].wood ?? ""}`, k])) as Record<string, Item | undefined>;
+/** 놓인 물건을 챙기면 되는 것. 무슨 나무인지 적히지 않은 것은 참나무다. */
+export const packOf = (b: Pick<Body, "kind" | "wood">): Item | undefined => PACK[`${b.kind} ${b.wood ?? "oak"}`] ?? PACK[`${b.kind} `];
 
 export const craft = {
   /** 지금 곁에서 쓸 수 있는 자리. */
   benches(this: World, p: Player): Set<Bench> {
     const out = new Set<Bench>(["hand"]);
     for (const b of this.solid) if (b.gone <= 0 && !b.by && !b.lying && Math.abs(b.y - p.y) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 1.6) {
-      if (b.kind === "bench") out.add("bench");
+      if (b.kind === "bench" || b.kind === "saw") out.add(b.kind);
       if (b.kind === "campfire" && b.state.burn > 0) out.add("fire");
     }
     return out;
   },
   /** 가진 재료로 몇 번 만들 수 있는가. */
   canMake(this: World, p: Player, r: Recipe): number {
-    return Math.min(...(Object.entries(r.needs) as [Item, number][]).map(([k, n]) => Math.floor(p.bag[k] / n)));
+    return Math.min(...(Object.entries(r.needs) as [Item | Tag, number][]).map(([k, n]) => Math.floor(this.hasOf(p, k) / n)));
+  },
+  /** 재료 하나를 얼마나 가졌는가. 태그면 드는 것을 모두 센다. */
+  hasOf(this: World, p: Player, k: Item | Tag): number {
+    return anyOf(k).reduce((a, q) => a + p.bag[q], 0);
   },
   /** 만들기 시작한다. count번 이어서 만든다. */
   craft(this: World, p: Player, make: Item, count: number): boolean {
     const i = RECIPES.findIndex((r) => r.make === make), r = RECIPES[i];
     if (!r) return false;
-    const lack = !this.benches(p).has(r.at) ? (r.at === "bench" ? "작업대 근처에서 만든다" : "타고 있는 모닥불 근처에서 만든다") : this.canMake(p, r) < 1 ? "재료가 부족하다" : "";
+    const lack = !this.benches(p).has(r.at) ? (r.at === "bench" ? "작업대 근처에서 만든다" : r.at === "saw" ? "톱질대 근처에서 켠다" : "타고 있는 모닥불 근처에서 만든다") : this.canMake(p, r) < 1 ? "재료가 부족하다" : "";
     if (lack) return this.events.push({ type: "lack", who: p.id, need: lack }), false;
-    const kind = r.at === "bench" ? "bench" : "campfire", site = r.at === "hand" ? null : this.solid.filter((b) => b.kind === kind && b.gone <= 0 && !b.by && (r.at === "bench" || b.state.burn > 0)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    const kind = r.at === "fire" ? "campfire" : r.at, site = r.at === "hand" ? null : this.solid.filter((b) => b.kind === kind && b.gone <= 0 && !b.by && (r.at !== "fire" || b.state.burn > 0)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     const [fx, fz] = dirOf(p.yaw);
-    return this.start(p, { deed: "craft", target: site?.id ?? -1, x: site?.x ?? p.x + fx * 0.6, z: site?.z ?? p.z + fz * 0.6, done: false, still: true, item: make, recipe: i, pace: 1 - 0.05 * mod(p.stats.int), more: Math.max(0, Math.min(count, this.canMake(p, r)) - 1) });
+    return this.start(p, { deed: "craft", target: site?.id ?? -1, x: site?.x ?? p.x + fx * 0.6, z: site?.z ?? p.z + fz * 0.6, done: false, ...(r.at === "saw" ? { near: 0.92 } : { still: true }), item: make, recipe: i, pace: 1 - 0.05 * mod(p.stats.int), more: Math.max(0, Math.min(count, this.canMake(p, r)) - 1) });
   },
   /** 하나가 다 되었다. 재료는 이때 줄어든다. 그래서 하다 말아도 잃는 것이 없다. */
   made(this: World, p: Player, j: Job): void {
     const r = RECIPES[j.recipe!];
     if (this.canMake(p, r) < 1 || !this.benches(p).has(r.at)) return void (j.more = 0);
-    for (const [k, n] of Object.entries(r.needs) as [Item, number][]) p.bag[k] -= n;
+    for (const [k, n] of Object.entries(r.needs) as [Item | Tag, number][]) {
+      let left = n;
+      for (const q of anyOf(k)) { const use = Math.min(left, p.bag[q]); (p.bag[q] -= use), (left -= use), p.worn[q] && (p.worn[q]!.length = Math.min(p.worn[q]!.length, p.bag[q])); }
+    }
     p.bag[r.make] += r.n ?? 1;
     this.events.push({ type: "made", who: p.id, item: r.make, amount: r.n ?? 1 });
   },
@@ -103,12 +122,17 @@ export const craft = {
     return out("");
   },
   /** 만든 물건을 세상에 세운다. 없어진 것의 몸을 도로 쓴다. */
-  build(this: World, kind: Kind, x: number, z: number, y = 0): Body {
-    const used = this.bodies.find((b) => b.made && b.kind === kind && b.gone > 0), b = used ?? this.add(kind, x, z, y);
+  build(this: World, kind: Kind, x: number, z: number, y = 0, wood?: Wood): Body {
+    const used = this.bodies.find((b) => b.made && b.kind === kind && b.wood === wood && b.gone > 0), b = used ?? this.add(kind, x, z, y);
     b.made = true;
+    // 나무마다 무게와 튼튼함이 다르다
+    const q = WOODS[wood ?? "oak"];
+    if (wood) b.wood = wood;
+    (b.mass = KINDS[kind].mass * q.mass), (b.hp = KINDS[kind].hp * q.hard);
     Object.assign(b, { x, y, z, homeX: x, homeY: y, homeZ: z, vx: 0, vy: 0, vz: 0, gone: 0, until: undefined, by: 0, left: b.hp, lying: false, h: KINDS[kind].h, state: calm(), ache: 0, still: 0, fuel: b.fire });
     if (kind === "chest") (b.store = {}), (b.worn = {});
     if (b.fill) this.fillTo(b, 0);
+    if (kind === "log") (b.lying = true), (b.h = 0.72), (b.face = 0);
     return b;
   },
   place(this: World, p: Player, j: Job): void {
@@ -119,22 +143,23 @@ export const craft = {
     // 밑의 풀은 눕고, 불가의 풀은 걷어 낸다
     for (const g of this.around(q.x, q.z, 1)) if (g.kind === "grass" && g.gone <= 0 && Math.abs(g.y - q.y) < 0.3 && Math.hypot(g.x - q.x, g.z - q.z) < q.r + (kind === "campfire" ? 0.75 : kind === "torch" ? 0.45 : 0.1)) this.lose(g, "cut");
     p.bag[item]--;
-    const b = this.build(kind, q.x, q.z, q.y), old = p.worn[item]?.pop();
+    const b = this.build(kind, q.x, q.z, q.y, ITEM[item].wood), old = p.worn[item]?.pop();
     b.turn = j.turn;
+    if (b.lying) b.face = j.turn;
     // 쓰던 것부터 꺼낸다
     if (old) (b.left = old[0]), b.fire && (b.fuel = old[1]);
     this.events.push({ type: "built", target: b.id });
   },
-  /** 손에 들 만한 세간인가: 한자리에 두는 것(모닥불)이 아니고, 힘이 닿는다. */
+  /** 손에 들 만한 물건인가: 한자리에 두는 것(모닥불)이 아니고, 힘이 닿는다. */
   handy(this: World, p: Player, item: Item): boolean {
     const q = ITEM[item].place && KINDS[ITEM[item].place!];
-    return !!q && !q.fixed && canLift(p.stats.str, q.mass);
+    return !!q && !q.fixed && canLift(p.stats.str, q.mass * WOODS[ITEM[item].wood ?? "oak"].mass);
   },
   /** 가방의 물건을 꺼내 두 손에 든다. */
   unpack(this: World, p: Player, item: Item): Body | null {
     if (!this.handy(p, item) || !(p.bag[item] > 0) || p.hold >= 0) return null;
     if (this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return this.events.push({ type: "lack", who: p.id, need: "놓은 것이 너무 많다" }), null;
-    const b = this.build(ITEM[item].place!, p.x, p.z, p.y), old = p.worn[item]?.pop();
+    const b = this.build(ITEM[item].place!, p.x, p.z, p.y, ITEM[item].wood), old = p.worn[item]?.pop();
     p.bag[item]--;
     if (old) (b.left = old[0]), b.fire && (b.fuel = old[1]);
     this.pickUp(p, b);
@@ -142,13 +167,13 @@ export const craft = {
   },
   /** 챙길 수 있는 물건인가. 빈 글이면 된다. */
   packable(b: Body): string | null {
-    if (!PACK[b.kind]) return null;
+    if (!packOf(b)) return null;
     if (b.state.burn > 0) return b.fire ? "불을 꺼야 가방에 넣을 수 있다" : "타고 있다";
     return (b.fill?.kg ?? 0) > 0.5 || (b.store && held(b)) ? "비워야 가방에 넣을 수 있다" : "";
   },
   stow(this: World, p: Player, b: Body): void {
     if (b.gone > 0 || b.by || this.packable(b) !== "") return;
-    const item = PACK[b.kind]!, worn = b.left < b.hp || (b.fire && (b.fuel ?? 0) < b.fire);
+    const item = packOf(b)!, worn = b.left < b.hp || (b.fire && (b.fuel ?? 0) < b.fire);
     if (worn) (p.worn[item] ??= []).push([b.hp > 1e6 ? 1e9 : b.left, b.fuel ?? 0]);
     p.bag[item]++;
     if (b.fill) this.fillTo(b, 0);
@@ -195,6 +220,8 @@ export const craft = {
   raze(this: World, x: number, z: number): void {
     const b = this.plotAt(x, z);
     if (!b) return;
+    // 다 큰 나무를 없애면 통나무가 남는다
+    if (b.gone <= 0 && CROPS[b.fix!.name as Crop]?.form === "tree" && (b.grown ?? 0) > 0.5) for (let k = 0; k < 2; k++) this.drop(inWood("trunk", woodOf(b.fix!.name)), b.x, b.z, 0.4);
     if (b.gone <= 0) this.lose(b, "cut");
     b.moist = false;
     this.clearPlot(b);

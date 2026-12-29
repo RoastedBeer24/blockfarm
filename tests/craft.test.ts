@@ -1,7 +1,7 @@
 // 제작, 놓기, 챙기기, 불 관리, 갈아엎기.
 import { describe, expect, it } from "vitest";
 import { RECIPES } from "../src/sim/craft";
-import { ITEM, type Item } from "../src/sim/items";
+import { anyOf, ITEM, type Item } from "../src/sim/items";
 import { IDLE, type Input, World } from "../src/sim/world";
 
 const make = () => {
@@ -42,17 +42,18 @@ describe("제작", () => {
     run(w, 90, once({ craft: { make: "crate", count: 1 } }));
     expect(p.bag.crate).toBe(1);
     const f = w.build("campfire", 20, 21.4);
+    p.bag.trunkPine = 1;
     run(w, 120, once({ craft: { make: "coal", count: 1 } }));
     expect(p.bag.coal).toBe(0);
     f.state.burn = 100;
-    run(w, 120, once({ craft: { make: "coal", count: 1 } }));
-    expect(p.bag.coal).toBe(1);
+    run(w, 130, once({ craft: { make: "coal", count: 1 } }));
+    expect(p.bag.coal).toBe(2);
   });
   it("제작표의 것은 모두 만들어지고, 놓는 것은 모두 놓이고 챙겨진다", () => {
     for (const r of RECIPES) {
       const { w, p } = make();
-      w.build("bench", 21.2, 20), (w.build("campfire", 18.8, 20).state.burn = 100);
-      for (const [k, n] of Object.entries(r.needs)) p.bag[k as Item] = n;
+      w.build("bench", 21.2, 20), w.build("saw", 20, 21.2), (w.build("campfire", 18.8, 20).state.burn = 100);
+      for (const [k, n] of Object.entries(r.needs)) p.bag[anyOf(k as Item)[0]] = n!;
       const had = p.bag[r.make];
       run(w, 130, once({ craft: { make: r.make, count: 1 } }));
       expect(p.bag[r.make], r.make).toBe(had + (r.n ?? 1));

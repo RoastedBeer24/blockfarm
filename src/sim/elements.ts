@@ -3,6 +3,7 @@ import { maxHealth, mod } from "./growth";
 import { calm, type Change, chill, NATURE, pass, smear, soak, warm } from "./matter";
 import { BREEZE, BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Item, isCrop } from "./items";
+import { WOODS } from "./woods";
 import { type Body, nameOf, level, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
 import type { World } from "./world";
 /**
@@ -20,8 +21,8 @@ export function flameOf(b: Body): { x: number; z: number; low: number } {
 /** 물이 닿는 높이: 얕게 고인 것, 발목까지 차는 샘, 튀어 오른 물보라, 위에서 쏟아지는 것. */
 export const DEPTH = { film: 0.05, pool: 0.3, ring: 0.1, fall: 1.3 };
 /** 붙은 뒤 다 탈 때까지의 시간과, 불이 붙기까지 걸리는 배수. */
-export const lastOf = (b: Body): number => BURN[nameOf(b)]?.last ?? b.fix?.fuel ?? NATURE[b.mat].burn ?? 1;
-export const toughOf = (b: Body): number => (BURN[nameOf(b)]?.tough ?? b.fix?.tough ?? 1) * (b.fill?.liquid === "water" && b.fill.kg > b.cap! * 0.3 ? 2 : 1) * (b.moist && b.gone <= 0 ? DAMP : 1);
+export const lastOf = (b: Body): number => (BURN[nameOf(b)]?.last ?? b.fix?.fuel ?? NATURE[b.mat].burn ?? 1) * WOODS[b.wood ?? "oak"].last;
+export const toughOf = (b: Body): number => (BURN[nameOf(b)]?.tough ?? b.fix?.tough ?? 1) * WOODS[b.wood ?? "oak"].tough * (b.fill?.liquid === "water" && b.fill.kg > b.cap! * 0.3 ? 2 : 1) * (b.moist && b.gone <= 0 ? DAMP : 1);
 export const elements = {
   /** 수정이 터진다. */
   burst(this: World, b: Body, by = 0): void {
@@ -147,7 +148,7 @@ export const elements = {
         const got = Math.round(b.ache);
         b.ache = 0;
         this.events.push({ type: "scorch", target: b.id, amount: got });
-        // 불에 타 무너진 것은 널빤지가 아니라 재가 된다
+        // 불에 타 무너진 것은 판자가 아니라 재가 된다
         !b.foe && b.left <= got ? this.lose(b, "ash") : this.damage(b, got);
         if (b.gone > 0) return;
       }

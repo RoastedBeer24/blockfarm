@@ -64,7 +64,7 @@ const fall = await p.evaluate(() => {
 });
 await shot("bolt");
 ok("약한 번개는 나무를 태운다", fall.lit, fall);
-ok("강한 번개는 나무를 쪼갠다", fall.stump && fall.loot === "coal coal plank plank", fall);
+ok("강한 번개는 나무를 쪼갠다", fall.stump && /^coal coal (trunk\w*) \1$/.test(fall.loot), fall);
 const wet = await p.evaluate(() => { const g = __play, w = g.world.now, m = w.me; let i = 0; while (w.bodies[0] && w.bodies.some((b) => b.state.burn > 0) && i++ < 60) run(120, {}, 120); return { sec: i * 2, lit: w.bodies.filter((b) => b.state.burn > 0).length }; });
 ok("비가 나무의 불을 끈다", !wet.lit, wet);
 const keep = await p.evaluate(() => {

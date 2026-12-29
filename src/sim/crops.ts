@@ -4,7 +4,7 @@
 /** 갈래: 주문 목록과 가방에서 묶는 것. */
 export const KINDS_OF = { root: "뿌리", leaf: "잎", fruit: "열매", bean: "콩", grain: "곡식", craft: "특용", herb: "허브", flower: "꽃", orchard: "과일", mushroom: "버섯" };
 export type Sort = keyof typeof KINDS_OF;
-/** 심는 곳: 밭, 논, 물가, 버섯 통나무, 나무자리, 화분. */
+/** 심는 곳: 밭, 논, 물가, 버섯 재배목, 나무자리, 화분. */
 export type Bed = "soil" | "paddy" | "shore" | "log" | "tree" | "pot";
 /** 자라는 모양. 거두는 동작과 새싹의 모습이 여기서 온다. */
 export type Form = "root" | "tuber" | "mud" | "leaf" | "head" | "grain" | "fruit" | "vine" | "gourd" | "stalk" | "low" | "herb" | "shrub" | "tree" | "mush" | "water";

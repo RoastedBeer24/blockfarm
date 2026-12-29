@@ -38,13 +38,13 @@ describe("밑동", () => {
     const { w, p, t, block } = grove();
     chop(w, 9);
     expect([t.stump, t.gone, block.hi, !!block.off]).toEqual([true, 0, 0.6, false]);
-    // 흔들 것도 사과도 없다
+    // 흔들 것이 없다
     expect(w.targets(p)[0].list.map((k) => k.deed)).toEqual(["chop"]);
-    const was = p.bag.plank + w.loot.filter((l) => l.kind === "plank").length;
+    const was = p.bag.trunkPine + w.loot.filter((l) => l.kind === "trunkPine").length;
     chop(w, 5);
     expect(t.gone).toBeGreaterThan(0);
     expect(block.off).toBe(true);
-    expect(p.bag.plank + w.loot.filter((l) => l.kind === "plank").length).toBe(was + 2);
+    expect(p.bag.trunkPine + w.loot.filter((l) => l.kind === "trunkPine").length).toBe(was + 1);
     expect(w.canTill(11, 15)).toBe(true);
   });
   it("밑동은 사흘 뒤, 뽑은 자리는 이레 뒤에 다시 자라고, 그 자리를 쓰고 있으면 기다린다", () => {

@@ -8,7 +8,7 @@ import { FLAME_EDGE } from "./stuff";
 import { type Body, type Deed, type Grip, nameOf, type Player } from "./types";
 import type { World } from "./world";
 
-export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 쓰는 물건. */ item?: Item; /** 놓을 물건을 돌린 각도. */ turn?: number; /** 만드는 것의 차례(RECIPES)와, 이어서 더 만들 횟수. */ recipe?: number; more?: number; /** 만드는 데 걸리는 시간의 몫 (지능). */ pace?: number; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
+export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 이 일만 따로 정한 설 자리. */ near?: number; /** 쓰는 물건. */ item?: Item; /** 놓을 물건을 돌린 각도. */ turn?: number; /** 만드는 것의 차례(RECIPES)와, 이어서 더 만들 횟수. */ recipe?: number; more?: number; /** 만드는 데 걸리는 시간의 몫 (지능). */ pace?: number; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
 export interface JobDef {
   name: string;
   clip?: string; time?: number; at?: number;
@@ -77,7 +77,7 @@ export function timing(w: World, j: Job): { clip: string; time: number; at: numb
   if (j.deed === "craft") {
     const r = RECIPES[j.recipe!];
     const time = r.time * (j.pace ?? 1);
-    return { clip: r.at === "fire" ? "cook" : "craft", time, at: time * 0.86 };
+    return { clip: r.at === "fire" ? "cook" : r.at === "saw" ? "saw" : "craft", time, at: time * 0.86 };
   }
   return { clip: d.clip!, time: d.time!, at: d.at! };
 }

@@ -179,3 +179,9 @@ npm run build           # 타입 검사와 빌드
 - 든 것은 `Body.store`에 두고, 옮기는 것은 `Input.trade`에 `box`(몸의 번호)를 적어 보낸다. 화면에서 바로 고치면 함께하는 사람과 어긋난다.
 - 새 상자는 `chest.ts`의 `opens`와 `craft.ts`의 `build`가 그 종류를 알아보게 한다. 여닫는 뚜껑은 모델에 뼈 `lid`를 두면 `main.ts`의 `raise`가 돌린다.
 - 없어지는 길(부서짐, 탐, 가방에 넣기, 저장)마다 든 것이 어디로 가는지 정한다. `tests/chest.test.ts`가 수가 늘거나 줄지 않는지 센다.
+
+## 나무와 재료를 더할 때 (43판)
+- 새 나무는 `woods.ts`의 `WOODS`에 한 줄, `TREES`에 어느 나무가 그것인지, `things.ts`의 `TIMBER`에 빛깔을 적고 모델을 뽑는다. 통나무, 판자, 나무 물건이 모두 생긴다.
+- 나무마다 따로 있어야 하는 물건은 `items.ts`의 `WOODEN`에 적고, 모델은 `inWoods`로 만든다. 화면은 `main.ts`의 `GRAINED`에 종류를 더한다.
+- 아무것이나 되는 재료는 제작표에 태그(`"#trunk": 2`)로 적는다. 새 태그는 `TAGS`와 `TAG_NAMES`에 적는다.
+- 농장의 붙박이를 넣거나 빼면 저장의 차례가 밀린다. 새 것은 `farm.ts`의 `late`처럼 맨 뒤에 두고, 빼는 것은 `rim.beyond`처럼 표시만 해서 `Farm.moved`에 남긴다.

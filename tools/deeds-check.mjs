@@ -98,7 +98,7 @@ const out = await p.evaluate(async () => {
   for (const [d, n] of [["chop", "tree-0"], ["shake", "tree-1"], ["mine", "rock"], ["clear", "bush"], ["chop", "sign"]]) test(`${n} ${d}`, () => {
     const q = beside(fix(n), 0.3);
     step(d === "shake" ? 60 : 420, (i) => ({ ...gear(d), deed: i === 0 ? d : null }));
-    return d === "shake" ? w.loot.some((l) => l.kind === "apple") || me.bag.apple > 5 : q.stump || q.gone > 0;
+    return d === "shake" ? w.loot.some((l) => l.kind === "stick") || me.bag.stick > 0 : q.stump || q.gone > 0;
   });
   test("밑동 캐기", () => { const q = beside(fix("tree-0"), 0.3); if (!q.stump) w.cutdown(q); step(420, (i) => ({ ...gear("chop"), deed: i === 0 ? "chop" : null })); return q.gone > 0; });
   for (const n of ["carrot", "tomato"]) test(`물 주기 ${n}`, () => { const q = beside(fix(n), 0.1); (q.grown = 0.5), (q.moist = false), (me.can = 5); return deed("water") && q.moist; });
@@ -182,7 +182,7 @@ const out = await p.evaluate(async () => {
   for (const r of g.shop.recipes) test(`만들기 ${r.make}`, () => {
     reset(17, 24);
     for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest");
-    w.build("bench", 18.2, 24), (w.build("campfire", 15.7, 24).state.burn = 200);
+    w.build("bench", 18.2, 24), w.build("saw", 17, 22.8), (w.build("campfire", 15.7, 24).state.burn = 200);
     const was = me.bag[r.make];
     for (const k in r.needs) me.bag[k] = r.needs[k];
     g.shop.show(r.at), g.draw(0.05, 1);
@@ -191,7 +191,7 @@ const out = await p.evaluate(async () => {
     step(140);
     return me.bag[r.make] === (r.needs[r.make] ?? was) + (r.n ?? 1);
   });
-  for (const k of ["torch", "campfire", "bench", "crate", "chest", "pail", "tub", "jar"]) test(`놓고 챙기기 ${k}`, () => {
+  for (const k of ["torch", "campfire", "bench", "crate", "chest", "saw", "trunkPine", "cratePine", "benchCherry", "pail", "tub", "jar"]) test(`놓고 챙기기 ${k}`, () => {
     reset(17, 24);
     for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest");
     step(60, (i) => ({ deed: i === 0 ? "place" : null, item: k, at: [17, 23.1] }));
@@ -248,7 +248,7 @@ const out = await p.evaluate(async () => {
   test("아무 순서로나 섞어 하기", () => {
     const w = g.world.now, me = w.players[0];
     let r = 77;
-    const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), todo = ["lift", "harvest", "plant", "stoke", "wash", "draw", "cook", "coat", "chop", "mine", "clear", "shake", "water", "fill", "ship", "open", "read", "till", "raze", "place", "stow", "light", "snuff", "sleep"], placed = ["torch", "campfire", "bench", "crate", "chest", "pail", "tub", "jar"], spots = [[5.4, 12.6], [27.2, 18.4], [14.5, 14.1], [8, 9.8], [24.4, 18.4], [36, 31], [12.6, 9.7], [21, 16]];
+    const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), todo = ["lift", "harvest", "plant", "stoke", "wash", "draw", "cook", "coat", "chop", "mine", "clear", "shake", "water", "fill", "ship", "open", "read", "till", "raze", "place", "stow", "light", "snuff", "sleep"], placed = ["torch", "campfire", "bench", "crate", "chest", "saw", "trunk", "pailPine", "pail", "tub", "jar"], spots = [[5.4, 12.6], [27.2, 18.4], [14.5, 14.1], [8, 9.8], [24.4, 18.4], [36, 31], [12.6, 9.7], [21, 16]];
     let ox = me.x, oz = me.z, last = "", mx = 0, mz = 0;
     w.flowing = false;
     for (let n = 0; n < 60 * 90; n++) {
@@ -262,7 +262,7 @@ const out = await p.evaluate(async () => {
       if (dice(200) === 0 && g.controls.ready >= 0) (g.controls.skill = g.controls.ready), (g.controls.ready = -1);
       (ox = me.x), (oz = me.z);
       n % 200 > 150 ? g.controls.keys.add("Mouse0") : g.controls.keys.delete("Mouse0");
-      g.tick({ mx, mz, ...(d ? { deed: d } : {}), ...(d === "place" ? { item: placed[dice(7)] } : {}), ...(dice(400) === 0 ? { craft: { make: g.shop.recipes[dice(10)].make, count: 2 } } : {}), grab: dice(200) === 0, roll: dice(260) === 0, jump: dice(260) === 0, shove: dice(260) === 0 });
+      g.tick({ mx, mz, ...(d ? { deed: d } : {}), ...(d === "place" ? { item: placed[dice(placed.length)] } : {}), ...(dice(400) === 0 ? { craft: { make: g.shop.recipes[dice(10)].make, count: 2 } } : {}), grab: dice(200) === 0, roll: dice(260) === 0, jump: dice(260) === 0, shove: dice(260) === 0 });
       const far = Math.hypot(me.x - ox, me.z - oz);
       if (far > 0.45 && !g.paused()) throw new Error(`순간이동 ${far.toFixed(2)}칸 (${last}, ${me.act})`);
       if (n % 6 === 0) g.draw(0.1, 1);
