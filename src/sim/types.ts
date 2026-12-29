@@ -242,7 +242,7 @@ export type Happening =
   | { type: "knock"; target: number; x: number; y: number; z: number }
   | { type: "crouch" | "leap" | "splat" | "hop" | "slain" | "spawn"; target: number }
   | { type: "got"; who: number; loot: Loot["kind"] }
-  | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; came: [Item, number][] }
+  | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][] }
   | { type: "late" }
   | { type: "till"; target: number; x: number; z: number; on: boolean }
   | { type: "cascade"; x: number; z: number; x1: number; z1: number; liquid: Liquid }

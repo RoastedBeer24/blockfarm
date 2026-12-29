@@ -3,7 +3,7 @@
 import { growth, maxHealth, maxStamina, plain, type Stats } from "./growth";
 import { calm, type Matter, throwFar, warm } from "./matter";
 import { type Block, Walls } from "./shape";
-import { type Bag, emptyBag } from "./items";
+import { type Bag, emptyBag, type Item } from "./items";
 import { JOBS, timing } from "./jobs";
 import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
@@ -38,6 +38,8 @@ export class World {
   /** 며칠째인가, 지금 몇 분인가, 가진 돈, 출하 상자에 든 것, 주문한 씨앗. */
   day = 1; clock = DAY.from; money = 300;
   shipped: Partial<Bag> = {}; ordered: Partial<Bag> = {};
+  /** 누가 무엇을 주문했는가. 돈은 함께 쓰지만 온 것은 주문한 사람이 받는다. */
+  orders: [number, Item][] = [];
   /** 일군 밭. tillable은 일굴 수 있는 땅인지 알려 준다 (지도가 정한다). */
   plots: Body[] = [];
   tillable: (x: number, z: number) => boolean;

@@ -112,7 +112,7 @@ export const farm = {
   /** 밤이 지나 아침이 된다: 판 것은 돈이 되고, 물 준 작물은 자라고, 부서진 것은 돌아온다. */
   dawn(this: World, why: Night): void {
     const sold: [Item, number, number][] = (Object.entries(this.shipped) as [Item, number][]).filter((q) => q[1] > 0).map(([k, n]) => [k, n, n * this.worth(k)]);
-    const lost = why === "sleep" ? 0 : Math.min(500, Math.floor(this.money * 0.1)), came = (Object.entries(this.ordered) as [Item, number][]).filter((q) => q[1] > 0);
+    const lost = why === "sleep" ? 0 : Math.min(500, Math.floor(this.money * 0.1)), due = (Object.entries(this.ordered) as [Item, number][]).filter((q) => q[1] > 0);
     this.money += sold.reduce((a, q) => a + q[2], 0) - lost;
     (this.shipped = {}), (this.ordered = {});
     this.day++;
@@ -150,9 +150,18 @@ export const farm = {
       this.endChore(p);
       this.end(p);
       Object.assign(p, { health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
-      for (const [k, n] of came) p.bag[k] += n;
       if (this.bed) (p.x = this.bed.x + (this.players.indexOf(p) % 2) * 0.95), (p.z = this.bed.z + Math.floor(this.players.indexOf(p) / 2) * 0.95), this.clear(p);
     }
+    // 주문한 것은 주문한 사람에게. 그 사람이 나갔으면 농장 주인이 받는다
+    const came: [Item, number, number][] = [];
+    for (const [k, n] of due) {
+      const who = this.orders.filter((q) => q[1] === k).map((q) => q[0]);
+      for (let i = 0; i < n; i++) {
+        const p = this.players.find((q) => q.id === who[i]) ?? this.players[0], had = came.find((q) => q[0] === k && q[2] === p.id);
+        p.bag[k]++, had ? had[1]++ : came.push([k, 1, p.id]);
+      }
+    }
+    this.orders = [];
     this.events.push({ type: "dawn", day: this.day, why, sold, lost, came });
   },
   /** 저장할 것만 뽑는다. */
@@ -189,7 +198,7 @@ export const farm = {
     const p = this.players[0], bag = q.bag as Partial<Bag>;
     (p.stats = { ...(q.stats ?? statsOf(DEFAULT)) }), (p.skills = { farm: 0, gather: 0, fight: 0, ...q.skills }), (p.points = q.points ?? 0), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     (this.day = q.day), (this.money = q.money), (p.can = q.can), (this.clock = q.clock ?? DAY.from);
-    (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered });
+    (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered }), (this.orders = []);
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;
     this.rooted().forEach((b, i) => {
       const [gone, until, left, flags = 0] = q.fixed[i] ?? [0, 0];

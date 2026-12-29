@@ -87,3 +87,17 @@ describe("여럿일 때", () => {
     expect([jar.by, w.players.length, w.day]).toEqual([0, 1, 2]);
   });
 });
+describe("함께하는 살림", () => {
+  it("주문한 씨앗은 주문한 사람에게만, 산 만큼만 온다", () => {
+    const w = crowd(), order = (id: number, trade: Input["trade"]) => w.tick(new Map([[id, { ...IDLE, trade }]]));
+    w.money = 1000;
+    const had = w.players.map((p) => p.bag.seedCarrot);
+    order(2, { buy: "seedCarrot" }), order(2, { buy: "seedCarrot" }), order(3, { buy: "seedCarrot" }), order(4, { buy: "seedCarrot" });
+    order(2, { undo: "seedCarrot" });
+    expect(w.money).toBe(1000 - 3 * ITEM.seedCarrot.cost!);
+    // 넷째는 아침이 오기 전에 나간다. 그 몫은 농장 주인이 받는다
+    w.leave(4), w.dawn("late");
+    expect(w.players.map((p, i) => p.bag.seedCarrot - had[i])).toEqual([1, 1, 1]);
+    w.dawn("late"), expect(w.players[0].bag.seedCarrot - had[0]).toBe(1);
+  });
+});

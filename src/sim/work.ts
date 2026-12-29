@@ -146,9 +146,14 @@ export const work = {
       if (l) l.length = Math.min(l.length, p.bag[t.sell]);
     }
     if (t.back) move(this.shipped, p.bag, t.back);
-    if (t.undo && (this.ordered[t.undo] ?? 0) > 0) this.ordered[t.undo]!--, (this.money += ITEM[t.undo].cost!);
+    if (t.undo && (this.ordered[t.undo] ?? 0) > 0) {
+      this.ordered[t.undo]!--, (this.money += ITEM[t.undo].cost!);
+      // 제가 한 주문부터 거둔다
+      const last = (mine: boolean) => this.orders.reduce((a, [who, k], i) => (k === t.undo && (!mine || who === p.id) ? i : a), -1), at = last(true) >= 0 ? last(true) : last(false);
+      if (at >= 0) this.orders.splice(at, 1);
+    }
     const cost = t.buy && ITEM[t.buy].cost;
-    if (cost && this.money >= cost) (this.money -= cost), (this.ordered[t.buy!] = (this.ordered[t.buy!] ?? 0) + 1);
+    if (cost && this.money >= cost) (this.money -= cost), (this.ordered[t.buy!] = (this.ordered[t.buy!] ?? 0) + 1), this.orders.push([p.id, t.buy!]);
   },
   /** 손이 닿는 만큼 당긴 자리. 가리킨 곳이 없으면 바로 앞이다. */
   reachable(p: Player, at: [number, number] | null): [number, number] {

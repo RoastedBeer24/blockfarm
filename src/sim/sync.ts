@@ -6,7 +6,7 @@ import type { Body, Player } from "./types";
 import { type Blow, TOOLS } from "./weapons";
 import type { World } from "./world";
 
-const FLAT = ["day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "loot", "puddles", "streams", "zones", "falls", "flames"] as const;
+const FLAT = ["day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "orders", "loot", "puddles", "streams", "zones", "falls", "flames"] as const;
 type Edge = Pick<Block, "off" | "hi" | "full">;
 /** 세상을 옮겨 적은 것. 그대로 보내거나(structuredClone) 다른 세상에 덮어쓸 수 있다. */
 export interface Snapshot { flat: Record<string, unknown>; players: Player[]; bodies: (Omit<Body, "fix" | "shape"> & { fix?: { name: string; edges: Edge[]; soft?: { r: number; h: number; slow: number; off?: boolean } }; shape?: Edge[] })[]; plots: number[]; busy: number[] }
