@@ -211,7 +211,9 @@ export const work = {
       const name = nameOf(b);
       if (b.fix && isCrop(name) && (b.gone <= 0 || this.plots.includes(b) || !this.plots.length)) {
         const v = near(b.x, b.z, 0.25, 1.15), dry = !b.moist && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
-        if (b.gone > 0) put(v + (seed ? 0 : 0.4), b, [seed && o("plant", b), dry]);
+        const off = seed && !this.grows(ITEM[grip as Item].seed!);
+        if (b.gone > 0) put(v + (seed ? 0 : 0.4), b, [seed && o("plant", b, !off, off ? this.offSeason(ITEM[grip as Item].seed!) : ""), dry]);
+        else if (b.dead) put(v, b, [o("clear", b)]);
         else if ((b.grown ?? 1) >= 1) {
           // 베어 거두는 작물(양배추, 해바라기)은 낫을 들어야 한다. 뽑거나 따는 것은 무엇을 들고 있든 된다
           const ok = reap || !CROPS[name].sickle;
@@ -226,14 +228,14 @@ export const work = {
       const wet = can && (this.vesselAt(b.x, b.z) === b || (b.state.burn > 0 && b.r < 1)) && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
       if (b.kind === "campfire" || b.kind === "torch") {
         const lit = b.state.burn > 0, v = near(b.x, b.z, b.r, b.kind === "torch" ? 0.9 : 1.4);
-        const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), take = lit && grip === "torch" && p.bag.torch > 0 && o("light", b, this.handy(p, "torch")), out = lit && o("snuff", b), pack = !lit && o("stow", b);
+        const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), this.pouring > 0.25 ? "비가 와서 붙지 않는다" : b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), take = lit && grip === "torch" && p.bag.torch > 0 && o("light", b, this.handy(p, "torch")), out = lit && o("snuff", b), pack = !lit && o("stow", b);
         if (b.kind === "torch") put(v, b, [strike, take, lit && o("heat", b), out, pack, wet]);
         else put(v, b, [strike, take, lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), lit && o("craft", b), out, pack, wet]);
       } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), !b.burnt && !b.stump && o("shake", b)]);
       else if (b.fix && b.mat === "stone") put(near(b.x, b.z, b.r, 1), b, [o("mine", b)]);
       else if (name === "bush" || name.startsWith("weed")) put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b)]);
       else if (name === "bin") put(near(b.x, b.z, b.r, 1.1), b, [o("ship", b)]);
-      else if (name === "sign") put(near(b.x, b.z, b.r, 1.1), b, [o("read", b), o("chop", b)]);
+      else if (name === "sign" || name === "mailbox") put(near(b.x, b.z, b.r, 1.1), b, [o("read", b), o("chop", b)]);
       else if (b.fix && b.r < 1) put(near(b.x, b.z, b.r, 0.8) + 0.35, b, [o("chop", b)]);
       else if (b.gem || b.kind === "dummy") continue;
       else if (!b.fixed) {

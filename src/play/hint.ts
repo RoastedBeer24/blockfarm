@@ -3,6 +3,7 @@
 import { RECIPES } from "../sim/craft";
 import { CROPS, type Item, ITEM } from "../sim/items";
 import { CAN } from "../sim/stuff";
+import { SEASONS } from "../sim/season";
 import { TOOLS as WEAPONS } from "../sim/weapons";
 import type { World } from "../sim/world";
 import { isTool, type Thing, TOOLS, WIELD } from "./bag";
@@ -38,7 +39,7 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
   if (d.fuel) facts.push(["땔감", span(d.fuel)]);
   if (d.seed) {
     const c = CROPS[d.seed];
-    facts.push(["성장 기간", `${c.days}일${c.again ? `, 그 뒤 ${c.again}일마다` : ""}`], ["주문", `${d.cost}골드`]);
+    facts.push(["심는 철", c.when.map((s) => SEASONS[s]).join(", ")], ["성장 기간", `${c.days}일${c.again ? `, 그 뒤 ${c.again}일마다` : ""}`], ["주문", `${d.cost}골드`]);
   }
   if (d.place) facts.push(["쓰기", "땅을 가리켜 놓는다"]);
   if (p.worn[t]?.length) facts.push(["사용하던 것", `${p.worn[t]!.length}개`]);

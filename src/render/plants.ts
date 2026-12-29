@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { BRIM, paintPlot, TILE } from "../art/ground";
 import { type Crop, CROPS } from "../sim/items";
 import { scatter, type Stand } from "./actor";
+import { seasonal } from "./season";
 
 const CELL = TILE + BRIM * 2, COLS = 16;
 type Model = Crop | "sprout";
@@ -31,7 +32,7 @@ export class Plants {
     for (let i = 0; i < n; i++) up[i * 3 + 1] = 1;
     g.setAttribute("normal", new THREE.BufferAttribute(up, 3));
     g.setDrawRange(0, 0);
-    this.soil = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: this.map, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
+    this.soil = new THREE.Mesh(g, seasonal(new THREE.MeshLambertMaterial({ map: this.map, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), "ground", false));
     this.soil.receiveShadow = true;
     this.soil.frustumCulled = false;
     this.group.add(this.soil);

@@ -212,4 +212,46 @@ export class Sound {
   spent(): void {
     this.air(0.4, 700, 300, 0.25, 2.4);
   }
+  // ---- 이어지는 소리: 빗소리와 바람 소리. 세기만 바꾼다
+  private beds: Record<string, GainNode> = {};
+  private bed(name: string, make: (src: AudioBufferSourceNode, out: GainNode) => void, level: number): void {
+    if (!this.ac || !this.noise || !this.out) return;
+    let g = this.beds[name];
+    if (!g) {
+      if (level <= 0) return;
+      const s = this.ac.createBufferSource();
+      (g = this.beds[name] = this.ac.createGain()), (g.gain.value = 0);
+      (s.buffer = this.noise), (s.loop = true), make(s, g), g.connect(this.out), s.start();
+    }
+    g.gain.setTargetAtTime(this.on ? level : 0, this.ac.currentTime, 0.6);
+  }
+  /** 비와 바람의 세기 (0..1). 장마다 불러도 된다. */
+  weather(rain: number, wind: number): void {
+    if (!this.ac || this.ac.state !== "running") return;
+    this.bed("rain", (s, g) => {
+      const f = this.ac!.createBiquadFilter(), h = this.ac!.createBiquadFilter();
+      (f.type = "lowpass"), (f.frequency.value = 5200), (h.type = "highpass"), (h.frequency.value = 900);
+      s.connect(f).connect(h).connect(g);
+    }, rain * 0.11);
+    this.bed("wind", (s, g) => {
+      const f = this.ac!.createBiquadFilter(), o = this.ac!.createOscillator(), k = this.ac!.createGain();
+      (f.type = "bandpass"), (f.frequency.value = 420), (f.Q.value = 1.6), (s.playbackRate.value = 0.7);
+      (o.frequency.value = 0.13), (k.gain.value = 210), o.connect(k).connect(f.frequency), o.start();
+      s.connect(f).connect(g);
+    }, wind * 0.34);
+  }
+  /** 천둥: 가까우면 찢어지고 멀면 낮게 구른다. */
+  thunder(near: number): void {
+    const was = this.near;
+    this.near = 1;
+    if (near > 0.5) this.air(0.18, 6200, 900, 0.9 * near, 0.6);
+    this.tone(1.1, 74, 27, 0.35 + 0.5 * near);
+    for (const [w, k] of [[0.05, 1], [0.32, 0.7], [0.7, 0.5], [1.2, 0.3]]) this.air(0.9, 240, 60, (0.35 + 0.5 * near) * k, 0.5, w + (1 - near) * 0.6);
+    this.near = was;
+  }
+  /** 얼음에 금이 간다. 깨지면 물이 튄다. */
+  creak(broke: boolean): void {
+    this.air(0.05, 5200, 2200, 0.35, 4), this.air(0.08, 3600, 1400, 0.3, 5, 0.07), this.tone(0.16, 620, 180, 0.18, "triangle");
+    if (broke) this.smash(true), this.splash();
+  }
 }

@@ -1,4 +1,5 @@
 // 싸움: 휘두르기, 밀치기, 베어 넘기기, 다치기. World에 붙는 함수들이다 (world.ts가 모은다).
+import { seasonOf } from "./season";
 import { levelOf, might, mod } from "./growth";
 import { calm, HOT_EDGE, NATURE, shoveFar } from "./matter";
 import { FALL, FLAME_EDGE, LIQUIDS } from "./stuff";
@@ -53,6 +54,11 @@ export const combat = {
     const [fx, fz] = dirOf(p.yaw), cx = Math.floor(p.x), cz = Math.floor(p.z);
     const near: Body[] = this.solid.slice();
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) near.push(...(this.lawn.get((cz + j) * 1000 + cx + i) ?? []));
+    // 곡괭이는 언 연못에 구멍을 낸다
+    if (p.weapon.tool === "pick" && this.pond && this.ice > 0 && !p.struck.includes(-7)) {
+      const x = p.x + fx * 0.95, z = p.z + fz * 0.95;
+      if (this.pond.edge(x, z) < -0.2) p.struck.push(-7), this.chip(p, x, z);
+    }
     const flaming = p.blade.burn > 0, hot = p.blade.hot > 0 || flaming;
     for (const b of near) {
       if (b.gone > 0 || b.by || p.struck.includes(b.id) || b.y > p.y + 1.6 || b.y + b.h < p.y - 0.3) continue;
@@ -62,7 +68,7 @@ export const combat = {
       if (d > b.r && Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > m.arc / 2 + Math.asin(Math.min(1, b.r / d))) continue;
       // 벽이나 나무 너머까지 베지는 못한다
       if (this.walls.between(p.x, p.z, b.x, b.z, p.y + 0.8, 0, b.r)) continue;
-      if (b.fix?.safe) {
+      if (b.fix?.safe && !b.dead) {
         // 작물은 날에 베이지 않지만, 뜨거운 날에는 불이 붙는다
         if (hot) p.struck.push(b.id), this.feed(b, flaming ? 1.45 : 0.7), (b.state.fed = 1.5);
         continue;
@@ -219,6 +225,8 @@ export const combat = {
   shake(this: World, b: Body, fx: number, fz: number, y: number): void {
     this.events.push({ type: "knock", target: b.id, x: b.x - fx * b.r, y, z: b.z - fz * b.r });
     if ((b.cool ?? 0) > this.n * TICK || b.state.burn > 0 || b.burnt || b.stump) return;
+    // 사과는 가을에만 열린다
+    if (this.seasons && seasonOf(this.day) !== 2) return;
     b.cool = this.n * TICK + 60;
     for (let k = 0; k < 2; k++) this.drop("apple", b.x - fx * 0.7, b.z - fz * 0.7, 1.4);
   },

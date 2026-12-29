@@ -229,7 +229,7 @@ export const liquid = {
   },
   /** 손이 닿는 웅덩이. */
   pool(this: World, p: Player): Puddle | undefined {
-    return this.puddles.filter((q) => !(q.burn! > 0) && !(q.ice! > 0) && q.r > 0.24 && level(q, p.y) && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.3 && this.within(p, q.x, q.z, q.r)).sort((a, b) => (b.spring ?? 0) - (a.spring ?? 0) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    return this.puddles.filter((q) => (!q.pond || this.open(p.x, p.z)) && !(q.burn! > 0) && !(q.ice! > 0) && q.r > 0.24 && level(q, p.y) && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 0.3 && this.within(p, q.x, q.z, q.r)).sort((a, b) => (b.spring ?? 0) - (a.spring ?? 0) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
   },
   /** 둘레의 같은 액체를 want(kg)까지 떠낸다. 뜬 만큼을 준다. 샘은 줄지 않는다. */
   ladle(this: World, x: number, z: number, y: number, reach: number, liquid: Liquid, want: number): number {

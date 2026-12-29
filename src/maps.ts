@@ -28,6 +28,8 @@ export interface MapDef {
   springs: { x: number; z: number; r: number; liquid: Liquid }[];
   places: Place[];
   pond: Pond | null;
+  /** 계절과 날씨가 있는가. */
+  seasons?: boolean;
   /** 치우면 다시 나지 않는 것. */
   once: string[];
   /** 처음 가방에 든 것. 적지 않으면 시험용 묶음이다. */
@@ -79,7 +81,7 @@ export const FARM: MapDef = {
   start: { x: 13.3, z: 13 },
   loose: none,
   zones: [], springs: [], places: [{ kind: "door", x: 13, z: 10.5, r: 0.55 }],
-  pond: new Pond(POND),
+  pond: new Pond(POND), seasons: true,
   once: ["rock", "bush", "stone-0", "stone-1", "branch", "weed-0", "weed-1"],
   kit: { seedCarrot: 10 },
   sign: "동쪽 길을 따라가면 연못이 나온다. 새벽 2시 전에는 잠들 것",

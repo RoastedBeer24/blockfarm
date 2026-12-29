@@ -64,6 +64,7 @@ export const farm = {
   sow(this: World, p: Player, b: Body, seed: Item): void {
     const crop = ITEM[seed].seed;
     if (!crop || b.gone <= 0 || !(p.bag[seed] > 0)) return;
+    if (!this.grows(crop)) return void this.events.push({ type: "lack", who: p.id, need: this.offSeason(crop) });
     if (this.crowd(b, b.x, b.z, b.y)) return void this.events.push({ type: "full", who: p.id });
     p.bag[seed]--;
     this.gain(p, "farm", 3);
@@ -93,7 +94,7 @@ export const farm = {
   },
   /** 작물이 손에 들어온다. */
   gather(this: World, p: Player, b: Body): void {
-    if (b.gone > 0 || (b.grown ?? 1) < 1) return;
+    if (b.gone > 0 || b.dead || (b.grown ?? 1) < 1) return;
     const c = CROPS[nameOf(b) as Crop];
     p.bag[c.item]++;
     this.gain(p, "farm", 8);
@@ -124,7 +125,7 @@ export const farm = {
       }
       const name = nameOf(b);
       if (b.fix && isCrop(name)) {
-        if (b.gone <= 0 && b.moist) b.grown = Math.min(1, (b.grown ?? 1) + 1 / CROPS[name].days);
+        if (b.gone <= 0 && b.moist && !b.dead) b.grown = Math.min(1, (b.grown ?? 1) + 1 / CROPS[name].days);
         b.moist = false;
         if (b.gone <= 0) b.state = calm();
         continue;
@@ -139,6 +140,7 @@ export const farm = {
       else if (b.gone <= 0 && b.fire) this.overnight(b);
       else if (b.gone <= 0) b.state = calm();
     }
+    this.turn();
     for (const q of this.zones) q.t = 1;
     this.streams = [];
     this.puddles = this.puddles.filter((q) => q.spring);
@@ -178,9 +180,10 @@ export const farm = {
       loot: this.loot.filter((l) => l.t < 1e8).map((l) => (l.old ? [l.kind, n3(l.x), n3(l.z), l.old] : [l.kind, n3(l.x), n3(l.z)])),
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
       stats: { ...p.stats }, skills: { ...p.skills }, points: p.points,
+      luck: this.luck, ice: n3(this.ice), snow: n3(this.snow),
       v: 3, map: this.map, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
-      plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), b.moist ? 1 : 0]),
+      plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0)]),
       made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state } })),
       worn: Object.fromEntries(Object.entries(p.worn).map(([k, l]) => [k, l!.map((v) => [...v])])),
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
@@ -201,6 +204,7 @@ export const farm = {
     (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered }), (this.orders = []);
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;
     p.worn = Object.fromEntries(Object.entries(q.worn ?? {}).map(([k, l]) => [k, l!.map((v) => [...v] as [number, number])]));
+    (this.luck = q.luck ?? 1 + Math.floor(Math.abs(q.money * 7 + q.day * 31)) % 9973), (this.ice = q.ice ?? 0), (this.snow = q.snow ?? 0);
     // 다른 땅에서 하던 저장이면 가진 것과 날짜만 이어 오고, 땅은 처음부터 시작한다
     if ((q.map ?? "yard") !== this.map) return void (this.events = []);
     this.rooted().forEach((b, i) => {
@@ -216,7 +220,7 @@ export const farm = {
     for (const [x, z, crop, grown, moist] of q.plots) {
       const b = this.addPlot(x + 0.5, z + 0.5);
       if (crop && isCrop(crop)) this.raise(b, crop, grown);
-      b.moist = !!moist;
+      (b.moist = !!(moist! & 1)), (b.dead = !!(moist! & 2) && b.gone <= 0);
     }
     const loose = this.loose();
     if (q.props?.length === loose.length) loose.forEach((b, i) => {

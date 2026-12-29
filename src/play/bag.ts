@@ -8,7 +8,7 @@ import { type Icon, icon } from "./ui";
 export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can";
 export type Thing = Tool | Item;
 export const TOOLS: Record<Tool, [string, string]> = {
-  sword: ["롱소드", "싸움에 쓴다. 나무나 바위에는 효과가 적다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무와 나무로 된 물건에 3배의 피해를 준다"], pick: ["곡괭이", "바위와 도자기에 3배의 피해를 준다"], sickle: ["낫", "다 자란 양배추와 해바라기를 수확한다. 풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 밭으로 만든다. 빈 밭에 다시 쓰면 원래 땅으로 되돌린다"], can: ["물뿌리개", "가리킨 곳에 물을 뿌린다. 빈 그릇도 채운다. 우물이나 샘에서 채운다"],
+  sword: ["롱소드", "싸움에 쓴다. 나무나 바위에는 효과가 적다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무와 나무로 된 물건에 3배의 피해를 준다"], pick: ["곡괭이", "바위와 도자기에 3배의 피해를 준다"], sickle: ["낫", "다 자란 양배추와 해바라기를 수확한다. 풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 밭으로 만든다. 빈 밭에 다시 쓰면 원래 땅으로 되돌린다"], can: ["물뿌리개", "가리킨 곳에 물을 뿌린다. 빈 그릇도 채운다. 연못이나 우물에서 채운다"],
 };
 export const isTool = (t: Thing | null): t is Tool => !!t && t in TOOLS;
 export const ROW = 12, SIZE = 36;
@@ -158,7 +158,7 @@ export class BagView {
   draw(w: World): void {
     const p = w.me;
     this.sync(p);
-    const look = JSON.stringify([this.slots, this.at, this.open, this.held, this.over, this.seen, this.bulk, p.can, p.bag, w.money, w.shipped, w.ordered]);
+    const look = JSON.stringify([this.slots, this.at, this.open, this.held, this.over, this.seen, this.bulk, p.can, p.bag, w.money, w.shipped, w.ordered, w.day]);
     if (look === this.last) return;
     this.last = look;
     const fill = (b: HTMLElement, i: number) => {
@@ -185,7 +185,11 @@ export class BagView {
       $("#inbox").innerHTML = list(w.shipped, "다시 꺼내기");
       $("#coming").innerHTML = list(w.ordered, "주문 취소");
     }
-    for (const b of $("#buy").children) (b as HTMLButtonElement).disabled = w.money < ITEM[(b as HTMLElement).dataset.k as Item].cost!;
+    for (const b of $("#buy").children) {
+      const k = (b as HTMLElement).dataset.k as Item;
+      // 그 철에 심을 수 있는 씨앗만 판다
+      (b as HTMLElement).hidden = !w.grows(ITEM[k].seed!), ((b as HTMLButtonElement).disabled = w.money < ITEM[k].cost!);
+    }
   }
   name(t: Thing): string {
     return isTool(t) ? TOOLS[t][0] : ITEM[t].name;

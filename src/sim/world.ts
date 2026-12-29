@@ -10,6 +10,7 @@ import { farm } from "./farm";
 import { level, type Body, dirOf, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
 import { LONGSWORD, TOOLS } from "./weapons";
 import { type Pond, WADE } from "./pond";
+import { type Hole, season, type Sort, SWIM, type Weather } from "./season";
 import { combat } from "./combat";
 import { elements } from "./elements";
 import { liquid } from "./liquid";
@@ -21,7 +22,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...combat, ...craft, ...growth, ...elements, ...farm, ...liquid, ...objects, ...slime, ...sync, ...work };
+const SYSTEMS = { ...combat, ...craft, ...growth, ...elements, ...farm, ...liquid, ...objects, ...season, ...slime, ...sync, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -46,6 +47,13 @@ export class World {
   tillable: (x: number, z: number) => boolean;
   /** 지도의 이름, 처음 가방에 든 것, 연못. */
   map = "yard"; kit: Partial<Bag> | null = null; pond: Pond | null = null;
+  /** 계절이 있는 땅인가, 날씨를 정하는 수, 시험하려고 정해 둔 날씨. */
+  seasons = false; luck = 1; forced: Sort | null = null;
+  sky: { day: number; luck: number; w: Weather } | null = null;
+  /** 연못의 얼음(0..1)과 구멍, 쌓인 눈(0..1), 지금 내리는 비(0..1). */
+  ice = 0; holes: Hole[] = []; snow = 0; pouring = 0;
+  thunder = 8; gust = 4; parched = 0;
+  wide: number; deep: number;
   /** 시간이 흐르는가 (시험할 때 멈춘다). */
   flowing = true;
   places: Place[] = [];
@@ -70,9 +78,9 @@ export class World {
   /** 시간이 흐르면 달라지는 풀 (타거나, 젖었거나, 다시 자라는). */
   busy = new Set<Body>();
 
-  constructor(map: { id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
+  constructor(map: { seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
     this.tillable = map.tillable ?? (() => true);
-    (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null);
+    (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null), (this.seasons = !!map.seasons), (this.wide = map.w), (this.deep = map.h);
     this.places = map.places ?? [];
     this.springs = [...(map.wells ?? []), ...this.places.filter((q) => q.kind === "well")];
     const door = this.places.find((q) => q.kind === "door");
@@ -162,7 +170,8 @@ export class World {
     // 얇게 떨어져 나간 물부터 마른다
     this.puddles = this.puddles.filter((q) => (q.t -= TICK * (q.r < 0.36 && q.liquid !== "oil" && !q.spring ? 1.6 : 1)) > 0);
     // 불과 물은 1초에 열 번 번진다
-    if (this.n % 6 === 0) this.spread(TICK * 6);
+    if (this.n % 6 === 0) this.skies(TICK * 6), this.spread(TICK * 6);
+    for (const p of this.players) this.skate(p);
   }
 
   // ------------------------------------------------------------------ 사람
@@ -313,7 +322,7 @@ export class World {
       const k = Math.max(0, 1 - p.t / 0.22);
       (vx = p.dx * k * 5), (vz = p.dz * k * 5);
     } else {
-      const slow = (held ? 1 - 0.55 * Math.min(1, held.mass / (p.stats.str * 4)) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null ? 0.55 : 1), v = (p.air ? p.airV : i.run && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
+      const slow = (held ? 1 - 0.55 * Math.min(1, held.mass / (p.stats.str * 4)) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null ? 0.55 : 1) * (1 - 0.18 * this.force("blizzard")), v = (p.air ? p.airV : i.run && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
       // 출발과 멈춤이 뚝뚝 끊기지 않게 잠깐에 걸쳐 바뀐다. 공중에서는 더 둔하다
       const slick = !p.air && this.slippery(p.x, p.z, p.y), k = p.air ? 0.1 : slick ? 0.035 : go ? RULES.gain : RULES.slip;
       (p.gx += (wx * v - p.gx) * k), (p.gz += (wz * v - p.gz) * k);
@@ -326,7 +335,7 @@ export class World {
     p.brush = 1;
     for (const t of this.thick.get(fold(p.x, p.z)) ?? []) if (!t.off && p.y < t.h * 0.7 && Math.hypot(p.x - t.x, p.z - t.z) < t.r + 0.2) p.brush = Math.min(p.brush, t.slow);
     // 샘은 발목까지 잠겨 조금 더디다
-    if (!p.air && this.puddles.some((q) => q.spring && !(q.ice! > 0) && level(q, p.y) && Math.hypot(q.x - p.x, q.z - p.z) < q.r * 0.85)) p.brush = Math.min(p.brush, this.pond ? 1 - 0.5 * Math.min(1, Math.max(0, -this.pond.edge(p.x, p.z)) / WADE) : 0.78);
+    if (!p.air && !this.onIce(p) && this.puddles.some((q) => q.spring && !(q.ice! > 0) && level(q, p.y) && Math.hypot(q.x - p.x, q.z - p.z) < q.r * 0.85)) p.brush = Math.min(p.brush, this.pond ? 1 - 0.5 * Math.min(1, Math.max(0, -this.pond.edge(p.x, p.z)) / WADE) : 0.78);
     (vx *= p.brush), (vz *= p.brush);
     const ox = p.x, oz = p.z;
     // 밟고 선 물건이 움직이면 함께 실려 간다
@@ -375,7 +384,11 @@ export class World {
   /** 사람이 설 수 있는 자리로 맞춘다. */
   fit(p: Player, x: number, z: number): [number, number] {
     const at = this.walls.settle(x, z, RULES.radius, p.y, RULES.tall, RULES.head);
-    return this.pond ? this.pond.shore(...at) : at;
+    // 얼음이 있으면 일단 올라선다. 받치지 못하면 깨지는 것은 skate가 정한다
+    if (!this.pond || this.frozen(...at) > 0.05) return at;
+    // 얕은 데서는 막히고, 얼음이 깨져 깊은 데 빠졌으면 헤엄쳐 나온다
+    const safe = this.pond.shore(...at), d = Math.hypot(safe[0] - at[0], safe[1] - at[1]);
+    return d < 0.25 ? safe : [at[0] + ((safe[0] - at[0]) / d) * SWIM, at[1] + ((safe[1] - at[1]) / d) * SWIM];
   }
   /** 물건에서 비켜선다. 둘 사이에 끼였을 수 있으므로 몇 번 되풀이한다. */
   clear(p: Player): void {

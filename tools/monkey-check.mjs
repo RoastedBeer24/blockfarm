@@ -20,7 +20,7 @@ const open = async (who) => {
 let host;
 if (room) (host = await open("방장")), await host.evaluate(() => (window.__play.begin(), window.__play.host.open()));
 const p = await open("나"), start = async () => {
-  if (!room) return p.evaluate(() => window.__play.begin());
+  if (!room) return p.evaluate((sky) => { window.__play.begin(); const w = window.__play.world.now; if (sky) w.leap(+sky.split(",")[0]), (w.forced = sky.split(",")[1] ?? null); }, process.env.SKY);
   await p.evaluate(() => window.__play.host.join());
   await p.waitForFunction(() => window.__play.net.role === "guest" && window.__play.world.now.players.length > 1, null, { timeout: 5000 }).catch(() => errs.push("들어가지 못함"));
 };

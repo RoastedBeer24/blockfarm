@@ -61,15 +61,17 @@ export interface CropDef {
   days: number; again?: number;
   /** 거두는 동작, 걸리는 시간, 손에 들어오는 때, 손놀림이 닿는 때(0..1)들. */
   clip: string; time: number; at: number; beats: number[];
+  /** 자라는 철: 0 봄, 1 여름, 2 가을, 3 겨울. */
+  when: number[];
   /** 낫을 쓴다. */
   sickle?: boolean;
   /** 헤치고 갈 때의 굵기와 빠르기, 키. */
   r: number; slow: number; h: number;
 }
 export const CROPS: Record<Crop, CropDef> = {
-  carrot: { item: "carrot", seed: "seedCarrot", days: 3, clip: "pull", time: 1.15, at: 0.7, beats: [0.26, 0.44], r: 0.26, slow: 0.75, h: 0.75 },
-  tomato: { item: "tomato", seed: "seedTomato", days: 5, again: 2, clip: "pick", time: 1.3, at: 1.02, beats: [0.19, 0.43, 0.67], r: 0.36, slow: 0.55, h: 1.05 },
-  cabbage: { item: "cabbage", seed: "seedCabbage", days: 4, clip: "reap", time: 1.2, at: 0.72, beats: [0.3, 0.48], sickle: true, r: 0.4, slow: 0.6, h: 0.5 },
-  sunflower: { item: "sunflower", seed: "seedSunflower", days: 4, clip: "snip", time: 1.05, at: 0.48, beats: [0.42], sickle: true, r: 0.22, slow: 0.7, h: 1.5 },
+  carrot: { when: [0], item: "carrot", seed: "seedCarrot", days: 3, clip: "pull", time: 1.15, at: 0.7, beats: [0.26, 0.44], r: 0.26, slow: 0.75, h: 0.75 },
+  tomato: { when: [1], item: "tomato", seed: "seedTomato", days: 5, again: 2, clip: "pick", time: 1.3, at: 1.02, beats: [0.19, 0.43, 0.67], r: 0.36, slow: 0.55, h: 1.05 },
+  cabbage: { when: [0], item: "cabbage", seed: "seedCabbage", days: 4, clip: "reap", time: 1.2, at: 0.72, beats: [0.3, 0.48], sickle: true, r: 0.4, slow: 0.6, h: 0.5 },
+  sunflower: { when: [1, 2], item: "sunflower", seed: "seedSunflower", days: 4, clip: "snip", time: 1.05, at: 0.48, beats: [0.42], sickle: true, r: 0.22, slow: 0.7, h: 1.5 },
 };
 export const isCrop = (name: string): name is Crop => name in CROPS;

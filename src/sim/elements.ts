@@ -131,7 +131,7 @@ export const elements = {
   /** 기름이 고였거나 언 자리는 미끄럽다. */
   slippery(this: World, x: number, z: number, at?: number): boolean {
     const y = at ?? this.walls.land(x, z);
-    return this.puddles.some((q) => (q.liquid === "oil" || q.ice! > 0) && level(q, y) && Math.hypot(q.x - x, q.z - z) < q.r);
+    return (!!this.pond && this.ice > 0 && y < 0.3 && this.pond.edge(x, z) < -0.1 && this.bears(x, z, 60)) || this.puddles.some((q) => (q.liquid === "oil" || q.ice! > 0) && level(q, y) && Math.hypot(q.x - x, q.z - z) < q.r);
   },
   /** 상태가 흐른다. 타는 것은 상하고, 다 타면 재가 된다. */
   age(this: World, b: Body): void {
@@ -175,6 +175,9 @@ export const elements = {
     }
   },
   feed(this: World, b: Body, t: number): boolean {
+    // 비가 오면 새 불이 붙지 않고, 무더위에는 쉽게 붙는다
+    if (this.pouring > 0.25 && b.state.burn <= 0) return false;
+    if (this.seasons && this.force("heat")) t *= 1.6;
     if (b.state.burn <= 0 && this.blazing() >= RULES.fires) return false;
     // 땔감이 다 된 것은 더 넣어야 붙는다
     if (b.fuel === 0) return false;
@@ -198,6 +201,8 @@ export const elements = {
     return n;
   },
   spread(this: World, dt: number): void {
+    // 센 바람은 불을 더 멀리 옮긴다
+    const windy = this.seasons ? 1 + this.force("wind") * 0.8 : 1;
     const fires: { x: number; y: number; z: number; r: number; far: number; me: unknown; k: number; low?: boolean }[] = [];
     // 들고 있는 불은 손 높이에 떠 있다. 발밑의 풀에는 닿지 않는다
     const lit = (b: Body) => fires.push({ x: b.x, y: b.y + (b.by ? 0.5 : 0), z: b.z, r: b.r + (b.stump || b.burnt ? 0 : b.fix?.wide ?? 0), far: b.kind === "grass" || b.mat === "leaf" ? 0.5 : 0.45, me: b, k: b.fix ? 0.85 : b.kind === "grass" ? 0.6 : 1, low: !b.by });
@@ -219,7 +224,7 @@ export const elements = {
         if (b === me || b.gone > 0 || f.y > b.y + b.h + (b.kind === "grass" ? 0.35 : 0.75) || b.y > f.y + 1.6 || (b.kind === "grass" && !f.low)) continue;
         // 풀의 불은 바람을 타고 간다. 바람이 부는 쪽으로는 빨리, 거스르는 쪽으로는 더디게
         const dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), blow = b.kind === "grass" ? 1 + (0.4 * (dx * BREEZE[0] + dz * BREEZE[1])) / (d || 1) : 1;
-        const k = heat(d - b.r - f.r, f.far * blow) * blow;
+        const k = heat(d - b.r - f.r, f.far * blow * windy) * blow;
         if (k && !shut(f, b.x, b.z, b.y, b.r)) this.feed(b, (b.kind === "grass" ? dt : t) * k);
       }
       for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y > (q.y ?? 0) - 0.3 && f.y < (q.y ?? 0) + 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05) this.flare(q);
@@ -247,6 +252,8 @@ export const elements = {
     }
     this.flames = fires.map(({ x, z, r }) => ({ x, z, r }));
     for (const q of this.puddles) {
+      // 언 연못 위에서는 젖지 않는다. 물에 빠진 사람은 따로 젖는다
+      if (q.pond && this.ice > 0) continue;
       if (q.ice! > 0) {
         q.ice! -= dt;
         continue;

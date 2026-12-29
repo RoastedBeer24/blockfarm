@@ -154,8 +154,8 @@ export const craft = {
 
   // ------------------------------------------------------------------ 불 붙이기와 끄기
   /** 부싯돌로 바로 붙는 것인가. 굵은 나무에는 불똥만으로 붙지 않는다. */
-  tinder(b: Body): boolean {
-    return b.gone <= 0 && !b.by && b.state.burn <= 0 && b.state.wet <= 0 && b.fuel !== 0 && NATURE[b.mat].ignite !== undefined && (!!b.fire || b.mat === "straw" || b.mat === "leaf" || (b.state.oil ?? 0) > 0);
+  tinder(this: World, b: Body): boolean {
+    return this.pouring <= 0.25 && b.gone <= 0 && !b.by && b.state.burn <= 0 && b.state.wet <= 0 && b.fuel !== 0 && NATURE[b.mat].ignite !== undefined && (!!b.fire || b.mat === "straw" || b.mat === "leaf" || (b.state.oil ?? 0) > 0);
   },
   /** 불똥을 튀긴다. 그 자리의 불쏘시개와 기름에 붙는다. */
   strikeFire(this: World, x: number, z: number, only: Body | null): boolean {

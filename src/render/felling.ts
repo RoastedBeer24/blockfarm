@@ -20,8 +20,8 @@ export class Felling {
   }
   private async make(name: string): Promise<Actor> {
     const a = new Actor();
-    const burnt = name.endsWith("!");
-    await a.wear([name.replace("!", "")]);
+    const burnt = name.endsWith("!"), bare = burnt || name.endsWith("~");
+    await a.wear([name.replace(/[!~]$/, "")]);
     this.group.add(a.group);
     // 밑동 아래는 잘린 자리로 모은다. 뿌리가 함께 뽑혀 올라오지 않는다
     a.group.traverse((o) => {
@@ -29,10 +29,13 @@ export class Felling {
       const p = g?.attributes.position as THREE.BufferAttribute | undefined;
       if (!p) return;
       // 숯이 된 나무는 잎이 없다. 밑동보다 높이 떠 있는 블록(꼭짓점 스물넷씩)을 접어 없앤다
-      if (burnt) for (let q = 0; q + 24 <= p.count; q += 24) {
+      if (bare) for (let q = 0; q + 24 <= p.count; q += 24) {
         let low = Infinity;
         for (let i = q; i < q + 24; i++) low = Math.min(low, p.getY(i));
-        if (low > 0.72) for (let i = q; i < q + 24; i++) p.setXYZ(i, 0, CUT, 0);
+        // 가지는 잎과 달리 가늘다. 남겨 둔다
+        let thin = Infinity;
+        for (let i = q + 1; i < q + 4; i++) thin = Math.min(thin, Math.hypot(p.getX(i) - p.getX(q), p.getY(i) - p.getY(q), p.getZ(i) - p.getZ(q)));
+        if (low > 0.72 && thin > 0.3) for (let i = q; i < q + 24; i++) p.setXYZ(i, 0, CUT, 0);
       }
       for (let i = 0; i < p.count; i++) if (p.getY(i) < CUT) p.setY(i, CUT), p.setX(i, Math.max(-0.19, Math.min(0.19, p.getX(i)))), p.setZ(i, Math.max(-0.19, Math.min(0.19, p.getZ(i))));
       p.needsUpdate = true;

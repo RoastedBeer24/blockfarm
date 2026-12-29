@@ -8,6 +8,7 @@ import { type Channel, dye } from "../art/dye";
 import { dodge, outline } from "./dodge";
 import { fit, type Piece } from "./fit";
 import { GREEN, gelMaterials, wobble } from "./gel";
+import { coatOf, seasonal, shrink, shrinks } from "./season";
 import { bodyStencil, dropEdgeOn, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelsOf, pixelTexture, skipOwnShadow } from "./models";
 
 const FILES = import.meta.glob("../art/model/out/*.gltf", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -428,12 +429,13 @@ const charred = (mat: THREE.Material, plain = false): THREE.Material => {
     base.call(mat, sh, r);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec2 aBurn;\nattribute float aLeaf;\nvarying vec3 vCell;\nvarying vec2 vChar;\nvarying float vCut;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat cut = step(aBurn.y, -1.5);\nvCut = cut * step(" + CUT_AT + ", position.y);\nif (cut > 0.5) transformed.y = min(transformed.y, " + CUT_AT + ");\nvCell = position - normal * 0.012 + floor(instanceMatrix[3].xyz * 7.0);\nvChar = vec2(aBurn.x, aBurn.y < -1.5 ? step(0.5, aLeaf) : aBurn.y < 0.0 ? step(1.5, aLeaf) : aBurn.y * min(aLeaf, 1.0));");
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat cut = step(aBurn.y, -1.5);\nvCut = cut * step(" + CUT_AT + ", position.y);\nif (cut > 0.5) transformed.y = min(transformed.y, " + CUT_AT + ");\nvCell = position - normal * 0.012 + floor(instanceMatrix[3].xyz * 7.0);\nvChar = vec2(aBurn.x, aBurn.y < -1.5 ? step(0.2, aLeaf) : aBurn.y < 0.0 ? step(1.5, aLeaf) : aBurn.y * step(0.5, aLeaf));");
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vCell;\nvarying vec2 vChar;\nvarying float vCut;")
       .replace("#include <map_fragment>", `#include <map_fragment>
         float ash = fract(sin(dot(floor(vCell * 12.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
         if (ash < vChar.y) discard;
+        ${plain ? "" : "if (vChar.x < -0.5) diffuseColor.rgb = mix(vec3(0.12, 0.07, 0.03), vec3(0.62, 0.46, 0.22), sqrt(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))));"}
         ${plain ? "" : `if (vCut > 0.999) diffuseColor.rgb = mix(vec3(0.72, 0.47, 0.27), vec3(0.9, 0.68, 0.42), step(0.5, fract(max(abs(vCell.x - floor(vCell.x + 0.5)), abs(vCell.z - floor(vCell.z + 0.5))) * 12.0)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.04, 0.045), clamp(vChar.x * 1.35 - ash * 0.4, 0.0, 0.93));
         if (vChar.y > 0.0 && vChar.y < 0.99 && ash < vChar.y + 0.13) diffuseColor.rgb = vec3(1.0, 0.36, 0.06), totalEmissiveRadiance += vec3(0.9, 0.22, 0.02);`}`);
@@ -498,11 +500,11 @@ export async function scatter(name: string, at: [number, number, number, number,
       at.computeBoundingBox();
       // 열매: 크기가 정한 만큼인 네모난 블록. 딴 뒤에는 이것만 숨긴다
       const size = at.boundingBox!.getSize(new THREE.Vector3()), fruit = !!burn?.fruit && [size.x, size.y, size.z].every((v) => Math.abs(v - burn.fruit!) < 0.02);
-      for (let i = 0; i < at.attributes.position.count; i++) leaf.push(fruit ? 2 : at.boundingBox!.min.y >= (burn?.stump || -9) ? 1 : 0);
+      for (let i = 0; i < at.attributes.position.count; i++) leaf.push(fruit ? 2 : o.name.startsWith("bough") ? 0.3 : at.boundingBox!.min.y >= (burn?.stump || -9) ? 1 : 0);
     }
   });
   const map = pixelTexture(pixelsOf(m.image));
-  const body = new THREE.InstancedMesh(mergeGeometries(a), toon({ map, ...bodyStencil(id) }, 0.25), at.length);
+  const coat = coatOf(name), body = new THREE.InstancedMesh(mergeGeometries(a), seasonal(toon({ map, ...bodyStencil(id) }, 0.25), coat), at.length);
   body.castShadow = body.receiveShadow = true;
   body.renderOrder = 1;
   const all: THREE.InstancedMesh[] = [body];
@@ -519,16 +521,17 @@ export async function scatter(name: string, at: [number, number, number, number,
   };
   if (moves) flexible(body.material);
   // 그림자도 같이 흔들린다
-  const still = moves ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }) : null;
-  if (still) flexible(still), (body.customDepthMaterial = still);
+  const still = moves || shrinks(coat) ? shrink(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), coat) : null;
+  if (still && moves) flexible(still);
+  if (still) (body.customDepthMaterial = still);
   if (line) {
-    const hull = new THREE.InstancedMesh(mergeGeometries(b), new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), at.length);
+    const hull = new THREE.InstancedMesh(mergeGeometries(b), shrink(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), coat), at.length);
     hull.renderOrder = 1.5;
     if (moves) flexible(hull.material);
     all.push(hull);
   }
   if (burn) {
-    const hot = [charred(toon({ map, ...bodyStencil(id) }, 0.25)), charred(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), true)].slice(0, all.length);
+    const hot = [charred(seasonal(toon({ map, ...bodyStencil(id) }, 0.25), coat)), charred(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), true)].slice(0, all.length);
     if (moves) hot.forEach(flexible);
     g.meshes = all;
     g.flammable(all.map(() => new Float32Array(leaf)), hot, still, moves ? flexible : undefined);

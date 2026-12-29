@@ -2,6 +2,8 @@
 import { BARE, BUILD, COLORS, GEAR, type Look, NONE, POSES, PRESETS, SIZE, SLOTS, type Slot, TABS } from "../looks";
 import { mod, type Stat, STATS, type Stats, statsOf } from "../sim/growth";
 import type { Near, Shot } from "./booth";
+import { dateName, SEASONS, type Sort, WEATHER } from "../sim/season";
+import type { World } from "../sim/world";
 import { ACTIONS, type Action, defaults, keyName, kept, options, rebind, saveOptions } from "./options";
 import { AUTO, copyLook, empty, erase, type Kept, keepOutfits, latest, OUTFITS, outfits, peek, SLOTS_N } from "./saves";
 import { type Icon, icon } from "./ui";
@@ -19,6 +21,7 @@ export interface Host {
   /** 함께하기: 방장인가 손님인가, 함께 있는 사람, 방 열고 닫기, 들어가기. */
   room(): "" | "host" | "guest";
   mates(): string[];
+  world(): World | null;
   open(): void;
   join(): void;
   resume(): void;
@@ -219,12 +222,24 @@ export class Menu {
       if (tint.has("streak") && Math.random() < 0.75) c.streak = c.hair;
       if (all || this.tab === "body") (h.look.size = SIZE[0] + Math.random() * (SIZE[1] - SIZE[0])), (h.look.build = BUILD[0] + Math.random() * (BUILD[1] - BUILD[0])), (h.look.pose = any(POSES)[0]);
       h.dress(), this.draw();
+    } else if (a === "season") h.world()?.leap(i), this.draw();
+    else if (a === "sort") {
+      const w = h.world();
+      if (w) w.forced = (d.k || null) as Sort | null;
+      this.draw();
     } else if (a === "flag") {
       const k = d.k as "shake" | "shadow" | "help";
       (options[k] = !options[k]), saveOptions(), h.apply(), this.draw();
     } else if (a === "sharp") (options.sharp = +d.v! as 1), saveOptions(), h.apply(), this.draw();
     else if (a === "bind") (this.wait = { action: d.k as Action, at: +d.at! }), (this.note = ""), this.draw();
     else if (a === "unbind") twice("unbind") && ((options.bind = defaults()), saveOptions(), h.apply(), (this.sure = ""), (this.note = "처음 조작으로 되돌렸다"), this.draw());
+  }
+  /** 시험하는 동안만 두는 것: 계절과 날씨를 바로 바꿔 본다. 완성할 때 뺀다. */
+  private trial(): string {
+    const w = this.host.world();
+    if (!w?.seasons || this.trail[0] === "title" || this.host.room()) return "";
+    const now = Math.floor((w.day - 1) / 28) % 4, on = (q: boolean) => (q ? "on" : "");
+    return `<div class="trial"><b>시험: 계절과 날씨 바꿔 보기</b><div class="pick">${SEASONS.map((n, i) => `<button data-act="season" data-i="${i}" class="${on(i === now)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="sort" data-k="" class="${on(!w.forced)}">무작위</button>${(Object.entries(WEATHER) as [Sort, string][]).map(([k, n]) => `<button data-act="sort" data-k="${k}" class="${on(w.forced === k)}">${n}</button>`).join("")}</div></div>`;
   }
   private undoable(): void {
     const b = this.box.querySelector<HTMLButtonElement>('[data-act="undo"]');
@@ -301,7 +316,7 @@ export class Menu {
   private card(i: number, q: Kept | null): string {
     const mode = this.screen, sure = this.sure === `${mode}${i}`;
     if (!q) return `<div class="card"><button data-act="slot" data-i="${i}" ${mode === "load" ? "disabled" : ""}><b>${i + 1}</b><span>빈 칸</span></button></div>`;
-    return `<div class="card${i === this.host.slot ? " now" : ""}"><button data-act="slot" data-i="${i}"><b>${i === AUTO ? "자동" : i + 1}</b><span>${sure ? "한 번 더 누르면 덮어쓴다" : `${safeText(q.name)}<small>봄 ${q.w.day}일, ${q.w.money}골드. ${when(q.at)}</small>`}</span></button><button data-act="erase" data-i="${i}" aria-label="${i + 1}번 칸 지우기">${this.sure === `erase${i}` ? "정말 지우기" : "지우기"}</button></div>`;
+    return `<div class="card${i === this.host.slot ? " now" : ""}"><button data-act="slot" data-i="${i}"><b>${i === AUTO ? "자동" : i + 1}</b><span>${sure ? "한 번 더 누르면 덮어쓴다" : `${safeText(q.name)}<small>${dateName(q.w.day)}, ${q.w.money}골드. ${when(q.at)}</small>`}</span></button><button data-act="erase" data-i="${i}" aria-label="${i + 1}번 칸 지우기">${this.sure === `erase${i}` ? "정말 지우기" : "지우기"}</button></div>`;
   }
   private draw(): void {
     const s = this.screen, h = this.host, top = this.box.scrollTop, deep = this.box.querySelector(".grid")?.scrollTop ?? 0, head = (t: string) => `<header><h2>${t}</h2>${button("back", "back", "뒤로")}</header>`;
@@ -310,7 +325,7 @@ export class Menu {
     let html = "";
     if (s === "title") {
       const last = latest(), q = last >= 0 ? peek(last) : null;
-      html = `<h1>blockfarm</h1><p class="sub">시험판</p><nav>${q ? button("continue", "play", `이어하기<small>${safeText(q.name)}, 봄 ${q.w.day}일</small>`) : ""}${button("new", "plant", "새로 시작")}${q ? button("go", "load", "불러오기", 'data-to="load"') : ""}${button("join", "shirt", "함께하기<small>이 브라우저의 다른 창에서 연 방에 들어간다</small>")}${button("go", "gear", "설정", 'data-to="options"')}${button("go", "keys", "조작", 'data-to="keys"')}</nav>${note}${lost}`;
+      html = `<h1>blockfarm</h1><p class="sub">시험판</p><nav>${q ? button("continue", "play", `이어하기<small>${safeText(q.name)}, ${dateName(q.w.day)}</small>`) : ""}${button("new", "plant", "새로 시작")}${q ? button("go", "load", "불러오기", 'data-to="load"') : ""}${button("join", "shirt", "함께하기<small>이 브라우저의 다른 창에서 연 방에 들어간다</small>")}${button("go", "gear", "설정", 'data-to="options"')}${button("go", "keys", "조작", 'data-to="keys"')}</nav>${note}${lost}`;
     } else if (s === "pause") {
       const room = h.room(), mates = h.mates();
       html = `<h2>멈춤</h2><nav>${button("resume", "play", "계속하기")}${room === "guest" ? "" : button("go", "save", "저장하기", 'data-to="save"') + (latest() >= 0 && !room ? button("go", "load", "불러오기", 'data-to="load"') : "") + button("room", "home", room ? `방 닫기<small>${mates.length ? `함께: ${mates.map(safeText).join(", ")}` : "이 브라우저의 다른 창에서 함께하기를 누른다"}</small>` : "방 열기<small>이 브라우저의 다른 창과 함께한다</small>")}${button("go", "shirt", "꾸미기", 'data-to="look"')}${button("go", "gear", "설정", 'data-to="options"')}${button("go", "keys", "조작", 'data-to="keys"')}${button("title", "home", this.sure === "title" ? "한 번 더 누르면 나간다" : "메인 화면으로")}</nav>${room ? "<p>함께하는 동안에는 세상이 멈추지 않는다</p>" : ""}`;
@@ -320,7 +335,7 @@ export class Menu {
       const flag = (k: "shake" | "shadow" | "help", t: string) => `<div class="row"><span>${t}</span><button data-act="flag" data-k="${k}" aria-pressed="${options[k]}">${options[k] ? "켬" : "끔"}</button></div>`;
       html = head("설정") + `<label class="row"><span>소리 크기</span><input type="range" min="0" max="1" step="0.05" value="${options.volume}" data-set="volume"></label>`
         + `<div class="row"><span>선명도</span><div class="pick">${([[1, "낮음"], [1.5, "보통"], [2, "높음"]] as const).map(([v, t]) => `<button data-act="sharp" data-v="${v}" class="${options.sharp === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`
-        + flag("shadow", "그림자") + flag("shake", "화면 흔들림") + flag("help", "조작 도움말") + `<p>끊기면 선명도와 그림자를 먼저 낮춘다</p>`;
+        + flag("shadow", "그림자") + flag("shake", "화면 흔들림") + flag("help", "조작 도움말") + `<p>끊기면 선명도와 그림자를 먼저 낮춘다</p>` + this.trial();
     } else if (s === "keys") {
       const cell = (a: Action, at: number) => {
         const on = this.wait?.action === a && this.wait.at === at;

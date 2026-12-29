@@ -195,6 +195,8 @@ export interface Body extends Make {
   grown?: number;
   /** 오늘 물을 주었는가. 돌아올 날. */
   moist?: boolean; until?: number;
+  /** 철이 지나 시들었다. */
+  dead?: boolean;
   /** 수정이 다시 차거나, 나무에 열매가 다시 열릴 때까지. */
   cool?: number;
 }
@@ -281,7 +283,12 @@ export type Happening =
   | { type: "heavy"; who: number; mass: number; limit: number }
   | { type: "lift" | "put"; who: number; target: number }
   | { type: "change"; what: "body" | "player" | "blade"; id: number; change: Exclude<Change, null> }
-  | { type: "splash"; x: number; z: number; puddle: number };
+  | { type: "splash"; x: number; z: number; puddle: number }
+  | { type: "lightning"; x: number; z: number; target: number; strong: boolean }
+  | { type: "gust" | "parched" }
+  | { type: "crack"; x: number; z: number; who: number; deep: boolean }
+  | { type: "creak"; x: number; z: number; who: number }
+  | { type: "chip"; x: number; z: number; who: number; open: boolean };
 
 /** 하루가 끝난 까닭: 잠, 새벽 2시, 쓰러짐. */
 export type Night = "sleep" | "late" | "fell";
@@ -296,6 +303,8 @@ export const fold = (x: number, z: number) => Math.floor(z) * 1000 + Math.floor(
 
 /** 저장. fixed는 [없는가, 돌아올 날, 남은 튼튼함], plots는 [칸, 칸, 작물, 자란 정도, 젖었는가], props는 놓인 물건의 자리와 상태다. */
 export interface Save {
+  /** 이 농장의 날씨를 정하는 수, 연못의 얼음과 쌓인 눈. */
+  luck?: number; ice?: number; snow?: number;
   v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?][];
   stats?: Stats; skills?: Record<Skill, number>; points?: number;
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;

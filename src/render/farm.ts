@@ -7,6 +7,7 @@ import { scatter, type Stand } from "./actor";
 import { pixelTexture } from "./models";
 import { MAP } from "../maps";
 import { SURFACE } from "../sim/pond";
+import { seasonal } from "./season";
 import { clash, post, type Spot, thing, type Thing } from "./place";
 
 /** 땅의 크기와 높낮이는 지도(src/maps.ts)가 정한다. */
@@ -76,15 +77,15 @@ export class Farm {
       g.computeVertexNormals();
       return g;
     };
-    const ground = new THREE.Mesh(geo(pos, uv), new THREE.MeshLambertMaterial({ map: texture(paintGround(bare ? { ...land, field: [] } : land), 5) }));
+    const ground = new THREE.Mesh(geo(pos, uv), seasonal(new THREE.MeshLambertMaterial({ map: texture(paintGround(bare ? { ...land, field: [] } : land), 5) }), "ground", false));
     ground.receiveShadow = ground.castShadow = true;
     const wall = texture(paintCliff(8 * TILE, RISE * TILE), 4);
     wall.wrapS = THREE.RepeatWrapping;
-    const cliff = new THREE.Mesh(geo(side, suv), new THREE.MeshLambertMaterial({ map: wall }));
+    const cliff = new THREE.Mesh(geo(side, suv), seasonal(new THREE.MeshLambertMaterial({ map: wall }), "ground", false));
     cliff.receiveShadow = true;
     this.group.add(ground, cliff);
     // 맵 바깥: 화면 끝에 가장자리가 드러나지 않게 같은 풀빛으로 잇는다
-    const rest = new THREE.MeshLambertMaterial({ color: "#7eb962" });
+    const rest = seasonal(new THREE.MeshLambertMaterial({ color: "#7eb962" }), "ground", false);
     for (const [x, y, z, w, d] of [[W + 69, -0.02, H / 2, 140, 240], [W / 2, -0.02, H + 59, W, 120], [-30, RISE - 0.001, 30, 60, 160], [W / 2, RISE - 0.001, -30, W, 60]]) {
       const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), rest);
       far.position.set(x, y, z);

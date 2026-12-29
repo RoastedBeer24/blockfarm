@@ -10,6 +10,8 @@ uniform vec3 uRound[8];
 uniform int uCount;
 uniform vec4 uRip[${RIPPLES}];
 uniform vec3 uSun, uTint;
+uniform float uIce, uRain;
+uniform vec3 uHole[12];
 varying vec2 vAt;
 ${NOISE}
 float edge(vec2 p) {
@@ -44,6 +46,34 @@ void main() {
   al = max(al, foam * 0.7);
   float shine = step(0.988, dot(n, normalize(vec3(uSun.x, -uSun.z, uSun.y) + vec3(0.42, -0.42, 0.62)))) * step(0.1, deep);
   c = mix(c, vec3(1.0), shine * 0.85);
+  // 빗방울이 떨어진 자리마다 작은 고리가 번진다
+  if (uRain > 0.0) {
+    vec2 cell = floor(p * 1.7), at = fract(p * 1.7) - 0.5;
+    float seed = hash(cell), t = fract(uTime * 1.1 + seed * 7.0), on = step(hash(cell + floor(uTime * 1.1 + seed * 7.0)), uRain * 0.8);
+    float ring = on * (1.0 - t) * step(abs(length(at - (vec2(hash(cell + 3.1), hash(cell + 5.7)) - 0.5) * 0.4) - t * 0.42), 0.035);
+    c = mix(c, vec3(0.86, 0.95, 0.99), ring * 0.8);
+  }
+  // 얼음: 물가는 두껍고 희며, 얇은 데는 검푸른 물이 비친다
+  if (uIce > 0.0) {
+    float thick = uIce * (1.3 - 0.7 * clamp((deep + ${SURFACE.toFixed(2)}) / 0.95, 0.0, 1.0)), gap = 9.0;
+    for (int i = 0; i < 12; i++) gap = min(gap, length(uHole[i].xy - p) - uHole[i].z * (0.9 + 0.2 * noise(p * 5.0)));
+    if (thick > 0.08 && gap > 0.0) {
+      // 금: 곧은 줄이 여기저기 끊겨 있다
+      vec2 q = p * 0.62, base = floor(q);
+      float d1 = 9.0, d2 = 9.0;
+      for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        vec2 c0 = base + vec2(float(i), float(j)), o = c0 + vec2(hash(c0), hash(c0 + 17.3)) - q;
+        float d0 = dot(o, o);
+        if (d0 < d1) (d2 = d1), (d1 = d0); else d2 = min(d2, d0);
+      }
+      float vein = (sqrt(d2) - sqrt(d1)) + step(noise(p * 0.7 + 4.0), 0.46), lum = smoothstep(0.1, 0.75, thick);
+      vec3 ice = mix(vec3(0.07, 0.24, 0.38), vec3(0.40, 0.62, 0.82), floor((lum * 0.8 + noise(p * 3.0) * 0.2) * 5.0) / 5.0);
+      ice = mix(ice, vec3(0.70, 0.86, 0.98), step(vein, 0.03) * 0.8);
+      ice = mix(ice, vec3(0.72, 0.84, 0.95), step(0.72, noise(p * 0.8 + 9.0)) * 0.5);
+      if (gap < 0.07) ice = vec3(0.78, 0.90, 0.98);
+      c = ice, al = 0.72 + 0.26 * lum, shine = 0.0;
+    }
+  }
   gl_FragColor = vec4(c * uTint, max(al, shine));
   #include <colorspace_fragment>
 }`;
@@ -56,6 +86,7 @@ export class PondView {
       vertexShader: "varying vec2 vAt; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = vec2(w.x, w.z); gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: FRAGMENT, transparent: true, depthWrite: false,
       uniforms: {
         uTime: { value: 0 }, uCount: { value: Math.min(8, q.length) }, uRound: { value: Array.from({ length: 8 }, (_, i) => new THREE.Vector3(q[i]?.x ?? 0, q[i]?.z ?? 0, q[i]?.r ?? 0)) },
+        uIce: { value: 0 }, uRain: { value: 0 }, uHole: { value: Array.from({ length: 12 }, () => new THREE.Vector3(0, -99, 0)) },
         uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 9, 0)) }, uSun: { value: SUN }, uTint: TINT,
       },
     }));
@@ -66,8 +97,12 @@ export class PondView {
   ripple(x: number, z: number, power = 1): void {
     this.mesh.material.uniforms.uRip.value[this.next++ % RIPPLES].set(x, z, 0, power);
   }
-  draw(dt: number): void {
+  draw(dt: number, ice = 0, holes: { x: number; z: number; r: number; k: number }[] = [], rain = 0): void {
     const u = this.mesh.material.uniforms;
+    (u.uIce.value = ice), (u.uRain.value = rain);
+    (u.uHole.value as THREE.Vector3[]).forEach((v, i) => { const h = holes[holes.length - 1 - i]; h ? v.set(h.x, h.z, h.r * Math.min(1, h.k) ** 2) : v.set(0, -99, 0); });
+    // 언 물에는 물결이 일지 않는다
+    if (ice > 0.3) dt *= 0.15;
     u.uTime.value += dt;
     for (const q of u.uRip.value as THREE.Vector4[]) q.z += dt;
   }

@@ -73,7 +73,7 @@ export const objects = {
       if (b.fix.thicket) b.fix.thicket.off = true;
     }
     if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it, b.x, b.z, b.y);
-    if (how === "cut" && ((b.kind === "grass" && this.dice() < 0.3) || (nameOf(b).startsWith("weed") && this.dice() < 0.5))) this.drop("straw", b.x, b.z, b.y);
+    if (how === "cut" && ((b.kind === "grass" && this.dice() < 0.3) || ((b.dead || nameOf(b).startsWith("weed")) && this.dice() < 0.5))) this.drop("straw", b.x, b.z, b.y);
     if (how === "broke") this.noise(b.x, b.z);
     if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6, Math.max(0.9, b.y - this.walls.land(b.x, b.z) + 0.9)), this.fillTo(b, 0);
   },
@@ -277,7 +277,7 @@ export const objects = {
     }
     b.fly = Math.max(0, b.fly - TICK);
     // 못에 빠진 것은 물가로 떠밀려 나온다
-    if (this.pond && b.y < 0.05 && !b.foe) {
+    if (this.pond && b.y < 0.05 && !b.foe && !this.bears(b.x, b.z, b.mass)) {
       const e = this.pond.edge(b.x, b.z);
       if (e < 0) {
         const [ux, uz] = this.pond.out(b.x, b.z), k = e < -0.35 ? 0.9 : 0;
@@ -424,7 +424,7 @@ export const objects = {
       for (const q of b.fix.blocks) (q.off = false), (q.hi = q.full ?? q.hi);
       if (b.fix.thicket) b.fix.thicket.off = false;
     }
-    Object.assign(b, { gone: 0, burnt: false, stump: false, left: b.hp, vx: 0, vy: 0, vz: 0, state: calm(), fuel: b.fix?.fuel ?? b.fire, lying: false, h: b.kind === "fixture" ? b.tall ?? b.h : KINDS[b.kind].h });
+    Object.assign(b, { gone: 0, burnt: false, stump: false, dead: false, left: b.hp, vx: 0, vy: 0, vz: 0, state: calm(), fuel: b.fix?.fuel ?? b.fire, lying: false, h: b.kind === "fixture" ? b.tall ?? b.h : KINDS[b.kind].h });
     if (b.fire) b.state.burn = b.fire;
     if (b.cap && (b.kind === "water" || b.kind === "oil")) this.fillTo(b, b.cap, b.kind);
     this.busy.delete(b);
@@ -446,7 +446,7 @@ export const objects = {
         if ((l.y += l.vy * TICK) < floor) (l.y = floor), (l.vy = l.vy < -2 ? -l.vy * 0.35 : 0), (l.vx *= 0.5), (l.vz *= 0.5);
       }
       // 못에 떨어진 것은 물가로 떠밀려 나온다
-      if (this.pond && l.y < 0.05 && l.t < 1e8 && this.pond.edge(l.x, l.z) < -0.35) {
+      if (this.pond && l.y < 0.05 && l.t < 1e8 && this.pond.edge(l.x, l.z) < -0.35 && !this.bears(l.x, l.z, 1)) {
         const [ux, uz] = this.pond.out(l.x, l.z);
         (l.x += ux * TICK), (l.z += uz * TICK);
       }

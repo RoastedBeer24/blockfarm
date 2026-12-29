@@ -6,7 +6,8 @@ type Hand = ReturnType<typeof sculpt>;
 const make = (name: string, fn: (h: Hand) => void): ModelDef => {
   const h = sculpt();
   fn(h);
-  return { name, bones: [{ name: "root", pivot: [0, 0, 0] }], boxes: h.boxes, anims: [], density: 2 };
+  const bones = [{ name: "root", pivot: [0, 0, 0] as V3 }, ...(h.boxes.some((b) => b.bone === "bough") ? [{ name: "bough", parent: "root", pivot: [0, 0, 0] as V3 }] : [])];
+  return { name, bones, boxes: h.boxes, anims: [], density: 2 };
 };
 const C = {
   wood: from("#a9744c"), pale: from("#d9ab74"), plaster: from("#f6e8cf"), roof: from("#d9665a"), stone: from("#a7a6b8"), leaf: from("#63b257"), leaf2: from("#8cc653"),
@@ -22,6 +23,13 @@ const tree = (name: string, r: typeof C.leaf, seed: number) =>
     h.add("root", [-2, 0, -4.8], [2, 4, 4.8], wood(C.wood, -0.1), [0, 18, 0]);
     // 크기와 각도가 다른 덩어리를 어긋나게 뭉친다. 층층이 쌓인 떡처럼 보이지 않게 가운데를 비켜 놓는다
     const lump = (x: number, y: number, z: number, w: number, t: number, a: number) => h.add("root", [x - w, y + 13, z - w], [x + w, y + 13 + t, z + w], leafy(r), [0, a, 0]);
+    // 잎 속의 가지. 잎이 지거나 타면 드러난다
+    for (const [y, a, l, up] of [[20, 0.5, 11, 9], [23, 2.7, 11, 10], [27, 4.4, 10, 9], [31, 1.4, 8, 9], [34, 3.6, 7, 8]] as const) {
+      const c = Math.cos(a + seed), s = Math.sin(a + seed);
+      h.bar("bough", [c * 1.5, y, s * 1.5], [c * l, y + up, s * l], 2.2, 2.2, wood(C.wood, -0.1));
+      h.bar("bough", [c * l * 0.62, y + up * 0.62, s * l * 0.62], [c * l * 0.62 - s * 4.4, y + up + 3, s * l * 0.62 + c * 4.4], 1.4, 1.4, wood(C.wood, -0.1));
+    }
+    h.add("bough", [-1.7, 39, -1.7], [1.7, 48, 1.7], wood(C.wood, -0.1), [0, 20, 4]);
     lump(0, 24, 0, 11, 17, 10 + seed * 20);
     lump(3 - seed * 2, 37, -2, 8.5, 12, 40 + seed * 14);
     lump(-2, 46, 1, 5, 7, 14);

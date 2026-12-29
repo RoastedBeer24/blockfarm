@@ -62,8 +62,16 @@ const packet = (p: Painter, hue: string) => {
   p.rect(-1, -5, 2, 3, LEAF);
   for (const [x, y] of [[-4, 8], [0, 9], [4, 8]]) p.circle(x, y, 1, WOOD2);
 };
-export type Icon = "undo" | "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
+export type Icon = "w-sun" | "w-rain" | "w-storm" | "w-wind" | "w-heat" | "w-snow" | "w-blizzard" | "undo" | "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
+const cloudy = (p: Painter, tone = WHITE, low = c("#c3cbe0")) => (p.circle(-4, -2, 4.6, tone), p.circle(3, -3, 5.6, tone), p.rect(-9, -2, 18, 5, tone), p.rect(-9, 1, 18, 2, low));
 const DRAW: Record<Icon, (p: Painter) => void> = {
+  "w-sun": (p) => DRAW.sun(p),
+  "w-rain": (p) => { for (const x of [-6, 0, 6]) p.beam(x + 1, 4, x - 1, 9, 1.8, c("#4f9fcd")); cloudy(p); },
+  "w-storm": (p) => (p.poly([[1, 1], [-5, 7], [-1, 7], [-3, 11], [5, 5], [1, 5]], GOLD), cloudy(p, c("#8d93b0"), c("#6d7394"))),
+  "w-wind": (p) => { for (const [y, a, b] of [[-6, -9, 4], [-1, -7, 8], [4, -10, 3]]) p.rect(a, y, b - a, 2, c("#8fb4d0")), arc(p, b, y - 1.4, 2.6, 1.8, -1.6, 1.6, c("#8fb4d0")); },
+  "w-heat": (p) => { for (let a = 0; a < 6.28; a += 0.785) p.beam(Math.cos(a) * 7, Math.sin(a) * 7, Math.cos(a) * 10.5, Math.sin(a) * 10.5, 2.4, c("#f5792a")); p.circle(0, 0, 6.4, c("#ff9a3e")), p.circle(0, 0, 3.6, c("#ffe27a")); },
+  "w-snow": (p) => { cloudy(p); for (const [x, y] of [[-6, 6], [0, 8], [6, 6]]) p.circle(x, y, 1.7, c("#8fc4ee")); },
+  "w-blizzard": (p) => { cloudy(p, c("#b9c3dc"), c("#97a2c2")); for (const [x, y] of [[-7, 5], [-2, 8], [3, 5], [8, 8]]) p.circle(x, y, 1.6, WHITE), p.rect(x - 5, y - 0.5, 4, 1, c("#8fc4ee")); },
   sword: (p) => sword(p, -8, 8, -Math.PI / 4, 23),
   hot: (p) => sword(p, -8, 8, -Math.PI / 4, 23, c("#ffe27a"), c("#f5792a")),
   roll: (p) => curl(p, 7, -2.4, 2.1, 3.4, LEAF),
