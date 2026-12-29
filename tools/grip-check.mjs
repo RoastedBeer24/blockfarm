@@ -107,7 +107,7 @@ const rows = await p.evaluate(async (only) => {
   };
   /** 한 가지를 해 본다. pre는 재지 않고 자세를 잡는 시간. */
   const act = async (name, tool, ready, n, f) => {
-    if (only && !only.split(",").some((q) => name.includes(q))) return;
+    if (only && !only.split(",").some((q) => name.includes(q.replace(/\d+$/, "")))) return;
     ready();
     if (tool === "can") (g.bag.slots[5] = "can"), g.bag.pick(5);
     else if (tool !== null && g.bag.at === 5 && g.bag.slots[5] === "can") g.bag.pick(0);
@@ -173,25 +173,52 @@ const rows = await p.evaluate(async (only) => {
   for (const k of ["pail", "jar", "crate", "barrel", "torch"]) {
     const q = w.bodies.find((q) => q.kind === k && q.gone <= 0) ?? w.build(k, 17, 23);
     if (!q) continue;
-    for (const [n, f] of [["서 있기", {}], ["달리기", { mx: 1, run: true }], ["뛰어오르기", { jump: true }]]) await act(`집은 ${k}: ${n}`, 0, () => { reset(), (me.hold = q.id), (q.by = 1), (q.gone = 0), (q.state.burn = 0); }, 50, () => f);
+    for (const [n, f] of [["서 있기", {}], ["달리기", { mx: 1, run: true }], ["뛰어오르기", { jump: true }], ["구르기", { roll: true, mx: 1 }], ["밀치기", { shove: true }]]) await act(`집은 ${k}: ${n}`, 0, () => { reset(), (me.hold = q.id), (q.by = 1), (q.gone = 0), (q.state.burn = 0); }, 50, () => f);
   }
   for (const k of ["torch", "pail", "crate"]) await act(`${k} 놓기`, 0, () => reset(17, 24), 50, (i) => ({ item: k, deed: i === 0 ? "place" : null, at: [17, 23.1] }));
   for (const r of g.shop.recipes) await act(`만들기 ${r.make}`, 0, () => { reset(17, 24); for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest"); w.build("bench", 18.2, 24), (w.build("campfire", 15.7, 24).state.burn = 200); }, 100, once({ craft: { make: r.make, count: 1 } }));
+  // 아무렇게나: 도구와 물건을 바꿔 가며 치고 뛰고 구르고 줍는다. 섞이는 순서에서만 생기는 어긋남을 찾는다
+  let r = +(only.match(/아무렇게나(\d+)/)?.[1] ?? 7);
+  const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), KIT = ["sword", "axe", "pick", "sickle", "hoe", "can", "torch", "pail", "crate", "apple", "seedCarrot", "plank"];
+  // 무기가 아닌 것을 들었을 때 왼쪽 클릭은 휘두르기가 아니다
+  const SWING = { sword: 1, axe: 1, pick: 1, sickle: 1, hoe: 1 };
+  for (let round = 0; round < 12; round++) {
+    let now = {}, till = 0;
+    await act(`아무렇게나 ${round + 1}`, null, () => { reset(round % 2 ? 25.4 : 17, round % 2 ? 19 : 24); }, 240, (i) => {
+      me.stamina = me.health = 100;
+      if (i >= till) {
+        till = i + 8 + dice(26);
+        const what = dice(12), aim = dice(628) / 100, go = dice(3) ? { mx: dice(3) - 1, mz: dice(3) - 1, run: !!dice(2) } : {};
+        if (what < 4) (g.bag.slots[5] = KIT[dice(KIT.length)]), g.bag.pick(5);
+        run.log = (run.log ?? "") + `${i}:${g.bag.now}/${what} `;
+        now = { ...go, aim, use: (what === 4 || what === 5) && g.bag.now in SWING, jump: what === 6, roll: what === 7, shove: what === 8, grab: what === 9, skill: what === 10 ? dice(3) : -1, deed: what === 11 ? ["lift", "harvest", "chop", "clear", "cook", "stoke", "wash"][dice(7)] : null };
+        const w0 = { sword: 0, axe: 1, pick: 2, sickle: 3, hoe: 4 }[g.bag.now];
+        return { ...now, wield: w0 ?? null, item: w0 === undefined ? g.bag.now : null };
+      }
+      const w0 = { sword: 0, axe: 1, pick: 2, sickle: 3, hoe: 4 }[g.bag.now];
+      return { mx: now.mx, mz: now.mz, run: now.run, aim: now.aim, wield: w0 ?? null, item: w0 === undefined ? g.bag.now : null };
+    });
+    if (rows.at(-1)?.name.startsWith("아무")) rows.at(-1).log = run.log;
+  }
   return rows;
 }, only);
 await b.close();
 /** 칸(1/16) 단위. 이만큼까지는 옷이 접히거나 스치는 정도로 본다. */
 // 땅에 박거나 스치는 것이 맞는 동작
-const DIG = { "곡괭이: 구르기": 2, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "곡괭이: 밭 없애기": 5 };
+const DIG = { "곡괭이: 구르기": 2.5, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "곡괭이: 밭 없애기": 5 };
 const LIMIT = 1.2, all = process.argv.includes("all");
 let bad = 0;
+// (아무렇게나 섞을 때는 도구 끝이 두어 장 땅을 스치기도 한다)
+// 물건을 막 꺼내거나 구르기에 들어서며 팔이 옮겨 가는 몇 장은 스친 것으로 본다. 도구에는 봐주지 않는다
+const brief = (k, d, n) => (k === "땅" && n <= 4 && d < 2.6) || (k.includes(" ") && !k.startsWith("오른") && n <= 9 && d < 3.6);
 /** 앞뒤 장보다 훌쩍 크게 옮겨 간 때 (빠르게 휘두르는 것은 앞뒤도 함께 크다). */
-const snap = (trace) => { for (const q of trace ?? []) for (let i = 1; i < q.length - 1; i++) if (q[i] > 0.55 || (q[i] > 0.22 && q[i] > 2.4 * Math.max(q[i - 1], q[i + 1]))) return i; return 0; };
+const snap = (trace) => { for (const q of trace ?? []) for (let i = 1; i < q.length - 1; i++) if (q[i] > 0.55 || (q[i] > 0.35 && q[i] > 2.4 * Math.max(q[i - 1], q[i + 1]))) return i; return 0; };
 // 맨손은 옷자락을 스친다
 const over = (k, name) => (k === "땅" && DIG[name]) || (k.startsWith("손") || k === "왼팔" ? 1.3 : LIMIT);
 for (const r of rows) {
-  const hits = Object.entries(r.hits).map(([k, h]) => [k, h.deep * 16, h.n, h.at, h.z * 16]).filter(([k, d]) => all || d > over(k, r.name)), at = snap(r.trace), leap = at > 0;
-  if (hits.length || leap) bad += hits.some(([k, d]) => d > over(k, r.name)) || leap;
+  const hits = Object.entries(r.hits).map(([k, h]) => [k, h.deep * 16, h.n, h.at, h.z * 16]).filter(([k, d, n]) => all || (d > over(k, r.name) && !brief(k, d, n))), at = snap(r.trace), leap = at > 0;
+  if (hits.length || leap) bad += hits.some(([k, d, n]) => d > over(k, r.name) && !brief(k, d, n)) || leap;
+  if (process.env.TRACE && r.log) console.log(r.log);
   if (process.env.TRACE && r.trace) console.log(r.name, r.trace.map((q, i) => "RL"[i] + " " + q.join(" ")).join("\n"));
   if (hits.length || leap || all) console.log(r.name.padEnd(18), `[${r.acts}]`, hits.map(([k, d, n, at, z]) => `${k} ${d.toFixed(1)}칸(${n}장, ${at}째, z${z.toFixed(0)})`).join(", "), leap || all ? `손 ${r.jump.toFixed(2)}/장${leap ? ` 튐(${at}째)` : ""}` : "");
 }

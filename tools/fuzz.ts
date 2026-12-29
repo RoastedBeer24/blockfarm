@@ -44,7 +44,7 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
       if(b.y>0.05&&!b.by&&!b.vy&&!b.foe&&!(b.still>0)&&!(b.fly>0)&&W.under(b.x,b.z,b.y,b)<b.y-0.05)note("떠 있음 "+b.kind); }
     for(const l of W.loot)if(!Number.isFinite(l.x+l.y+l.z)||l.y<-0.01)note("전리품");
     if(W.puddles.length>140)note("웅덩이 많음"); for(const q of W.puddles)if(!Number.isFinite(q.x+q.z+q.r+q.t+(q.ice??0)+(q.cold??0)))note("웅덩이 숫자");
-    if(n%600===590){ const a=(Object.values(V).find(v=>typeof v==="function") as any)(), O=a.w??a; if(!O.players.length)O.join(1,15,15); try{O.load(JSON.parse(JSON.stringify(W.save()))); const x=W.rooted().map((b:any)=>[b.gone>0,!!b.stump,!!b.burnt].join()).join("|"),y=O.rooted().map((b:any)=>[b.gone>0,!!b.stump,!!b.burnt].join()).join("|"); if(x!==y)note("저장 붙박이"); }catch(e:any){note("저장 "+e.message+(e.stack?.split("\n")[1]??""));} }
+    if(n%600===590){ const a=(Object.values(V).find(v=>typeof v==="function") as any)(), O=a.w??a; if(!O.players.length)O.join(1,15,15); try{O.load(JSON.parse(JSON.stringify(W.save()))); const x=W.rooted().map((b:any)=>[b.gone>0,b.gone<=0&&!!b.stump,b.gone<=0&&!!b.burnt].join()).join("|"),y=O.rooted().map((b:any)=>[b.gone>0,b.gone<=0&&!!b.stump,b.gone<=0&&!!b.burnt].join()).join("|"); if(x!==y)note("저장 붙박이"); }catch(e:any){note("저장 "+e.message+(e.stack?.split("\n")[1]??""));} }
   }
 }
 console.log(seed0,((Date.now()-t0)/1000).toFixed(0)+"초","가장 느린 틱",slowest.toFixed(1)+"ms",JSON.stringify([...bad],null,0));

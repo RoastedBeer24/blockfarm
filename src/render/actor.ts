@@ -60,7 +60,7 @@ function atlas(images: HTMLImageElement[], colors: Partial<Record<Channel, strin
   return { at, size, map: pixelTexture(data) };
 }
 
-const LIMBS = ["body", "head", "armR", "armL", "foreR", "foreL", "held", "legR", "legL", "shinR", "shinL"], HALF = new THREE.Vector3();
+const SHIFTS = ["tumble", "body"], HALF = new THREE.Vector3();
 export class Actor {
   readonly group = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;
@@ -210,7 +210,7 @@ export class Actor {
     root.scale.setScalar(this.size);
     this.group.add(root);
     this.bones = bones;
-    this.under.clear();
+    this.under.clear(), this.spots.clear(), this.past.clear(), this.gone.clear();
     for (const n of hide) bones.get(n)?.scale.setScalar(1e-4);
     this.mixer = new THREE.AnimationMixer(root);
     this.actions.clear();
@@ -260,7 +260,7 @@ export class Actor {
     const a = this.actions.get(name);
     if (!a) return;
     const same = name === this.now;
-    if (!same) this.play(name, 1, 0.05);
+    if (!same) this.cutTo(name);
     // 같은 동작을 다시 시작하거나 착지하며 건너뛰면, 지금 자세에서 짧게 이어 간다
     else if (a.paused && (k < this.far - 0.2 || k > this.far + 0.05)) this.link();
     this.far = k;
@@ -272,12 +272,34 @@ export class Actor {
   /** 이어 갈 앞 자세와 남은 몫 (1에서 0으로). */
   private past = new Map<THREE.Bone, THREE.Quaternion>();
   private bond = 0;
+  /** 앞 자세의 몸 높이와, 되돌릴 자리. */
+  private gone = new Map<THREE.Bone, THREE.Vector3>();
+  private spots = new Map<THREE.Bone, THREE.Vector3>();
   private wornOver = "";
   /** 진짜 흐른 시간. 맞아서 멈춘 동안에도 자세는 마저 이어진다. */
   real = 1 / 60;
   private link(): void {
-    this.past.clear(), (this.bond = 1);
-    for (const n of LIMBS) { const b = this.bones.get(n); if (b) this.past.set(b, b.quaternion.clone()); }
+    // 같은 장에서 두 번 부르면, 이미 동작을 갈아 끼운 뒤의 자세를 적게 된다
+    if (this.bond === 1) return;
+    this.past.clear(), this.gone.clear(), (this.bond = 1);
+    for (const b of this.bones.values()) this.past.set(b, b.quaternion.clone());
+    for (const n of SHIFTS) { const b = this.bones.get(n); if (b) this.gone.set(b, b.position.clone()); }
+  }
+  /** 섞지 않고 곧바로 그 동작으로 바꾸되, 지금 보이는 자세에서 이어 간다. 앞의 동작이 무엇이었든, 섞이던 중이었든 튀지 않는다. */
+  private cutTo(name: string): void {
+    const a = this.actions.get(name);
+    if (!a) return;
+    this.link();
+    a.reset().play();
+    this.only(name);
+    this.now = name;
+  }
+  /** 섞이던 다른 동작을 걷어 낸다. 두 가지로 함께 섞으면 팔이 도는 쪽이 도중에 뒤집힌다. */
+  private only(name: string): void {
+    const a = this.actions.get(name);
+    if (!a) return;
+    for (const o of this.actions.values()) if (o !== a) o.stop();
+    a.stopFading().setEffectiveWeight(1);
   }
   /** 크기의 반 (칸). 든 물건을 몸에서 뗄 때 쓴다. */
   girth(): THREE.Vector3 {
@@ -308,18 +330,20 @@ export class Actor {
     this.time.value += dt;
     // 덧댄 자세가 생기거나 없어질 때도 툭 바뀌지 않게 잇는다
     const worn = [...this.over.keys()].join();
-    if (worn !== this.wornOver) (this.wornOver = worn), this.link();
+    if (worn !== this.wornOver) (this.wornOver = worn), this.link(), this.only(this.now);
     // 덧댄 것을 걷어 낸 뒤에 동작을 돌려야 그만둘 때 제자리로 돌아간다
     for (const [b, q] of this.under) b.quaternion.copy(q);
-    this.under.clear();
+    for (const [b, v] of this.spots) b.position.copy(v);
+    this.under.clear(), this.spots.clear();
     this.mixer?.update(dt);
     for (const [n, [x, y, z]] of this.over) {
       const b = this.bones.get(n);
       if (b) this.under.has(b) || this.under.set(b, b.quaternion.clone()), b.rotation.set(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD, "ZYX");
     }
     if (this.bond > 0) {
-      const k = (this.bond = Math.max(0, this.bond - this.real / 0.07)), e = k * k * (3 - 2 * k);
+      const k = (this.bond = Math.max(0, this.bond - this.real / 0.1)), e = k * k * (3 - 2 * k);
       for (const [b, q] of this.past) this.under.has(b) || this.under.set(b, b.quaternion.clone()), b.quaternion.slerp(q, e);
+      for (const [b, v] of this.gone) this.spots.set(b, b.position.clone()), b.position.lerp(v, e);
     }
     // 손목을 돌려 쥔다
     const grip = this.twist ? this.bones.get("held") : undefined;

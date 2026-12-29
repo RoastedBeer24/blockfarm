@@ -22,7 +22,7 @@ function exit(b: Block, inv: THREE.Matrix4, world: THREE.Matrix4, fat: number, s
   q.copy(p).applyMatrix4(inv).sub(b.mid);
   const h = [b.half.x + fat, b.half.y + fat, b.half.z + fat], deep = Math.min(h[0] - Math.abs(q.x), h[1] - Math.abs(q.y), h[2] - Math.abs(q.z));
   if (deep <= 0) return 0;
-  const cx = -side * b.half.x * 0.7, dx = q.x - cx, k = Math.min(dx ? (Math.sign(dx) * h[0] - cx) / dx : 99, q.y ? h[1] / Math.abs(q.y) : 99, q.z ? h[2] / Math.abs(q.z) : 99);
+  const cx = -side * b.half.x, dx = q.x - cx, k = Math.min(dx ? (Math.sign(dx) * h[0] - cx) / dx : 99, q.y ? h[1] / Math.abs(q.y) : 99, q.z ? h[2] / Math.abs(q.z) : 99);
   out.set(cx + dx * k, q.y * k, q.z * k).add(b.mid).applyMatrix4(world);
   return deep;
 }
@@ -79,7 +79,7 @@ export function dodge(root: THREE.Object3D, bones: Map<string, THREE.Bone>, tool
       at.copy(p).applyMatrix4(held.matrixWorld);
       // 제 팔 속에 묻힌 자루 끝은 보이지 않는다
       s.copy(at).applyMatrix4(sleeve);
-      if (Math.abs(s.x) < 1.6 * U && Math.abs(s.z) < 1.6 * U && s.y > -5 * U) continue;
+      if (Math.abs(s.x) < 1.25 * U && Math.abs(s.z) < 1.25 * U && s.y > -5 * U) continue;
       for (const [b, inv, w] of blocks) {
         const d = exit(b, inv, w, 0.3 * U, 1, at, spare);
         if (d > worst) (worst = d), (from = p), exit(b, inv, w, 0.3 * U, 1, at, to);

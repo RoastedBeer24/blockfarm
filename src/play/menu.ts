@@ -280,7 +280,7 @@ export class Menu {
         const on = this.wait?.action === a && this.wait.at === at;
         return `<button data-act="bind" data-k="${a}" data-at="${at}" class="${on ? "on" : ""}">${on ? "누르기" : keyName(options.bind[a][at]) || "없음"}</button>`;
       };
-      html = head("조작") + `<p>칸을 누르고 새 키나 마우스 버튼를 누른다. Esc는 그만두기</p>${note}<div class="binds">${ACTIONS.map(([a, t]) => `<div class="row"><span>${t}</span>${cell(a, 0)}${cell(a, 1)}</div>`).join("")}</div>${button("unbind", "back", this.sure === "unbind" ? "한 번 더 누르면 되돌린다" : "처음대로")}`;
+      html = head("조작") + `<p>칸을 누르고 새 키나 마우스 버튼을 누른다. Esc는 그만두기</p>${note}<div class="binds">${ACTIONS.map(([a, t]) => `<div class="row"><span>${t}</span>${cell(a, 0)}${cell(a, 1)}</div>`).join("")}</div>${button("unbind", "back", this.sure === "unbind" ? "한 번 더 누르면 되돌린다" : "처음대로")}`;
     } else if (s === "look") {
       const l = h.look, able = this.tab === ABLE, tab = TABS.find((q) => q.id === this.tab) ?? TABS[0], slot = SLOTS.find((q) => q.slot === this.slot)!;
       const swatches = (list: readonly string[]) => list.map((ch) => {

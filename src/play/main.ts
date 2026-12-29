@@ -579,7 +579,7 @@ function apply(): void {
 
 const NAMES: Record<Kind, string> = { fixture: "", slime: "초록 슬라임", dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", bench: "작업대", campfire: "모닥불", crate: "상자", spark: "번개 수정", frost: "서리 수정" };
 // 불가와 샘에는 풀이 나지 않게 자리를 넓게 잡는다
-const clear = [{ name: "사람", ...START, r: 0.6, h: 1.8 }, ...[...YARD.campfire, ...YARD.torch].map(([x, z], i) => ({ name: "불가", x, z, r: i < YARD.campfire.length ? 1.25 : 0.8, h: 0.9 })), ...SPRINGS.map((q) => ({ name: "샘", x: q.x, z: q.z, r: q.r, h: 0.9 }))];
+const clear = [{ name: "사람", ...START, r: 0.6, h: 1.8 }, ...[...YARD.campfire, ...YARD.torch].map(([x, z], i) => ({ name: "모닥불", x, z, r: i < YARD.campfire.length ? 1.25 : 0.8, h: 0.9 })), ...SPRINGS.map((q) => ({ name: "샘", x: q.x, z: q.z, r: q.r, h: 0.9 }))];
 // 기름통은 물통과 같은 모델이다
 const { oil: tar, ...YARD2 } = YARD;
 const extra = Object.fromEntries(Object.entries({ ...YARD2, water: [...YARD.water, ...tar] }).map(([k, v]) => [k, v.map(([x, z, r]) => [x, 0, z, r] as [number, number, number, number])]));
@@ -1255,7 +1255,7 @@ function handsFull(p: World["players"][0], w: World): void {
   const { hammer, can } = hero, inHand = carried(p), j = p.job, crop = j?.deed === "harvest" ? CROPS[w.bodies[j.target].fix!.name as keyof typeof CROPS] : null, idle = !j && p.hold < 0 && !p.chore && p.act !== "roll";
   // 두 손으로 드는 것(거둔 작물)과 한 손에 드는 것
   const both: Item | null = crop && j!.done && p.t < crop.time * 0.97 ? crop.item : null;
-  const one: Item | null = j ? (j.deed === "craft" ? j.item! : (j.deed === "place" && !j.done) || (j.deed === "light" && !j.done) ? (j.item ?? "flint") : j.deed === "cook" ? (j.done ? "roast" : j.item!) : j.deed === "stoke" && !j.done ? j.item! : j.deed === "eat" && p.t < 0.62 ? j.item! : null) : idle && inHand && !isTool(inHand) ? inHand : null;
+  const one: Item | null = j ? (j.deed === "craft" ? j.item! : (j.deed === "place" && !j.done) || (j.deed === "light" && !j.done) ? (j.item ?? "flint") : j.deed === "cook" ? (j.done ? "roast" : j.item!) : j.deed === "stoke" && !j.done ? j.item! : j.deed === "eat" && p.t < 0.62 ? j.item! : null) : idle && p.act !== "shove" && p.act !== "blow" && inHand && !isTool(inHand) ? inHand : null;
   const what = both ?? one;
   for (const [k, a] of hero.prize) a.group.visible = k === what;
   if (what) prizeOf(what).group.visible = true;
@@ -1492,7 +1492,7 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   // 휘두를 때는 반 바퀴, 수확할 때는 날을 눕혀 안쪽을 보게 한다
   me.twist = reap ? (reaping ? -Math.PI / 2 : Math.PI) * (turnIn(reap[0] / reap[1]) - turnIn((reap[0] - reap[2]) / 0.2)) : 0;
   // 양동이는 다리에 닿지 않게 팔을 벌려 든다
-  const pail = (held?.kind ?? gear) === "pail" && !p.job && p.act !== "roll" && p.act !== "throw";
+  const pail = (held?.kind ?? gear) === "pail" && !p.job && p.act !== "roll" && p.act !== "blow" && p.act !== "throw";
   // 머리 위에 든 것은 서거나 뛰거나 두 손으로 받친다
   const aloft = big && p.act === "none" && !p.down;
   if (aloft) for (const n of ["armR", "armL", "foreR", "foreL"] as const) me.over.set(n, ALOFT[n]);
@@ -1562,7 +1562,15 @@ function draw(dt: number, k: number): void {
       me.group.updateMatrixWorld(true);
       d.stand.position.copy(me.spot("foreL", hand.set(0, -0.26, 0))).y -= b.kind === "torch" ? 0.19 : 0.22;
       // 횃불은 바깥으로 조금 기울여 든다
-      b.kind === "torch" ? d.stand.rotation.set(-0.3, me.group.rotation.y, 0.1, "YXZ") : d.stand.rotation.set(0, 0, 0, "XYZ");
+      // 구르는 동안에는 도는 축과 나란히 왼쪽으로 눕히고, 땅에 닿지 않게 든다
+      if (by.act === "roll") {
+        const lie = Math.min(1, by.t / 0.08, Math.max(0, (RULES.roll.time - by.t) / 0.08));
+        const full = (b.fill?.kg ?? 0) > 0.5;
+        // 물이 들었으면 쏟아질 듯 눕히지 않는다
+        d.stand.rotation.set(0, me.group.rotation.y, full ? 0 : lie * 1.45, "YXZ");
+        d.stand.position.x -= Math.cos(by.yaw) * 0.22 * lie, d.stand.position.z += Math.sin(by.yaw) * 0.22 * lie;
+        d.stand.position.y = Math.max(d.stand.position.y + 0.2 * lie, at0.y + (b.kind === "torch" ? 0.12 : full ? 0.02 : b.r) * lie);
+      } else b.kind === "torch" ? d.stand.rotation.set(-0.3, me.group.rotation.y, 0.1, "YXZ") : d.stand.rotation.set(0, 0, 0, "XYZ");
     } else {
       d.stand.position.set(b.by ? at0.x : b.x, b.by ? at0.y + 1.92 : b.y, b.by ? at0.z : b.z);
       if (b.by && by.bed) d.stand.visible = false;
