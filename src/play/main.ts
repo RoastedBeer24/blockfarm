@@ -367,7 +367,7 @@ function target(w: World, g: Grip): { yaw: number; far: number; pour: boolean } 
 }
 
 /** 몸의 불을 끌 물을 들고 있는가. */
-const douse = (w: World): boolean => { const f = w.me.hold >= 0 ? w.bodies[w.me.hold].fill : undefined; return w.me.state.burn > 0 && f?.liquid === "water" && f.kg > 0.5; };
+const douse = (w: World): boolean => { const f = w.me.hold >= 0 ? w.bodies[w.me.hold].fill : undefined; return w.me.state.burn > 0 && !(w.me.hold >= 0 && w.bodies[w.me.hold].state.ice! > 0) && f?.liquid === "water" && f.kg > 0.5; };
 function read(w: World): Input {
   const p = w.me;
   if (paused()) {

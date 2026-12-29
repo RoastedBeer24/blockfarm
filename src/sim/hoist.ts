@@ -119,6 +119,8 @@ export const hoist = {
     const [fx, fz] = dirOf(p.yaw), x = p.x + fx * (0.5 + b.r), z = p.z + fz * (0.5 + b.r), force = Math.round((5 + 2.4 * b.mass ** 0.62) * (1 + (p.stats.str - 10) * 0.03));
     this.events.push({ type: "pound", who: p.id, x, y: p.y, z, power: Math.min(14, 2 + b.mass ** 0.6) });
     this.noise(x, z);
+    // 그릇의 것은 앞으로 절반쯤 쏟아진다
+    if (b.fill && b.fill.kg > 0.3 && !(b.state.ice! > 0)) { const kg = Math.min(b.fill.kg, Math.max(1, b.fill.kg * 0.5)), was = b.fill.liquid; this.fillTo(b, b.fill.kg - kg), this.spill(x, z, kg, was, fx * 1.4, fz * 1.4, 0.8); }
     let hit = false;
     for (const o of [...this.solid, ...this.around(x, z, 2)]) {
       if (o === b || o.gone > 0 || o.by || o.y > p.y + 1.4 || o.y + o.h < p.y - 0.2 || Math.hypot(o.x - x, o.z - z) > o.r + b.r + 0.28 || !this.within(p, o.x, o.z, o.r, o.y)) continue;

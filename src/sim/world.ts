@@ -262,6 +262,9 @@ export class World {
       // 만들기 시작했다
     } else if (p.later.deed && loose && !p.air && this.tryDeed(p)) {
       // 일을 시작했다
+    } else if (p.want.use > 0 && loose && held && i.pour && held.state.ice! > 0) {
+      // 언 것은 붓지 못한다. 던지지도 않는다
+      (p.want.use = 0), this.events.push({ type: "lack", who: p.id, need: "얼어서 나오지 않는다. 불 곁에 두면 녹는다" });
     } else if (p.want.use > 0 && loose && held) {
       if (this.spend(p, Math.min(40, 6 + held.mass * 0.5))) {
         this.begin(p, "throw");

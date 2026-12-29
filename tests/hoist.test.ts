@@ -124,6 +124,14 @@ describe("들기", () => {
     run(w, 1, once({ shove: true, aim: E }));
     expect(b.state.burn).toBeGreaterThan(3);
   });
+  it("물이 든 그릇으로 내려치면 쏟아지고, 언 그릇은 쏟아지지도 부어지지도 않는다", () => {
+    for (const ice of [0, 30]) {
+      const { w, p } = make(), b = w.build("pail", 15.8, 15);
+      w.fillTo(b, 6, "water"), (b.state.ice = ice), run(w, 0.4, once({ grab: true })), expect(p.hold).toBe(b.id);
+      run(w, 1.2, once({ use: true, pour: true, aim: E, far: 1.5 })), expect(b.fill!.kg > 5.9, `붓기 ${ice}`).toBe(ice > 0), expect(p.hold).toBe(b.id);
+      w.fillTo(b, 6, "water"), run(w, 1, once({ shove: true, aim: E })), expect(b.fill!.kg > 5.9, `내려치기 ${ice}`).toBe(ice > 0);
+    }
+  });
   it("가리킨 자리에 놓고, 돌 위에 돌을 쌓는다", () => {
     const { w, p } = make(12), a = w.build("stone", 15.8, 15);
     run(w, 0.4, once({ grab: true })), run(w, 0.5, once({ grab: true, at: [15, 16.2] }));
