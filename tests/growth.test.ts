@@ -245,3 +245,16 @@ describe("모닥불", () => {
     }
   });
 });
+
+describe("거두기", () => {
+  it("베는 작물은 낫을 들고 있을 때만, 뽑고 따는 작물은 무엇을 들고 있든 거둔다", () => {
+    const go = (crop: "carrot" | "tomato" | "cabbage" | "sunflower", wield: number, item: Item | null = null) => {
+      const w = make(), p = hero(w), b = w.addPlot(15.5, 14.5);
+      w.raise(b, crop, 1), (p.x = 15.5), (p.yaw = 0);
+      const e = run(w, 2.5, (n) => ({ wield, item, deed: n === 2 ? "harvest" : null }));
+      return p.bag[crop] > 0 ? "거둠" : e.some((q) => q.type === "lack" && q.need.includes("낫")) ? "낫" : "";
+    };
+    for (const c of ["cabbage", "sunflower"] as const) expect([go(c, 3), go(c, 0), go(c, 1), go(c, 3, "plank" as Item)], c).toEqual(["거둠", "낫", "낫", "낫"]);
+    for (const c of ["carrot", "tomato"] as const) expect([go(c, 3), go(c, 0), go(c, 3, "plank" as Item)], c).toEqual(["거둠", "거둠", "거둠"]);
+  });
+});

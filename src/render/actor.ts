@@ -78,6 +78,8 @@ export class Actor {
   private id = nextId();
   private time = { value: 0 };
   private made: { dispose(): void }[] = [];
+  /** 몇 번째로 입히는 중인가. 잇달아 갈아입으면 마지막 것만 남는다. */
+  private turn = 0;
   /** 물건 뒤에 가려진 몸을 비쳐 보인다. */
   ghost = false;
   /** 키. 다음에 입을 때부터 바뀐다. */
@@ -85,9 +87,18 @@ export class Actor {
   /** 웃는 얼굴로 고정한다. */
   smile = false;
 
+  /** 다 쓴 몸을 버린다. 그림과 모양이 차지하던 자리를 돌려준다. */
+  dispose(): void {
+    this.turn++;
+    for (const d of this.made) d.dispose();
+    this.made = [];
+    this.group.removeFromParent(), this.group.clear();
+  }
   /** 부품을 (다시) 입힌다. 첫 부품이 뼈대와 동작을 가진다. hide는 가릴 뼈. */
   async wear(names: string[], colors: Partial<Record<Channel, string>> = {}, hide: string[] = []): Promise<void> {
-    const parts = await Promise.all(names.map(part)), sheet = atlas(parts.map((p) => p.image), colors);
+    const turn = ++this.turn, parts = await Promise.all(names.map(part));
+    if (turn !== this.turn) return;
+    const sheet = atlas(parts.map((p) => p.image), colors);
     const bones = new Map<string, THREE.Bone>(), list: THREE.Bone[] = [];
     const copy = (o: THREE.Object3D, to: THREE.Object3D) => {
       let next = to;

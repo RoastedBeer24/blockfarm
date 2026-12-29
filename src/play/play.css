@@ -264,3 +264,12 @@ body:has(#skills[hidden]) #offer { bottom: 92px; }
 #bagwin .win, #station .win, #craft .win, #night .win { zoom: var(--ui, 1); max-width: none; max-height: none; }
 #drag .ic { zoom: var(--ui, 1); }
 #bagwin header #close { margin-bottom: 8px; }
+/* 놀이 화면의 것들도 큰 화면에서는 함께 커진다 (--hud) */
+#toolbar, #skills, #offer, #clock, #bars, #bagbtn, #menubtn, #chips, #say, #help, #menu .win { zoom: var(--hud, 1); }
+#help { max-width: calc(100vw / var(--hud, 1) - 380px); }
+#say { max-width: calc(88vw / var(--hud, 1)); }
+#menu .win { max-width: calc((100vw - 16px) / var(--hud, 1)); max-height: calc((100vh - 16px) / var(--hud, 1)); }
+#menu.look .win { height: calc((100dvh - 16px) / var(--hud, 1)); }
+#focus, #grabtag, .tag { transform-origin: 50% 100%; }
+#tip, #card { transform-origin: 0 0; }
+.focusing #focus, .focusing #grabtag { display: none; }

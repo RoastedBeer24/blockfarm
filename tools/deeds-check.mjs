@@ -42,11 +42,11 @@ const out = await p.evaluate(async () => {
     }
   };
   /** 그 일이 실제로 일어났는가. */
-  const gear = (d) => ({ wield: { chop: 1, mine: 2, clear: 3 }[d] ?? 0, item: d === "water" || d === "fill" ? "can" : null });
+  const gear = (d) => ({ wield: { chop: 1, mine: 2, clear: 3, harvest: 3 }[d] ?? 0, item: d === "water" || d === "fill" ? "can" : null });
   const deed = (d, n = 90) => {
     let hit = false;
     w.flowing = false;
-    step(n, (i) => ((hit ||= w.events.some((e) => e.type === "work" && e.deed === d)), { ...gear(d), deed: i === 0 ? d : null }));
+    step(n, (i) => ((hit ||= w.events.some((e) => e.type === "work" && e.deed === d)), { ...gear(d), deed: i === (d === "harvest" ? 1 : 0) ? d : null }));
     return hit;
   };
   const kinds = [...new Set(w.bodies.filter((q) => !["grass", "fixture", "slime"].includes(q.kind)).map((q) => q.kind))], one = (k) => {

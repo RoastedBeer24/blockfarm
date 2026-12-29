@@ -6,6 +6,7 @@ import { CAN } from "../sim/stuff";
 import { TOOLS as WEAPONS } from "../sim/weapons";
 import type { World } from "../sim/world";
 import { isTool, type Thing, TOOLS, WIELD } from "./bag";
+import { HUD } from "./ui";
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const span = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}분${s % 60 ? ` ${s % 60}초` : ""}` : `${s}초`);
@@ -62,9 +63,9 @@ export class Hint {
     const q = tell(t, w), html = `<b>${q.name}</b><p>${q.about}</p>${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}`;
     if (html !== this.last) this.el.innerHTML = this.last = html;
     // 가리킨 칸을 가리지 않게 위나 아래에 띄운다
-    const r = box.getBoundingClientRect(), W = this.el.offsetWidth, H = this.el.offsetHeight, up = r.top - H - 8;
+    const r = box.getBoundingClientRect(), W = this.el.offsetWidth * HUD.k, H = this.el.offsetHeight * HUD.k, up = r.top - H - 8;
     // 재료 줄은 곁의 단추와 글을 가리지 않게 옆에 띄운다
-    if (box.classList.contains("need") && r.right + W + 30 < innerWidth) return void (this.el.style.transform = `translate(${Math.round(r.right + 26)}px, ${Math.round(Math.max(8, Math.min(innerHeight - H - 8, r.top - 12)))}px)`);
-    this.el.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - W - 8, r.left + r.width / 2 - W / 2)))}px, ${Math.round(up > 8 ? up : Math.min(innerHeight - H - 8, r.bottom + 8))}px)`;
+    if (box.classList.contains("need") && r.right + W + 30 < innerWidth) return void (this.el.style.transform = `translate(${Math.round(r.right + 26)}px, ${Math.round(Math.max(8, Math.min(innerHeight - H - 8, r.top - 12)))}px) scale(${HUD.k})`);
+    this.el.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - W - 8, r.left + r.width / 2 - W / 2)))}px, ${Math.round(up > 8 ? up : Math.min(innerHeight - H - 8, r.bottom + 8))}px) scale(${HUD.k})`;
   }
 }

@@ -7,7 +7,7 @@ import { type Icon, icon } from "./ui";
 export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can";
 export type Thing = Tool | Item;
 export const TOOLS: Record<Tool, [string, string]> = {
-  sword: ["롱소드", "싸움에 쓴다. 나무나 바위에는 잘 안 듣는다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무와 나무로 된 것에 세 배로 잘 듣는다"], pick: ["곡괭이", "바위와 흙을 구운 것에 세 배로 잘 듣는다"], sickle: ["낫", "풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 일군다. 빈 밭에 다시 쓰면 도로 메운다"], can: ["물뿌리개", "가리킨 곳에 물을 뿌린다. 빈 그릇도 채운다. 우물이나 샘에서 채운다"],
+  sword: ["롱소드", "싸움에 쓴다. 나무나 바위에는 잘 안 듣는다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무와 나무로 된 것에 세 배로 잘 듣는다"], pick: ["곡괭이", "바위와 흙을 구운 것에 세 배로 잘 듣는다"], sickle: ["낫", "다 자란 양배추와 해바라기를 벤다. 풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 일군다. 빈 밭에 다시 쓰면 도로 메운다"], can: ["물뿌리개", "가리킨 곳에 물을 뿌린다. 빈 그릇도 채운다. 우물이나 샘에서 채운다"],
 };
 export const isTool = (t: Thing | null): t is Tool => !!t && t in TOOLS;
 export const ROW = 12, SIZE = 36;

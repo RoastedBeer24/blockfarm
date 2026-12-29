@@ -208,6 +208,8 @@ const panel = (body: string, low: string, rim: number, rim2: number) => paint(16
 const fill = (a: string, b: string, d: string) => paint(8, 8, 0, 0, (p) => p.shade(0, 0, 8, 8, (_x, y) => c(y < 2 ? a : y < 5 ? b : d)));
 
 /** 도넛 판: 고른 조각이 없으면(on이 -1) 판 전체, 있으면 그 조각만 그린다. 판은 거의 비치게, 고른 조각만 진하게 겹쳐 쓴다. */
+/** 화면 크기에 맞춘 배율 (main.ts의 size가 정한다). 1280x720을 1로 본다. */
+export const HUD = { k: 1 };
 export const DONUT = { size: 164, out: 81, mid: 61, hole: 41 };
 const donuts = new Map<string, string>();
 export function donut(n: number, on = -1): string {

@@ -29,7 +29,7 @@ import { Workshop } from "./workshop";
 import { TOOLS } from "../sim/weapons";
 import { Sky } from "./sky";
 import { Sound } from "./sound";
-import { donut, DONUT, dressUi, type Icon, icon, usePhotos } from "./ui";
+import { donut, DONUT, HUD, dressUi, type Icon, icon, usePhotos } from "./ui";
 import { type Pose, shoot } from "../render/icons";
 import { Booth, type Near, type Shot } from "./booth";
 import { Net, windows } from "./net";
@@ -176,6 +176,9 @@ function size(): void {
   // 세로로 들면 조금 물러나 좌우가 보이게 한다
   dist = camera.aspect < 1 ? 22 : 17;
   camera.updateProjectionMatrix();
+  // 툴바와 시계, 안내, 메뉴도 큰 화면에서는 함께 커진다
+  HUD.k = Math.max(1, Math.min(2.5, Math.floor(Math.min(innerWidth / 1280, innerHeight / 720) * 4) / 4));
+  document.body.style.setProperty("--hud", String(HUD.k));
   // 창(가방, 만들기, 인물, 불가)은 화면에 맞춰 키운다. 가방 창(640x520)이 들어가는 만큼, 0.25배씩
   document.body.style.setProperty("--ui", String(Math.max(1, Math.min(2.5, Math.floor(Math.min(innerWidth / 672, innerHeight / 536) * 4) / 4))));
 }
@@ -299,12 +302,12 @@ function focus(w: World): void {
   focused = s0;
   put(tip, `<b>${lines[0]}</b>${lines.slice(1).map((t) => `<div>${t}</div>`).join("")}`);
   tip.hidden = false;
-  const W0 = tip.offsetWidth, H0 = tip.offsetHeight;
-  tip.style.transform = `translate(${Math.max(8, Math.min(innerWidth - W0 - 8, at0.x + 20))}px, ${Math.max(8, Math.min(innerHeight - H0 - 8, at0.y + 18))}px)`;
+  const W0 = tip.offsetWidth * HUD.k, H0 = tip.offsetHeight * HUD.k;
+  tip.style.transform = `translate(${Math.max(8, Math.min(innerWidth - W0 - 8, at0.x + 20))}px, ${Math.max(8, Math.min(innerHeight - H0 - 8, at0.y + 18))}px) scale(${HUD.k})`;
 }
 /** 판의 가운데: 대상을 둘러싸 구멍으로 보이게 한다. 화면 밖으로는 나가지 않는다. */
 function ringAt(w: World): [number, number] {
-  const p = w.me, f = w.offers(p, undefined, ringMark), q = f.spot && f.spot.r < 1.5 ? f.spot : { x: p.x, z: p.z }, m = DONUT.size + 6, fit = (v: number, max: number) => (max < m * 2 ? max / 2 : Math.max(m, Math.min(max - m, v)));
+  const p = w.me, f = w.offers(p, undefined, ringMark), q = f.spot && f.spot.r < 1.5 ? f.spot : { x: p.x, z: p.z }, m = (DONUT.size + 6) * HUD.k, fit = (v: number, max: number) => (max < m * 2 ? max / 2 : Math.max(m, Math.min(max - m, v)));
   at.set(q.x, (f.target?.y ?? 0) + Math.min(0.5, (f.target?.h ?? 1) / 2), q.z).project(camera);
   return [fit(((at.x + 1) / 2) * innerWidth, innerWidth), fit(((1 - at.y) / 2) * innerHeight, innerHeight)];
 }
@@ -368,6 +371,12 @@ function read(w: World): Input {
   if (dig && c.use) {
     out.use = false;
     if (fresh && p.act === "none") (out.deed = "raze"), (out.at = dig);
+  }
+  // 낫으로 다 자란 작물을 가리키면 휘두르지 않고 거둔다. 누르고 있으면 가리키는 대로 이어서 거둔다
+  const ripe = thing === "sickle" && p.hold < 0 && !p.chore && pointAt ? w.plotAt(...pointAt) : null;
+  if (c.use && ripe && ripe.gone <= 0 && (ripe.grown ?? 1) >= 1 && Math.hypot(ripe.x - p.x, ripe.z - p.z) < 1.35) {
+    out.use = false;
+    if (p.act === "none") (out.deed = "harvest"), (out.mark = `b${ripe.id}`);
   }
   if (tool === undefined || thing === "hoe") {
     if (p.hold < 0 && !p.chore) {
@@ -477,7 +486,7 @@ function menu(w: World): void {
     const a = (Math.PI * 2 * k) / n, r = DONUT.mid * 2;
     return `<div class="opt${q.ok ? "" : " no"}" style="transform:translate(${Math.round(Math.sin(a) * r)}px,${Math.round(-Math.cos(a) * r)}px)">${icon(q.deed)}<span>${q.name}</span></div>`;
   }).join("") + `<div class="mid">${what}${hover?.note ? `<small>${hover.note}</small>` : ""}${all.length > 1 ? `<small><b>휠</b>로 다른 것 ${i + 1}/${all.length}</small>` : ""}</div>`);
-  ring.style.transform = `translate(${cx}px, ${cy}px)`;
+  ring.style.transform = `translate(${cx}px, ${cy}px) scale(${HUD.k})`;
 }
 
 // ---- 화면 위: 막대, 피해 숫자
@@ -503,7 +512,7 @@ function hud(dt: number, stamina: number, tired: boolean, health: number): void 
       continue;
     }
     at.set(n.x, n.y + Math.min(0.5, n.t * 2.4) - Math.max(0, n.t - 0.25) * 0.2, n.z).project(camera);
-    n.el.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -50%) scale(${n.t < 0.08 ? 1.35 : 1})`;
+    n.el.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -50%) scale(${(n.t < 0.08 ? 1.35 : 1) * HUD.k})`;
     n.el.style.opacity = String(Math.min(1, (0.75 - n.t) * 5));
   }
 }
@@ -602,12 +611,12 @@ const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(
     scar.clear(), leafy.clear(), growing.clear();
     farm.wild.forEach((_, n) => farm.grow(n, 1));
     pools.clear(), above.clear();
-    for (const o of lootA.values()) scene.remove(o);
+    for (const o of lootA.values()) scene.remove(o), (lootOf[o.name] ??= []).push(o.userData.actor);
     lootA.clear();
     (sooty.length = rolled.length = 0), (left = 0), (myself.pending = null), (stoke = false), (order = null), (making = null), (sale = null), (zone = ""), (fade = 0);
     for (const g of gels) (g.id = -1), (g.actor.group.visible = false);
     for (const d of props) d.stand.rotation.set(0, 0, 0);
-    for (const [id, d] of builds) scene.remove(d.stand), bowls.delete(id);
+    for (const [id, d] of builds) scene.remove(d.stand), d.actor.dispose(), bowls.get(id)?.drop(), bowls.delete(id);
     builds.clear(), filled.clear(), moving.clear();
     for (const q of FIELD) w.raise(w.addPlot(q.x + 0.5, q.z + 0.5), q.crop, q.grown);
     w.events = [];
@@ -1072,7 +1081,7 @@ function offer(w: World): void {
   const chips = [hot > 0 && `<b>${icon("hot")}${Math.ceil(hot)}</b>`, p.state.burn > 0 && `<b>${icon("burn")}불탐</b>`, p.state.wet > 0 && `<b>${icon("wet")}${Math.ceil(p.state.wet)}</b>`, p.blade.burn > 0 && `<b>${icon("flame")}${Math.ceil(p.blade.burn)}</b>`, (p.blade.oil ?? 0) > 0 && `<b>${icon("coat")}${Math.ceil(p.blade.oil!)}</b>`, (p.state.ice ?? 0) > 0 && `<b>${icon("ice")}</b>`, (p.state.oil ?? 0) > 0 && `<b>${icon("tar")}${Math.ceil(p.state.oil!)}</b>`].filter(Boolean).join("");
   put($("#chips"), chips);
   // 앞의 것 위에 할 일을 띄운다
-  const f = !held && o && !aiming && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") && best && (best.ok || best.deed === "sleep" || best.deed === "water" || best.deed === "plant") ? best : null, spotted = f && w.offers(p, undefined, ringMark);
+  const f = !held && o && !aiming && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") && best && (best.ok || best.deed === "sleep" || best.deed === "water" || best.deed === "plant" || best.deed === "harvest") ? best : null, spotted = f && w.offers(p, undefined, ringMark);
   $("#focus").hidden = !f;
   mark = null;
   if (f && spotted) {
@@ -1080,7 +1089,7 @@ function offer(w: World): void {
     put($("#focus"), `<b>${keyOf("act")}</b>${icon(f.deed)}${f.name}${f.note ? `<small>${f.note}</small>` : ""}${b && b === grabs ? `<b class="also">${lift}</b>${icon("lift")}들기` : ""}`);
     $("#focus").classList.toggle("no", !f.ok);
     at.set(fx0, high + 0.35, fz0).project(camera);
-    $("#focus").style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+    $("#focus").style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%) scale(${HUD.k})`;
     if (b && b.r < 1) mark = { x: b.x, y: 0, z: b.z, r: Math.max(0.34, b.r + 0.12), kind: "good" };
   }
   // 들 수 있는 것이 상호작용할 것과 다르면 그 위에 따로 띄운다
@@ -1089,7 +1098,7 @@ function offer(w: World): void {
   if (apart) {
     put($("#grabtag"), `<b>${lift}</b>${icon("lift")}들기<small>${kg(apart.mass)}</small>`);
     at.set(apart.x, apart.y + Math.min(2.2, apart.h) + 0.3, apart.z).project(camera);
-    $("#grabtag").style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+    $("#grabtag").style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%) scale(${HUD.k})`;
     mark ??= { x: apart.x, y: apart.y, z: apart.z, r: apart.r + 0.12, kind: "good" };
   }
   const put1 = held ? null : setting();
@@ -1229,19 +1238,27 @@ function gearOf(p: Player): Kind | null {
 function handsFull(p: World["players"][0], w: World): void {
   const { sickle, hammer, can } = hero, inHand = carried(p), j = p.job, crop = j?.deed === "harvest" ? CROPS[w.bodies[j.target].fix!.name as keyof typeof CROPS] : null, idle = !j && p.hold < 0 && !p.chore && p.act !== "roll";
   // 두 손으로 드는 것(거둔 작물)과 한 손에 드는 것
-  const both: Item | null = crop && j!.done && p.t < crop.time * 0.93 ? crop.item : null;
+  const both: Item | null = crop && j!.done && p.t < crop.time * 0.97 ? crop.item : null;
   const one: Item | null = j ? (j.deed === "craft" ? j.item! : (j.deed === "place" && !j.done) || (j.deed === "light" && !j.done) ? (j.item ?? "flint") : j.deed === "cook" ? (j.done ? "roast" : j.item!) : j.deed === "stoke" && !j.done ? j.item! : j.deed === "eat" && p.t < 0.62 ? j.item! : null) : idle && inHand && !isTool(inHand) ? inHand : null;
   const what = both ?? one;
   for (const [k, a] of hero.prize) a.group.visible = k === what;
   if (what) prizeOf(what).group.visible = true;
-  sickle.group.visible = !!crop?.sickle && !j!.done;
+  sickle.group.visible = false;
   hammer.group.visible = j?.deed === "craft" && w.bodies[j.target]?.kind === "bench";
   can.group.visible = j ? j.deed === "water" || j.deed === "fill" : idle && inHand === "can" && p.act === "none";
   if (!what && !sickle.group.visible && !hammer.group.visible && !can.group.visible) return;
   me.group.updateMatrixWorld(true);
   const r = me.spot("foreR", new THREE.Vector3(0, -0.27, 0)), l = me.spot("foreL", new THREE.Vector3(0, -0.27, 0)), sx = -Math.sin(p.yaw), sz = -Math.cos(p.yaw), pg = (what ? prizeOf(what) : sickle).group;
-  if (both) pg.position.copy(r).add(l).multiplyScalar(0.5).add(hand.set(sx * 0.12, both === "carrot" ? -0.42 : -0.12, sz * 0.12));
-  else if (one) pg.position.copy(r).add(hand.set(sx * 0.1, -0.1, sz * 0.1));
+  // 거둔 것은 자란 자리에서 손으로 딸려 온다. 낫으로 벤 것은 왼팔로 받아 안고, 뽑거나 딴 것은 두 손에 든다. 끝에는 가방으로 들어가며 작아진다
+  let tuck = 1;
+  if (both) {
+    const from = w.bodies[j!.target], u = Math.max(0, Math.min(1, (p.t - crop!.at) / (crop!.time * 0.2))), k = u * u * (3 - 2 * u);
+    if (crop!.sickle) pg.position.copy(l).add(hand.set(sx * 0.2 + sz * 0.05, -0.02, sz * 0.2 - sx * 0.05));
+    else pg.position.copy(r).add(l).multiplyScalar(0.5).add(hand.set(sx * 0.12, both === "carrot" ? -0.42 : -0.12, sz * 0.12));
+    if (crop!.clip !== "pull") pg.position.lerp(hand.set(from.x, from.y + (both === "sunflower" ? 0.95 : 0.15), from.z), 1 - k);
+    tuck = Math.min(1, (crop!.time * 0.97 - p.t) / (crop!.time * 0.12));
+  }
+  if (!both && one) pg.position.copy(r).add(hand.set(sx * 0.1, -0.1, sz * 0.1));
   pg.rotation.set(0, p.yaw + Math.PI, 0);
   const gear = gearOf(p);
   if (gear && what) {
@@ -1272,7 +1289,7 @@ function handsFull(p: World["players"][0], w: World): void {
     hammer.group.rotateX(Math.PI / 2);
     return;
   }
-  pg.scale.setScalar(large * (j?.deed === "eat" ? 0.7 - 0.3 * Math.min(1, p.t / 0.62) : 1));
+  pg.scale.setScalar(large * tuck * (j?.deed === "eat" ? 0.7 - 0.3 * Math.min(1, p.t / 0.62) : 1));
   sickle.group.position.copy(r);
   const bone = me.bone("foreR");
   if (bone) bone.getWorldQuaternion(sickle.group.quaternion);
@@ -1321,7 +1338,7 @@ function jelly(dt: number, w: World, burning: { x: number; y: number; z: number;
     if (b.left < b.hp) {
       if (!g.bar) $("#foes").append((g.bar = document.createElement("i")));
       at.set(b.x, b.y + 1.25 * g.size, b.z).project(camera);
-      g.bar.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -50%)`;
+      g.bar.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -50%) scale(${HUD.k})`;
       g.bar.style.setProperty("--k", String(Math.max(0, b.left / b.hp)));
     }
     if (g.bar) g.bar.hidden = b.left >= b.hp;
@@ -1421,7 +1438,9 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   if (hero === myself) PUSHER.value.set(x, y, z, 0.8);
   // 덤불을 헤치면 잎이 떨어진다
   if (p.brush < 0.65 && p.speed > 0.4 && (hero.rustle += p.speed * dt) > 0.45) (hero.rustle = 0), sound.cut(), fx.cut(x, y + 0.2, z, 0, 0);
-  me.sheathed = big || (!p.chore && !p.job && WIELD[carried(p) as Thing] === undefined) || (!!p.job && p.job.deed !== "coat" && p.job.deed !== "till" && p.job.deed !== "raze") || (p.act === "throw" && p.t < 0.3);
+  const reaping = p.job?.deed === "harvest" && !!CROPS[w.bodies[p.job.target].fix!.name as keyof typeof CROPS]?.sickle;
+  // 베어 거둘 때는 들고 있던 낫을 그대로 쓴다
+  me.sheathed = big || (!p.chore && !p.job && WIELD[carried(p) as Thing] === undefined) || (!!p.job && !reaping && p.job.deed !== "coat" && p.job.deed !== "till" && p.job.deed !== "raze") || (p.act === "throw" && p.t < 0.3);
   me.hot += (Math.max(p.blade.burn > 0 ? 0.9 : 0, p.blade.hot > 0 ? 0.35 + Math.min(0.65, p.blade.hot / 12) : 0, p.act === "heat" ? p.blade.heat / 1.5 : 0) - me.hot) * Math.min(1, dt * 8);
   if (p.down) me.drive("cook", 0.5);
   else if (p.act === "blow") me.drive(p.move!.clip, p.t / p.move!.time);
@@ -1459,7 +1478,7 @@ function tags(w: World): void {
     if (!p || !v) continue;
     h.tag.textContent = `${net.mates.get(h.id)?.name || PRESETS[0].name}${p.down ? " (쓰러짐)" : p.bed ? " (잠자리)" : ""}`;
     at.set(v.x, v.y + (p.down ? 1.8 : 2.25), v.z).project(camera);
-    h.tag.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+    h.tag.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -100%) scale(${HUD.k})`;
   }
 }
 /** 함께 있는 사람들의 모습을 맞춘다: 들어오면 세우고, 나가면 걷고, 차림이나 연장이 바뀌면 갈아입힌다. */

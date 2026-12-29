@@ -1,5 +1,5 @@
 // 일: 앞의 것을 알아보고, 도구로 일하고, 거두고 심고, 먹고 판다. World에 붙는 함수들이다 (world.ts가 모은다).
-import { type Bag, FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./items";
+import { type Bag, CROPS, FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./items";
 import { fits, isItem, type Job, JOBS, supply } from "./jobs";
 import { CAN, DASH, type Liquid, POOL, POUR } from "./stuff";
 import { type Body, type Deed, dirOf, type Found, type Input, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
@@ -194,7 +194,7 @@ export const work = {
       if (v < Infinity && l.length) found.push({ key: place ? `p${place.x},${place.z}` : target ? `b${target.id}` : "pool", v, target, place, spot: spot && { x: spot.x, z: spot.z, r: spot.r }, list: l });
     };
     const o = (deed: Deed, target: Body | null, ok = true, note = ""): Offer => ({ deed, ok, target, note });
-    const wood = FUELS.filter((k) => p.bag[k] > 0), food = RAW.find((k) => p.bag[k] > 0), grip = p.grip, seed = isItem(grip) && !!ITEM[grip].seed && p.bag[grip] > 0, can = grip === "can";
+    const wood = FUELS.filter((k) => p.bag[k] > 0), food = RAW.find((k) => p.bag[k] > 0), grip = p.grip, seed = isItem(grip) && !!ITEM[grip].seed && p.bag[grip] > 0, can = grip === "can", reap = grip === null && TOOLS[p.tool].tool === "sickle";
     // 빈 그릇을 고르고 있으면 뜰 수 있는 곳에서 뜨기가 먼저다
     const cup = p.hold < 0 ? this.inBag(p) : null, dip = !!cup && !!this.canDraw(p), tub = cup && this.tub(p, cup);
     for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
@@ -203,7 +203,11 @@ export const work = {
       if (b.fix && isCrop(name) && (b.gone <= 0 || this.plots.includes(b) || !this.plots.length)) {
         const v = near(b.x, b.z, 0.25, 1.15), dry = !b.moist && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
         if (b.gone > 0) put(v + (seed ? 0 : 0.4), b, [seed && o("plant", b), dry]);
-        else if ((b.grown ?? 1) >= 1) put(v, b, [o("harvest", b)]);
+        else if ((b.grown ?? 1) >= 1) {
+          // 베어 거두는 작물(양배추, 해바라기)은 낫을 들어야 한다. 뽑거나 따는 것은 무엇을 들고 있든 된다
+          const ok = reap || !CROPS[name].sickle;
+          put(v + (ok ? 0 : 0.5), b, [o("harvest", b, ok, ok ? "" : "낫을 들고 벤다")]);
+        }
         // 물까지 준 것은 볼일이 없으니 뒤로 물린다
         else put(v + (dry ? 0.05 : 1.5), b, [dry]);
         continue;

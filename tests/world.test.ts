@@ -389,7 +389,7 @@ describe("현실성", () => {
   it("작물은 거두고 다시 심고, 물 준 날만 자란다", () => {
     const w = make(), p = w.join(1, 15, 15), c = w.addFixture(15.8, 15, 0, 0.3, 0.6, "leaf", 1, { name: "carrot", blocks: [], safe: true });
     p.yaw = E;
-    run(w, 0.5, (n) => ({ deed: n === 0 ? "harvest" : null }));
+    run(w, 0.5, (n) => ({ wield: 3, deed: n === 1 ? "harvest" : null }));
     // 뽑아 올리기 전에는 아직 손에 없다
     expect(p.bag.carrot).toBe(0);
     expect(p.job?.deed).toBe("harvest");
@@ -410,10 +410,10 @@ describe("현실성", () => {
   it("토마토는 포기가 남아 다시 열리고, 거두다 구르면 거두지 못한다", () => {
     const w = make(), p = w.join(1, 15, 15), c = w.addFixture(15.8, 15, 0, 0.3, 0.9, "leaf", 1, { name: "tomato", blocks: [], safe: true });
     p.yaw = E;
-    run(w, 1, (n) => ({ deed: n === 0 ? "harvest" : null, roll: n === 20, mx: n === 20 ? -1 : 0 }));
+    run(w, 1, (n) => ({ wield: 3, deed: n === 1 ? "harvest" : null, roll: n === 20, mx: n === 20 ? -1 : 0 }));
     expect(p.bag.tomato).toBe(0);
     Object.assign(p, { x: 15, z: 15, yaw: E });
-    run(w, 1.5, (n) => ({ deed: n === 0 ? "harvest" : null }));
+    run(w, 1.5, (n) => ({ wield: 3, deed: n === 1 ? "harvest" : null }));
     expect(p.bag.tomato).toBe(1);
     expect(c.gone).toBe(0);
     expect(c.grown).toBeCloseTo(0.6);
@@ -630,7 +630,7 @@ describe("하루", () => {
   it("수확한 뒤 우물에서 물을 떠도 밭으로 끌려가지 않는다", () => {
     const w = farm(), p = w.join(1, 22, 25), c = w.addFixture(22.7, 25, 0, 0.3, 0.6, "leaf", 1, { name: "carrot", blocks: [], safe: true }), b = w.add("pail", 24, 23.6);
     p.yaw = E;
-    run(w, 1.5, (n) => ({ deed: n === 0 ? "harvest" : null }));
+    run(w, 1.5, (n) => ({ wield: 3, deed: n === 1 ? "harvest" : null }));
     expect(c.gone).toBeGreaterThan(0);
     Object.assign(p, { x: 24, z: 24.2, yaw: 0 });
     run(w, 0.4, (n) => ({ grab: n === 0 }));
