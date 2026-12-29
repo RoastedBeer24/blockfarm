@@ -422,9 +422,11 @@ export const objects = {
   },
   /** 겹친 물건을 떼어 놓는다. 무거운 것은 덜 움직이고, 벽에 막히면 상대가 더 물러난다. */
   part(this: World): void {
-    for (let i = 0; i < this.solid.length; i++) for (let j = i + 1; j < this.solid.length; j++) {
-      const a = this.solid[i], b = this.solid[j];
-      if (a.gone > 0 || b.gone > 0 || a.by || b.by || (a.fixed && b.fixed) || a.y + a.h <= b.y + 0.05 || b.y + b.h <= a.y + 0.05) continue;
+    const live = this.solid.filter((b) => b.gone <= 0 && !b.by);
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+      const a = live[i], b = live[j], span = a.r + b.r;
+      // 멀리 떨어진 것은 바로 넘긴다. 물건이 몇백 개여도 빨라야 한다
+      if (b.x - a.x >= span || a.x - b.x >= span || b.z - a.z >= span || a.z - b.z >= span || (a.fixed && b.fixed) || a.y + a.h <= b.y + 0.05 || b.y + b.h <= a.y + 0.05) continue;
       let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
       const r = a.r + b.r;
       if (d >= r - 1e-4) continue;
