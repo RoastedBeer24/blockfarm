@@ -105,7 +105,7 @@ export class Controls {
   }
   private up(code: string, t: number): void {
     if (!this.keys.delete(code)) return;
-    if (options.bind.run.includes(code) && t - this.shift < 190) this.once.add("roll");
+    if (options.bind.run.includes(code) && t - this.shift < 220) this.once.add("roll");
     if (this.hold?.by === code) this.release(t);
     if (this.shoving && options.bind.shove.includes(code)) (this.shoving = false), (this.pushed = true);
     if (this.ready >= 0 && options.bind[`skill${this.ready + 1}` as Action].includes(code)) (this.skill = this.ready), (this.ready = -1);

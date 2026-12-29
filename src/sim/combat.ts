@@ -200,6 +200,13 @@ export const combat = {
       if (b.fixed) (b.wx += fx * 9), (b.wz += fz * 9);
       else this.kick(b, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str, b.mass)), p.id);
     }
+    // 친구는 다치지 않고 한 걸음쯤 밀려난다
+    for (const o of this.players) {
+      const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
+      if (o === p || o.down || o.bed || p.struck.includes(-o.id) || d > q.reach + RULES.radius || Math.abs(o.y - p.y) > 1 || Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > q.arc / 2) continue;
+      p.struck.push(-o.id);
+      if (o.act === "none" || o.act === "heat") this.end(o), (o.gx = fx * 18), (o.gz = fz * 18);
+    }
     // 나무를 흔들면 열매가 떨어진다
     for (const b of this.around(p.x, p.z, 1)) if (b.mat === "tree" && b.gone <= 0 && !p.struck.includes(b.id) && Math.hypot(b.x - p.x, b.z - p.z) < q.reach + b.r) {
       p.struck.push(b.id);

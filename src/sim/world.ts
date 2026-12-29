@@ -7,7 +7,7 @@ import { type Bag, emptyBag } from "./items";
 import { JOBS, timing } from "./jobs";
 import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
-import { type Body, dirOf, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
+import { level, type Body, dirOf, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
 import { LONGSWORD, TOOLS } from "./weapons";
 import { combat } from "./combat";
 import { elements } from "./elements";
@@ -268,6 +268,16 @@ export class World {
       // 처음에 빠르고 끝에 느리다. 다 더하면 far
       const k = p.t / RULES.roll.time, v = (RULES.roll.far / RULES.roll.time) * 1.5 * (1 - k * k);
       (vx = p.dx * v), (vz = p.dz * v);
+      // 몸으로 들이받은 가벼운 것은 굴러가거나 엎어진다
+      for (const b of this.solid) {
+        const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
+        if (b.gone > 0 || b.by || b.fixed || b.foe || b.mass > p.stats.str * 3 || Math.abs(b.y - p.y) > 0.6 || d > RULES.radius + b.r + 0.1 || dx * p.dx + dz * p.dz < d * 0.4 || p.struck.includes(b.id)) continue;
+        p.struck.push(b.id);
+        this.kick(b, p.dx + dx * 0.5, p.dz + dz * 0.5, Math.min(6, (v * 9) / (4 + b.mass)), p.id);
+        // 던진 것과 달리 몸이 지나치지 못한다
+        b.fly = 0;
+        this.events.push({ type: "bump", target: b.id, power: 5, x: b.x, y: b.y + 0.3, z: b.z });
+      }
       // 굴러서 발밑의 작은 불을 비벼 끈다
       for (const b of this.around(p.x, p.z, 1)) if (b.kind === "grass" && b.state.burn > 0 && Math.hypot(b.x - p.x, b.z - p.z) < 0.7) (b.state.burn = 0), this.events.push({ type: "change", what: "body", id: b.id, change: "out" });
     } else if (p.act === "blow") {
@@ -308,6 +318,8 @@ export class World {
     if (p.act !== "none") (p.gx = vx * 0.5), (p.gz = vz * 0.5);
     p.brush = 1;
     for (const t of this.thick.get(fold(p.x, p.z)) ?? []) if (!t.off && p.y < t.h * 0.7 && Math.hypot(p.x - t.x, p.z - t.z) < t.r + 0.2) p.brush = Math.min(p.brush, t.slow);
+    // 샘은 발목까지 잠겨 조금 더디다
+    if (!p.air && this.puddles.some((q) => q.spring && !(q.ice! > 0) && level(q, p.y) && Math.hypot(q.x - p.x, q.z - p.z) < q.r * 0.85)) p.brush = Math.min(p.brush, 0.78);
     (vx *= p.brush), (vz *= p.brush);
     const ox = p.x, oz = p.z;
     // 밟고 선 물건이 움직이면 함께 실려 간다
@@ -358,11 +370,12 @@ export class World {
   }
   /** 물건에서 비켜선다. 둘 사이에 끼였을 수 있으므로 몇 번 되풀이한다. */
   clear(p: Player): void {
+    // 모닥불은 디딜 수 없으므로, 그 위로 떨어질 때는 닿기 전에 미리 비켜선다
     const x0 = p.x, z0 = p.z;
     for (let round = 0; round < 6; round++) {
       let hit = false;
       for (const b of this.solid) {
-        if (!this.blocks(b) || (p.id === b.thrower && b.fly > 0) || b.y + b.h <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
+        if (!this.blocks(b) || (p.id === b.thrower && b.fly > 0) || b.y + b.h + (b.kind === "campfire" && p.air && p.vy < 0 ? 0.7 : 0) <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
         const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
         if (d < r - 1e-4) {
           // 가벼운 것은 걸어가는 몸에 밀려 조금씩 움직인다

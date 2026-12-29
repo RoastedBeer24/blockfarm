@@ -194,3 +194,54 @@ describe("점검에서 찾은 것", () => {
     expect(run(w, 5).some((e) => e.type === "boom")).toBe(true);
   });
 });
+
+describe("몸과 물건의 상호작용", () => {
+  it("구르며 들이받은 것은 밀려나고, 몸이 뚫고 지나가지 않는다", () => {
+    for (const k of ["pail", "jar", "crate", "barrel"] as const) {
+      const w = make(), p = hero(w), b = w.add(k, 16.8, 15);
+      let worst = 0;
+      run(w, 1.5, (n) => (b.gone <= 0 && (worst = Math.max(worst, b.r + 0.3 - Math.hypot(b.x - p.x, b.z - p.z))), { mx: n < 3 ? 1 : 0, roll: n === 1 }));
+      expect(b.x, k).toBeGreaterThan(16.95);
+      expect(p.x, k).toBeLessThan(b.x);
+      expect(worst, k).toBeLessThan(0.12);
+    }
+  });
+  it("쌓인 것은 위의 것부터 든다", () => {
+    const w = make(), p = hero(w), c = w.add("crate", 15, 14.1), b = w.add("pail", 15, 14.1, c.h);
+    p.yaw = 0;
+    run(w, 0.4, (n) => ({ grab: n === 3 }));
+    expect(p.hold).toBe(b.id);
+  });
+  it("발밑에 물을 부으면 몸의 불이 꺼진다", () => {
+    const w = make(), p = hero(w), b = w.add("pail", 3, 3);
+    w.fillTo(b, 8, "water"), (p.hold = b.id), (b.by = 1), (p.state.burn = 4);
+    run(w, 1.2, (n) => ({ use: n === 0, aim: 0, far: 0.3, pour: true }));
+    expect(p.state.burn).toBe(0);
+  });
+  it("횃불을 고르고 타는 불에 대면 불이 옮아 손에 들린다", () => {
+    const w = make(), p = hero(w), f = w.add("campfire", 15, 14), T = "torch" as Item;
+    (f.state.burn = 300), (p.bag[T] = 1), (p.yaw = 0);
+    run(w, 0.1, () => ({ item: T }));
+    expect(w.offers(p).list[0].deed).toBe("light");
+    run(w, 0.5, (n) => ({ item: T, deed: n === 0 ? "light" : null }));
+    expect([w.bodies[p.hold]?.kind, w.bodies[p.hold]?.state.burn > 0, p.bag[T]]).toEqual(["torch", true, 0]);
+  });
+  it("친구를 밀치면 다치지 않고 밀려난다", () => {
+    const w = make(), p = hero(w), q = w.join(2, 15.9, 15);
+    for (let n = 0; n < 60; n++) w.tick(new Map([[1, { ...IDLE, shove: n === 0, aim: -Math.PI / 2 }], [2, IDLE]]));
+    expect(q.x).toBeGreaterThan(16.3);
+    expect([q.health, p.health]).toEqual([100, 100]);
+  });
+});
+
+describe("모닥불", () => {
+  it("위로 뛰어내려도 불 속에 파묻히지 않고 옆으로 비켜 내린다", () => {
+    for (const [dx, dz] of [[0.05, 0], [0.2, 0.1], [-0.3, 0.25]]) for (const mx of [0, 1]) {
+      const w = make(), p = hero(w), f = w.add("campfire", 15 + dx, 15 + dz);
+      (p.y = 1.1), (p.air = true), (p.vy = 0);
+      let worst = 0;
+      run(w, 1, () => (p.y < 0.08 && (worst = Math.max(worst, f.r + 0.3 - Math.hypot(f.x - p.x, f.z - p.z))), { mx }));
+      expect(worst).toBeLessThan(0.08);
+    }
+  });
+});

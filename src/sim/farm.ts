@@ -75,7 +75,8 @@ export const farm = {
     const b = this.vesselAt(x, z);
     if (b) return this.fillTo(b, Math.min(b.cap!, b.fill!.kg + DASH), "water");
     const plot = this.plotAt(x, z), dry = !!plot && !plot.moist && plot.gone <= 0;
-    this.drench(x, z, 0.35, "water", p.id);
+    // 몸에 불이 붙었으면 제게도 뿌려 끈다
+    this.drench(x, z, 0.35, "water", p.state.burn > 0 ? 0 : p.id);
     if (plot) dry && this.gain(p, "farm", 1), (plot.moist = true);
     else this.spill(x, z, 0.5, "water");
   },

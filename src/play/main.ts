@@ -176,6 +176,8 @@ function size(): void {
   // 세로로 들면 조금 물러나 좌우가 보이게 한다
   dist = camera.aspect < 1 ? 22 : 17;
   camera.updateProjectionMatrix();
+  // 창(가방, 만들기, 인물, 불가)은 화면에 맞춰 키운다. 가방 창(640x520)이 들어가는 만큼, 0.25배씩
+  document.body.style.setProperty("--ui", String(Math.max(1, Math.min(2.5, Math.floor(Math.min(innerWidth / 672, innerHeight / 536) * 4) / 4))));
 }
 addEventListener("resize", size);
 
@@ -227,7 +229,7 @@ function nameOf(b: Body): string {
 function options0(w: World): Option[] {
   const { list, target } = w.offers(w.me, undefined, ringMark);
   return list.map((o) => {
-    const b = o.target, name = o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "밑동 캐기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
+    const b = o.target, name = o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "밑동 캐기" : o.deed === "light" && b && b.state.burn > 0 ? "횃불에 불 옮기기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
     return { deed: o.deed, name, note: o.ok ? "" : o.note, ok: o.ok, target: b ?? target };
   });
 }
@@ -324,9 +326,11 @@ function target(w: World, g: Grip): { yaw: number; far: number; pour: boolean } 
   if (!g.lift && (b.fill?.kg ?? 0) <= 0.5) return null;
   const made = (yaw: number, far: number) => ({ yaw, far, pour: !g.lift });
   const q = ground(g.x + g.dx, g.y + g.dy, p.y), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 0;
-  return q && d > 0.55 ? made(yawOf(q.x - p.x, q.z - p.z), Math.min(max, d)) : null;
+  return q && d > (g.lift ? 0.55 : 0.25) ? made(yawOf(q.x - p.x, q.z - p.z), Math.min(max, d)) : null;
 }
 
+/** 몸의 불을 끌 물을 들고 있는가. */
+const douse = (w: World): boolean => { const f = w.me.hold >= 0 ? w.bodies[w.me.hold].fill : undefined; return w.me.state.burn > 0 && f?.liquid === "water" && f.kg > 0.5; };
 function read(w: World): Input {
   const p = w.me;
   if (paused()) {
@@ -410,6 +414,8 @@ function read(w: World): Input {
     if (t) (out.use = true), (out.aim = t.yaw), (out.far = t.far), (out.pour = t.pour);
     else if (tapped(done)) {
       if (done.lift) out.grab = true;
+      // 몸에 불이 붙었으면 든 물을 바로 제게 붓는다
+      else if (douse(w)) (out.use = out.pour = true), (out.aim = p.yaw), (out.far = 0.3);
       else if (w.canDraw(p)) out.deed = "draw";
       else if (w.packable(w.bodies[p.hold]) === "") out.deed = "stow";
       else say(`${(w.bodies[p.hold].fill?.kg ?? 0) > 0.5 ? "누른 채 끌면 끼얹는다. " : ""}내려놓기는 ${keyOf("grab")}`);
@@ -1053,6 +1059,7 @@ function offer(w: World): void {
   let html = "";
   const full = (held?.fill?.kg ?? 0) > 0.5, lift = keyOf("grab"), able = !held && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") ? w.nearest(p) : null, grabs = able && canLift(p.stats.str, able.mass) ? able : null;
   if (aiming && held) html = aiming.pour ? `${icon("pour")}떼면 끼얹는다` : `${icon("throw")}떼면 던진다 <b>${aiming.far.toFixed(1)}칸</b> (${throwFar(p.stats.str, held.mass).toFixed(0)}칸까지)`;
+  else if (held && douse(w)) html = `<b>${act}</b>${icon("pour")}톡 눌러 몸의 불 끄기`;
   else if (held) html = `${w.canDraw(p) ? `<b>${act}</b>${icon("draw")}톡 눌러 긷기` : w.packable(held) === "" ? `<b>${act}</b>${icon("stow")}톡 눌러 챙기기` : ""}${full ? `<b>${act}</b>${icon("pour")}누른 채 끌어 끼얹기` : ""}<b>${lift}</b>${icon("put")}톡 눌러 놓기${icon("throw")}누른 채 끌어 던지기`;
   else if (p.job?.deed === "craft") html = `${icon(p.job.item as Icon)}${ITEM[p.job.item!].name} 만드는 중${p.job.more ? `, ${p.job.more}번 더` : ""}`;
   else if (p.act === "heat") html = icon("heat") + (hot > 0 ? "날이 벌겋게 달아올랐다" : `달구는 중 ${Math.min(99, Math.round((p.blade.heat / 1.5) * 100))}%`);

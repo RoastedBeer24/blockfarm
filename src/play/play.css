@@ -258,3 +258,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 .skill .meter s { display: block; height: 100%; width: calc(var(--k) * 100%); background: #63a04b; }
 .skill em { font-style: normal; font-size: 13px; text-align: right; }
 .skill small { grid-column: 1 / -1; font-size: 13px; opacity: 0.8; }
+/* 스킬 단추가 없을 때는 안내를 툴바 바로 위로 내려 사람과 대상을 가리지 않는다 */
+body:has(#skills[hidden]) #offer { bottom: 92px; }
+/* 창은 글자와 칸까지 함께 커진다 (main.ts의 size가 --ui를 정한다) */
+#bagwin .win, #station .win, #craft .win, #night .win { zoom: var(--ui, 1); max-width: none; max-height: none; }
+#drag .ic { zoom: var(--ui, 1); }
+#bagwin header #close { margin-bottom: 8px; }

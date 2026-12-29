@@ -39,7 +39,8 @@ const pc = async () => {
   await p.waitForTimeout(500);
   ok("Shift로 달린다", (await me()).speed > 4.5);
   await p.keyboard.up("ShiftLeft");
-  await p.keyboard.press("ShiftLeft", { delay: 60 });
+  // 느린 화면에서는 밖에서 보낸 톡이 200ms 넘게 눌린다. 톡의 길이가 흔들리지 않게 안에서 바로 누르고 뗀다
+  await p.evaluate(() => ["keydown", "keyup"].forEach((t) => document.body.dispatchEvent(new KeyboardEvent(t, { code: "ShiftLeft", bubbles: true }))));
   ok("Shift를 톡 치면 구른다", await p.waitForFunction(() => window.__play.world.now.players[0].act === "roll", null, { timeout: 1000 }).then(() => true, () => false));
   await p.waitForTimeout(700);
   await p.keyboard.press("Space");

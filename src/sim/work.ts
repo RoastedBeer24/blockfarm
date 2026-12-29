@@ -33,6 +33,12 @@ export const work = {
       if (!this.canDraw(p) || !isItem(p.grip) || !this.unpack(p, p.grip)) return false;
       held = true;
     }
+    if (deed === "light" && !held && p.grip === "torch" && p.bag.torch > 0) {
+      // 타는 불에 횃불을 대어 옮긴다. 꺼내 들고 있게 된다
+      const from = this.offers(p, "light", mark).target, t = from && from.state.burn > 0 ? this.unpack(p, "torch") : null;
+      if (!t) return false;
+      return (p.yaw = yawOf(from!.x - p.x, from!.z - p.z)), this.kindle(t), true;
+    }
     if (held !== !!d.held || deed === "craft") return false;
     if (!fits(p, deed)) return false;
     if (at && !mark && deed === "water") {
@@ -207,9 +213,9 @@ export const work = {
       const wet = can && (this.vesselAt(b.x, b.z) === b || (b.state.burn > 0 && b.r < 1)) && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
       if (b.kind === "campfire" || b.kind === "torch") {
         const lit = b.state.burn > 0, v = near(b.x, b.z, b.r, b.kind === "torch" ? 0.9 : 1.4);
-        const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), out = lit && o("snuff", b), pack = !lit && o("stow", b);
-        if (b.kind === "torch") put(v, b, [strike, lit && o("heat", b), out, pack, wet]);
-        else put(v, b, [strike, lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), lit && o("craft", b), out, pack, wet]);
+        const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), take = lit && grip === "torch" && p.bag.torch > 0 && o("light", b, this.handy(p, "torch")), out = lit && o("snuff", b), pack = !lit && o("stow", b);
+        if (b.kind === "torch") put(v, b, [strike, take, lit && o("heat", b), out, pack, wet]);
+        else put(v, b, [strike, take, lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), lit && o("craft", b), out, pack, wet]);
       } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), !b.burnt && !b.stump && o("shake", b)]);
       else if (name === "rock") put(near(b.x, b.z, b.r, 1), b, [o("mine", b)]);
       else if (name === "bush") put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b)]);

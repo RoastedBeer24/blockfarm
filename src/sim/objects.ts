@@ -24,8 +24,8 @@ export const objects = {
     }
   },
   /** 무거운 것이 밀리거나 굴러가며 풀과 덤불과 작물을 짓밟는다. */
-  trample(this: World, b: Body): void {
-    if (b.foe || b.mass < 9 || b.y > 0.25 || Math.hypot(b.vx, b.vz) < 1.3) return;
+  trample(this: World, b: Body, fell = false): void {
+    if (b.foe || b.mass < 9 || b.y > 0.25 || (!fell && Math.hypot(b.vx, b.vz) < 1.3)) return;
     for (const f of this.around(b.x, b.z, 1)) if (f.gone <= 0 && (f.kind === "grass" || f.mat === "leaf") && Math.hypot(f.x - b.x, f.z - b.z) < b.r + f.r * 0.4) {
       if (b.state.burn > 0) this.kindle(f);
       else this.lose(f, "cut");
@@ -91,7 +91,7 @@ export const objects = {
   },
   /** 담긴 것을 앞에 끼얹는다. 큰 통은 여러 번 나눠 붓는다. */
   tip(this: World, p: Player, b: Body): void {
-    const f = b.fill!, [fx, fz] = dirOf(p.yaw), kg = Math.min(f.kg, 10), far = Math.min(2.4, Math.max(0.8, p.far)), [x, z] = this.walls.settle(p.x + fx * far, p.z + fz * far, 0.2, p.y, 0.5);
+    const f = b.fill!, [fx, fz] = dirOf(p.yaw), kg = Math.min(f.kg, 10), far = Math.min(2.4, Math.max(0.3, p.far)), [x, z] = this.walls.settle(p.x + fx * far, p.z + fz * far, 0.2, p.y, 0.5);
     this.events.push({ type: "pour", who: p.id, liquid: f.liquid, x: p.x + fx * 0.4, z: p.z + fz * 0.4, x1: x, z1: z });
     // 한꺼번에 생기지 않는다. 줄기가 날아가 닿는 동안 가까운 데서 먼 데로 쏟아진다
     this.streams.push({ who: p.id, x: p.x + (x - p.x) * 0.62, z: p.z + (z - p.z) * 0.62, x1: x, z1: z, fx, fz, kg, all: kg, liquid: f.liquid, t: 0 });
@@ -104,6 +104,12 @@ export const objects = {
       if (b.gone > 0 || b.by || b.fixed || b.slips || Math.abs(b.y - p.y) > 0.9) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) - b.r, s = d + Math.abs(turnTo(p.yaw, yawOf(dx, dz))) * 0.22;
       if (d < 0.8 && s < score) (score = s), (best = b);
+    }
+    // 쌓여 있으면 손이 닿는 맨 위의 것부터 든다
+    for (let k = 0; best && k < 3; k++) {
+      const low: Body = best, top = this.solid.find((o) => o.gone <= 0 && !o.by && !o.fixed && !o.foe && o.y > low.y && o.y - p.y < 1.6 && this.restsOn(o) === low);
+      if (!top) break;
+      best = top;
     }
     return best;
   },
@@ -333,7 +339,7 @@ export const objects = {
       const v2 = -b.vy;
       b.y = floor;
       b.vy = v2 > 2.8 && b.mass < 40 ? v2 * bounce * 0.75 : 0;
-      if (v2 > 1.8) this.plop(b, v2);
+      if (v2 > 1.8) this.plop(b, v2), this.trample(b, true);
       if (v2 > 0) (b.vx *= 0.75), (b.vz *= 0.75);
       if (v2 > 3 && b.fill?.kg && !b.rolls) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, b.vx * 0.7, b.vz * 0.7), this.fillTo(b, 0);
       // 울타리처럼 좁은 것 위에는 얹히지 않고, 상하게 하며 굴러떨어진다
