@@ -62,19 +62,25 @@ const was = read();
 export const options: Options = { volume: 0.7, shake: true, sharp: 2, shadow: true, help: true, ...was, bind: { ...defaults(), ...was.bind } };
 // 나중에 생긴 조작의 처음 키를 이미 다른 데 걸어 두었으면 겹치지 않게 비운다
 if (was.bind) for (const [a] of ACTIONS) if (!(a in was.bind)) options.bind[a] = options.bind[a].filter((k) => !Object.entries(was.bind!).some(([, l]) => l.includes(k)));
+// 앞 판에서 키를 모두 잃은 조작은 처음 키를 돌려준다. 그 키도 쓰이고 있으면 비워 두고, 조작 화면에서 고르게 한다
+for (const [a, , first] of ACTIONS) if (!options.bind[a].length) options.bind[a] = first.filter((k) => !Object.values(options.bind).some((l) => l.includes(k)));
 export const saveOptions = (): void => store.set(KEEP, JSON.stringify(options));
-/** 키를 건다. 다른 일에 걸려 있었으면 거기서 뺀다. 뺀 일의 이름을 준다. */
-export function rebind(action: Action, at: number, code: string): string | null {
-  let from: string | null = null;
-  const was = options.bind[action][at];
-  for (const [a, name] of ACTIONS) if (options.bind[a].includes(code)) {
-    if (a !== action) from = name;
-    options.bind[a] = options.bind[a].filter((k) => k !== code);
-    // 하나뿐이던 키를 빼앗기면 맞바꾼다. 누를 수 없는 조작이 생기지 않는다
-    if (a !== action && !options.bind[a].length && was) options.bind[a] = [was];
+/** 키를 건다. 다른 일에 걸려 있었으면 거기서 뺀다. 알릴 말이 있으면 준다. */
+export function rebind(action: Action, at: number, code: string): string {
+  const list = options.bind[action], was = list[at], own = list.indexOf(code);
+  // 제 다른 칸에 있던 키면 두 칸을 맞바꾼다
+  if (own >= 0) {
+    if (was && own !== at) (list[own] = was), (list[at] = code), saveOptions();
+    return "";
   }
-  const list = options.bind[action];
+  const other = ACTIONS.find(([a]) => a !== action && options.bind[a].includes(code));
+  if (other) {
+    const [a, name] = other, rest = options.bind[a].filter((k) => k !== code);
+    // 하나뿐이던 키를 가져오면 맞바꾼다. 바꿔 줄 키가 없으면 옮기지 않는다. 누를 수 없는 조작이 생기면 안 된다
+    if (!rest.length && !was) return `${keyName(code)}: "${name}"에 하나뿐인 키라 옮길 수 없다`;
+    options.bind[a] = rest.length ? rest : [was];
+  }
   list[Math.min(at, list.length)] = code;
   saveOptions();
-  return from;
+  return other ? `${keyName(code)}: "${other[1]}"에서 옮겨 왔다` : "";
 }

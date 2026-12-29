@@ -32,4 +32,21 @@ describe("설정과 저장 공간", () => {
     const { options: q } = await open();
     expect([q.volume, q.sharp, q.help, q.bind.up]).toEqual([0, 1, false, ["KeyT"]]);
   });
+  it("키를 어떻게 바꿔도 누를 수 없는 조작이 생기지 않는다", async () => {
+    const { options: q, ACTIONS, rebind } = await open(), codes = ACTIONS.flatMap(([, , k]) => k).concat("KeyT", "KeyY", "Mouse3");
+    let r = 7;
+    const dice = (n: number) => (r = (r * 48271) % 2147483647) % n;
+    for (let i = 0; i < 4000; i++) {
+      rebind(ACTIONS[dice(ACTIONS.length)][0], dice(2), codes[dice(codes.length)]);
+      const all = ACTIONS.flatMap(([a]) => q.bind[a]);
+      expect(ACTIONS.filter(([a]) => !q.bind[a].length || q.bind[a].length > 2 || q.bind[a].some((k) => !k)).map(([a]) => a), `${i}번째`).toEqual([]);
+      expect(new Set(all).size).toBe(all.length);
+    }
+    expect(rebind("up", 0, q.bind.up[0])).toBe("");
+  });
+  it("앞 판에서 잃은 키는 돌려준다", async () => {
+    disk.set("blockfarm-options", '{"bind":{"right":[],"act":["KeyF","KeyD"],"shove":[]}}');
+    const { options: q } = await open();
+    expect([q.bind.right, q.bind.shove]).toEqual([["ArrowRight"], ["KeyV"]]);
+  });
 });

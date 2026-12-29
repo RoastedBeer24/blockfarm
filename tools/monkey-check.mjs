@@ -62,6 +62,9 @@ ok("오류 없음", !errs.length, [...new Set(errs)].slice(0, 5).join("\n     ")
 // 창을 모두 닫고 걸어 본다
 for (let i = 0; i < 8 && (await p.evaluate(() => { const g = window.__play; return g.front.screen !== "title" && (g.front.open || g.bag.open || g.shop.at || g.station.at); })); i++) await p.keyboard.press("Escape"), await p.waitForTimeout(150);
 if (await p.evaluate(() => window.__play.front.screen === "title")) await start();
+// 누르다가 조작 키를 바꿨을 수 있다. 걸 키가 없는 조작은 없어야 하고, 걸어 볼 때는 처음 키로 되돌린다
+ok("누를 수 없는 조작이 없다", await p.evaluate(() => Object.values(JSON.parse(localStorage["blockfarm-options"] ?? "{}").bind ?? {}).every((l) => l.length > 0)));
+await p.evaluate(() => { const f = window.__play.front, title = f.screen === "title"; f.go("keys", false); for (let i = 0; i < 2; i++) document.querySelector('[data-act="unbind"]').click(); title ? f.go("title", false) : (f.go("", false), window.__play.host.resume()); });
 await p.evaluate(() => { const g = window.__play, w = g.world.now; g.endNight(); if (g.net.role !== "guest") { const m = w.me; if (m.hold >= 0) w.free(m, w.bodies[m.hold]); [m.x, m.z] = [16.4, 23.6]; m.health = 50; m.down = 0; } });
 await p.waitForTimeout(700);
 let gone = 0;
@@ -71,8 +74,8 @@ for (const k of ["KeyA", "KeyD", "KeyW", "KeyS"]) {
   const z = await at();
   gone = Math.max(gone, Math.hypot(z[0] - q[0], z[1] - q[1]));
 }
-const s = await p.evaluate(() => { const g = window.__play; return { 화면: g.front.screen, 가방: g.bag.open, 만들기: g.shop.at, 불가: g.station.at, 멈춤: document.body.className, 끌던것: document.querySelectorAll("#drag").length, 역할: g.net.role, 어긋남: g.net.drift, 쓰러짐: g.world.now.me.down }; });
-ok("끝난 뒤에도 걷는다", gone > 0.5, `${gone.toFixed(2)}칸 ${JSON.stringify(s)}`);
+const s = await p.evaluate(() => { const g = window.__play; return { 화면: g.front.screen, 가방: g.bag.open, 만들기: g.shop.at, 불가: g.station.at, 멈춤: document.body.className, 끌던것: document.querySelectorAll("#drag").length, 역할: g.net.role, 어긋남: g.net.drift, 쓰러짐: g.world.now.me.down, 하는일: g.world.now.me.act, 일: g.world.now.me.job?.deed, 자리: [g.world.now.me.x, g.world.now.me.z], 틱: g.world.now.n, 초점: document.activeElement?.tagName, 키: JSON.parse(localStorage["blockfarm-options"] ?? "{}").bind }; });
+ok("끝난 뒤에도 걷는다", gone > 0.5, gone > 0.5 ? `${gone.toFixed(2)}칸` : `${JSON.stringify(s)} ← ${log.slice(-12).join(" ")}`);
 ok("끌던 그림이 남지 않는다", s.끌던것 === 0);
 if (room) ok("어긋나지 않았다", s.어긋남 === 0);
 await b.close();

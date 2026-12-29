@@ -95,8 +95,7 @@ export class Menu {
       const { action, at } = this.wait;
       this.wait = null;
       if (code !== "Escape") {
-        const from = rebind(action, at, code);
-        this.note = from ? `${keyName(code)}: "${from}"에서 옮겨 왔다` : "";
+        this.note = rebind(action, at, code);
       }
       host.apply(), this.draw();
     };
