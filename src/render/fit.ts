@@ -30,6 +30,21 @@ const mid = (l: number[], k: number) => l.sort((a, b) => a - b)[Math.min(l.lengt
 
 export function fit(pieces: Piece[], hide: string[]): void {
   const hat = pieces.filter((p) => p.name.startsWith("hat-")), ears = pieces.filter((p) => p.name.startsWith("ear-")), hair = pieces.filter((p) => /^(hair|bang)-/.test(p.name) && !hide.includes(p.bone));
+  // 등에 멘 것이 두꺼우면 긴 뒷머리는 그 바깥으로 흘러내린다. 어깨 위에서는 그대로고 아래로 갈수록 밀려난다
+  const load = pieces.filter((p) => p.name.startsWith("extra-") && p.bone === "back"), tail = hair.filter((p) => p.bone === "hairBack" || p.bone === "hairEnd");
+  if (load.length && tail.length) {
+    const deep = (list: Piece[], up: number) => { let z = 0; for (const p of list) { const a = spots(p.skin); for (let i = 0; i < a.count; i++) if (a.getY(i) * U < N + up) z = Math.max(z, a.getZ(i) * U); } return z; };
+    const near = Math.min(...tail.map((p) => { const a = spots(p.skin); let z = 99; for (let i = 0; i < a.count; i++) z = Math.min(z, a.getZ(i) * U); return z; }));
+    const push = Math.max(0, Math.min(4.5, deep(load, 1) - near - 0.6));
+    for (const p of tail) for (const g of [p.skin, p.hull]) {
+      const a = spots(g);
+      for (let i = 0; i < a.count; i++) {
+        // 짐을 지나면 다시 몸 쪽으로 떨어진다
+        const y = a.getY(i) * U - N, k = Math.max(0, Math.min(1, (3.5 - y) / 4)) * (1 - 0.75 * Math.max(0, Math.min(1, (-6 - y) / 8)));
+        a.setZ(i, a.getZ(i) + (push * k) / U);
+      }
+    }
+  }
   if (!hat.length && !ears.length) return;
   // 모자가 닿는 높이에서 머리의 반폭을 잰다. 삐친 가닥 하나에 끌려가지 않게 거의 바깥쪽 값을 쓴다
   const xs = [5.55], zs = [5.05], tops = [10.05], sides = [5.6];

@@ -526,10 +526,9 @@ const look0: Look = copyLook(PRESETS[0].look), doll = new Actor();
 const wearing = (held: string): Look => ({ ...look0, parts: { ...look0.parts, held } });
 const dress = () => {
   const l = wearing(TOOLS[world.now?.me.tool ?? 0].model);
-  me.size = l.size;
-  return me.wear(partsOf(l), l.colors, hidden(l));
+  return me.like(l).wear(partsOf(l), l.colors, hidden(l));
 };
-const dressDoll = () => ((doll.size = look0.size), doll.wear(partsOf(wearing(near0 === "all" ? "held-sword" : "")), look0.colors, hidden(look0)));
+const dressDoll = () => (doll.like(look0), doll.wear(partsOf(wearing(near0 === "all" ? "held-sword" : "")), look0.colors, hidden(look0)));
 /** 꾸미는 방: 놀이와 따로 둔 작은 무대. */
 const room = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, 1, 0.5, 40);
 room.background = new THREE.Color("#bfe0d8");
@@ -540,7 +539,7 @@ room.background = new THREE.Color("#bfe0d8");
   room.add(new THREE.HemisphereLight("#fff4e6", "#a9a4d8", 2.1), key, base, doll.group);
 }
 /** 꾸미는 방에서 비출 곳: [높이, 거리]. 등은 돌려서 보인다. */
-const CLOSE: Record<Near, [number, number]> = { all: [0.95, 7.4], face: [1.4, 3.6], head: [1.42, 4.6], hat: [1.5, 5], back: [1.15, 5.2], chest: [0.95, 4.2], legs: [0.6, 4.2], feet: [0.35, 3.4] };
+const CLOSE: Record<Near, [number, number]> = { all: [0.95, 7.4], face: [1.4, 3.6], head: [1.42, 4.6], hat: [1.5, 5], back: [1.15, 5.2], chest: [0.95, 4.2], waist: [0.72, 4.2], legs: [0.6, 4.2], feet: [0.35, 3.4] };
 const booth = new Booth(), gaze0 = [...CLOSE.all];
 let near0: Near = "all";
 let studio = false, turn = Math.PI - 0.35, spinning: { id: number; x: number } | null = null;
@@ -550,7 +549,7 @@ addEventListener("pointerup", () => (spinning = null));
 function drawRoom(dt: number): void {
   const W0 = innerWidth, H0 = innerHeight, box = $("#menu .win").getBoundingClientRect();
   doll.group.rotation.y = turn;
-  doll.play("idle");
+  doll.play(doll.stance);
   doll.update(dt);
   TINT.value.set("#ffffff");
   eye.aspect = W0 / H0;
@@ -1502,7 +1501,7 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   else if (p.speed > 0.3 && big) me.play("haul", p.speed / RULES.walk * 1.2);
   else if (p.speed > 4) me.play("run", p.speed / RULES.run * 1.15);
   else if (p.speed > 0.3) me.play("walk", p.speed / RULES.walk * 1.2);
-  else me.play(big ? "hold" : "idle");
+  else me.play(big ? "hold" : me.stance);
   // 쓰러진 사람은 주저앉아 있고 (누우면 곁의 물건에 파묻힌다), 잠자리에 든 사람은 보이지 않는다
   // 다친 뒤 잠깐은 깜박이며 다치지 않는다
   me.group.visible = !p.bed && !(p.mercy > 0 && p.act !== "hurt" && Math.floor(p.mercy * 14) % 2);
@@ -1553,7 +1552,7 @@ function crowd(w: World): void {
     let h = others.get(m.id);
     if (!h) others.set(m.id, (h = makeHero(m.id, new Actor()))), ([h.ox, h.oy, h.oz] = [p.x, p.y, p.z]);
     const look: Look = { ...m.look, parts: { ...m.look.parts, held: TOOLS[p.tool].model } }, key = JSON.stringify(look);
-    if (key !== h.wore) (h.wore = key), (h.me.size = look.size), void h.me.wear(partsOf(look), look.colors, hidden(look));
+    if (key !== h.wore) (h.wore = key), void h.me.like(look).wear(partsOf(look), look.colors, hidden(look));
   }
 }
 function draw(dt: number, k: number): void {

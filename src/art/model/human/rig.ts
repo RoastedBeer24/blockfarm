@@ -106,6 +106,26 @@ const idle: AnimDef = {
     skirtB: { rot: wave(I, [0, 0, 0], [1, 0, 0], 0.7) },
   },
 };
+/** 서 있는 자세: 숨 쉬는 것은 idle과 같고 몸가짐만 다르다. 오른손은 도구를 들 수 있게 크게 바꾸지 않는다. */
+const stand = (name: string, tracks: Record<string, Turn>, drop = 0): AnimDef => ({
+  ...idle, name: `stand-${name}`,
+  tracks: {
+    ...idle.tracks, ...(drop ? { tumble: { pos: [[0, 0, -drop, 0], [I, 0, -drop, 0]] as Key[] } } : {}),
+    ...Object.fromEntries(Object.entries(tracks).map(([k, r]) => [k, { ...(k === "body" ? { pos: idle.tracks.body.pos } : {}), rot: wave(I, r, k === "head" ? [1.2, 0, 0.8] : k === "body" ? [0.8, 0, 0] : [1.4, 0, 0.8], 0.12) }])),
+  },
+});
+const stands = [
+  // 당당한: 왼손을 허리에 얹고 가슴을 편다
+  stand("proud", { body: [4, 0, 0], head: [-5, 0, 0], armL: [-6, 0, -46], foreL: [6, 0, 84], armR: [0, 0, 12], legR: [0, 0, 5], legL: [0, 0, -5] }),
+  // 얌전한: 왼손을 배 앞에 모은다
+  stand("calm", { body: [-1, 0, 0], head: [4, 0, 0], armL: [32, -26, 0], foreL: [42, -18, 0], armR: [4, 0, 5], legR: [0, 0, -1], legL: [0, 0, 1] }),
+  // 느긋한: 한쪽 다리에 기대고 고개를 기울인다
+  stand("easy", { body: [3, -8, 3], head: [-3, 10, -6], armL: [-16, 0, -10], foreL: [10, 0, 14], armR: [0, 0, 9], legR: [-3, 0, 3], legL: [12, 0, -5], shinL: [-16, 0, 0] }),
+  // 경계하는: 무릎을 낮추고 앞을 살핀다
+  stand("wary", { body: [-12, -14, 0], head: [10, 12, 0], armL: [34, 0, -20], foreL: [44, 0, 0], armR: [18, 0, 14], legR: [-14, 0, 5], shinR: [-14, 0, 0], legL: [24, 0, -5], shinL: [-26, 0, 0] }, 0.7),
+  // 수줍은: 몸을 움츠리고 고개를 숙인다
+  stand("shy", { body: [-5, 6, 0], head: [-9, -10, 5], armL: [30, -40, 0], foreL: [52, -10, 0], armR: [6, 0, 3], legR: [0, 0, -2], legL: [6, 0, 2], shinL: [-8, 0, 0] }),
+];
 // ---- 싸움의 동작. 길이는 모두 1로 적고, 게임이 계산의 진행에 맞춰 돌린다
 /** X로 돌린 뒤 제 축(Z)으로 비튼 것을 뼈의 각도(Z, Y, X 순서)로 옮긴다. 칼날을 눕힐 때 쓴다. */
 function rolled(x: number, roll: number): Turn {
@@ -675,4 +695,4 @@ const drop: AnimDef = {
     held: { rot: [[0, CARRY, 0, 0], [0.24, 24, 0, 0], [0.33, -50, 0, 0], [0.7, -44, 0, 0], [1, CARRY, 0, 0]] },
   },
 };
-export const anims: AnimDef[] = [idle, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];
+export const anims: AnimDef[] = [idle, ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];

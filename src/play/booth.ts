@@ -6,7 +6,7 @@ import { Actor } from "../render/actor";
 
 export type Near = SlotDef["near"] | "hat";
 /** 어디를 어떤 크기로 볼지: [가운데 높이, 반 높이, 돌린 각도]. */
-const VIEW: Record<Near, [number, number, number]> = { face: [1.44, 0.36, 0.12], head: [1.5, 0.6, 0.45], hat: [1.75, 0.8, 0.45], back: [1.24, 0.82, 2.5], chest: [0.9, 0.52, 0.4], legs: [0.45, 0.46, 0.4], feet: [0.17, 0.3, 0.6], all: [1, 1.12, 0.4] };
+const VIEW: Record<Near, [number, number, number]> = { face: [1.44, 0.36, 0.12], head: [1.5, 0.6, 0.45], hat: [1.75, 0.8, 0.45], back: [1.24, 0.82, 2.5], waist: [0.62, 0.5, 0.4], chest: [0.9, 0.52, 0.4], legs: [0.45, 0.46, 0.4], feet: [0.17, 0.3, 0.6], all: [1, 1.12, 0.4] };
 const SIZE = 132;
 export interface Shot { key: string; look: Look; near: Near; done: (url: string) => void }
 
@@ -43,7 +43,7 @@ export class Booth {
     const s = this.busy ? undefined : this.queue.shift();
     if (!s) return;
     this.busy = true;
-    void this.actor.wear(partsOf(s.look), s.look.colors, hidden(s.look)).then(() => {
+    void this.actor.like(s.look).wear(partsOf(s.look), s.look.colors, hidden(s.look)).then(() => {
       const [y, r, yaw] = VIEW[s.near], url = this.take(renderer, y, r, yaw);
       if (this.kept.size > 400) this.kept.clear();
       this.kept.set(s.key, url);
@@ -51,8 +51,7 @@ export class Booth {
     }).finally(() => (this.busy = false));
   }
   private take(renderer: THREE.WebGLRenderer, y: number, r: number, yaw: number): string {
-    this.actor.play("idle");
-    this.actor.update(0);
+    this.actor.pose();
     this.actor.group.rotation.y = Math.PI - yaw;
     Object.assign(this.eye, { left: -r, right: r, top: r, bottom: -r });
     this.eye.position.set(0, y + 1, 6), this.eye.lookAt(0, y, 0), this.eye.updateProjectionMatrix();

@@ -62,7 +62,7 @@ const packet = (p: Painter, hue: string) => {
   p.rect(-1, -5, 2, 3, LEAF);
   for (const [x, y] of [[-4, 8], [0, 9], [4, 8]]) p.circle(x, y, 1, WOOD2);
 };
-export type Icon = "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
+export type Icon = "undo" | "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
 const DRAW: Record<Icon, (p: Painter) => void> = {
   sword: (p) => sword(p, -8, 8, -Math.PI / 4, 23),
   hot: (p) => sword(p, -8, 8, -Math.PI / 4, 23, c("#ffe27a"), c("#f5792a")),
@@ -175,6 +175,7 @@ const DRAW: Record<Icon, (p: Painter) => void> = {
   play: (p) => p.tri(-5, -9, 9, 0, -5, 9, LEAF),
   menu: (p) => { for (const y of [-7, -1, 5]) p.rect(-9, y, 18, 3.4, WOOD); },
   back: (p) => arrow(p, 0, 0, -1, 0, 7, GOLD),
+  undo: (p) => (arc(p, 0, 1, 6, 3, -2.6, 1.6, GOLD), p.tri(-11, -1, -2, -1, -6.5, -8, GOLD)),
   dice: (p) => { p.rect(-8, -8, 16, 16, WHITE), p.rect(-8, 5, 16, 3, STEEL2); for (const [x, y] of [[-4, -4], [4, -4], [0, 0], [-4, 3], [4, 3]]) p.circle(x, y, 1.6, RED); },
   mouse: (p) => (p.ellipse(0, 1, 6.6, 9, WHITE), p.rect(-0.6, -8, 1.4, 7, STEEL2), p.rect(-1.6, -6, 3.4, 4, GOLD)),
   shirt: (p) => (p.poly([[-4, -8], [4, -8], [10, -3], [7, 2], [5, 0], [5, 9], [-5, 9], [-5, 0], [-7, 2], [-10, -3]], c("#5d7fc0")), p.poly([[-3, -8], [3, -8], [0, -3]], SKIN), p.rect(-5, 4, 10, 2, WOOD2)),

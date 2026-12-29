@@ -49,24 +49,27 @@ const clash = (f: Face, b: Face[]) => b.some((g) => dot(f.n, g.n) > 0.9997 && Ma
 const apart = (a: BoxDef, b: BoxDef) => a.bone.startsWith("face") && b.bone.startsWith("face") && a.bone !== b.bone;
 
 /** 블록들을 떼어 놓는다. others는 함께 입을 수 있는, 이미 자리 잡은 부품의 블록. */
-export function settle(def: ModelDef, others: Solid[] = []): Solid[] {
+export function settle(def: ModelDef, others: Solid[] = [], thin = false): Solid[] {
   const done: Solid[] = [];
   for (const box of def.boxes) {
     const near = [...others, ...done].filter((o) => !apart(box, o.box));
     box.grow = { lo: [0, 0, 0], hi: [0, 0, 0] };
+    // thin이면 안쪽 빈자리도 찾는다 (+1, -1, +2, -2 …). 함께 입을 것이 많은 칸은 바깥으로만 밀면 부풀어 오른다
+    const tries = [0, 0, 0, 0, 0, 0];
     // 한 면을 밀면 옆면이 넓어져 새로 겹칠 수 있으므로, 모두 떨어질 때까지 돈다
     for (let round = 0; ; round++) {
-      if (round > 60) throw new Error(`${def.name}/${box.name}: 겹친 면을 떼어 놓을 자리가 없다`);
+      if (round > 240) throw new Error(`${def.name}/${box.name}: 겹친 면을 떼어 놓을 자리가 없다`);
       const bad = facesOf(box).findIndex((f) => near.some((o) => clash(f, o.faces)));
       if (bad < 0) break;
-      box.grow[bad % 2 ? "hi" : "lo"][bad >> 1] += STEP;
+      const k = ++tries[bad];
+      box.grow[bad % 2 ? "hi" : "lo"][bad >> 1] = thin ? Math.ceil(k / 2) * STEP * (k % 2 ? 1 : -1) : k * STEP;
     }
     done.push({ faces: facesOf(box), box });
   }
   return done;
 }
 /** 겹쳐 입는 순서대로 칸을 받아, 다른 칸의 모든 부품과 겹치지 않게 한다. */
-export function settleSlots(slots: ModelDef[][]): void {
+export function settleSlots(slots: ModelDef[][], thin: (m: ModelDef) => boolean = () => false): void {
   const worn: Solid[] = [];
-  for (const items of slots) worn.push(...items.flatMap((m) => settle(m, worn)));
+  for (const items of slots) worn.push(...items.flatMap((m) => settle(m, worn, thin(m))));
 }

@@ -10,7 +10,7 @@ const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "previe
 process.on("exit", () => server.kill());
 for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
-const only = process.argv.slice(2), jobs = ["preset", "top", "hair", "scene", "wear", "extra", "hat", "new", "face", "held"].filter((j) => !only.length || only.includes(j));
+const only = process.argv.slice(2), jobs = ["preset", "top", "hair", "scene", "wear", "extra", "hat", "new", "face", "held", "more"].filter((j) => !only.length || only.includes(j));
 const out = await Promise.all(jobs.map(async (job) => {
   const p = await b.newPage({ viewport: { width: 360, height: 360 } });
   p.on("pageerror", (e) => console.log("오류", e.message));
@@ -72,6 +72,11 @@ const out = await Promise.all(jobs.map(async (job) => {
     if (job === "face") for (let i = 0; i < 13; i++) looks.push([`얼굴${i}`, mix(0, Object.assign({ bang: "bang-back" }, ...["face", "brow", "mouth", "mark", "beard", "ear", "deco"].map((k) => { const l = v.SLOTS.find((q) => q.slot === k).items; return { [k]: l[(i + 1) % l.length][0] }; })))]);
     if (job === "hat") ["hood", "helm", "feather", "scarf", "horns", "flowers", "circlet"].forEach((h, i) => looks.push([`${h}+${pick(["curly", "pony", "spiky", "braid"], i)}`, mix(0, { hat: "hat-" + h, hair: "hair-" + pick(["curly", "pony", "spiky", "braid"], i) })])), ["pony", "braid", "wave", "curly", "spiky", "bun", "crop", "part"].forEach((h) => looks.push([h, mix(0, { hair: "hair-" + h, bang: "bang-" + h })])), ["hood", "helm", "witch", "beret"].forEach((h, i) => looks.push([`${h}+${pick(["puff", "twin", "bald", "ringlet"], i)}`, mix(0, { hat: "hat-" + h, hair: "hair-" + pick(["puff", "twin", "bald", "ringlet"], i) })])), ["beret", "tricorn", "crown", "rabbit", "elf", "band"].forEach((h, i) => looks.push([`${h}+${pick(["wolf", "half", "crown", "ringlet"], i)}`, mix(0, { hat: "hat-" + h, hair: "hair-" + pick(["wolf", "half", "crown", "ringlet"], i) })]));
     if (job === "held") for (const h of ["sword", "axe", "pick", "sickle", "hoe"]) looks.push([`손-${h}`, mix(0, { held: "held-" + h })]);
+    // 30판 뒤에 더한 것: 손, 허리, 등, 목을 서로 다르게 걸친다
+    if (job === "more") {
+      const of = (slot) => v.SLOTS.find((q) => q.slot === slot).items.map(([k]) => k).filter(Boolean), W = of("waist"), H = of("hand"), E = of("extra"), K = of("back"), T2 = of("top"), B2 = of("bottom"), S2 = of("shoes"), A = of("hair"), C = of("bang");
+      for (let i = 0; i < 24; i++) looks.push([`섞음${i}`, mix(i % 2, { waist: pick(W, i), hand: pick(H, i * 3 + (i >> 3)), extra: pick(E, i * 5 + 1), back: pick(K, i * 3), top: pick(T2, i * 7 + 17), bottom: pick(B2, i * 4 + 3), shoes: pick(S2, i * 5 + 2), hair: pick(A, i * 7 + 3), bang: pick(C, i * 3 + 20), hat: "" })]);
+    }
     const many = job === "scene";
     for (const [name, l] of looks) {
       await v.wear(l);

@@ -2,13 +2,16 @@
 import { body, brows, faces, marks, mouths } from "./human/body";
 import { bangs, hairs } from "./human/hair";
 import { wears } from "./human/wear";
+import { more } from "./human/more";
 import { settle, settleSlots } from "./settle";
 import { gelSlime, slime } from "./slime";
 import { things } from "./things";
 import type { ModelDef } from "./types";
 
-const slot = (s: string) => wears.filter((m) => m.name.startsWith(s));
-settleSlots([[body], faces, marks, brows, mouths, hairs, bangs, slot("ear"), slot("beard"), slot("bottom"), slot("shoes"), slot("top"), slot("hat"), slot("deco"), slot("extra"), slot("held")]);
+const worn = [...wears, ...more], slot = (s: string) => worn.filter((m) => m.name.startsWith(s));
+/** 등에 메는 것. 목에 두르는 것(extra의 나머지)과 함께 입는다. */
+const BACK = /^extra-(cape|mantle|pack|quiver|shield|halfcape|torn|lute|bedroll|basket)$/, extra = slot("extra");
+settleSlots([[body], faces, marks, brows, mouths, hairs, bangs, slot("ear"), slot("beard"), slot("bottom"), slot("shoes"), slot("top"), slot("hat"), slot("deco"), slot("hand"), slot("waist"), extra.filter((m) => BACK.test(m.name)), extra.filter((m) => !BACK.test(m.name)), slot("held")], (m) => more.includes(m));
 for (const m of [slime, gelSlime, ...things]) settle(m);
 
-export const MODELS: Record<string, ModelDef> = Object.fromEntries([body, ...faces, ...marks, ...brows, ...mouths, ...hairs, ...bangs, ...wears, slime, gelSlime, ...things].map((m) => [m.name, m]));
+export const MODELS: Record<string, ModelDef> = Object.fromEntries([body, ...faces, ...marks, ...brows, ...mouths, ...hairs, ...bangs, ...worn, slime, gelSlime, ...things].map((m) => [m.name, m]));

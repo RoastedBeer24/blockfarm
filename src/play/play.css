@@ -185,6 +185,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #menu .grid .tile { flex-direction: column; gap: 0; min-height: 0; padding: 0; justify-content: flex-start; font-size: 12px; line-height: 1.2; }
 #menu .tile img { width: 100%; aspect-ratio: 1; opacity: 0; transition: opacity 0.15s; }
 #menu .tile img.ok { opacity: 1; }
+/* 머리색과 같게: 빗금으로 알린다 */
+#menu .swatches .same { background: linear-gradient(135deg, var(--c) 45%, #fff 45% 55%, var(--c) 55%); }
+#menu .fit { display: flex; flex-direction: column; }
+#menu .fit .drop { min-height: 26px; padding: 0; justify-content: center; font-size: 12px; }
+#menu header .undo { margin-left: auto; }
 #menu .tile.on { border-image-source: var(--slot-on); color: #b4475f; }
 #menu.look footer { position: static; margin-top: auto; }
 @media (max-height: 500px) { #menu.look .win { width: min(470px, 62vw); } #menu.look .tabs button, #menu.look .subs button { min-height: 34px; } #menu.look header h2 { font-size: 16px; } #menu.look .grid { min-height: 110px; } #menu.look .win { overflow-y: auto; } }

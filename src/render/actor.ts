@@ -99,6 +99,15 @@ export class Actor {
   hands = false;
   /** 키. 다음에 입을 때부터 바뀐다. */
   size = 1;
+  /** 몸집: 옆과 앞뒤로만 넓어진다. */
+  build = 1;
+  /** 가만히 서 있을 때의 동작. */
+  stance = "idle";
+  /** 외형에 적힌 키와 몸집, 자세를 따른다. */
+  like(l: { size: number; build: number; pose: string }): this {
+    (this.size = l.size), (this.build = l.build), (this.stance = l.pose);
+    return this;
+  }
   /** 웃는 얼굴로 고정한다. */
   smile = false;
 
@@ -220,7 +229,7 @@ export class Actor {
     this.group.clear();
     for (const d of this.made) d.dispose();
     this.made = made;
-    root.scale.setScalar(this.size);
+    root.scale.set(this.size * this.build, this.size, this.size * this.build);
     this.group.add(root);
     // 도구를 바꿔 새로 입혀도 하던 자세에서 이어진다
     const before = this.bones;
@@ -326,6 +335,11 @@ export class Actor {
     if (!g) return HALF.set(0, 0, 0);
     if (!g.boundingBox) g.computeBoundingBox();
     return g.boundingBox!.getSize(HALF).multiplyScalar(0.5);
+  }
+  /** 사진을 찍으려고 서 있는 자세로 곧바로 선다. */
+  pose(): void {
+    this.cutTo(this.stance), (this.bond = 0);
+    this.update(0);
   }
   play(name: string, speed = 1, fade = 0.12): void {
     const a = this.actions.get(name), b = this.actions.get(this.now);

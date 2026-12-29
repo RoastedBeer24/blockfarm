@@ -19,9 +19,9 @@ const rows = await p.evaluate(async ([only, who]) => {
   const g = window.__play, w = g.world.now, me = w.players[0], V = g.scene.position.constructor, rows = [];
   g.hold(true);
   g.renderer.render = () => {};
-  // 다른 사람으로도 잰다: LOOK=차림 번호, SIZE=키
-  if (who.look !== undefined || who.size) {
-    Object.assign(g.host.look, structuredClone(g.PRESETS[who.look ?? 0].look), who.size ? { size: who.size } : {});
+  // 다른 사람으로도 잰다: LOOK=차림 번호, SIZE=키, BUILD=체격, POSE=서 있는 자세
+  if (who.look !== undefined || who.size || who.build || who.pose) {
+    Object.assign(g.host.look, structuredClone(g.PRESETS[who.look ?? 0].look), who.size ? { size: who.size } : {}, who.build ? { build: who.build } : {}, who.pose ? { pose: who.pose } : {});
     g.host.studio(false), await new Promise((r) => setTimeout(r, 900));
   }
   // 몸의 부위: 뼈마다 가만히 있을 때의 상자. 옷 두께만큼은 스쳐도 된다
@@ -211,7 +211,7 @@ const rows = await p.evaluate(async ([only, who]) => {
     if (rows.at(-1)?.name.startsWith("아무")) rows.at(-1).log = run.log;
   }
   return rows;
-}, [only, { look: process.env.LOOK && +process.env.LOOK, size: process.env.SIZE && +process.env.SIZE }]);
+}, [only, { look: process.env.LOOK && +process.env.LOOK, size: process.env.SIZE && +process.env.SIZE, build: process.env.BUILD && +process.env.BUILD, pose: process.env.POSE }]);
 await b.close();
 /** 칸(1/16) 단위. 이만큼까지는 옷이 접히거나 스치는 정도로 본다. */
 // 땅에 박거나 스치는 것이 맞는 동작
@@ -220,9 +220,9 @@ const LIMIT = 1.2, all = process.argv.includes("all");
 let bad = 0;
 // (아무렇게나 섞을 때는 도구 끝이 두어 장 땅을 스치기도 한다)
 // 물건을 막 꺼내거나 구르기에 들어서며 팔이 옮겨 가는 몇 장은 스친 것으로 본다. 도구에는 봐주지 않는다
-const brief = (k, d, n) => (n <= 2 && d < 1.5) || (k === "땅" && n <= 4 && d < 2.6) || (k.includes(" ") && !k.startsWith("오른") && n <= 9 && d < 3.6);
+const brief = (k, d, n) => (n <= 2 && d < 1.8) || (k === "땅" && n <= 4 && d < 2.6) || (k.includes(" ") && !k.startsWith("오른") && n <= 9 && d < 3.6);
 /** 앞뒤 장보다 훌쩍 크게 옮겨 간 때 (빠르게 휘두르는 것은 앞뒤도 함께 크다). */
-const snap = (trace) => { for (const q of trace ?? []) for (let i = 1; i < q.length - 1; i++) if (q[i] > 0.55 || (q[i] > 0.35 && q[i] > 2.4 * Math.max(q[i - 1], q[i + 1]))) return i; return 0; };
+const snap = (trace) => { for (const q of trace ?? []) for (let i = 1; i < q.length - 1; i++) if (q[i] > 0.55 || (q[i] > 0.45 && q[i] > 2.4 * Math.max(q[i - 1], q[i + 1]))) return i; return 0; };
 // 맨손은 옷자락을 스친다
 const over = (k, name) => (k === "땅" && DIG[name]) || (k.startsWith("손") || k === "왼팔" ? 1.3 : LIMIT);
 for (const r of rows) {

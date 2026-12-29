@@ -3,7 +3,7 @@
 // 새 채널의 기본 색은 다른 채널과 겹치지 않아야 한다.
 
 export type RGB = [number, number, number];
-export type Channel = "skin" | "hair" | "eye" | "top" | "trim" | "bottom" | "shoe" | "accent" | "eye2" | "hat" | "cloak";
+export type Channel = "skin" | "hair" | "eye" | "top" | "trim" | "bottom" | "shoe" | "accent" | "eye2" | "hat" | "cloak" | "tip" | "streak" | "glove" | "belt";
 
 const toHsl = ([r, g, b]: RGB): RGB => {
   const m = Math.max(r, g, b) / 255, n = Math.min(r, g, b) / 255, l = (m + n) / 2, d = m - n;
@@ -42,7 +42,7 @@ export function band(base: string, shade = 268): RGB[] {
 export const bandOf = (c: Channel, base: string): RGB[] => band(base, c === "skin" ? 356 : 268);
 
 export const BASE: Record<Channel, string> = {
-  skin: "#ffdcc4", hair: "#f0a6b8", eye: "#3f9fd8", top: "#4f8fd0", trim: "#fdf6ea", bottom: "#46507e", shoe: "#9a5b3c", accent: "#f4b63e", eye2: "#2fb58c", hat: "#7d5bd0", cloak: "#c8446e",
+  skin: "#ffdcc4", hair: "#f0a6b8", eye: "#3f9fd8", top: "#4f8fd0", trim: "#fdf6ea", bottom: "#46507e", shoe: "#9a5b3c", accent: "#f4b63e", eye2: "#2fb58c", hat: "#7d5bd0", cloak: "#c8446e", tip: "#6fc7a0", streak: "#e8a05c", glove: "#a08468", belt: "#7a8f4c",
 };
 export const DEFAULT = Object.fromEntries((Object.keys(BASE) as Channel[]).map((c) => [c, bandOf(c, BASE[c])])) as Record<Channel, RGB[]>;
 

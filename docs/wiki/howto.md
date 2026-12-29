@@ -127,6 +127,9 @@ npm run build           # 타입 검사와 빌드
 - 뼈대와 동작은 `src/art/model/human/rig.ts` 하나뿐이다. 모든 부품이 이것을 함께 쓴다. **뼈는 늘리기만 하고 옮기지 않는다.**
 - 부품은 칸마다 하나: 얼굴(`body.ts`), 머리(`hair.ts`), 윗옷, 아래옷, 신발, 모자, 장신구, 도구(`wear.ts`). 정수리를 덮는 모자는 `looks.ts`의 `COVER`에도 적는다.
 - 부품을 더하려면 해당 파일에 적고 `npm run model`로 뽑은 뒤 `src/looks.ts`의 목록에 한 줄 넣는다.
+- 서 있는 자세는 `rig.ts`의 `stands`에 하나, `looks.ts`의 `POSES`에 한 줄. `POSE=이름 BUILD=1.1 node tools/grip-check.mjs`로 잰다.
+- 머리 끝(`tip`)과 앞머리 한 가닥(`streak`)은 `hair.ts`의 `tint`가 뽑을 때 저절로 칠한다. 새 머리를 만들 때 따로 할 일은 없다.
+- 등에 메는 것은 이름이 `extra-`로 시작하고 `model/index.ts`의 `BACK`에도 적는다 (목에 두르는 것과 함께 입어 서로 떼어 놓아야 한다).
 - 색은 `src/art/dye.ts`의 채널(피부, 머리, 눈, 윗옷, 단, 아래옷, 신발, 장식)로 칠한다. `D.top`처럼 채널의 색띠를 쓰면 염색되고, `from("#...")`로 만든 색은 고정된다.
 - 게임은 입은 부품을 뼈대 있는 메시 하나로 합친다 (`src/render/actor.ts`). 몇 겹을 입어도 몸과 외곽선 두 번만 그린다.
 - 저장하고 주고받을 외형은 `Look` 하나다 (부품 이름과 색).
