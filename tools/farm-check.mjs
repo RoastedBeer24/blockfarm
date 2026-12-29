@@ -114,6 +114,46 @@ const dirt = await p.evaluate(async () => {
   return out;
 });
 ok("부들과 연잎을 낫으로 모두 치우고, 다시 나지 않는다", dirt.n === 9 && dirt.last && !dirt.left.length && dirt.again === 0, dirt);
+// 둘레: 뛰고, 구르고, 상자를 쌓아 올라서서 뛰어도 밖으로 나가지 못한다. 던진 것도 넘지 않는다
+const rim = await p.evaluate(async () => {
+  const g = window.__play, w = g.world.now, m = w.me, out = { me: [], 물건: [], 돌담: 0 }, inside = (x, z) => x < 54 && z < 47 && !w.walls.land(x, z), run = (n, f) => { for (let i = 0; i < n; i++) g.tick(f(i)), i % 10 === 0 && g.draw(0.1, 1); };
+  for (const [x, z, dx, dz] of [[53, 12, 1, 0], [53, 20.5, 1, 0], [53, 40, 1, 0], [52.8, 45.8, 1, 1], [40, 46, 0, 1], [12, 46, 0, 1], [7, 30, -1, 0], [30, 4, 0, -1], [4, 5, -1, -1]]) for (const high of [0, 1, 2]) {
+    [m.x, m.z] = w.fit(m, x, z), (m.y = 0), (m.vy = 0), (m.air = false), (m.act = "none"), (m.stamina = 100);
+    // 상자를 높이 쌓고 그 위에 세운다
+    const made = [];
+    for (let k = 0; k < high; k++) made.push(w.build("crate", m.x, m.z, k * 0.72));
+    m.y = high * 0.72;
+    run(150, (i) => ({ mx: dx, mz: dz, run: true, jump: i === 3 || i === 60, roll: i === 100 }));
+    if (!inside(m.x, m.z)) out.me.push([x, z, high, +m.x.toFixed(2), +m.z.toFixed(2)]);
+    for (const o of made) w.lose(o, "harvest");
+  }
+  // 온갖 것을 세게 던져 본다
+  for (const [x, z, vx, vz] of [[50, 30, 12, 0], [30, 44, 0, 12], [5, 30, -12, 0], [30, 6, 0, -12]]) for (const k of ["jar", "barrel", "crate"]) {
+    const o = w.build(k, x, z, 1.4);
+    (o.vx = vx), (o.vz = vz), (o.vy = 5);
+    run(150, () => ({}));
+    if (o.gone <= 0 && !inside(o.x, o.z)) out.물건.push([k, +o.x.toFixed(1), +o.z.toFixed(1)]);
+    w.lose(o, "harvest");
+  }
+  w.loot.push({ id: 90002, kind: "stone", x: 53, z: 30, y: 1, vx: 9, vy: 6, vz: 0, t: 0 }), run(120, () => ({}));
+  const l = w.loot.find((q) => q.id === 90002);
+  if (l && !inside(l.x, l.z)) out.물건.push(["떨어진 돌", l.x]);
+  return out;
+});
+ok("둘레 밖으로는 아무것도 나가지 못한다", !rim.me.length && !rim.물건.length, rim);
+// 나무 울타리가 있던 때의 저장: 붙박이의 차례를 맞추고, 바깥에 두고 온 것은 집 앞으로 옮긴다
+const moved = await p.evaluate((sample) => {
+  const g = window.__play, q = g.world.now.save(), n = g.world.now.moved.length;
+  delete q.lay;
+  q.fixed = Array.from({ length: n }, (_, i) => (sample.some((s) => s[0] === i) ? [1, 1e9, 0, 4] : [0, 0, 0, 4]));
+  (q.who = { x: 57, z: 30, yaw: 0, health: 80 }), (q.plots = [[56, 20, "", 0], [20, 30, "", 0]]), (q.states = []), (q.made = [{ kind: "chest", x: 58, y: 0, z: 10, left: 70, state: {}, store: { carrot: 4 } }, { kind: "crate", x: 1, y: 1.5, z: 9, left: 34, state: {} }]), (q.loot = [["stone", 57, 40]]);
+  const slot = JSON.parse(localStorage.getItem("blockfarm-slot-1"));
+  localStorage.setItem("blockfarm-slot-1", JSON.stringify({ ...slot, w: q })), g.host.load(0), g.hold(true);
+  const w = g.world.now, root = w.rooted(), off = root.filter((o) => o.gone > 0).map((o) => [o.fix.name, +o.homeX.toFixed(2), +o.homeZ.toFixed(2)]), key = (l) => JSON.stringify([...l].sort((a, b) => a[1] - b[1]));
+  const kept = w.solid.filter((o) => o.made && o.gone <= 0);
+  return { n, same: key(off) === key(sample.map((s) => s.slice(1))), off, me: [w.me.x, w.me.z], plots: w.plots.length, made: kept.map((o) => [o.kind, o.x, o.z, o.store?.carrot]), loot: w.loot.map((l) => [l.x, l.z]), out: [w.me, ...kept, ...w.loot].filter((o) => w.beyond(o.x, o.z)).length };
+}, [[0, "house", 13, 8.47], [3, "mailbox", 10.41, 11.41], [110, "tree-0", 44.4, 32.77], [140, "tree-1", 5.51, 4.57], [200, "stone-1", 14.44, 24.01], [300, "branch", 36.09, 7.37], [400, "weed-0", 43.65, 44.07], [480, "weed-1", 4.34, 28.28], [495, "reed", 46.85, 11.27], [501, "lily", 42.22, 14.5]]);
+ok("울타리가 있던 때의 저장이 그대로 이어진다", moved.n === 502 && moved.same && moved.plots === 1 && moved.made.length === 2 && moved.made[0][3] === 4 && !moved.out, moved);
 // 파고들지 않는가: 물건이 빽빽한 데를 아무렇게나 뛰고 구른다
 const deep = await p.evaluate(() => {
   const g = window.__play, w = g.world.now, m = w.me;

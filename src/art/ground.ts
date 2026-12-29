@@ -56,6 +56,8 @@ export const paintPlot = (cx: number, cy: number, has: (x: number, y: number) =>
 
 export function paintGround(land: Land): Pix {
   const tilled = new Set(land.field.map(([x, y]) => x + "," + y)), has = (x: number, y: number) => tilled.has(x + "," + y);
+  // 길과 못은 가까운 칸에서만 픽셀마다 잰다
+  const close = Array.from({ length: land.w * land.h }, (_, i) => land.path.some((l) => toLine((i % land.w) + 0.5, Math.floor(i / land.w) + 0.5, l) < 2.6)), wetland = Array.from({ length: land.w * land.h }, (_, i) => !!land.shore && land.shore((i % land.w) + 0.5, Math.floor(i / land.w) + 0.5) < 1.4);
   return paint(land.w * TILE, land.h * TILE, 0, 0, (p) =>
     p.shade(0, 0, land.w * TILE, land.h * TILE, (sx, sy) => {
       const x = Math.floor(sx), y = Math.floor(sy);
@@ -67,10 +69,10 @@ export function paintGround(land: Land): Pix {
         const u = x - tx * 7, v = y - ty * 6;
         if ((u === 1 && v < 3) || (u === 4 && v > 0 && v < 4) || (u === 2 && v === 3) || (u === 3 && v === 4)) g += r < 0.09 ? 1 : -1;
       }
-      const grass = step(GRASS, g), edge = noise2(x / 13, y / 13, 21) * 4 + noise2(x / 4, y / 4, 22) * 1.8;
+      const cell = Math.floor(y / TILE) * land.w + Math.floor(x / TILE), grass = step(GRASS, g), edge = !close[cell] && !wetland[cell] ? 0 : noise2(x / 13, y / 13, 21) * 4 + noise2(x / 4, y / 4, 22) * 1.8;
 
       // 연못: 물가에 모래가 드러나고, 안으로 갈수록 어두운 진흙 바닥이 된다
-      if (land.shore) {
+      if (land.shore && wetland[cell]) {
         const d = land.shore(x / TILE, y / TILE) + edge * 0.018;
         if (d < 0.16) {
           if (d > 0.1) return SAND[0];
@@ -82,6 +84,7 @@ export function paintGround(land: Land): Pix {
       if (dirt) return dirt;
 
       // 흙길: 가장자리는 풀이 들쭉날쭉 파고든다
+      if (!close[cell]) return grass;
       let q = 1e9;
       for (const l of land.path) q = Math.min(q, toLine(x / TILE, y / TILE, l) * TILE);
       const e = 21 + edge * 1.3 - q;

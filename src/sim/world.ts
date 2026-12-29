@@ -41,6 +41,8 @@ export class World {
   /** 며칠째인가, 지금 몇 분인가, 가진 돈, 출하 상자에 든 것, 주문한 씨앗. */
   day = 1; clock = DAY.from; money = 300;
   shipped: Partial<Bag> = {}; ordered: Partial<Bag> = {};
+  /** 넘을 수 없는 둘레 (동쪽과 남쪽의 돌담)와, 둘레가 없던 저장의 붙박이 차례를 옮기는 표. */
+  edge: { x1: number; z1: number } | null = null; moved: number[] = [];
   /** 도감: 작물마다 거둔 수. 농장의 것이라 함께하는 사람과 같이 채운다. */
   book: Partial<Record<Crop, number>> = {};
   /** 누가 무엇을 주문했는가. 돈은 함께 쓰지만 온 것은 주문한 사람이 받는다. */
@@ -81,7 +83,7 @@ export class World {
   /** 시간이 흐르면 달라지는 풀 (타거나, 젖었거나, 다시 자라는). */
   busy = new Set<Body>();
 
-  constructor(map: { seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
+  constructor(map: { edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
     this.tillable = map.tillable ?? (() => true);
     (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null), (this.seasons = !!map.seasons), (this.wide = map.w), (this.deep = map.h);
     this.places = map.places ?? [];
@@ -91,7 +93,8 @@ export class World {
     for (const q of map.springs ?? []) this.puddles.push({ id: ++this.wells, ...q, t: 1e9, spring: q.r });
     for (const q of this.pond?.rounds ?? []) this.puddles.push({ id: ++this.wells, x: q.x, z: q.z, r: q.r, liquid: "water", t: 1e9, spring: q.r, pond: true });
     this.zones = (map.zones ?? []).map((q) => ({ ...q, t: 0.5 }));
-    this.walls = new Walls(map.blocks, map.w, map.h, map.high);
+    this.walls = new Walls(map.blocks, map.w, map.h, map.high, !!map.edge);
+    (this.edge = map.edge ?? null), (this.moved = map.moved ?? []);
     for (const t of map.thickets ?? []) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       const k = (Math.floor(t.z) + j) * 1000 + Math.floor(t.x) + i;
       this.thick.set(k, [...(this.thick.get(k) ?? []), t]);

@@ -7,6 +7,7 @@ import { scatter, type Stand } from "./actor";
 import { pixelTexture } from "./models";
 import { MAP } from "../maps";
 import { SURFACE } from "../sim/pond";
+import { outland, Rim } from "./rim";
 import { seasonal } from "./season";
 import { clash, post, type Spot, thing, type Thing } from "./place";
 
@@ -16,7 +17,7 @@ const cells = MAP.field.map((q) => [q.x, q.z] as [number, number]), pond = MAP.p
 const land: Land = { w: W, h: H, path: MAP.path, field: cells, wet: () => false, shore: pond ? (x, y) => pond.edge(x, y) : undefined };
 const RISE = 1.5;
 /** 흙길 위인가. */
-export const onPath = (x: number, z: number, wide = 1): boolean => land.path.some((l) => l.some((p, k) => {
+export const onPath = (x: number, z: number, wide = 1, path = land.path): boolean => path.some((l) => l.some((p, k) => {
   if (!k) return false;
   const [ax, ay] = l[k - 1], dx = p[0] - ax, dy = p[1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - ay) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(x - ax - dx * t, z - ay - dy * t) < wide;
@@ -48,6 +49,10 @@ export class Farm {
 
   /** 타거나 부서지는 붙박이. */
   fixed: { thing: Thing; stand: Stand; i: number }[] = [];
+
+  /** 바깥의 숲과, 예전 저장의 차례에서 지금 차례로 옮기는 표 (-1이면 없어졌다). */
+  rim = new Rim();
+  moved: number[] = [];
 
   /** bare면 밭과 작물은 게임이 따로 그린다. */
   constructor(private bare = false) {
@@ -87,7 +92,9 @@ export class Farm {
     this.group.add(ground, cliff);
     // 맵 바깥: 화면 끝에 가장자리가 드러나지 않게 같은 풀빛으로 잇는다
     const rest = seasonal(new THREE.MeshLambertMaterial({ color: "#7eb962" }), "ground", false);
-    for (const [x, y, z, w, d] of [[W + 69, -0.02, H / 2, 140, 240], [W / 2, -0.02, H + 59, W, 120], [-30, RISE - 0.001, 30, 60, 160], [W / 2, RISE - 0.001, -30, W, 60]]) {
+    // 둘레가 있는 땅은 바깥까지 이어 그린다
+    if (MAP.rim) this.group.add(outland(cliff.material));
+    else for (const [x, y, z, w, d] of [[W + 69, -0.02, H / 2, 140, 240], [W / 2, -0.02, H + 59, W, 120], [-30, RISE - 0.001, 30, 60, 160], [W / 2, RISE - 0.001, -30, W, 60]]) {
       const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), rest);
       far.position.set(x, y, z);
       far.receiveShadow = true;
@@ -109,7 +116,7 @@ export class Farm {
   /** 겹친 물건들. 비어 있어야 한다 (tools/check.mjs가 본다). 이어 붙이는 울타리끼리는 뺀다. */
   clashes(extra: Thing[] = []): string[] {
     const all = [...this.things, ...extra], out: string[] = [], tag = (t: Thing) => `${t.name}(${t.x.toFixed(1)}, ${t.z.toFixed(1)})`;
-    const rail = (t: Thing) => t.name === "fence" || t.name === "post";
+    const rail = (t: Thing) => t.name === "fence" || t.name === "post" || t.name in (MAP.rim?.set ?? {});
     all.forEach((a, i) => {
       if (this.offGround(a)) out.push(`${tag(a)} 땅과 어긋남`);
       for (const b of all.slice(i + 1)) {
@@ -139,12 +146,23 @@ export class Farm {
     this.things = (await Promise.all(Object.entries({ ...set, ...extra }).map(([n, q]) => put(n, q)))).flat();
     await this.strew(set, actors.map((a) => post(a.name, a.x, 0, a.z, a.r, a.h)), r);
 
+    // 예전에 붙박이였던 울타리와 바깥 나무는 걷어 내고, 돌담과 바깥 숲을 놓는다
+    const old = Object.entries(set).map(([n, q]) => [n, [...q]] as [string, Spot[]]), gone = new Set<Spot>();
+    if (MAP.rim) {
+      for (const [n, q] of Object.entries(set)) q.forEach((s) => MAP.rim!.beyond(n, s) && gone.add(s)), (set[n] = q.filter((s) => !gone.has(s)));
+      this.things = this.things.filter((t) => !gone.has(t.spot));
+      const edge = (await Promise.all(Object.entries(MAP.rim.set).map(([n, q]) => put(n, q)))).flat();
+      this.things.push(...edge), Object.assign(set, MAP.rim.set);
+      await this.rim.fill(edge, old.flatMap(([n, q]) => (n.startsWith("tree") ? q.filter((s) => gone.has(s)).map((s) => [n, s] as [string, Spot]) : [])));
+      this.group.add(this.rim.group);
+    }
+
     // 풀과 꽃: 자리를 하나씩 대어 보고, 무엇과도 겹치지 않을 때만 심는다
     const fixed = [...this.things, ...actors.map((a) => post(a.name, a.x, 0, a.z, a.r, a.h))], wild: Record<string, Spot[]> = { tuft: [], flower: [] };
     for (let i = 0; i < MAP.grass; i++) {
       const x = r(i, 1) * W, z = r(i, 2) * H;
       const road = onPath(x, z);
-      if (road || (pond && pond.edge(x, z) < 0.3) || cells.some(([cx, cy]) => x > cx - 0.35 && x < cx + 1.35 && z > cy - 0.35 && z < cy + 1.35)) continue;
+      if (road || (MAP.rim && (high(x, z) || x > MAP.inside.x1 - 0.5 || z > MAP.inside.z1 - 0.5)) || (pond && pond.edge(x, z) < 0.3) || cells.some(([cx, cy]) => x > cx - 0.35 && x < cx + 1.35 && z > cy - 0.35 && z < cy + 1.35)) continue;
       const name = i % 6 ? "tuft" : "flower", spot: Spot = [x, high(x, z) * RISE, z, r(i, 3) * 6, 0.8 + r(i, 4) * 0.5], t = await thing(name, spot);
       if (this.offGround(t) || fixed.some((o) => clash(t, o, 0.06))) continue;
       fixed.push(t);
@@ -153,10 +171,14 @@ export class Farm {
     }
     const made = this.things.slice();
     // 붙박이의 번호는 어느 창에서든 같아야 한다. 다 만든 뒤 적힌 차례대로 번호를 매긴다
-    const kinds = Object.entries(set), stands = await Promise.all(kinds.map(([n, q]) => scatter(n, q, true, n in SOFT, n in FIXED ? { stump: FIXED[n].stump ?? 0, fruit: n === "tomato" ? 2.8 / 16 : undefined } : null)));
+    const kinds = Object.entries(set).filter((q) => q[1].length), stands = await Promise.all(kinds.map(([n, q]) => scatter(n, q, true, n in SOFT, n in FIXED ? { stump: FIXED[n].stump ?? 0, fruit: n === "tomato" ? 2.8 / 16 : undefined } : null)));
     // 저장은 이 차례로 적힌다. 나중에 붙박이가 된 부들과 연잎은 맨 뒤에 두어, 예전 저장의 차례가 밀리지 않게 한다
     const late = (n: string) => n === "reed" || n === "lily";
     for (const last of [false, true]) kinds.forEach(([n, q], k) => n in FIXED && late(n) === last && q.forEach((spot, i) => this.fixed.push({ thing: made.find((t) => t.spot === spot)!, stand: stands[k], i })));
+    if (MAP.rim) {
+      const now = new Map(this.fixed.map((f, i) => [f.thing.spot, i]));
+      for (const last of [false, true]) for (const [n, q] of old) if (n in FIXED && late(n) === last) for (const s of q) this.moved.push(now.get(s) ?? -1);
+    }
     this.group.add(...stands, ...(await Promise.all([...Object.entries(wild).map(async ([n, q]) => {
       const g = await scatter(n, q, false, true);
       q.forEach((spot, i) => this.wild.push({ spot, mesh: g.children[0] as THREE.InstancedMesh, i }));
@@ -173,7 +195,7 @@ export class Farm {
       for (let i = 0, left = n; left > 0 && i < n * 14; i++) {
         const q = i * 3 + k * 7001, x = 0.6 + r(q, 1) * (W - 1.2), z = 0.6 + r(q, 2) * (H - 1.2), out = x > x1 + 0.7 || z > z1 + 0.7;
         if (out !== !!outside || (!out && (x < x0 || z < z0 || x > x1 - 0.7 || z > z1 - 0.7))) continue;
-        if (high(x, z) || onPath(x, z, tree ? 2 : 1.25) || (pond && pond.edge(x, z) < (tree ? 1.6 : 0.6))) continue;
+        if (high(x, z) || onPath(x, z, tree ? 2 : 1.25, out ? MAP.rim?.road : undefined) || (pond && pond.edge(x, z) < (tree ? 1.6 : 0.6))) continue;
         // 집 앞마당은 치워져 있다
         if (yard && Math.hypot((x - yard.x) / 1.7, z - yard.z - 1.6) < (tree ? 5 : 3.1)) continue;
         if (!tree && !out && r(q, 5) > thick(x, z) * 1.25) continue;

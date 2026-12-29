@@ -32,7 +32,7 @@ export const STEP = 0.26;
 /** 모양들을 칸마다 나눠 담아 가까운 것만 본다. y는 발의 높이다. */
 export class Walls {
   private cells = new Map<number, Block[]>();
-  constructor(blocks: Block[], private w: number, private h: number, private high: (x: number, z: number) => boolean) {
+  constructor(blocks: Block[], private w: number, private h: number, private high: (x: number, z: number) => boolean, /** 높은 땅이 세계의 끝이다: 위로도 넘지 못한다. */ private rim = false) {
     for (const b of blocks) this.add(b);
   }
   /** 나중에 생긴 벽(심은 나무의 줄기)을 더한다. */
@@ -57,10 +57,10 @@ export class Walls {
         if (q && Math.hypot(...q) > 1e-5) (x += q[0]), (z += q[1]), (moved = true);
       };
       for (const b of this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []) if (!b.off && b.hi > y + STEP && b.lo < y + tall) push(pushOut(x, z, b.hi > y + neck ? wide : r, b.p));
-      if (y < RISE - STEP)
+      if (this.rim || y < RISE - STEP)
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
           const a = Math.floor(x) + i, b = Math.floor(z) + j;
-          if (this.high(a + 0.5, b + 0.5)) push(pushOut(x, z, y + neck < RISE ? wide : r, [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]]));
+          if (this.high(a + 0.5, b + 0.5)) push(pushOut(x, z, this.rim || y + neck < RISE ? wide : r, [[a, b], [a + 1, b], [a + 1, b + 1], [a, b + 1]]));
         }
       x = Math.max(r, Math.min(this.w - r, x));
       z = Math.max(r, Math.min(this.h - r, z));

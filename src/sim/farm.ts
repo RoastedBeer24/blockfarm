@@ -75,6 +75,10 @@ export const farm = {
     if (!plot || (plot.bed ?? "soil") !== c.bed) return no({ soil: "갈아 둔 빈 밭에 심는다", paddy: "논에 심는다. 논둑을 밭에 놓으면 논이 된다", log: "버섯 통나무에 심는다", pot: "화분에 심는다" }[c.bed]);
     return plot.gone > 0 ? yes : no("이미 심은 자리다");
   },
+  /** 둘레의 바깥인가. */
+  beyond(this: World, x: number, z: number): boolean {
+    return !!this.edge && (x > this.edge.x1 - 0.2 || z > this.edge.z1 - 0.2 || this.walls.land(x, z) > 0);
+  },
   /** 부들이나 연잎이 차지한 물가인가. 치우면 심을 수 있다. */
   weedy(this: World, x: number, z: number): boolean {
     for (const b of this.around(x, z, 2)) if (b.gone <= 0 && (nameOf(b) === "reed" || nameOf(b) === "lily") && Math.hypot(b.x - x, b.z - z) < 0.75) return true;
@@ -281,7 +285,7 @@ export const farm = {
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
       stats: { ...p.stats }, skills: { ...p.skills }, points: p.points,
       luck: this.luck, ice: n3(this.ice), snow: n3(this.snow),
-      v: 3, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
+      v: 3, lay: 1, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0), b.bed]),
       made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }) })),
@@ -309,8 +313,18 @@ export const farm = {
     (this.luck = q.luck ?? 1 + Math.floor(Math.abs(q.money * 7 + q.day * 31)) % 9973), (this.ice = q.ice ?? 0), (this.snow = q.snow ?? 0);
     // 다른 땅에서 하던 저장이면 가진 것과 날짜만 이어 오고, 땅은 처음부터 시작한다
     if ((q.map ?? "yard") !== this.map) return void (this.events = []);
+    // 나무 울타리가 있던 때의 저장이면 붙박이의 차례를 지금에 맞춘다
+    let fixed = q.fixed, states = q.states ?? [];
+    if (!q.lay && this.moved.length) {
+      (fixed = []), q.fixed.forEach((f, i) => this.moved[i] >= 0 && (fixed[this.moved[i]] = f));
+      states = states.filter((s) => s[0] !== "r" || this.moved[s[1]] >= 0).map((s) => (s[0] === "r" ? [s[0], this.moved[s[1]], s[2], s[3]] : s));
+    }
+    // 이제는 갈 수 없는 바깥에 두고 온 것은 집 앞으로 옮긴다
+    const home = <T extends { x: number; z: number }>(o: T, n = 0): T => (this.beyond(o.x, o.z) && this.bed ? { ...o, y: 0, x: this.bed.x - 1.5 + (n % 5) * 1.05, z: this.bed.z + 2 + (Math.floor(n / 5) % 4) * 1.05 } : o);
+    let strays = 0;
+    const back = <T extends { x: number; z: number }>(o: T): T => { const at = home(o, strays); return at !== o && strays++, at; };
     this.rooted().forEach((b, i) => {
-      const [gone, until, left, flags = 0] = q.fixed[i] ?? [0, 0];
+      const [gone, until, left, flags = 0] = fixed[i] ?? [0, 0];
       // 예전 저장(4가 없는 것)에서 없어진 나무는 밑동이 남은 것이다
       if ((flags & 2 || (gone && !(flags & 4))) && b.mat === "tree") this.cutdown(b), (b.until = until), left && flags & 2 && (b.left = left);
       else if (gone) this.lose(b, "harvest"), (b.until = until);
@@ -320,6 +334,7 @@ export const farm = {
     for (const b of this.plots) this.lose(b, "harvest");
     this.plots = [];
     for (const [x, z, crop, grown, moist, bed] of q.plots) {
+      if (this.beyond(x + 0.5, z + 0.5)) continue;
       const b = this.addPlot(x + 0.5, z + 0.5, bed ?? undefined);
       if (crop && isCrop(crop)) this.raise(b, crop, grown);
       (b.moist = !!(moist! & 1)), (b.dead = !!(moist! & 2) && b.gone <= 0), (b.giant = !!(moist! & 4) && b.gone <= 0);
@@ -335,7 +350,8 @@ export const farm = {
       if (o.lying) (b.lying = true), (b.h = b.rolls ? 0.72 : b.r * 2);
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
     });
-    for (const o of q.made ?? []) {
+    for (const o0 of q.made ?? []) {
+      const o = back(o0);
       const b = this.build(o.kind, o.x, o.z, o.y);
       Object.assign(b, { left: o.left || b.hp, fuel: o.fuel, turn: o.turn });
       Object.assign(b.state, o.state);
@@ -344,11 +360,11 @@ export const farm = {
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
     }
     // 높은 땅에서 저장했으면 높은 땅에서 깨어난다 (높이를 적지 않던 저장도)
-    if (q.who) Object.assign(p, q.who), (p.y = this.walls.floor(p.x, p.z, Math.max(q.who.y ?? 0, this.walls.land(p.x, p.z)))), this.clear(p);
+    if (q.who) Object.assign(p, back(q.who)), (p.y = this.walls.floor(p.x, p.z, Math.max(q.who.y ?? 0, this.walls.land(p.x, p.z)))), this.clear(p);
     if (q.body) Object.assign(p.state, q.body);
     q.blades?.forEach((s, i) => p.blades[i] && Object.assign(p.blades[i], s));
     const lists = { r: this.rooted(), p: this.plots, l: q.props?.length === loose.length ? loose : [] };
-    for (const [key, i, state, cool] of q.states ?? []) {
+    for (const [key, i, state, cool] of states) {
       const b = lists[key][i];
       if (!b || b.gone > 0) continue;
       if (state) Object.assign(b.state, state);
@@ -356,7 +372,7 @@ export const farm = {
       if (b.fix) this.busy.add(b);
     }
     if (q.puddles) this.puddles = q.puddles.map((o) => ({ ...o, id: ++this.wells }));
-    this.loot = (q.loot ?? []).filter(([k]) => k in ITEM).map(([kind, x, z, old, n]) => ({ ...(old && { old }), ...(n! > 1 && { n }), id: ++this.drops, kind, x, y: this.walls.land(x, z), z, vx: 0, vy: 0, vz: 0, t: 1 }));
+    this.loot = (q.loot ?? []).filter(([k]) => k in ITEM).map(([kind, x, z, old, n]) => ({ ...(old && { old }), ...(n! > 1 && { n }), id: ++this.drops, kind, ...(({ x, z }) => ({ x, z, y: this.walls.land(x, z) }))(back({ x, z })), vx: 0, vy: 0, vz: 0, t: 1 }));
     this.events = [];
   },
 };

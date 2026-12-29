@@ -459,6 +459,13 @@ function read(w: World): Input {
   out.heat = stoke;
   return out;
 }
+/** 마을로 가는 문 앞에 처음 서면 까닭을 말한다. 물러났다 오면 다시 말한다. */
+let atGate = false;
+function gateway(w: World): void {
+  const q = MAP.rim?.set.gate?.[0], near = !!q && Math.hypot(w.me.x - q[0], w.me.z - q[2] - 1.25) < 1.5;
+  if (near && !atGate) say("마을로 가는 문이다. 아직 닫혀 있다", 4);
+  if (near || !q || Math.hypot(w.me.x - q[0], w.me.z - q[2] - 1.25) > 4) atGate = near;
+}
 /** 놓을 자리. 올려놓을 만한 것의 윗면을 가리켰으면 그 가운데다. */
 function laid(w: World): [number, number] | null {
   const p = w.me, m = controls.mouse;
@@ -600,14 +607,14 @@ const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(
   // 움직이는 것은 계산이 따로 다룬다. 허수아비는 제자리에 있으므로 팔과 방패까지 모양대로 막는다
   const moving = new Set(["tuft", "flower", "reed", "lily", ...Object.keys(SOFT), ...Object.keys(YARD).filter((k) => k !== "dummy")]);
   // 나무의 잎은 높아서 밑으로 지나다니고, 뛰어 닿아도 막지 않는다
-  const solid = new Map(farm.things.filter((t) => !moving.has(t.name)).map((t) => [t, (t.name.startsWith("tree") ? t.solids.filter((q) => q.lo - t.spot[1] < 1) : t.solids) as Block[]]));
+  const solid = new Map(farm.things.filter((t) => !moving.has(t.name)).map((t) => [t, (t.name.startsWith("tree") ? t.solids.filter((q) => q.lo - t.spot[1] < 1) : t.name in (MAP.rim?.set ?? {}) ? t.solids.map((q) => ({ ...q, lo: 0, hi: 99 })) : t.solids) as Block[]]));
   const soft = new Map(farm.things.filter((t) => t.name in SOFT).map((t) => [t, { x: t.x, z: t.z, r: SOFT[t.name].r * (t.spot[4] ?? 1), slow: SOFT[t.name].slow, h: Math.max(...t.solids.map((q) => q.hi)) }]));
   const blocks = [...solid.values()].flat();
   /** 새 세상을 만든다. 화면에 남아 있던 앞 세상의 자국도 걷어 낸다. */
   build = () => {
     for (const b of blocks) b.off = false;
     for (const t of soft.values() as Iterable<{ off?: boolean }>) t.off = false;
-    const w = (world.now = new World({ w: W, h: H, high: (x, z) => high(x, z) > 0, blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, tillable: (x, z) => x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places: PLACES, springs: SPRINGS }));
+    const w = (world.now = new World({ w: W, h: H, high: (x, z) => high(x, z) > 0, blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places: PLACES, springs: SPRINGS }));
     stage.blocks = blocks;
     w.join(1, START.x, START.z);
     for (const k of Object.keys(YARD) as (keyof typeof YARD)[]) for (const [x, z] of YARD[k]) w.add(k, x, z);
@@ -1209,6 +1216,7 @@ function offer(w: World): void {
   bag.draw(w), book.draw(w), develop();
   if (!!w.me.down !== wasDown && (wasDown = !!w.me.down)) setDown();
   station.draw(w);
+  gateway(w);
   shop.draw(w);
   hint.draw(w);
   if (!$("#bagwho").hidden) put($("#bagwho"), sheet(w));
@@ -1506,7 +1514,7 @@ function coat(w: World): void {
   (dressed = key), (bareNow = s === WINTER), setSeason(s, snow);
   if (snow <= 0) wipe();
   // 잎이 지는 나무는 겨울에 가지만 남는다
-  if (stripped !== bareNow) farm.fixed.forEach(({ thing, stand, i }, n) => BARE.has(thing.name) && !scar.has(n) && stand.char(i, 0, bareNow ? 1 : 0));
+  if (stripped !== bareNow) farm.fixed.forEach(({ thing, stand, i }, n) => BARE.has(thing.name) && !scar.has(n) && stand.char(i, 0, bareNow ? 1 : 0)), farm.rim.strip(bareNow);
   stripped = bareNow;
 }
 /** 붙박이: 그을리고, 사라지고, 흔들리고, 다시 자란다. */

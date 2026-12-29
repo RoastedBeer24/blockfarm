@@ -504,9 +504,11 @@ export class Stand extends THREE.Group {
     for (const q of this.meshes) q.setMatrixAt(i, m), (q.instanceMatrix.needsUpdate = true);
   }
 }
+let wallId = 0;
 /** 움직이지 않는 물건: 여러 개를 한꺼번에 그린다. at은 [x, y, z, 도는 각도, 크기]. */
 export async function scatter(name: string, at: [number, number, number, number, number?][], line = true, soft = false, burn: null | { stump: number; fruit?: number } = null): Promise<Stand> {
-  const m = await part(name), g = new Stand(), id = nextId();
+  // 이어 놓는 돌담은 모두 한 몸으로 쳐서 칸마다 테두리가 생기지 않게 한다
+  const m = await part(name), g = new Stand(), id = name.startsWith("wall-") ? (wallId ||= nextId()) : nextId();
   const a: THREE.BufferGeometry[] = [], b: THREE.BufferGeometry[] = [], leaf: number[] = [];
   m.scene.updateMatrixWorld(true);
   m.scene.traverse((o) => {

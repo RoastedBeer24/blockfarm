@@ -181,6 +181,35 @@ export const things: ModelDef[] = [
     h.add("root", [-1.8, 0, -1.8], [1.8, 13, 1.8], wood(C.pale));
     h.add("root", [-2.2, 12.6, -2.2], [2.2, 14, 2.2], wood(C.pale, 0.1));
   }),
+  // 농장을 두른 돌담: 한 칸짜리를 이어 놓는다. 돌의 길이를 달리한 두 벌을 섞는다
+  ...[0, 1, 2].map((k) => make(`wall-${k}`, (h) => {
+    const moss: Paint = (t) => (hash(Math.floor(t.x / 2), Math.floor(t.y / 2), Math.floor(t.z / 2) + k * 7) < (t.ny > 0.5 ? 0.5 : t.y > 14 ? 0.2 : t.y < 3 ? 0.24 : 0.05) ? pick(C.leaf, cel(t, { low: 3 }) - 0.1) : rock(t));
+    // 틈으로 보이는 어두운 속
+    h.add("root", [0, 0, -2.7], [16, 14.4, 2.7], (t) => pick(C.stone, 0.08 + t.y * 0.004));
+    const rows: [number, number, number[]][] = [[0, 4.9, [[0.2, 6.6, 15.8], [0.2, 9.2, 15.8], [0.2, 5, 10.6, 15.8]][k]], [5.2, 9.7, [[0.2, 4.4, 11, 15.8], [0.2, 3.6, 8.2, 15.8], [0.2, 7.6, 15.8]][k]], [10, 14.2, [[0.2, 8.4, 15.8], [0.2, 6.2, 12, 15.8], [0.2, 4.6, 11.4, 15.8]][k]]];
+    rows.forEach(([lo, hi, cuts], j) => cuts.slice(1).forEach((to, i) => { const out = 3.3 + hash(i, j, k) * 0.7; h.add("root", [cuts[i] + (i ? 0.35 : 0), lo, -out], [to, hi - hash(j, i, k + 3) * 0.5, out], moss); }));
+    // 덮개돌
+    h.add("root", [0.1, 14.2, -4.3], [k === 1 ? 9 : 15.9, 16.8, 4.3], moss);
+    if (k === 1) h.add("root", [9.4, 14.2, -4.1], [15.9, 16.4, 4.1], moss);
+  })),
+  make("pillar", (h) => {
+    const moss: Paint = (t) => (hash(Math.floor(t.x / 2), Math.floor(t.y / 2), Math.floor(t.z / 2)) < (t.ny > 0.5 ? 0.4 : 0.07) ? pick(C.leaf, cel(t, { low: 3 }) - 0.1) : rock(t));
+    h.add("root", [-5.6, 0, -5.6], [5.6, 5, 5.6], moss);
+    for (let i = 0; i < 4; i++) h.add("root", [-4.9 + (i % 2) * 0.3, 5 + i * 5.2, -4.7 - (i % 2) * 0.3], [4.8 + (i % 2) * 0.3, 10 + i * 5.2, 4.9 - (i % 2) * 0.2], moss);
+    h.add("root", [-6, 25.8, -6], [6, 28.6, 6], moss);
+    h.add("root", [-3.6, 28.6, -3.6], [3.6, 31, 3.6], moss);
+  }),
+  // 마을로 가는 문: 두 짝이 닫혀 있다. 길이는 두 칸 반이고 +X로 뻗는다
+  make("gate", (h) => {
+    for (const s of [0, 1]) {
+      const x0 = s ? 20.3 : 0.2;
+      for (let i = 0; i < 5; i++) h.add("root", [x0 + i * 3.94, 1.2, -0.9], [x0 + i * 3.94 + 3.7, 21 + (s ? 4 - i : i) * 0.9, 0.9], wood(C.wood, (i % 2) * 0.12 - 0.06));
+      for (const y of [4, 16]) for (const z of [-1, 1]) h.add("root", [x0 + 0.1, y, z * 1.3 - 0.4], [x0 + 19.3, y + 2.6, z * 1.3 + 0.4], wood(C.pale, -0.05));
+      for (const y of [4.6, 16.6]) for (const z of [-1, 1]) h.add("root", [s ? x0 + 10 : x0 - 0.1, y, z * 1.9 - 0.25], [s ? x0 + 19.5 : x0 + 9.4, y + 1.4, z * 1.9 + 0.25], mat(C.iron, { lift: 0.1 }));
+    }
+    h.add("root", [14.6, 10, -1.9], [25.6, 12.4, -0.95], mat(C.iron)), h.add("root", [14.6, 10, 0.95], [25.6, 12.4, 1.9], mat(C.iron));
+    for (const z of [-1, 1]) h.add("root", [18.4, 9, z * 2.2 - 0.5], [21.8, 13.2, z * 2.2 + 0.5], mat(C.gold));
+  }),
   make("sprout", (h) => {
     h.add("root", [-0.6, 0, -0.6], [0.6, 3, 0.6], mat(C.leaf2));
     h.bar("root", [0, 2.8, 0], [3, 4.6, 0.6], 1.8, 0.8, mat(C.leaf2));

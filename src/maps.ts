@@ -41,6 +41,8 @@ export interface MapDef {
   view: { x: number; z: number };
   /** 울타리 안의 넓이 (농장). */
   inside: { x0: number; z0: number; x1: number; z1: number };
+  /** 넘을 수 없는 둘레가 있는가. beyond는 예전에 붙박이였으나 이제 바깥 풍경이 된 자리다 (저장의 차례를 맞추는 데 쓴다). */
+  rim?: { set: Record<string, Spot[]>; beyond: (name: string, spot: Spot) => boolean; /** 예전의 길. */ road: [number, number][][] };
 }
 const step = (north: number[], west: number[]) => (x: number, z: number): boolean => {
   if (x < 0 || z < 0) return true;
@@ -51,15 +53,16 @@ const none: MapDef["loose"] = { dummy: [], barrel: [], water: [], oil: [], pail:
 /** 울타리 한 줄: 한 칸짜리를 잇는다. 뺄 구간을 적으면 그 사이가 들머리가 된다. */
 const rail = (from: number, to: number, at: (k: number) => Spot, gap: [number, number] = [0, 0]): Spot[] => Array.from({ length: to - from }, (_, i) => from + i).filter((k) => k < gap[0] || k >= gap[1]).map(at);
 
-// ---- 농장: 뒤쪽 두 변은 절벽, 앞쪽 두 변은 울타리. 집 앞만 치워져 있고 나머지는 버려진 땅이다
+// ---- 농장: 뒤쪽 두 변은 절벽, 앞쪽 두 변은 돌담. 집 앞만 치워져 있고 나머지는 버려진 땅이다
 const EAST = 54, SOUTH = 47, POND: Round[] = [{ x: 41, z: 11.4, r: 3.2 }, { x: 44.3, z: 12.4, r: 2.9 }, { x: 38.3, z: 12.6, r: 2.3 }, { x: 42, z: 14, r: 2.3 }];
 export const FARM: MapDef = {
   id: "farm", w: 60, h: 52,
   high: step(digits("555555444444444445566655444333445554443333445555444433344444"), digits("5555544433334444554433333444555444333444455444333333")),
-  path: [[[13, 11.2], [13.2, 13.2], [15, 15.6], [20, 17.4], [28, 17.2], [36, 18.8], [46, 20.2], [54, 20.4], [57, 20.9]]],
+  path: [[[13, 11.2], [13.2, 13.2], [15, 15.6], [20, 17.4], [28, 17.2], [36, 18.8], [46, 20.2], [54, 20.4], [56, 20.8], [57.7, 22.4], [58.3, 25], [58, 28.4], [58.7, 32], [61, 35]]],
   field: [],
   set: {
     house: [[13, 0, 8.4, 0]], bin: [[16.9, 0, 10.2, 0]], sign: [[15.6, 0, 12.4, 0.3]], mailbox: [[10.4, 0, 11.4, -0.1]],
+    // 예전의 나무 울타리. 이제 놓지 않지만, 옛 저장의 차례와 널린 것의 자리를 맞추느라 남긴다 (rim.beyond)
     fence: [...rail(3, SOUTH, (z) => [EAST, 0, z, -Math.PI / 2], [19, 22]), [2.2, 0, SOUTH, 0], ...rail(3, EAST, (x) => [x, 0, SOUTH, 0])],
     post: [[EAST, 0, 19, 0], [EAST, 0, SOUTH, 0]],
     reed: [[37.1, 0, 10.5, 0.4], [36.6, 0, 11.5, 1.6, 0.9], [46.8, 0, 11.3, 2.2, 1.05], [46.9, 0, 13.3, 0.9, 0.85], [39.7, 0, 15, 2.8, 0.95], [44.4, 0, 15.1, 1.2]],
@@ -87,6 +90,15 @@ export const FARM: MapDef = {
   sign: "동쪽 길을 따라가면 연못이 나온다. 새벽 2시 전에는 잠들 것",
   porch: [13.9, 2.1, 11.2], view: { x: 19, z: 13.5 },
   inside: { x0: 2, z0: 2, x1: EAST, z1: SOUTH },
+  rim: {
+    road: [[[46, 20.2], [54, 20.4], [57, 20.9]]],
+    set: {
+      ...Object.fromEntries([0, 1, 2].map((k) => [`wall-${k}`, [...rail(3, SOUTH, (z) => [EAST, 0, z, -Math.PI / 2], [19, 22]), ...rail(2, EAST, (x) => [x, 0, SOUTH, 0])].filter((q) => (q[0] * 7 + q[2] * 5) % 3 === k)])),
+      pillar: [[EAST, 0, 19, 0], [EAST, 0, 22, 0], [EAST, 0, SOUTH, 0]],
+      gate: [[EAST, 0, 19.25, -Math.PI / 2]],
+    },
+    beyond: (name, q) => name === "fence" || name === "post" || q[1] > 0 || q[0] > EAST || q[2] > SOUTH,
+  },
 };
 
 // ---- 시험장: 예전 시험판의 땅. 점검 도구가 이 위에서 돈다
