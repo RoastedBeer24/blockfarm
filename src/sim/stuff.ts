@@ -16,6 +16,7 @@ export const LEAVE: Record<string, Leave> = {
   fence: { broke: ["plank"], ash: ["coal"] }, post: { broke: ["plank"], ash: ["coal"] },
   crate: { broke: ["plank", "plank"], ash: ["coal"] }, sign: { broke: ["plank"], ash: ["coal"] },
   scarecrow: { broke: ["plank", "straw"], ash: ["coal"] },
+  "stone-0": { broke: ["stone"] }, "stone-1": { broke: ["stone"] }, branch: { broke: ["plank"], ash: ["coal"] }, mailbox: { broke: ["plank"], ash: ["coal"] },
   rock: { broke: ["stone", "stone", "stone"], days: 2 }, boulder: { broke: ["stone", "stone"] },
   bin: { broke: ["plank", "plank"], ash: ["coal"] },
 barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", "plank"], ash: ["coal"] }, oil: { broke: ["plank", "plank"], ash: ["coal"] },
@@ -26,7 +27,7 @@ barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", 
  * 가늘고 마른 것은 금세 붙어 금세 타고, 굵고 물기 많은 것은 더디 붙어 오래 탄다. 적지 않으면 재질을 따른다.
  */
 export const BURN: Record<string, { last: number; tough?: number }> = {
-  grass: { last: 2.5 }, carrot: { last: 5, tough: 2.2 }, tomato: { last: 9, tough: 1.8 }, cabbage: { last: 8, tough: 3.5 }, sunflower: { last: 8, tough: 1.5 }, bush: { last: 13, tough: 1.4 },
+  grass: { last: 2.5 }, carrot: { last: 5, tough: 2.2 }, tomato: { last: 9, tough: 1.8 }, cabbage: { last: 8, tough: 3.5 }, sunflower: { last: 8, tough: 1.5 }, bush: { last: 13, tough: 1.4 }, "weed-0": { last: 4 }, "weed-1": { last: 4 }, branch: { last: 14, tough: 0.8 }, mailbox: { last: 16, tough: 1.2 },
   scarecrow: { last: 10 }, dummy: { last: 14 },
   sign: { last: 16, tough: 1.2 }, pail: { last: 13 }, post: { last: 22, tough: 1.5 }, crate: { last: 22, tough: 1.1 }, fence: { last: 26, tough: 1.4 }, bench: { last: 38, tough: 1.4 }, barrel: { last: 32, tough: 1.1 }, water: { last: 32 }, oil: { last: 32 }, bin: { last: 42, tough: 1.8 },
   "tree-0": { last: 60, tough: 2 }, "tree-1": { last: 50, tough: 2 }, "tree-blossom": { last: 45, tough: 1.8 }, house: { last: 120, tough: 3.5 },

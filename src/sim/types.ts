@@ -199,7 +199,7 @@ export interface Body extends Make {
   cool?: number;
 }
 export const nameOf = (b: Body): string => b.fix?.name ?? b.kind;
-export interface Fixture { name: string; blocks: Block[]; thicket?: Thicket; /** 불이 옮겨붙는 거리를 더한다 (큰 나무). */ wide?: number; /** 무기에 상하지 않는다. */ safe?: boolean; /** 불이 붙는 데 드는 시간의 배수와, 타는 시간. */ tough?: number; fuel?: number; /** 다 타도 밑동은 남는다. */ stump?: boolean }
+export interface Fixture { name: string; blocks: Block[]; thicket?: Thicket; /** 불이 옮겨붙는 거리를 더한다 (큰 나무). */ wide?: number; /** 무기에 상하지 않는다. */ safe?: boolean; /** 불이 붙는 데 드는 시간의 배수와, 타는 시간. */ tough?: number; fuel?: number; /** 다 타도 밑동은 남는다. */ stump?: boolean; /** 치우면 다시 나지 않는다. */ once?: boolean }
 export type Mood = "idle" | "ready" | "hop" | "crouch" | "leap" | "splat" | "stun";
 export interface Foe {
   mood: Mood; t: number; wait: number; yaw: number; prey: number;
@@ -232,6 +232,8 @@ export interface Puddle { id: number; x: number; z: number; r: number; t: number
   ice?: number;
   /** 마르지 않는 샘. 이 넓이까지 다시 찬다. */
   spring?: number;
+  /** 연못의 한 부분이다. 얼지 않고 넘치지 않는다. */
+  pond?: boolean;
   /** 얼음에 닿아 식은 정도 (0..1). 차면 함께 언다. */
   cold?: number;
   /** 흐르는 빠르기. */
@@ -294,7 +296,7 @@ export const fold = (x: number, z: number) => Math.floor(z) * 1000 + Math.floor(
 
 /** 저장. fixed는 [없는가, 돌아올 날, 남은 튼튼함], plots는 [칸, 칸, 작물, 자란 정도, 젖었는가], props는 놓인 물건의 자리와 상태다. */
 export interface Save {
-  v: 2 | 3; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?][];
+  v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?][];
   stats?: Stats; skills?: Record<Skill, number>; points?: number;
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];

@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const seed = +(process.argv[2] ?? 7), secs = +(process.argv[3] ?? 40), room = process.argv[4] === "room", PORT = process.env.PORT ?? String(4700 + (seed % 90));
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", PORT, "--strictPort"], { stdio: "ignore" });
 process.on("exit", () => server.kill());
-for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yard`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows"] }), ctx = await b.newContext({ viewport: { width: 800, height: 520 } });
 let bad = 0, r = seed;
 const dice = (n) => ((r = (r * 48271) % 2147483647), r % n), log = [], errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, more), on || bad++);
@@ -14,7 +14,7 @@ dice(2), dice(2);
 const open = async (who) => {
   const p = await ctx.newPage(), note = (t) => errs.push(`${who}: ${t.slice(0, 260)} ← ${log.slice(-5).join(" ")}`);
   p.on("pageerror", (e) => note(e.message + (e.stack ?? "").split("\n")[1])), p.on("console", (m) => m.type() === "error" && note(m.text()));
-  await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready), await p.evaluate(() => (window.__play.renderer.render = () => {}));
+  await p.goto(`http://localhost:${PORT}/play.html${process.env.FARM ? "" : "?yard"}`), await p.evaluate(() => window.__play.ready), await p.evaluate(() => (window.__play.renderer.render = () => {}));
   return p;
 };
 let host;

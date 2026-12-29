@@ -3,12 +3,13 @@ import { at, noise2, ramp } from "pixelfx";
 import { paint, type Pix } from "./pix";
 
 export const TILE = 32;
-export interface Land { w: number; h: number; path: [number, number][][]; field: [number, number][]; wet: (x: number, y: number) => boolean }
+export interface Land { w: number; h: number; path: [number, number][][]; field: [number, number][]; wet: (x: number, y: number) => boolean; /** 물가까지의 거리 (칸). 못 안쪽이면 음수다. */ shore?: (x: number, y: number) => number }
 
 const GRASS = ramp(["#5d9a58", "#6daa5c", "#7eb962", "#90c56a", "#a5d177"]);
 const SAND = ramp(["#b98d62", "#cfa676", "#e0bd8c", "#ecd0a2", "#f6e2ba"]);
 const SOIL = ramp(["#5b3a34", "#70483a", "#875a45", "#9f6e52", "#b98663"]);
 const WET = ramp(["#402b33", "#4f3437", "#61413c", "#745042", "#89624c"]);
+const MUD = ramp(["#3d4a4a", "#56605a", "#75755f", "#97896a", "#b89f78"]);
 const CLIFF = ramp(["#6b4a4a", "#87604f", "#a37a5c", "#bd976f", "#d6b486"]);
 const rnd = (x: number, y: number, s = 0) => {
   const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
@@ -68,6 +69,15 @@ export function paintGround(land: Land): Pix {
       }
       const grass = step(GRASS, g), edge = noise2(x / 13, y / 13, 21) * 4 + noise2(x / 4, y / 4, 22) * 1.8;
 
+      // 연못: 물가에 모래가 드러나고, 안으로 갈수록 어두운 진흙 바닥이 된다
+      if (land.shore) {
+        const d = land.shore(x / TILE, y / TILE) + edge * 0.018;
+        if (d < 0.16) {
+          if (d > 0.1) return SAND[0];
+          if (d > -0.3) return step(SAND, 2 + noise2(x / 9, y / 9, 61) * 1.1 + (rnd(Math.floor(x / 3), Math.floor(y / 3), 62) < 0.08 ? 1 : 0));
+          return step(MUD, 3.4 + d * 1.9 + noise2(x / 12, y / 12, 63) * 0.9 + (rnd(Math.floor(x / 4), Math.floor(y / 4), 64) < 0.07 ? 1 : 0));
+        }
+      }
       const dirt = soilAt(x, y, has, land.wet);
       if (dirt) return dirt;
 

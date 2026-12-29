@@ -5,12 +5,12 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const PORT = process.env.PORT ?? "4192", server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", PORT, "--strictPort"], { stdio: "ignore" });
 process.on("exit", () => server.kill());
-for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yard`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] }), p = await b.newPage({ viewport: { width: 1024, height: 600 } });
 let bad = 0;
 const ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, more), on || bad++), errs = [];
 p.on("pageerror", (e) => errs.push(e.message)), p.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 160)));
-await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+await p.goto(`http://localhost:${PORT}/play.html?yard`), await p.evaluate(() => window.__play.ready);
 const loud = await p.evaluate(async () => {
   // 나가는 길목에서 소리의 크기를 엿본다
   const taps = [], c0 = AudioNode.prototype.connect;

@@ -132,6 +132,7 @@ export const liquid = {
         const m = weigh(s.r) + 0.1, n = weigh(q.r) + 0.1;
         q.cold = (q.cold ?? 0) + dt * over * 0.75 * (m / (m + n)) * Math.min(1, s.ice! / 5);
         if (!s.spring) s.ice = Math.max(0.01, s.ice! - dt * over * 0.9 * (n / (m + n)));
+        if (q.pond) q.cold = 0;
         if (q.cold >= 1) (q.cold = 0), (q.ice = s.ice! * 0.85), (q.t = Math.max(q.t, q.ice + 6)), (q.vx = q.vz = 0);
         continue;
       }

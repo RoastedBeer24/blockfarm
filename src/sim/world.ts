@@ -9,6 +9,7 @@ import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
 import { level, type Body, dirOf, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
 import { LONGSWORD, TOOLS } from "./weapons";
+import { type Pond, WADE } from "./pond";
 import { combat } from "./combat";
 import { elements } from "./elements";
 import { liquid } from "./liquid";
@@ -43,6 +44,8 @@ export class World {
   /** 일군 밭. tillable은 일굴 수 있는 땅인지 알려 준다 (지도가 정한다). */
   plots: Body[] = [];
   tillable: (x: number, z: number) => boolean;
+  /** 지도의 이름, 처음 가방에 든 것, 연못. */
+  map = "yard"; kit: Partial<Bag> | null = null; pond: Pond | null = null;
   /** 시간이 흐르는가 (시험할 때 멈춘다). */
   flowing = true;
   places: Place[] = [];
@@ -67,13 +70,15 @@ export class World {
   /** 시간이 흐르면 달라지는 풀 (타거나, 젖었거나, 다시 자라는). */
   busy = new Set<Body>();
 
-  constructor(map: { w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
+  constructor(map: { id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
     this.tillable = map.tillable ?? (() => true);
+    (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null);
     this.places = map.places ?? [];
     this.springs = [...(map.wells ?? []), ...this.places.filter((q) => q.kind === "well")];
     const door = this.places.find((q) => q.kind === "door");
     if (door) this.bed = { x: door.x, z: door.z + 0.7 };
     for (const q of map.springs ?? []) this.puddles.push({ id: ++this.wells, ...q, t: 1e9, spring: q.r });
+    for (const q of this.pond?.rounds ?? []) this.puddles.push({ id: ++this.wells, x: q.x, z: q.z, r: q.r, liquid: "water", t: 1e9, spring: q.r, pond: true });
     this.zones = (map.zones ?? []).map((q) => ({ ...q, t: 0.5 }));
     this.walls = new Walls(map.blocks, map.w, map.h, map.high);
     for (const t of map.thickets ?? []) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -85,7 +90,7 @@ export class World {
     const p: Player = {
       id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, stats, skills: { farm: 0, gather: 0, fight: 0 }, points: 0, still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
-      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
+      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), ...(this.kit ?? { seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 }) }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
     };
     (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
@@ -321,7 +326,7 @@ export class World {
     p.brush = 1;
     for (const t of this.thick.get(fold(p.x, p.z)) ?? []) if (!t.off && p.y < t.h * 0.7 && Math.hypot(p.x - t.x, p.z - t.z) < t.r + 0.2) p.brush = Math.min(p.brush, t.slow);
     // 샘은 발목까지 잠겨 조금 더디다
-    if (!p.air && this.puddles.some((q) => q.spring && !(q.ice! > 0) && level(q, p.y) && Math.hypot(q.x - p.x, q.z - p.z) < q.r * 0.85)) p.brush = Math.min(p.brush, 0.78);
+    if (!p.air && this.puddles.some((q) => q.spring && !(q.ice! > 0) && level(q, p.y) && Math.hypot(q.x - p.x, q.z - p.z) < q.r * 0.85)) p.brush = Math.min(p.brush, this.pond ? 1 - 0.5 * Math.min(1, Math.max(0, -this.pond.edge(p.x, p.z)) / WADE) : 0.78);
     (vx *= p.brush), (vz *= p.brush);
     const ox = p.x, oz = p.z;
     // 밟고 선 물건이 움직이면 함께 실려 간다
@@ -369,7 +374,8 @@ export class World {
   }
   /** 사람이 설 수 있는 자리로 맞춘다. */
   fit(p: Player, x: number, z: number): [number, number] {
-    return this.walls.settle(x, z, RULES.radius, p.y, RULES.tall, RULES.head);
+    const at = this.walls.settle(x, z, RULES.radius, p.y, RULES.tall, RULES.head);
+    return this.pond ? this.pond.shore(...at) : at;
   }
   /** 물건에서 비켜선다. 둘 사이에 끼였을 수 있으므로 몇 번 되풀이한다. */
   clear(p: Player): void {

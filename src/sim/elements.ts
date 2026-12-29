@@ -81,7 +81,7 @@ export const elements = {
       if (b.kind === "grass" || b.fix) this.busy.add(b);
       if (c !== "freeze" || b.foe) tell("body", b.id, c);
     }
-    for (const q of this.puddles) if (level(q, this.walls.land(x, z)) && Math.hypot(q.x - x, q.z - z) < r + q.r * 0.6) q.liquid === "oil" ? (q.burn = 0) : ((q.ice = 12), (q.t = Math.max(q.t, 14)));
+    for (const q of this.puddles) if (!q.pond && level(q, this.walls.land(x, z)) && Math.hypot(q.x - x, q.z - z) < r + q.r * 0.6) q.liquid === "oil" ? (q.burn = 0) : ((q.ice = 12), (q.t = Math.max(q.t, 14)));
     for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r && (p.id !== by || p.state.wet > 0 || p.state.burn > 0)) tell("player", p.id, chill(p.state, 2)), tell("blade", p.id, p.blade.hot > 0 ? chill(p.blade, 0) : null);
     this.noise(x, z);
   },

@@ -5,23 +5,14 @@ import type { Pix } from "../art/pix";
 import type { Matter } from "../sim/matter";
 import { scatter, type Stand } from "./actor";
 import { pixelTexture } from "./models";
+import { MAP } from "../maps";
+import { SURFACE } from "../sim/pond";
 import { clash, post, type Spot, thing, type Thing } from "./place";
 
-export const W = 42, H = 40;
-const cells: [number, number][] = [];
-for (let y = 12; y < 17; y++) for (let x = 12; x < 19; x++) if (!(y === 12 && x > 16) && !(y === 16 && x === 12)) cells.push([x, y]);
-const land: Land = {
-  w: W, h: H,
-  path: [[[8, 9.6], [8.1, 12], [9.2, 15], [9.6, 18.6], [13, 19.6], [19, 19.2], [28, 20.4], [35, 19.4], [42, 20.8]], [[9.6, 18.6], [8, 22], [8.4, 26], [10.4, 31], [9.6, 40]]],
-  field: cells,
-  wet: () => false,
-};
-/** 높은 땅: 뒤쪽 두 변을 따라 계단처럼 물러난다. */
-export const high = (x: number, z: number): number => {
-  if (x < 0 || z < 0) return 1;
-  const a = [5, 5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 5, 5, 4, 4, 4][Math.floor(x)] ?? 3, b = [6, 6, 5, 4, 4, 3, 3, 3, 3, 2, 2, 2, 3, 3, 3, 2, 2, 2, 2][Math.floor(z)] ?? 2;
-  return z < a - 1 || x < b - 1 ? 1 : 0;
-};
+/** 땅의 크기와 높낮이는 지도(src/maps.ts)가 정한다. */
+export const W = MAP.w, H = MAP.h, high = (x: number, z: number): number => (MAP.high(x, z) ? 1 : 0), FIELD = MAP.field;
+const cells = MAP.field.map((q) => [q.x, q.z] as [number, number]), pond = MAP.pond;
+const land: Land = { w: W, h: H, path: MAP.path, field: cells, wet: () => false, shore: pond ? (x, y) => pond.edge(x, y) : undefined };
 const RISE = 1.5;
 /** 흙길 위인가. */
 export const onPath = (x: number, z: number, wide = 1): boolean => land.path.some((l) => l.some((p, k) => {
@@ -29,12 +20,9 @@ export const onPath = (x: number, z: number, wide = 1): boolean => land.path.som
   const [ax, ay] = l[k - 1], dx = p[0] - ax, dy = p[1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - ay) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(x - ax - dx * t, z - ay - dy * t) < wide;
 }));
-/** 처음부터 일궈 둔 밭: 줄마다의 작물과 자란 정도. */
-export const FIELD = cells.map(([x, y]) => ({ x, z: y, crop: ({ 12: "sunflower", 13: "tomato", 14: "carrot", 15: "cabbage", 16: "carrot" } as const)[y as 12] ?? "carrot", grown: y === 16 ? 0.34 : 1 }));
-
 /** 헤치고 지나가는 것: 둘레와 그 안에서 걷는 빠르기의 몫. */
 export const SOFT: Record<string, { r: number; slow: number }> = {
-  bush: { r: 0.62, slow: 0.4 }, tomato: { r: 0.36, slow: 0.55 }, sunflower: { r: 0.22, slow: 0.7 }, cabbage: { r: 0.4, slow: 0.6 }, carrot: { r: 0.26, slow: 0.75 }, sprout: { r: 0.1, slow: 0.95 },
+  bush: { r: 0.62, slow: 0.4 }, tomato: { r: 0.36, slow: 0.55 }, sunflower: { r: 0.22, slow: 0.7 }, cabbage: { r: 0.4, slow: 0.6 }, carrot: { r: 0.26, slow: 0.75 }, sprout: { r: 0.1, slow: 0.95 }, "weed-0": { r: 0.36, slow: 0.62 }, "weed-1": { r: 0.36, slow: 0.62 },
 };
 /** 타거나 부서지는 붙박이: 재질과 튼튼함. 예외는 없다. 집도 탄다. 돌은 재질 때문에 타지 않는다. */
 export const FIXED: Record<string, { mat: Matter; hp: number; name: string; safe?: boolean; stump?: number; wide?: number; tough?: number; fuel?: number }> = {
@@ -42,6 +30,8 @@ export const FIXED: Record<string, { mat: Matter; hp: number; name: string; safe
   "tree-0": { mat: "tree", hp: 150, name: "나무", stump: 0.7, wide: 0.75 }, "tree-1": { mat: "tree", hp: 150, name: "나무", stump: 0.7, wide: 0.75 }, "tree-blossom": { mat: "tree", hp: 150, name: "꽃나무", stump: 0.7, wide: 0.75 },
   fence: { mat: "wood", hp: 30, name: "울타리" }, post: { mat: "wood", hp: 30, name: "말뚝" }, crate: { mat: "wood", hp: 34, name: "상자" }, sign: { mat: "wood", hp: 34, name: "팻말" },
   bin: { mat: "wood", hp: 80, name: "출하 상자" },
+  mailbox: { mat: "wood", hp: 34, name: "우편함" }, "stone-0": { mat: "stone", hp: 26, name: "돌" }, "stone-1": { mat: "stone", hp: 26, name: "돌" }, branch: { mat: "wood", hp: 12, name: "나뭇가지" },
+  "weed-0": { mat: "leaf", hp: 1, name: "잡초" }, "weed-1": { mat: "leaf", hp: 1, name: "잡초" },
   scarecrow: { mat: "straw", hp: 24, name: "밭 허수아비" }, bush: { mat: "leaf", hp: 1, name: "덤불" },
   sunflower: { mat: "leaf", hp: 1, name: "해바라기", safe: true }, tomato: { mat: "leaf", hp: 1, name: "토마토", safe: true }, cabbage: { mat: "leaf", hp: 1, name: "양배추", safe: true }, carrot: { mat: "leaf", hp: 1, name: "당근", safe: true },
 };
@@ -65,6 +55,14 @@ export class Farm {
     };
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
       const y = high(x, z) * RISE;
+      // 연못 자리는 잘게 나눠 바닥까지 판다. 경사는 블록의 각이 살게 여덟 칸으로 끊는다
+      if (pond && !y && pond.edge(x + 0.5, z + 0.5) < 1) {
+        for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+          const at = (a: number, b: number) => [x + (i + a) / 8, -pond.bed(x + (i + a) / 8, z + (j + b) / 8), z + (j + b) / 8], c = [at(0, 0), at(0, 1), at(1, 1), at(1, 0)];
+          quad(pos, uv, c, c.map((q) => [q[0] / W, q[2] / H]));
+        }
+        continue;
+      }
       quad(pos, uv, [[x, y, z], [x, y, z + 1], [x + 1, y, z + 1], [x + 1, y, z]], [[x / W, z / H], [x / W, (z + 1) / H], [(x + 1) / W, (z + 1) / H], [(x + 1) / W, z / H]]);
       // 낮은 이웃을 보는 옆면
       if (y && !high(x, z + 1) && z + 1 < H) quad(side, suv, [[x, y, z + 1], [x, 0, z + 1], [x + 1, 0, z + 1], [x + 1, y, z + 1]], [[x / 8, 0], [x / 8, 1], [(x + 1) / 8, 1], [(x + 1) / 8, 0]]);
@@ -87,7 +85,7 @@ export class Farm {
     this.group.add(ground, cliff);
     // 맵 바깥: 화면 끝에 가장자리가 드러나지 않게 같은 풀빛으로 잇는다
     const rest = new THREE.MeshLambertMaterial({ color: "#7eb962" });
-    for (const [x, y, z, w, d] of [[50, -0.02, 50, 140, 140], [-30, RISE - 0.001, 10, 60, 160], [50, RISE - 0.001, -30, 100, 60]]) {
+    for (const [x, y, z, w, d] of [[W + 69, -0.02, H / 2, 140, 240], [W / 2, -0.02, H + 59, W, 120], [-30, RISE - 0.001, 30, 60, 160], [W / 2, RISE - 0.001, -30, W, 60]]) {
       const far = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), rest);
       far.position.set(x, y, z);
       far.receiveShadow = true;
@@ -98,6 +96,7 @@ export class Farm {
   /** 높은 땅의 벽이나 가장자리와 어긋나는가: 낮은 물건이 벽에 박히거나, 높은 물건의 밑동이 허공에 걸린다. */
   private offGround(t: Thing): boolean {
     const y = t.spot[1];
+    if (t.name === "reed" || t.name === "lily") return false;
     return t.solids.some((s) => {
       if (y < 0.1 && s.lo >= RISE) return false;
       if (y > 0.1 && s.lo > y + 0.1) return false;
@@ -127,41 +126,23 @@ export class Farm {
     };
     // 작물은 제 칸 안에 머물도록 조금씩만 돌린다
     const crop = (row: number, turn = 0.3, size = 1) => cells.filter(([, y]) => y === row).map(([x, y]) => [x + 0.5, 0, y + 0.5, (r(x * 7 + y) - 0.5) * turn, size * (0.94 + r(x + y * 3) * 0.1)] as Spot);
-    const rails: Spot[] = [];
-    for (let x = 11; x < 20; x++) rails.push([x, 0, 11.2, 0]);
-    for (let z = 0; z < 6; z++) rails.push([20, 0, 11.2 + z, -Math.PI / 2]);
-    const R = RISE;
-    const set: Record<string, Spot[]> = {
-      house: [[8, 0, 6.9, 0]],
-      "tree-0": [[13.4, 0, 6, 0.4], [0.5, R, 9, 1], [20.6, R, 2.6, 2], [3.6, 0, 19.6, 1.2, 1.05], [33.2, 0, 13.6, 2.2], [27.6, 0, 27.4, 0.6, 1.1], [5, 0, 30.6, 1.9], [37.6, 0, 30.2, 1.1], [18.4, 0, 36, 0.4]],
-      "tree-1": [[23.8, 0, 7.4, 0.2, 1.05], [11.6, R, 0.6, 2], [1, R, 14, 0], [17, R, 1.6, 1, 0.9], [31, 0, 7.6, 1.4], [38.4, 0, 9.4, 0.5, 1.1], [15.6, 0, 27.4, 2.6], [32.6, 0, 34.8, 1.7]],
-      "tree-blossom": [[17.8, 0, 7, 0.9], [2.4, R, 2, 0.3], [26.4, 0, 14.6, 0.5, 0.95], [35.6, 0, 24.4, 0.2], [23.4, 0, 33.2, 1.5]],
-      rock: [[20.8, 0, 9.4, 0.4], [4.9, 0, 14.6, 1.6, 0.8], [15.8, 0, 4.4, 2.4, 0.7], [23, 0, 17.8, 0.9, 0.7], [29.4, 0, 11.6, 1.2], [20.6, 0, 26.2, 0.3, 0.9], [36.4, 0, 16.2, 2, 1.1], [12.6, 0, 32.8, 0.8]],
-      fence: rails,
-      post: [[20, 0, 17.2, 0]],
-      sunflower: crop(12).map(([x, y, z, a, s]) => [x, y, z, 0.35 + a, s]),
-      tomato: crop(13), carrot: [...crop(14), ...crop(16)], cabbage: crop(15, 0.16, 0.9),
-      scarecrow: [[18.6, 0, 12.45, 0.3, 0.9]],
-      crate: [[10.1, 0, 11.9, 0.3], [11.2, 0, 17.6, -0.2]],
-      bush: [[25.6, 0, 11.2, 0.3], [31.6, 0, 20.4, 1.2], [14.2, 0, 22.4, 2], [6.2, 0, 12.6, 0.8], [18.4, 0, 9.2, 2.6], [29, 0, 24.6, 0.4], [22.4, 0, 23.4, 1.7]],
-      sign: [[10.4, 0, 10.2, 0.3]],
-      bin: [[11.9, 0, 8.7, 0]],
-      well: [[4.2, 0, 11.6, 0.3]],
-      ruin: [[23, 0, 11, -0.35]],
-    };
+    const set: Record<string, Spot[]> = { ...MAP.set };
+    if (cells.length) Object.assign(set, { sunflower: crop(12).map(([x, y, z, a, s]) => [x, y, z, 0.35 + a, s]), tomato: crop(13), carrot: [...crop(14), ...crop(16)], cabbage: crop(15, 0.16, 0.9) });
+    if (set.lily) set.lily = set.lily.map(([x, , z, a, s]) => [x, -SURFACE - 0.01, z, a, s]);
     const put = async (name: string, spots: Spot[]) => Promise.all(spots.map((q) => thing(name, q)));
     if (this.bare) for (const k of ["carrot", "tomato", "cabbage", "sunflower"]) delete set[k];
     // 상자를 움직이는 물건으로 쓰면 붙박이로는 놓지 않는다
     if (extra.crate) delete set.crate;
     // extra는 자리만 잡아 둔다. 움직이는 것이라 그리기는 부른 쪽이 한다
     this.things = (await Promise.all(Object.entries({ ...set, ...extra }).map(([n, q]) => put(n, q)))).flat();
+    await this.strew(set, actors.map((a) => post(a.name, a.x, 0, a.z, a.r, a.h)), r);
 
     // 풀과 꽃: 자리를 하나씩 대어 보고, 무엇과도 겹치지 않을 때만 심는다
     const fixed = [...this.things, ...actors.map((a) => post(a.name, a.x, 0, a.z, a.r, a.h))], wild: Record<string, Spot[]> = { tuft: [], flower: [] };
-    for (let i = 0; i < 1150; i++) {
+    for (let i = 0; i < MAP.grass; i++) {
       const x = r(i, 1) * W, z = r(i, 2) * H;
       const road = onPath(x, z);
-      if (road || cells.some(([cx, cy]) => x > cx - 0.35 && x < cx + 1.35 && z > cy - 0.35 && z < cy + 1.35)) continue;
+      if (road || (pond && pond.edge(x, z) < 0.3) || cells.some(([cx, cy]) => x > cx - 0.35 && x < cx + 1.35 && z > cy - 0.35 && z < cy + 1.35)) continue;
       const name = i % 6 ? "tuft" : "flower", spot: Spot = [x, high(x, z) * RISE, z, r(i, 3) * 6, 0.8 + r(i, 4) * 0.5], t = await thing(name, spot);
       if (this.offGround(t) || fixed.some((o) => clash(t, o, 0.06))) continue;
       fixed.push(t);
@@ -169,15 +150,34 @@ export class Farm {
       wild[name].push(spot);
     }
     const made = this.things.slice();
-    this.group.add(...(await Promise.all([...Object.entries(set).map(async ([n, q]) => {
-      const g = await scatter(n, q, true, n in SOFT, n in FIXED ? { stump: FIXED[n].stump ?? 0, fruit: n === "tomato" ? 2.8 / 16 : undefined } : null);
-      if (n in FIXED) q.forEach((spot, i) => this.fixed.push({ thing: made.find((t) => t.spot === spot)!, stand: g, i }));
-      return g;
-    }), ...Object.entries(wild).map(async ([n, q]) => {
+    // 붙박이의 번호는 어느 창에서든 같아야 한다. 다 만든 뒤 적힌 차례대로 번호를 매긴다
+    const kinds = Object.entries(set), stands = await Promise.all(kinds.map(([n, q]) => scatter(n, q, true, n in SOFT, n in FIXED ? { stump: FIXED[n].stump ?? 0, fruit: n === "tomato" ? 2.8 / 16 : undefined } : null)));
+    kinds.forEach(([n, q], k) => n in FIXED && q.forEach((spot, i) => this.fixed.push({ thing: made.find((t) => t.spot === spot)!, stand: stands[k], i })));
+    this.group.add(...stands, ...(await Promise.all([...Object.entries(wild).map(async ([n, q]) => {
       const g = await scatter(n, q, false, true);
       q.forEach((spot, i) => this.wild.push({ spot, mesh: g.children[0] as THREE.InstancedMesh, i }));
       return g;
     })])));
+  }
+  /** 버려진 땅에 널린 것들: 자리를 하나씩 대어 보고, 겹치지 않으면 놓는다. 어느 창에서든 같은 자리다. */
+  private async strew(set: Record<string, Spot[]>, actors: Thing[], r: (i: number, s?: number) => number): Promise<void> {
+    const taken = [...this.things, ...actors], { x0, z0, x1, z1 } = MAP.inside, yard = MAP.places.find((q) => q.kind === "door");
+    // 잡초와 돌은 고르게 퍼지지 않고 무리를 짓는다
+    const thick = (x: number, z: number) => 0.5 + 0.28 * Math.sin(x * 0.42 + Math.sin(z * 0.31) * 1.7) + 0.28 * Math.sin(z * 0.47 + Math.cos(x * 0.27) * 2.1);
+    for (const [k, { names, n, size, gap, outside }] of MAP.strewn.entries()) {
+      const tree = names[0].startsWith("tree");
+      for (let i = 0, left = n; left > 0 && i < n * 14; i++) {
+        const q = i * 3 + k * 7001, x = 0.6 + r(q, 1) * (W - 1.2), z = 0.6 + r(q, 2) * (H - 1.2), out = x > x1 + 0.7 || z > z1 + 0.7;
+        if (out !== !!outside || (!out && (x < x0 || z < z0 || x > x1 - 0.7 || z > z1 - 0.7))) continue;
+        if (high(x, z) || onPath(x, z, tree ? 2 : 1.25) || (pond && pond.edge(x, z) < (tree ? 1.6 : 0.6))) continue;
+        // 집 앞마당은 치워져 있다
+        if (yard && Math.hypot((x - yard.x) / 1.7, z - yard.z - 1.6) < (tree ? 5 : 3.1)) continue;
+        if (!tree && !out && r(q, 5) > thick(x, z) * 1.25) continue;
+        const name = names[Math.floor(r(q, 3) * names.length)], spot: Spot = [x, 0, z, r(q, 4) * 6.28, size[0] + r(q, 6) * (size[1] - size[0])], t = await thing(name, spot);
+        if (this.offGround(t) || taken.some((o) => clash(t, o, gap))) continue;
+        taken.push(t), this.things.push(t), (set[name] = [...(set[name] ?? []), spot]), left--;
+      }
+    }
   }
   /** 처음 한 번 그린 뒤에 부른다. */
   settle(): void {

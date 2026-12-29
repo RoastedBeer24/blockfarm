@@ -107,7 +107,7 @@ export const combat = {
         b.stump ? this.uproot(b) : this.fell(b, fx, fz, p.id);
       } else {
         this.damage(b, amount + fire);
-        if (b.gone > 0 && b.mat === "stone" && b.fix) this.gain(p, "gather", 10);
+        if (b.gone > 0 && b.mat === "stone" && b.fix) this.gain(p, "gather", b.hp > 60 ? 10 : 4);
       }
     }
   },

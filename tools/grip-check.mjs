@@ -8,11 +8,11 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const PORT = process.env.PORT ?? "4195", server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", PORT, "--strictPort"], { stdio: "ignore" });
 process.on("exit", () => server.kill());
-for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yard`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 320, height: 200 } });
 let broke = 0;
 p.on("pageerror", (e) => (broke++, console.log("오류", e.message)));
-await p.goto(`http://localhost:${PORT}/play.html`);
+await p.goto(`http://localhost:${PORT}/play.html?yard`);
 await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
 const only = process.argv.slice(2).find((q) => q !== "all") ?? "";
 const rows = await p.evaluate(async ([only, who]) => {

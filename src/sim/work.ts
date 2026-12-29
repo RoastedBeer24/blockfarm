@@ -230,8 +230,8 @@ export const work = {
         if (b.kind === "torch") put(v, b, [strike, take, lit && o("heat", b), out, pack, wet]);
         else put(v, b, [strike, take, lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), lit && o("craft", b), out, pack, wet]);
       } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), !b.burnt && !b.stump && o("shake", b)]);
-      else if (name === "rock") put(near(b.x, b.z, b.r, 1), b, [o("mine", b)]);
-      else if (name === "bush") put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b)]);
+      else if (b.fix && b.mat === "stone") put(near(b.x, b.z, b.r, 1), b, [o("mine", b)]);
+      else if (name === "bush" || name.startsWith("weed")) put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b)]);
       else if (name === "bin") put(near(b.x, b.z, b.r, 1.1), b, [o("ship", b)]);
       else if (name === "sign") put(near(b.x, b.z, b.r, 1.1), b, [o("read", b), o("chop", b)]);
       else if (b.fix && b.r < 1) put(near(b.x, b.z, b.r, 0.8) + 0.35, b, [o("chop", b)]);
@@ -253,7 +253,7 @@ export const work = {
     if (!this.places.length) for (const q of this.springs) put(near(q.x, q.z, q.r, 1), null, [dip && o("draw", null), p.can < CAN && o("fill", null)]);
     // 땅바닥의 물로는 (샘이라도) 씻지 못한다. 씻는 것은 우물과 물이 담긴 그릇이다. 샘에서는 물뿌리개만 채운다
     const pool = this.pool(p);
-    if (pool) put(0.7, null, [dip && !tub && o("draw", null), pool.liquid === "oil" ? o("coat", null) : !!pool.spring && p.can < CAN && o("fill", null)], null, pool);
+    if (pool) put(0.7, null, [dip && !tub && o("draw", null), pool.liquid === "oil" ? o("coat", null) : !!pool.spring && p.can < CAN && o("fill", null), !!pool.pond && o("wash", null)], null, pool);
     return found.sort((a, b) => a.v - b.v);
   },
   /** 손에 고른 가방 속의 빈 그릇. 아직 꺼내지 않았으므로 셈에만 쓴다. */

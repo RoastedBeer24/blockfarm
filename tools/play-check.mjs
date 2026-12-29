@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const PORT = "4181", server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", PORT, "--strictPort"], { stdio: "ignore" });
 process.on("exit", () => server.kill());
-for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yard`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
 let bad = 0;
 const ok = (name, yes, note = "") => (yes || bad++, console.log(yes ? "통과" : "실패", name, note));
@@ -16,7 +16,7 @@ async function open(opt) {
     const q = await r.fetch();
     await r.fulfill({ response: q, headers: { ...q.headers(), "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'" } });
   });
-  await p.goto(`http://localhost:${PORT}/play.html`);
+  await p.goto(`http://localhost:${PORT}/play.html?yard`);
   await p.evaluate(() => window.__play.ready);
   // 메인 화면에서 새로 시작한다
   await p.locator('#menu [data-act="new"]').click();

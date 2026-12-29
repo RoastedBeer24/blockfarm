@@ -25,6 +25,7 @@ node tools/truth-check.mjs    # 보이는 것이 계산과 같은가, 144Hz에�
 node tools/far-check.mjs        # 멀리서 난 소리, 소리의 한계, 안내 상자가 얼굴을 덮는가 (40초쯤)
 node tools/guest-check.mjs      # 손님이 단추로 한 일이 방장의 세상에서도 그대로인가 (30초쯤)
 node tools/midway-check.mjs     # 창을 열었거나 겨누던 중에 하루가 끝나거나 쓰러질 때 (30초쯤)
+node tools/farm-check.mjs       # 진짜 농장: 처음 모습, 치우기, 밭, 연못, 깜빡임, 옛 저장 (40초쯤). 다른 도구는 시험장(?yard)에서 돈다. monkey와 rooms는 FARM=1이면 농장에서
 node tools/rooms-check.mjs      # 함께하기의 드문 상황: 네 명, 다섯째, 방이 둘, 오래 말이 없던 손님 (1분쯤)
 node tools/monkey-check.mjs 7 45 room   # 아무렇게나 누르기: 씨앗, 초, room이면 손님으로. 여러 씨앗을 함께 돌린다
 DICE=101 node tools/grip-check.mjs all   # 부품, 키, 체격, 자세를 아무렇게나 섞은 사람으로 잰다. 깜빡임은 SEED=1 node tools/flicker.mjs dice

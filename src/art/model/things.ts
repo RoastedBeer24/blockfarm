@@ -514,4 +514,58 @@ export const things: ModelDef[] = [
       h.add("root", [x - 1.5, y, z - 1.5], [x + 1.5, y + 1, z + 1.5], (t) => (Math.abs(t.x - x) < 0.6 && Math.abs(t.z - z) < 0.6 ? C.gold[2] : (r ? C.blossom : C.plaster)[t.ny > 0 ? 3 : 2]));
     }
   }),
+  // 버려진 땅에 우거진 잡초: 억센 잎이 사방으로 벌어진다
+  make("weed-0", (h) => {
+    const green = from("#5f9a4a"), blade = (x: number, z: number, dx: number, dz: number, y: number, w: number) => h.bar("root", [x, 0, z], [x + dx, y, z + dz], w, w * 0.6, (t) => pick(green, t.y < 2 ? 0.2 : t.y > y - 1.8 ? 0.8 : 0.5));
+    for (const [x, z, dx, dz, y, w] of [[0, 0, 0.6, -0.8, 11, 1.7], [1, 0.6, 3.4, 1.6, 9, 1.6], [-1, 0.4, -3.6, 0.8, 9.6, 1.6], [0.2, -1, 1, -3.8, 8.4, 1.5], [0, 1, -1.2, 3.8, 8, 1.5], [1.4, -0.8, 4.6, -2.2, 6, 1.4], [-1.4, -0.6, -4.4, -2.4, 6.2, 1.4], [0.8, 1.4, 2.8, 4, 5.6, 1.4]] as const) blade(x, z, dx, dz, y, w);
+    h.add("root", [-2, 0, -2], [2, 1.6, 2], mat(green, { lift: -0.2 }), [0, 30, 0]);
+  }),
+  // 넓은 잎 사이로 마른 꽃대가 솟은 잡초
+  make("weed-1", (h) => {
+    const green = from("#7da850"), dry = from("#b99a52");
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.047 + 0.3, r = 4.4 + (i % 2) * 1.2, y = 3.4 + (i % 3) * 1.1;
+      h.bar("root", [Math.cos(a) * 0.8, 0.4, Math.sin(a) * 0.8], [Math.cos(a) * r, y, Math.sin(a) * r], 2.5, 0.7, (t) => pick(green, on(t).side < 0.5 ? 0.3 : Math.abs(on(t).u - on(t).w / 2) < 0.4 ? 0.8 : 0.55));
+    }
+    for (const [x, z, dx, dz, y] of [[0.4, 0, 0.8, 0.5, 12.6], [-0.7, 0.5, -1.7, 0.9, 10.4], [0.2, -0.8, 0.8, -1.8, 9]] as const) {
+      h.bar("root", [x, 0, z], [x + dx, y, z + dz], 0.8, 0.8, mat(dry, { lift: -0.1 }));
+      h.add("root", [x + dx - 1, y - 0.6, z + dz - 1], [x + dx + 1, y + 2.4, z + dz + 1], mat(dry, { grain: 0.3 }), [0, 30, 0]);
+    }
+  }),
+  // 밭을 일구기 전에 치워야 하는 돌
+  make("stone-0", (h) => {
+    h.add("root", [-4.4, 0, -3.4], [3, 4.6, 3], rock, [0, 20, 0]);
+    h.add("root", [1, 0, -1.4], [5.2, 3, 3.6], rock, [0, -26, 0]);
+    h.add("root", [-2.6, 4.2, -1.8], [1.2, 5.8, 1.6], rock, [0, 38, 0]);
+  }),
+  make("stone-1", (h) => {
+    h.add("root", [-3.6, 0, -3.2], [3.4, 5.6, 2.8], rock, [0, -18, 0]);
+    h.add("root", [-5.4, 0, 0.6], [-1.6, 2.6, 4], rock, [0, 24, 0]);
+    h.add("root", [2.2, 0, 1.4], [4.8, 1.9, 4], rock, [0, 12, 0]);
+  }),
+  // 떨어진 굵은 나뭇가지
+  make("branch", (h) => {
+    const bark = wood(C.wood, -0.1), cut = flat(C.pale[3]);
+    h.add("root", [-7, 0.2, -1.3], [6.4, 2.9, 1.3], bark, [0, 14, 0]);
+    h.add("root", [-7.3, 0.6, -0.9], [-6.9, 2.5, 0.9], cut, [0, 14, 0], [0, 1.5, 0]);
+    h.bar("root", [1.6, 1.8, 0.2], [5.4, 3.4, 4.6], 1.5, 1.5, bark);
+    h.bar("root", [-2.6, 1.8, 0], [-4.4, 3.2, -4], 1.3, 1.3, bark);
+    h.add("root", [4.2, 3, 3.6], [7, 3.8, 6], leafy(), [0, 30, 14]);
+  }),
+  // 연못가의 갈대와 물 위의 연잎
+  make("reed", (h) => {
+    const green = from("#6f9f4e"), head = from("#8a5a3c");
+    for (const [x, z, dx, dz, y, top] of [[0, 0, 0.3, 0.4, 19, 1], [2.2, 1, 1, 0.6, 15, 1], [-2, 0.8, -1.2, 0.4, 16.6, 1], [0.6, -2, 1.4, -2, 12, 0], [-1.2, -1.4, -2.4, -1.6, 11, 0], [1, 2.2, 2.6, 2.4, 10, 0], [-1.6, 2, -2.4, 2.2, 9, 0]] as const) {
+      h.bar("root", [x, -8, z], [x + dx, y, z + dz], 0.9, 0.7, (t) => pick(green, t.y < 1 ? 0.25 : t.y > y - 2 ? 0.75 : 0.5));
+      if (top) h.add("root", [x + dx - 0.9, y - 0.8, z + dz - 0.9], [x + dx + 0.9, y + 3.6, z + dz + 0.9], mat(head)), h.add("root", [x + dx - 0.25, y + 3.4, z + dz - 0.25], [x + dx + 0.25, y + 5, z + dz + 0.25], mat(green));
+    }
+  }),
+  make("lily", (h) => {
+    const pad = from("#5fae5a"), leaf: Paint = (t) => pick(pad, t.ny > 0 ? (Math.abs(t.x) < 0.5 || Math.abs(t.z) < 0.5 ? 0.8 : on(t).side < 0.7 ? 0.35 : 0.55) : 0.25);
+    h.add("root", [-4, 0, -3.2], [4, 0.6, 3.2], leaf, [0, 12, 0]);
+    h.add("root", [-3.2, 0.04, -4], [3.2, 0.56, 4], leaf, [0, 12, 0]);
+    h.add("root", [4.6, 0, 3], [8.4, 0.5, 6.6], leaf, [0, 34, 0]);
+    h.add("root", [-1, 0.5, -1], [1, 2.4, 1], mat(C.blossom, { lift: 0.2 }), [0, 40, 0]);
+    h.add("root", [-1.9, 0.5, -1.9], [1.9, 1.3, 1.9], mat(C.blossom), [0, 0, 0]);
+  }),
 ];

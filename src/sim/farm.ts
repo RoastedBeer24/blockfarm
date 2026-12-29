@@ -18,7 +18,7 @@ export const farm = {
     const old = this.plotAt(x, z), cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
     if (old) return old.gone > 0;
     if (!this.tillable(cx, cz) || this.plots.length >= MAX_PLOTS) return false;
-    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !isCrop(b.fix.name) && b.mat !== "tree")) && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
+    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !b.fix.once && !isCrop(b.fix.name) && b.mat !== "tree")) && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
     return !this.puddles.some((q) => q.spring && Math.hypot(q.x - cx, q.z - cz) < q.spring + 0.6);
   },
   till(this: World, x: number, z: number): void {
@@ -178,7 +178,7 @@ export const farm = {
       loot: this.loot.filter((l) => l.t < 1e8).map((l) => (l.old ? [l.kind, n3(l.x), n3(l.z), l.old] : [l.kind, n3(l.x), n3(l.z)])),
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
       stats: { ...p.stats }, skills: { ...p.skills }, points: p.points,
-      v: 3, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
+      v: 3, map: this.map, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), b.moist ? 1 : 0]),
       made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state } })),
@@ -200,6 +200,9 @@ export const farm = {
     (this.day = q.day), (this.money = q.money), (p.can = q.can), (this.clock = q.clock ?? DAY.from);
     (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered }), (this.orders = []);
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;
+    p.worn = Object.fromEntries(Object.entries(q.worn ?? {}).map(([k, l]) => [k, l!.map((v) => [...v] as [number, number])]));
+    // 다른 땅에서 하던 저장이면 가진 것과 날짜만 이어 오고, 땅은 처음부터 시작한다
+    if ((q.map ?? "yard") !== this.map) return void (this.events = []);
     this.rooted().forEach((b, i) => {
       const [gone, until, left, flags = 0] = q.fixed[i] ?? [0, 0];
       // 예전 저장(4가 없는 것)에서 없어진 나무는 밑동이 남은 것이다
@@ -232,7 +235,6 @@ export const farm = {
       if (o.lying) (b.lying = true), (b.h = b.rolls ? 0.72 : b.r * 2);
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
     }
-    p.worn = Object.fromEntries(Object.entries(q.worn ?? {}).map(([k, l]) => [k, l!.map((v) => [...v] as [number, number])]));
     // 높은 땅에서 저장했으면 높은 땅에서 깨어난다 (높이를 적지 않던 저장도)
     if (q.who) Object.assign(p, q.who), (p.y = this.walls.floor(p.x, p.z, Math.max(q.who.y ?? 0, this.walls.land(p.x, p.z)))), this.clear(p);
     if (q.body) Object.assign(p.state, q.body);

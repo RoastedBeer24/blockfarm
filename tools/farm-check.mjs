@@ -1,0 +1,134 @@
+// 농장(진짜 지도)이 제대로 도는가 (먼저 빌드한다): 처음 모습, 치우기, 밭 갈기, 다음 날, 연못, 예전 저장.
+//   node tools/farm-check.mjs
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const PORT = process.env.PORT ?? "4198", server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", PORT, "--strictPort"], { stdio: "ignore" });
+process.on("exit", () => server.kill());
+for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 480, height: 320 } });
+let bad = 0;
+const errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, on ? "" : JSON.stringify(more)), on || bad++);
+p.on("pageerror", (e) => errs.push(e.message)), p.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 160)));
+const page = `http://localhost:${PORT}/play.html`;
+await p.goto(page), await p.evaluate(() => window.__play.ready);
+const r = await p.evaluate(async () => {
+  const g = window.__play, out = {};
+  g.begin(), g.hold(true), (g.renderer.render = () => {});
+  const w = g.world.now, m = w.me, near = (x, z) => ([m.x, m.z] = w.fit(m, x, z), (m.y = 0)), run = (n, f = {}) => { for (let i = 0; i < n; i++) g.tick(typeof f === "function" ? f(i) : f), i % 6 === 0 && g.draw(0.1, 1); };
+  const name = (q) => q.fix?.name ?? q.kind, all = (re) => w.bodies.filter((q) => re.test(name(q)));
+  out.겹침 = g.clashes();
+  out.처음 = { 밭: w.plots.length, 슬라임: w.zones.length, 모닥불: all(/campfire/).length, 우물: w.places.filter((q) => q.kind === "well").length, 잡초: all(/^weed/).length, 돌: all(/^stone/).length, 가지: all(/^branch/).length, 바위: all(/^rock/).length, 가방: Object.entries(m.bag).filter(([, n]) => n).join(" ") };
+  // 알맞은 도구로 치운다
+  const clear = (re, tool, wield) => {
+    // 둘레가 트인 것을 고른다
+    const t = all(re).filter((q) => q.gone <= 0 && q.x > 6 && q.x < 50 && q.z > 20 && q.z < 44).sort((a, c) => w.bodies.filter((o) => o.gone <= 0 && o.kind !== "grass" && Math.hypot(o.x - a.x, o.z - a.z) < 1.6).length - w.bodies.filter((o) => o.gone <= 0 && o.kind !== "grass" && Math.hypot(o.x - c.x, o.z - c.z) < 1.6).length)[0], n0 = w.loot.length + Object.values(m.bag).reduce((a, v) => a + v, 0);
+    g.bag.pick(g.bag.slots.indexOf(tool));
+    let hits = 0;
+    for (let a = 0; a < 8 && t.gone <= 0; a++) {
+      const ang = a * 0.785;
+      near(t.x + Math.cos(ang) * (t.r + 0.7), t.z + Math.sin(ang) * (t.r + 0.7));
+      const yaw = Math.atan2(-(t.x - m.x), -(t.z - m.z));
+      m.yaw = yaw, m.stamina = 100;
+      for (let k = 0; k < 4 && t.gone <= 0; k++) hits++, (m.stamina = 100), run(70, (i) => ({ wield, item: null, use: i === 0, aim: yaw }));
+    }
+    run(60);
+    return { t, gone: t.gone > 0, hits, got: w.loot.filter((l) => l.t < 1e8).length + Object.values(m.bag).reduce((x, v) => x + v, 0) - n0 };
+  };
+  const cut = { 잡초: clear(/^weed/, "sickle", 3), 돌: clear(/^stone/, "pick", 2), 가지: clear(/^branch/, "axe", 1), 바위: clear(/^rock/, "pick", 2), 덤불: clear(/^bush/, "sickle", 3) };
+  out.치우기 = Object.fromEntries(Object.entries(cut).map(([k, v]) => [k, [v.gone, v.hits, v.got]]));
+  // 치운 자리를 밭으로 간다. 치우지 않은 자리는 갈리지 않는다
+  const st = cut.돌.t, still = all(/^stone/).find((q) => q.gone <= 0 && q.x > 6 && q.x < 50 && q.z > 20);
+  out.갈기 = [w.canTill(st.x, st.z), w.canTill(still.x, still.z)];
+  if (out.갈기[0]) w.till(st.x, st.z);
+  out.밭 = w.plots.length;
+  // 이틀 뒤에도 치운 것은 치운 채다
+  w.dawn("sleep"), g.tick({}), w.dawn("sleep"), g.tick({}), g.endNight(), run(6);
+  out.이틀뒤 = Object.fromEntries(Object.entries(cut).map(([k, v]) => [k, v.t.gone > 0]));
+  // 저장하고 불러와도 그렇다
+  const at = Object.values(cut).map((v) => v.t.id);
+  g.host.save(0), g.host.load(0), g.hold(true);
+  out.불러온뒤 = at.map((id) => g.world.now.bodies[id].gone > 0), (out.불러온밭 = g.world.now.plots.length);
+  return out;
+});
+ok("겹친 물건이 없다", !r.겹침.length, r.겹침.slice(0, 6));
+ok("버려진 땅에서 시작한다", !r.처음.밭 && !r.처음.슬라임 && !r.처음.모닥불 && !r.처음.우물 && r.처음.잡초 > 120 && r.처음.돌 > 60 && r.처음.가지 > 35 && r.처음.바위 > 8 && r.처음.가방 === "seedCarrot,10", r.처음);
+ok("알맞은 도구로 치워지고 재료가 나온다", Object.entries(r.치우기).every(([k, [gone, hits, got]]) => gone && hits <= 6 && (got > 0 || k === "잡초" || k === "덤불")), r.치우기);
+ok("치운 자리만 갈린다", r.갈기[0] && !r.갈기[1] && r.밭 === 1, [r.갈기, r.밭]);
+ok("이틀 뒤에도 치운 채다", Object.values(r.이틀뒤).every(Boolean), r.이틀뒤);
+ok("불러와도 치운 채다", r.불러온뒤.every(Boolean) && r.불러온밭 === 1, [r.불러온뒤, r.불러온밭]);
+const q = await p.evaluate(async () => {
+  const g = window.__play, w = g.world.now, m = w.me, P = w.pond, out = {}, run = (n, f = {}) => { for (let i = 0; i < n; i++) g.tick(typeof f === "function" ? f(i) : f), i % 6 === 0 && g.draw(0.1, 1); };
+  // 여덟 쪽에서 가운데로 걷고, 뛰고, 굴러 들어간다
+  let deepest = 0;
+  for (let a = 0; a < 8; a++) for (const how of [{}, { run: true }, { run: true, jump: 25 }, { roll: 30 }]) {
+    const c = P.rounds[0];
+    let x = c.x, z = c.z;
+    while (P.edge(x, z) < 0.8) (x += Math.cos(a * 0.785) * 0.2), (z += Math.sin(a * 0.785) * 0.2);
+    [m.x, m.z] = w.fit(m, x, z), (m.y = 0), (m.stamina = 100), (m.act = "none");
+    run(110, (i) => ({ mx: -Math.cos(a * 0.785), mz: -Math.sin(a * 0.785), run: !!how.run, jump: how.jump === i, roll: how.roll === i }));
+    deepest = Math.max(deepest, -P.edge(m.x, m.z));
+  }
+  out.깊이 = deepest;
+  // 물에 던져 넣은 것은 물가로 나온다
+  const kinds = ["crate", "jar", "barrel"].map((k) => { const o = w.build(k, 41.5, 12, 1.2); o.vy = 0; return o; });
+  w.loot.push({ id: 90001, kind: "stone", x: 41, z: 11.5, y: 1, vx: 0, vy: 0, vz: 0, t: 1 });
+  [m.x, m.z] = [20, 30];
+  run(900);
+  out.물건 = kinds.map((o) => [o.kind, o.gone > 0, +(-P.edge(o.x, o.z)).toFixed(2)]);
+  const l = w.loot.find((o) => o.id === 90001);
+  out.돌 = +(-P.edge(l.x, l.z)).toFixed(2);
+  // 물가에서 물뿌리개를 채우고 씻는다
+  m.can = 0, (m.state.burn = 6);
+  let x = 41, z = 11;
+  while (P.edge(x, z) < 0.1) z += 0.1;
+  [m.x, m.z] = [x, z], (m.yaw = 0), (m.act = "none");
+  out.할일 = w.targets(m).flatMap((t) => t.list.map((o) => o.deed));
+  g.bag.pick(g.bag.slots.indexOf("can")), run(200, (i) => ({ wield: null, item: "can", deed: i === 5 ? "fill" : null, mark: "pool" }));
+  out.물 = m.can;
+  [m.x, m.z] = P.shore(41, 12, 0.9), (m.state.burn = 6), (m.act = "none"), run(20);
+  out.불 = m.state.burn;
+  return out;
+});
+ok("연못 깊은 데로는 들어가지 못한다", q.깊이 > 0.5 && q.깊이 < 1.05, q.깊이);
+ok("연못에 빠진 것은 물가로 나온다", q.물건.every((o) => o[1] || o[2] < 0.6) && q.돌 < 0.6, [q.물건, q.돌]);
+ok("연못에서 물을 긷고 씻는다", q.물 > 10 && q.할일.includes("wash"), [q.물, q.할일]);
+ok("물에 들어가면 몸의 불이 꺼진다", q.불 <= 0, q.불);
+// 파고들지 않는가: 물건이 빽빽한 데를 아무렇게나 뛰고 구른다
+const deep = await p.evaluate(() => {
+  const g = window.__play, w = g.world.now, m = w.me;
+  let r = 5, worst = [0, ""];
+  const dice = (n) => (r = (r * 48271) % 2147483647) % n;
+  for (let k = 0; k < 60; k++) {
+    [m.x, m.z] = w.fit(m, 5 + dice(47), 5 + dice(40)), (m.y = 0), (m.act = "none"), w.clear(m);
+    const mx = dice(3) - 1, mz = dice(3) - 1;
+    for (let i = 0; i < 90; i++) { g.tick({ mx, mz, run: k % 2 === 0, jump: i === 30, roll: i === 60 }); const d = g.sunk(); if (i > 5 && d[0] > worst[0]) worst = [d[0], `${d[1]} ${m.x.toFixed(1)},${m.z.toFixed(1)}`]; }
+  }
+  return worst;
+});
+ok("벽과 물건을 파고들지 않는다", deep[0] < 0.08, deep);
+await p.goto(page), await p.evaluate(() => window.__play.ready);
+const flick = await p.evaluate(() => {
+  const g = window.__play, gl = g.renderer.getContext(), c = gl.canvas, near = g.camera.near;
+  g.begin(), g.hold(true);
+  const m = g.world.now.me, shot = (k) => { (g.camera.near = near * k), g.camera.updateProjectionMatrix(), g.renderer.render(g.scene, g.camera); const d = new Uint8Array(c.width * c.height * 4); gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, d); return d; };
+  return [[13.3, 13], [40, 16.8], [38, 14.4], [26, 28], [51, 21], [20, 43], [8, 24], [44, 7]].map(([x, z]) => {
+    [m.x, m.z] = g.world.now.fit(m, x, z);
+    for (let i = 0; i < 30; i++) g.draw(0.05, 1);
+    shot(1);
+    const a = shot(1), b = shot(0.7);
+    let n = 0;
+    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) n++;
+    return n;
+  });
+});
+ok("깜빡임", Math.max(...flick) <= 20, flick);
+// 시험장에서 하던 옛 저장: 가진 것과 날짜는 이어지고 땅은 새 농장이다
+await p.goto(`${page}?yard`), await p.evaluate(() => window.__play.ready);
+await p.evaluate(() => { const g = window.__play; g.begin(); const w = g.world.now; (w.money = 777), (w.me.bag.apple = 9), (w.day = 5), g.host.save(1); });
+await p.goto(page), await p.evaluate(() => window.__play.ready);
+const old = await p.evaluate(() => { const g = window.__play; g.host.load(1); const w = g.world.now; return [w.map, w.money, w.me.bag.apple, w.day, w.plots.length, Math.hypot(w.me.x - 13.3, w.me.z - 13) < 0.5, w.bodies.filter((o) => o.kind === "fixture" && o.gone > 0).length]; });
+ok("옛 저장은 가진 것만 이어 온다", JSON.stringify(old) === JSON.stringify(["farm", 777, 9, 5, 0, true, 0]), old);
+ok("오류 없음", !errs.length, [...new Set(errs)].slice(0, 4));
+await b.close();
+process.exit(bad ? 1 : 0);

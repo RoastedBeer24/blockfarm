@@ -2,13 +2,14 @@
 // 그래서 가까이 온 덩이는 이어져 한 웅덩이가 되고, 떨어지면 목이 가늘어지다 끊긴다. 물과 기름은 판의 다른 칸에 담는다.
 import * as THREE from "three";
 import { SUN } from "../render/models";
+import { MAP } from "../maps";
 import type { Puddle } from "../sim/world";
 import { NOISE, TINT } from "./water";
 
 /** 한 번에 그리는 넓이(칸)와 무게 판의 크기, 물결의 수, 덩이의 한도. */
 const SPAN = 30, GRID = 384, RIPPLES = 14, MOST = 110, WIDE = 1.55, EDGE = 0.341;
 /** 젖은 자국을 담는 넓이(칸)와 한 칸의 점 수. */
-const LAND: [number, number] = [42, 40], DOTS = 8;
+const LAND: [number, number] = [MAP.w, MAP.h], DOTS = 8;
 const SURFACE = `uniform float uTime;
 uniform vec2 uAt;
 uniform vec4 uRip[${RIPPLES}];

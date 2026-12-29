@@ -62,7 +62,7 @@ export const objects = {
     if (how === "cut" || how === "broke" || how === "ash") this.events.push({ type: how, target: b.id, x: b.x, y: b.y, z: b.z });
     // 풀은 곧 자란다. 심는 것은 다시 심을 때까지 없고, 나머지는 며칠 뒤 아침에 돌아온다
     b.gone = b.kind === "grass" ? RULES.grow : 1e9;
-    b.until = b.made ? 1e9 : this.day + (leave?.days ?? 1);
+    b.until = b.made || b.fix?.once ? 1e9 : this.day + (leave?.days ?? 1);
     b.state = calm();
     if (b.kind === "grass" || b.fix) b.gone < 1e8 ? this.busy.add(b) : this.busy.delete(b);
     for (const q of b.shape ?? []) q.off = true;
@@ -73,7 +73,7 @@ export const objects = {
       if (b.fix.thicket) b.fix.thicket.off = true;
     }
     if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it, b.x, b.z, b.y);
-    if (how === "cut" && b.kind === "grass" && this.dice() < 0.3) this.drop("straw", b.x, b.z, b.y);
+    if (how === "cut" && ((b.kind === "grass" && this.dice() < 0.3) || (nameOf(b).startsWith("weed") && this.dice() < 0.5))) this.drop("straw", b.x, b.z, b.y);
     if (how === "broke") this.noise(b.x, b.z);
     if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6, Math.max(0.9, b.y - this.walls.land(b.x, b.z) + 0.9)), this.fillTo(b, 0);
   },
@@ -276,6 +276,15 @@ export const objects = {
       return;
     }
     b.fly = Math.max(0, b.fly - TICK);
+    // 못에 빠진 것은 물가로 떠밀려 나온다
+    if (this.pond && b.y < 0.05 && !b.foe) {
+      const e = this.pond.edge(b.x, b.z);
+      if (e < 0) {
+        const [ux, uz] = this.pond.out(b.x, b.z), k = e < -0.35 ? 0.9 : 0;
+        // 물에 뜬 것은 땅에 끌리지 않으므로 끌림을 이기는 빠르기를 준다
+        if (k) (b.vx += (ux * k - b.vx) * 0.5), (b.vz += (uz * k - b.vz) * 0.5);
+      }
+    }
     const ground = this.under(b.x, b.z, b.y, b), v = Math.hypot(b.vx, b.vz), bounce = NATURE[b.mat].bounce;
     if (b.y > ground + 1e-4 || b.vy > 0) b.vy -= RULES.jump.gravity * TICK;
     else if (v > 0 || b.y > 0.05) this.rub(b);
@@ -435,6 +444,11 @@ export const objects = {
         }
         const floor = Math.max(this.walls.land(l.x, l.z), ...this.solid.filter((o) => o.gone <= 0 && !o.by && !o.foe && o.kind !== "dummy" && o.kind !== "torch" && l.y >= o.y + o.h - 0.12 && Math.hypot(l.x - o.x, l.z - o.z) < o.r).map((o) => o.y + o.h));
         if ((l.y += l.vy * TICK) < floor) (l.y = floor), (l.vy = l.vy < -2 ? -l.vy * 0.35 : 0), (l.vx *= 0.5), (l.vz *= 0.5);
+      }
+      // 못에 떨어진 것은 물가로 떠밀려 나온다
+      if (this.pond && l.y < 0.05 && l.t < 1e8 && this.pond.edge(l.x, l.z) < -0.35) {
+        const [ux, uz] = this.pond.out(l.x, l.z);
+        (l.x += ux * TICK), (l.z += uz * TICK);
       }
       if (l.t < 0.6) continue;
       // 불타는 모닥불에 떨어진 땔감은 그대로 땔감이 된다

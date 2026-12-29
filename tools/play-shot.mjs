@@ -7,7 +7,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const PORT = process.env.PORT ?? "4195", only = process.argv[2];
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", PORT, "--strictPort"], { stdio: "ignore" });
 process.on("exit", () => server.kill());
-for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yard`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 mkdirSync("records/play", { recursive: true });
 const E = -Math.PI / 2; // +x를 보는 방향
 // at: 선 자리, keys: 틱마다의 입력, shots: 찍을 틱, near: 가까이, set: 시작하기 전에 만질 것
@@ -93,7 +93,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
   const [width, height] = r.near ? [420, 400] : [1280, 720];
   const p = await b.newPage({ viewport: { width, height } });
   p.on("pageerror", (e) => console.log(r.name, "오류:", e.message));
-  await p.goto(`http://localhost:${PORT}/play.html`);
+  await p.goto(`http://localhost:${PORT}/play.html?yard`);
   await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
   await p.evaluate(() => window.__play.hold(true));
   let n = 0;

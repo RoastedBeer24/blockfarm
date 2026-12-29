@@ -5,12 +5,12 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const PORT = process.env.PORT ?? "4196", server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", PORT, "--strictPort"], { stdio: "ignore" });
 process.on("exit", () => server.kill());
-for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yard`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 900, height: 600 } });
 let bad = 0;
 const errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, on ? "" : JSON.stringify(more)), on || bad++), T = (t) => p.waitForTimeout(t);
 p.on("pageerror", (e) => errs.push(e.message)), p.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 160)));
-await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready), await p.evaluate(() => (window.__play.renderer.render = () => {}));
+await p.goto(`http://localhost:${PORT}/play.html?yard`), await p.evaluate(() => window.__play.ready), await p.evaluate(() => (window.__play.renderer.render = () => {}));
 const state = () => p.evaluate(() => {
   const g = window.__play, m = g.world.now.me;
   return { 가방: g.bag.open, 불가: !!g.station.at, 만들기: g.shop.at, 메뉴: g.front.screen, 겨눔: g.controls.ready, 밀기: g.controls.shoving, 끌기: document.querySelectorAll("#drag").length, 하는일: m.act, 날: g.world.now.day, 밤: !document.querySelector("#night").hidden };

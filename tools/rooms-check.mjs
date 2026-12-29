@@ -5,14 +5,14 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const PORT = process.env.PORT ?? "4188", server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", PORT, "--strictPort"], { stdio: "ignore" });
 process.on("exit", () => server.kill());
-for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yard`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows"] }), ctx = await b.newContext({ viewport: { width: 240, height: 160 } });
 let bad = 0;
 const errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, more), on || bad++);
 const open = async (name) => {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errs.push(`${name}: ${e.message}`)), p.on("console", (m) => m.type() === "error" && errs.push(`${name}: ${m.text().slice(0, 160)}`));
-  await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+  await p.goto(`http://localhost:${PORT}/play.html${process.env.FARM ? "" : "?yard"}`), await p.evaluate(() => window.__play.ready);
   // 여러 창을 함께 돌리니 그리기는 건너뛴다
   await p.evaluate(() => (window.__play.renderer.render = () => {}));
   return p;
