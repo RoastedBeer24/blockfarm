@@ -35,6 +35,7 @@ export const sync = {
   /** 쓰러진다. 남은 사람이 있으면 그 자리에 누워 기다린다. */
   fall(this: World, p: Player): void {
     if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
+    p.tow = null;
     this.endChore(p), this.end(p);
     (p.down = true), (p.health = 0), (p.bed = false), (p.gx = p.gz = 0);
     this.gather0();

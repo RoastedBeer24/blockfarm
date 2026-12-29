@@ -53,18 +53,18 @@ const fall = await p.evaluate(() => {
   run(120);
   const a = strike(false), lit = a.state.burn > 0;
   put(a.x + 2, a.z + 2), run(60);
-  const b = strike(true), loot = w.loot.filter((l) => l.t < 1e8 && Math.hypot(l.x - b.x, l.z - b.z) < 4).map((l) => l.kind).sort().join(" ");
+  const was = w.solid.filter((l) => l.kind === "log" && l.gone <= 0).length, b = strike(true), logs = w.solid.filter((l) => l.kind === "log" && l.gone <= 0).length - was, loot = w.loot.filter((l) => l.t < 1e8 && Math.hypot(l.x - b.x, l.z - b.z) < 4).map((l) => l.kind).sort().join(" ");
   put(b.x + 1.5, b.z + 5.5), g.draw(0.9, 1), g.draw(0.9, 1);
   // 번개가 치는 모습을 사진으로 남긴다: 다음 박자에 앞의 나무에 떨어지게 한다
   const t = live().find((q) => !q.burnt && q.z > 12);
   put(t.x + 1, t.z + 3.5), run(60, {}, 6);
   w.lightning = function () { this.cutdown(t), this.events.push({ type: "lightning", x: t.x, z: t.z, target: t.id, strong: true }); };
   (w.thunder = 0), run(9, {}, 1), delete w.lightning;
-  return { lit, stump: !!b.stump, loot, a: a.id };
+  return { lit, stump: !!b.stump, loot, logs, a: a.id };
 });
 await shot("bolt");
 ok("약한 번개는 나무를 태운다", fall.lit, fall);
-ok("강한 번개는 나무를 쪼갠다", fall.stump && /^coal coal (trunk\w*) \1$/.test(fall.loot), fall);
+ok("강한 번개는 나무를 쪼갠다", fall.stump && fall.loot === "coal coal" && fall.logs === 2, fall);
 const wet = await p.evaluate(() => { const g = __play, w = g.world.now, m = w.me; let i = 0; while (w.bodies[0] && w.bodies.some((b) => b.state.burn > 0) && i++ < 60) run(120, {}, 120); return { sec: i * 2, lit: w.bodies.filter((b) => b.state.burn > 0).length }; });
 ok("비가 나무의 불을 끈다", !wet.lit, wet);
 const keep = await p.evaluate(() => {

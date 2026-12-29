@@ -51,6 +51,7 @@ export const elements = {
         queue.push(go(q, q.x, q.z, q.r));
         for (const o of [...this.solid, ...this.players]) if (!seen.has(o) && level(q, o.y) && Math.hypot(o.x - q.x, o.z - q.z) < q.r + 0.2 && !("gem" in o && o.gem)) this.jolt(o, queue, go(o, o.x, o.z), true);
       }
+      for (const b of this.solid) if (first && b.mat === "leaf" && b.gone <= 0 && !b.by && b.state.wet <= 0 && Math.hypot(b.x - a.x, b.z - a.z) < 1.1 + b.r) this.kindle(b);
       for (const b of this.solid) if (!seen.has(b) && b.gone <= 0 && !b.by && !b.gem && (first || b.state.wet > 0) && Math.hypot(b.x - a.x, b.z - a.z) < reach + b.r && !this.walls.between(a.x, a.z, b.x, b.z, this.walls.land(a.x, a.z) + 1, 0, b.r)) this.jolt(b, queue, go(b, b.x, b.z), b.state.wet > 0);
       for (const p of this.players) if (!seen.has(p) && Math.hypot(p.x - a.x, p.z - a.z) < reach && !this.walls.between(a.x, a.z, p.x, p.z, this.walls.land(a.x, a.z) + 1)) {
         const wet = p.state.wet > 0 || !!wetAt(p.x, p.z);
@@ -275,7 +276,7 @@ export const elements = {
     const touches = (b: Body) => {
       if (liquid !== "water" || (b.state.burn <= 0 && !b.fire)) return true;
       const f = flameOf(b);
-      return b.y + f.low <= y + top && Math.hypot(f.x - x, f.z - z) < r + (b.kind === "torch" ? 0.08 : b.r * 0.6);
+      return b.y + f.low <= y + top && Math.hypot(f.x - x, f.z - z) < r + (b.kind === "torch" ? 0.08 : b.r * (b.h > 1 && !b.fix ? 1.05 : 0.6));
     };
     const tell = (what: "body" | "player" | "blade", id: number, c: Change) => c && this.events.push({ type: "change", what, id, change: c });
     const wet = (b: Body) => {
@@ -287,7 +288,7 @@ export const elements = {
     };
     // 물이 닿은 밭은 그날 젖어 있다
     if (liquid === "water") for (const b of this.around(x, z, 2)) if ((b.fix && isCrop(b.fix.name)) && Math.hypot(b.x - x, b.z - z) < r + 0.3) b.moist = true;
-    for (const b of this.solid) if (b.gone <= 0 && !b.by && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.kind === "torch" ? 0.4 : b.r * 0.5) && touches(b)) wet(b);
+    for (const b of this.solid) if (b.gone <= 0 && !b.by && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.kind === "torch" ? 0.4 : b.r * (b.h > 1 ? 1.05 : 0.5)) && touches(b)) wet(b);
     for (const b of this.around(x, z, 2)) if (b.gone <= 0 && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.fix ? b.r * 0.7 : 0) && touches(b)) wet(b), this.busy.add(b);
     for (const p of this.players) if (p.id !== but && same(p) && Math.hypot(p.x - x, p.z - z) < r) {
       if (liquid === "oil") p.state.burn > 0 || smear(p.state, 10);

@@ -40,6 +40,7 @@ export const JOBS: Record<Deed, JobDef> = {
   craft: { name: "만들기", run: (w, p, _b, j) => w.made(p, j) },
   place: { name: "놓기", clip: "sow", time: 0.62, at: 0.3, run: (w, p, _b, j) => w.place(p, j) },
   stow: { name: "가방에 넣기", clip: "sow", time: 0.62, at: 0.3, near: 0.8, run: (w, p, b) => w.stow(p, b!) },
+  uproot: { name: "뽑기", clip: "pull", time: 0.95, at: 0.62, near: 0.72, run: (w, p, b) => b && w.graspable(b) && w.hoistUp(p, w.loosen(b)) },
   light: { name: "불 붙이기", clip: "coat", time: 0.8, at: 0.5, near: 0.85, run: (w, p, b, j) => void w.events.push({ type: "spark", who: p.id, x: j.x, z: j.z, ok: w.strikeFire(j.x, j.z, b) }) },
   snuff: { name: "불 끄기", clip: "toss", time: 0.7, at: 0.36, near: 0.95, run: (w, _p, b) => w.snuff(b!) },
   shake: { name: "흔들기", clip: "shove", time: 0.5, at: 0.19, near: 0.85, run: (w, p, b) => w.shake(b!, -Math.sin(p.yaw), -Math.cos(p.yaw), p.y) },

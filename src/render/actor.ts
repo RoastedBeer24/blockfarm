@@ -10,7 +10,7 @@ import { fit, type Piece } from "./fit";
 import { GREEN, gelMaterials, wobble } from "./gel";
 import { CROPS, type Form, isCrop } from "../sim/crops";
 import FIELD from "../art/model/out/crops/all.pack?raw";
-import { coatOf, seasonal, shrink, shrinks } from "./season";
+import { type Coat, coatOf, seasonal, shrink, shrinks } from "./season";
 import { bodyStencil, dropEdgeOn, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelsOf, pixelTexture, skipOwnShadow } from "./models";
 
 const FILES = import.meta.glob("../art/model/out/*.gltf", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -98,6 +98,8 @@ export class Actor {
   tint: (soak: "water" | "oil" | "ice" | null, k: number) => void = () => {};
   /** 손에 든 무기를 감춘다 (다른 것을 두 손으로 들 때). */
   sheathed = false;
+  /** 계절 빛깔과 눈을 입는 것 (뽑아 옮긴 덤불과 돌). 사람과 만든 물건은 비워 둔다. */
+  coat: Coat | null = null;
   private skin: THREE.MeshLambertMaterial | null = null;
   private id = nextId();
   private time = { value: 0 };
@@ -190,6 +192,7 @@ export class Actor {
       return m;
     };
     const body = toon({ map: sheet.map, ...(jelly ? {} : bodyStencil(id)) }, 0.45, 2.2);
+    if (this.coat) seasonal(body, this.coat, false);
     this.skin = body;
     if (jelly) {
       // 속은 외곽선 없이 껍질과 함께 출렁인다

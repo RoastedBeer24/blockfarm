@@ -106,7 +106,7 @@ describe("무게와 힘", () => {
   it("들 수 없는 것은 들지 못한다", () => {
     const w = make(), p = w.join(1, 15, 15);
     p.yaw = E;
-    w.add("boulder", 15.8, 15);
+    w.add("boulder", 15.8, 15).mass = 130;
     expect(run(w, 0.5, (n) => ({ grab: n === 0 })).some((e) => e.type === "heavy")).toBe(true);
     expect(p.hold).toBe(-1);
   });
@@ -384,7 +384,7 @@ describe("현실성", () => {
     const e = run(w, 8, (n) => ({ swap: n === 50 ? 1 : 0, use: n > 60 && n % 60 === 0, aim: E }));
     expect(e.some((q) => q.type === "felled")).toBe(true);
     expect(c.gone).toBeGreaterThan(0);
-    expect(w.loot.filter((l) => l.kind === "trunkPine").length + p.bag.trunkPine).toBe(3);
+    expect(w.solid.filter((l) => l.kind === "log" && l.wood === "pine" && l.gone <= 0).length + (w.loot.filter((l) => l.kind === "firewood").length + p.bag.firewood) / 2).toBe(3);
   });
   it("작물은 거두고 다시 심고, 물 준 날만 자란다", () => {
     const w = make(), p = w.join(1, 14.7, 15.5), c = w.addPlot(15.5, 15.5);

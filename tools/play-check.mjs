@@ -75,12 +75,17 @@ const pc = async () => {
   await p.keyboard.press("KeyG", { delay: 50 });
   ok("G를 누르면 든다", await hold(true));
   await p.waitForTimeout(300);
+  // 항아리는 내려치면 깨지므로 단단하게 해 두고, 빈 데로 옮겨 내려친다
+  await p.evaluate(() => { const w = window.__play.world.now; w.bodies[w.me.hold].left = 999; });
+  await put(25.4, 24.6, 0);
   await p.mouse.click(420, 200, { delay: 50 });
   await p.waitForTimeout(500);
   ok("든 채 왼쪽 클릭해도 던지지 않는다", await hold(true));
   await p.keyboard.press("KeyG", { delay: 50 });
   ok("G를 톡 치면 놓는다", await hold(false));
   await p.waitForTimeout(400);
+  // 가리킨 자리에 놓였으므로 그 옆으로 가서 다시 든다
+  await p.evaluate(() => { const w = window.__play.world.now, m = w.me, q = w.solid.filter((o) => o.gone <= 0 && !o.foe && !o.fixed).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; Object.assign(m, { x: q.x - q.r - 0.45, z: q.z, yaw: -Math.PI / 2 }); });
   await p.keyboard.press("KeyG", { delay: 50 });
   await hold(true);
   await p.mouse.move(420, 200);

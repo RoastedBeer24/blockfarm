@@ -123,6 +123,20 @@ const out = await p.evaluate(async () => {
       step(20, (i) => ({ grab: i === 0 }));
     });
   }
+  // ---- 땅에 있던 것과 끌기, 내려치기, 작은 물건 쥐기
+  for (const k of ["branch", "stone", "rock", "bush", "sign", "mailbox", "bin", "giant"]) for (const what of ["던지기", "내려치기", "놓기"]) test(`${k} 들어 ${what}`, () => {
+    reset(), (me.stats.str = 20);
+    for (const o of w.solid) if (o.made) o.gone = 1e9;
+    const q = w.build(k, 26.4, 24.6, 0, undefined, { form: { branch: "branch", stone: "stone-0", giant: "pumpkin" }[k] });
+    (me.x = q.x - q.r - 0.36), (me.yaw = -Math.PI / 2);
+    let held = false, hit = false;
+    step(110, (i) => ((held ||= me.hold === q.id), (hit ||= w.events.some((e) => e.type === "pound")), { grab: i === 0 || (i === 40 && what === "놓기"), use: i === 40 && what === "던지기", shove: i === 40 && what === "내려치기", aim: 0.4, far: 3 }));
+    me.stats.str = 10;
+    return held && (what === "내려치기" ? hit : me.hold < 0);
+  });
+  for (const n of ["rock", "bush", "sign"]) test(`붙박이 ${n} 뽑아 들기`, () => { reset(); const q = beside(fix(n), 0.1); me.stats.str = 20; let up = false; step(110, (i) => ((up ||= w.events.some((e) => e.type === "uproot")), { grab: i === 0 })); me.stats.str = 10; return up && me.hold >= 0 && q.gone > 0; });
+  test("바위 끌기", () => { reset(); for (const o of w.solid) if (o.made) o.gone = 1e9; const q = w.build("rock", 26.4, 24.6); (me.x = q.x - q.r - 0.36), (me.yaw = -Math.PI / 2); step(90, (i) => ({ grab: i === 0, mx: i ? -1 : 0 })); const ok = !!me.tow && q.x < 26.1; step(10, (i) => ({ grab: i === 0 })); return ok && !me.tow; });
+  test("당근 쥐어 던지기", () => { reset(5 + 20.4, 24.6); for (const o of w.solid) if (o.made) o.gone = 1e9; (g.bag.slots[5] = "carrot"), g.bag.pick(5); let up = false; step(150, (i) => ((up ||= w.bodies[me.hold]?.kind === "bit"), { item: "carrot", grab: i === 5, use: i === 50, aim: 0.4, far: 3 })); g.bag.pick(0); return up && me.hold < 0; });
   for (const s of [water(), oil()]) for (const k of ["pail", "jar"]) test(`${s.liquid} 샘에서 ${k}로 뜨기`, () => { at(s); for (const o of w.bodies) if (o.foe) o.gone = 1e9; Object.assign(s, { r: s.spring, ice: 0, burn: 0 }); const q = w.bodies.find((q) => q.kind === k); (q.gone = 0), (me.hold = q.id), (q.by = 1), (q.fill.kg = 0); return deed("draw"); });
   // ---- 때리기: 연장과 스킬마다
   for (const tool of [0, 1, 2, 3, 4]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {

@@ -58,7 +58,7 @@ describe("날씨가 하는 일", () => {
       (w.seed = k * 104729 + 7919), run(w, 1);
       for (let i = 0; i < 6 && t.state.burn <= 0 && !t.stump; i++) w.lightning();
       t.stump ? split++ : t.state.burn > 0 && burnt++;
-      if (t.stump) expect(w.loot.length).toBe(4);
+      if (t.stump) expect(w.loot.length + w.solid.filter((b) => b.kind === "log" && b.gone <= 0).length).toBe(4);
     }
     expect(burnt).toBeGreaterThan(4), expect(split).toBeGreaterThan(3);
   });

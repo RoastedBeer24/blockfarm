@@ -57,6 +57,33 @@ ok("알맞은 도구로 치워지고 재료가 나온다", Object.entries(r.치�
 ok("치운 자리만 갈린다", r.갈기[0] && !r.갈기[1] && r.밭 === 1, [r.갈기, r.밭]);
 ok("이틀 뒤에도 치운 채다", Object.values(r.이틀뒤).every(Boolean), r.이틀뒤);
 ok("불러와도 치운 채다", r.불러온뒤.every(Boolean) && r.불러온밭 === 1, [r.불러온뒤, r.불러온밭]);
+// 들기: 모든 종류를 G로 들어 옮기고 저장했다 불러오면, 옛 자리는 비고 옮긴 자리에 그대로 있다
+const lift = await p.evaluate(() => {
+  const g = window.__play, bad = [];
+  let w = g.world.now, m = w.me;
+  const run = (n, f = () => ({})) => { for (let i = 0; i < n; i++) g.tick(f(i)), i % 6 === 0 && g.draw(0.1, 1); }, set = [];
+  g.bag.pick(0), (m.stats.str = 20);
+  for (const n of ["branch", "stone-0", "stone-1", "rock", "bush", "sign", "mailbox", "bin"]) {
+    let t = null;
+    for (const o of w.bodies) if (!t && o.fix?.name === n && o.gone <= 0) for (let a = 0; a < 8 && !t; a++) {
+      const x = o.x + Math.cos(a * 0.785) * (o.r + 0.5), z = o.z + Math.sin(a * 0.785) * (o.r + 0.5), [sx, sz] = w.fit(m, x, z);
+      if (Math.hypot(sx - x, sz - z) < 0.01 && !w.solid.some((q) => q.gone <= 0 && Math.hypot(q.x - x, q.z - z) < q.r + 0.4)) (t = o), Object.assign(m, { x, z, y: o.y, yaw: Math.atan2(-(o.x - x), -(o.z - z)), stamina: 100 });
+    }
+    if (!t) { bad.push(n + " 설 자리 없음"); continue; }
+    run(110, (i) => ({ grab: i === 2 }));
+    const o = w.bodies[m.hold];
+    if (!o || t.gone <= 0) { bad.push(n + " 안 들림"); continue; }
+    run(60, () => ({ mx: 1 })), run(40, (i) => ({ grab: i === 0 }));
+    if (m.hold >= 0) { bad.push(n + " 안 놓임"); (o.by = 0), (o.gone = 1e9), (m.hold = -1); continue; }
+    set.push([n, t.id, o]);
+  }
+  // 다음 것을 나르다 발에 밀릴 수 있으므로 저장하기 직전의 자리를 적는다
+  const at = set.map(([n, id, o]) => (o.gone > 0 && bad.push(n + " 없어짐"), [n, id, o.kind, o.x, o.z]));
+  g.host.save(0), g.host.load(0), g.hold(true), (w = g.world.now), run(6);
+  for (const [n, id, kind, x, z] of at) w.bodies[id].gone > 0 && w.solid.some((q) => q.kind === kind && q.gone <= 0 && Math.abs(q.x - x) < 0.02 && Math.abs(q.z - z) < 0.02) || bad.push(n + " 불러온 뒤 어긋남");
+  return { bad, n: set.length };
+});
+ok("땅에 있는 것을 모두 들어 옮기고, 불러와도 그 자리다", !lift.bad.length && lift.n === 8, lift);
 const q = await p.evaluate(async () => {
   const g = window.__play, w = g.world.now, m = w.me, P = w.pond, out = {}, run = (n, f = {}) => { for (let i = 0; i < n; i++) g.tick(typeof f === "function" ? f(i) : f), i % 6 === 0 && g.draw(0.1, 1); };
   // 여덟 쪽에서 가운데로 걷고, 뛰고, 굴러 들어간다

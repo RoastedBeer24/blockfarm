@@ -13,7 +13,7 @@ const make = () => {
 };
 const run = (w: World, n: number, f: (i: number) => Partial<Input> = () => ({})) => { for (let i = 0; i < n; i++) w.tick(new Map([[1, { ...IDLE, ...f(i) }]])); };
 const once = (q: Partial<Input>) => (i: number) => (i === 0 ? q : {});
-const count = (w: World, k: Item) => w.me.bag[k] + w.loot.filter((l) => l.kind === k).reduce((a, l) => a + (l.n ?? 1), 0);
+const count = (w: World, k: Item) => w.me.bag[k] + w.loot.filter((l) => l.kind === k).reduce((a, l) => a + (l.n ?? 1), 0) + w.solid.filter((b) => b.kind === "log" && b.gone <= 0 && packOf(b) === k).length;
 const tree = (w: World, name: string) => w.addFixture(20, 18.8, 0, 0.3, 3, "tree", 150, { name, blocks: [], stump: true });
 
 describe("나무의 종류", () => {

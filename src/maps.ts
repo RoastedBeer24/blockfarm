@@ -5,7 +5,7 @@ import type { Crop, Item } from "./sim/items";
 import type { Kind, Place, Zone } from "./sim/types";
 import type { Liquid } from "./sim/stuff";
 
-export type Loose = Exclude<Kind, "grass" | "fixture" | "slime">;
+export type Loose = Exclude<Kind, "grass" | "fixture" | "slime" | "branch" | "stone" | "rock" | "bush" | "sign" | "mailbox" | "bin" | "giant" | "bit">;
 /** 자리를 하나하나 적지 않고 흩뿌리는 것: 이름들, 수, 크기의 범위, 서로 띄우는 거리. */
 export interface Strewn { names: string[]; n: number; size: [number, number]; gap: number; /** 울타리 밖에만 놓는다. */ outside?: boolean }
 export interface MapDef {

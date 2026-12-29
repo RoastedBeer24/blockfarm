@@ -5,7 +5,7 @@ import { FALL, FLAME_EDGE, LIQUIDS } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { type Act, type Body, dirOf, type Input, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
 import { type Blow, CRIT, TOOLS } from "./weapons";
-import { inWood, type Wood, woodOf } from "./woods";
+import { type Wood, woodOf } from "./woods";
 import type { World } from "./world";
 export const combat = {
   begin(this: World, p: Player, act: Act): void {
@@ -61,7 +61,7 @@ export const combat = {
     }
     const flaming = p.blade.burn > 0, hot = p.blade.hot > 0 || flaming;
     for (const b of near) {
-      if (b.gone > 0 || b.by || p.struck.includes(b.id) || this.asleep(b) || b.y > p.y + 1.6 || b.y + b.h < p.y - 0.3) continue;
+      if (b.gone > 0 || b.by || p.struck.includes(b.id) || this.asleep(b) || (p.chore && b.kind === "log" && p.chore.target !== b.id) || b.y > p.y + 1.6 || b.y + b.h < p.y - 0.3) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
       if (d > m.reach + b.r) continue;
       // 가까울수록 몸집만큼 각도가 넉넉하다
@@ -151,12 +151,18 @@ export const combat = {
     this.events.push({ type: "broke", target: b.id, x: b.x, y: b.y, z: b.z });
     this.noise(b.x, b.z);
     if (coal) this.drop("coal", b.x, b.z, b.y), this.drop("coal", b.x, b.z, b.y);
-    else this.drop(inWood("trunk", woodOf(b.fix!.name)), b.x, b.z, b.y);
+    // 뽑힌 토막은 자리를 비켜 눕는다
+    else {
+      const a = this.dice() * 6.28;
+      this.layLog(b.x + Math.cos(a) * 1.35, b.z + Math.sin(a) * 1.35, b.y, woodOf(b.fix!.name), a);
+    }
   },
   /** 누워 있던 나무가 통나무와 나뭇가지로 나뉜다. 탄 만큼은 숯이다. */
   logs(this: World, f: { x: number; z: number; dx: number; dz: number; coal: number; wood?: Wood }): void {
     this.events.push({ type: "logs", x: f.x, z: f.z, dx: f.dx, dz: f.dz, coal: f.coal });
-    const trunk = inWood("trunk", f.wood), rest: Item[] = f.coal > 3 ? ["coal", "coal", "coal", "coal"] : f.coal ? ["coal", "coal", trunk] : [trunk, trunk, trunk, "stick", ...(this.dice() < 0.5 ? ["stick" as Item] : [])];
+    // 통나무는 쓰러진 자리에 그대로 눕는다
+    for (let k = 0; k < (f.coal > 3 ? 0 : f.coal ? 1 : 3); k++) this.layLog(f.x + f.dx * (0.8 + k * 1.02), f.z + f.dz * (0.8 + k * 1.02), this.walls.land(f.x, f.z), f.wood, yawOf(-f.dz, f.dx) + (this.dice() - 0.5) * 0.5, f.dx * 0.3, f.dz * 0.3);
+    const rest: Item[] = f.coal > 3 ? ["coal", "coal", "coal", "coal"] : f.coal ? ["coal", "coal"] : ["stick", ...(this.dice() < 0.5 ? ["stick" as Item] : [])];
     rest.forEach((it, k) => this.drop(it, f.x + f.dx * (0.9 + k * 0.5), f.z + f.dz * (0.9 + k * 0.5)));
   },
   timber(this: World, f: { x: number; z: number; dx: number; dz: number; by: number; coal: number }): void {

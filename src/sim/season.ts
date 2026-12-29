@@ -1,6 +1,6 @@
 // 계절과 날씨: 달력, 하루하루의 날씨 뽑기, 비와 번개와 바람과 눈이 하는 일, 언 연못. World에 붙는 함수들이다 (docs/seasons.md).
 import { lastOf } from "./elements";
-import { inWood, woodOf } from "./woods";
+import { woodOf } from "./woods";
 import { calm, soak } from "./matter";
 import { fed } from "./crops";
 import { CROPS, isCrop } from "./items";
@@ -130,7 +130,8 @@ export const season = {
       return void this.events.push({ type: "change", what: "body", id: t.id, change: "ignite" });
     }
     this.cutdown(t);
-    for (const k of [inWood("trunk", woodOf(t.fix!.name)), inWood("trunk", woodOf(t.fix!.name)), "coal", "coal"] as const) this.drop(k, x, z, y + 0.8);
+    for (const k of [-1, 1]) this.layLog(x + k * 0.6, z + 0.5, y, woodOf(t.fix!.name), this.dice() * 6.28, k, 0.4);
+    for (const k of ["coal", "coal"] as const) this.drop(k, x, z, y + 0.8);
   },
   /** 돌풍에 가벼운 것이 밀린다. */
   blowAway(this: World): void {
@@ -156,7 +157,7 @@ export const season = {
     }
     // 바람이 불고 난 아침에는 치웠던 자리에 나뭇가지가 새로 떨어져 있다
     if (was === "wind") {
-      const gone = this.bodies.filter((b) => b.gone > 0 && nameOf(b) === "branch" && !this.plotAt(b.x, b.z) && !this.solid.some((o) => o.gone <= 0 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + b.r + 0.1));
+      const gone = this.bodies.filter((b) => b.gone > 0 && b.fix?.name === "branch" && !this.plotAt(b.x, b.z) && !this.solid.some((o) => o.gone <= 0 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + b.r + 0.1));
       for (let i = 0; i < 4 && gone.length; i++) this.restore(gone.splice(Math.floor(this.dice() * gone.length), 1)[0]);
       for (const t of this.bodies.filter((b) => b.mat === "tree" && b.gone <= 0 && !b.stump && !b.burnt)) if (this.dice() < 0.2) this.drop("stick", t.x + 0.6, t.z + 0.6, 0.4);
     }

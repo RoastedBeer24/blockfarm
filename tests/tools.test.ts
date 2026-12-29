@@ -40,11 +40,13 @@ describe("밑동", () => {
     expect([t.stump, t.gone, block.hi, !!block.off]).toEqual([true, 0, 0.6, false]);
     // 흔들 것이 없다
     expect(w.targets(p)[0].list.map((k) => k.deed)).toEqual(["chop"]);
-    const was = p.bag.trunkPine + w.loot.filter((l) => l.kind === "trunkPine").length;
+    const was = w.solid.filter((l) => l.kind === "log" && l.gone <= 0).length;
     chop(w, 5);
     expect(t.gone).toBeGreaterThan(0);
     expect(block.off).toBe(true);
-    expect(p.bag.trunkPine + w.loot.filter((l) => l.kind === "trunkPine").length).toBe(was + 1);
+    expect(w.solid.filter((l) => l.kind === "log" && l.gone <= 0).length).toBe(was + 1);
+    // 누운 통나무를 치우면 갈 수 있다
+    for (const l of w.solid) l.gone = 1e9;
     expect(w.canTill(11, 15)).toBe(true);
   });
   it("밑동은 사흘 뒤, 뽑은 자리는 이레 뒤에 다시 자라고, 그 자리를 쓰고 있으면 기다린다", () => {

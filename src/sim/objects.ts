@@ -1,6 +1,7 @@
 // 물건: 들고 던지기, 구르고 부딪히기, 부서지고 돌아오기. World에 붙는 함수들이다 (world.ts가 모은다).
 import { calm, canLift, flightTime, impact, NATURE, THROW, throwFar } from "./matter";
 import { pushOut } from "./shape";
+import { LASTING } from "./hoist";
 import { LEAVE } from "./stuff";
 import { inWood, WOODS } from "./woods";
 import { type Item, ITEM, isCrop } from "./items";
@@ -63,7 +64,7 @@ export const objects = {
     if (how === "cut" || how === "broke" || how === "ash") this.events.push({ type: how, target: b.id, x: b.x, y: b.y, z: b.z });
     // 풀은 곧 자란다. 심는 것은 다시 심을 때까지 없고, 나머지는 며칠 뒤 아침에 돌아온다
     b.gone = b.kind === "grass" ? RULES.grow : 1e9;
-    b.until = b.made || b.fix?.once ? 1e9 : this.day + (leave?.days ?? 1);
+    b.until = (b.made && !(LASTING.has(b.kind) && how !== "harvest")) || b.fix?.once ? 1e9 : this.day + (leave?.days ?? 1);
     b.state = calm();
     if (b.kind === "grass" || b.fix) b.gone < 1e8 ? this.busy.add(b) : this.busy.delete(b);
     for (const q of b.shape ?? []) q.off = true;
@@ -74,10 +75,11 @@ export const objects = {
       if (b.fix.thicket) b.fix.thicket.off = true;
     }
     if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it === "plank" ? inWood("plank", b.wood) : it, b.x, b.z, b.y);
-    if (how === "broke" && nameOf(b) === "branch" && this.dice() < 0.5) this.drop("stick", b.x, b.z, b.y);
+    if (how === "broke" && nameOf(b) === "branch" && b.fix && this.dice() < 0.5) this.drop("stick", b.x, b.z, b.y);
     if (how === "broke" && nameOf(b) === "rock" && this.dice() < 0.15) this.drop("flint", b.x, b.z, b.y);
     if (how === "cut" && nameOf(b) === "bush") this.drop("stick", b.x, b.z, b.y);
     if (b.store && how !== "harvest") this.unload(b);
+    if (b.kind === "giant" && how !== "harvest") this.splitGiant(b);
     if (how === "cut" && ((b.kind === "grass" && this.dice() < 0.3) || ((b.dead || nameOf(b).startsWith("weed") || nameOf(b) === "reed") && this.dice() < 0.5))) this.drop("straw", b.x, b.z, b.y);
     if (how === "broke") this.noise(b.x, b.z);
     if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6, Math.max(0.9, b.y - this.walls.land(b.x, b.z) + 0.9)), this.fillTo(b, 0);
@@ -105,15 +107,15 @@ export const objects = {
   /** 앞에 있는 들 만한 것. */
   nearest(this: World, p: Player): Body | null {
     let best: Body | null = null, score = 1.25;
-    for (const b of this.solid) {
-      if (b.gone > 0 || b.by || b.fixed || b.slips || Math.abs(b.y - p.y) > 0.9) continue;
+    for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
+      if (!this.graspable(b) || Math.abs(b.y - p.y) > 0.9) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) - b.r, s = d + Math.abs(turnTo(p.yaw, yawOf(dx, dz))) * 0.22;
       if (d < 0.8 && s < score && this.within(p, b.x, b.z, b.r, b.y)) (score = s), (best = b);
     }
     // 쌓여 있으면 손이 닿는 맨 위의 것부터 든다
     for (let k = 0; best && k < 3; k++) {
       const low: Body = best, top = this.solid.find((o) => o.gone <= 0 && !o.by && !o.fixed && !o.foe && o.y > low.y && o.y - p.y < 1.6 && this.restsOn(o) === low);
-      if (!top) break;
+      if (!top || best.fix) break;
       best = top;
     }
     return best;
@@ -127,25 +129,53 @@ export const objects = {
     }
     return best;
   },
+  /** 손이 닿는 곳에 쓰러진 친구. */
+  fallen(this: World, p: Player): Player | null {
+    return this.players.find((o) => o !== p && o.down && !p.down && Math.hypot(o.x - p.x, o.z - p.z) < 1.25 && Math.abs(o.y - p.y) < 0.6 && Math.abs(turnTo(p.yaw, yawOf(o.x - p.x, o.z - p.z))) < 1.4 && this.within(p, o.x, o.z, RULES.radius)) ?? null;
+  },
   pick(this: World, p: Player): void {
+    // 쓰러진 친구가 먼저다
+    const o = this.fallen(p);
+    if (o) return this.end(p), (p.tow = { id: -o.id, dx: 0, dz: 0 }), void this.events.push({ type: "tow", who: p.id, target: -o.id });
     // 골라 둔 것이 있으면 그것을 든다
-    const q = p.mark ? this.solid.find((o) => `b${o.id}` === p.mark) : undefined, b = q && q.gone <= 0 && !q.by && !q.fixed && !q.slips && Math.hypot(q.x - p.x, q.z - p.z) - q.r < 1 && this.within(p, q.x, q.z, q.r, q.y) ? q : this.nearest(p);
+    const q = p.mark?.startsWith("b") ? this.bodies[+p.mark.slice(1)] : undefined, b = q && this.graspable(q) && Math.hypot(q.x - p.x, q.z - p.z) - q.r < 1 && this.within(p, q.x, q.z, q.r, q.y) ? q : this.nearest(p);
     // 앞에 들 것이 없으면 손에 고른 물건을 가방에서 꺼내 든다
     if (!b) return void (isItem(p.grip) && this.unpack(p, p.grip));
     this.pickUp(p, b);
   },
-  pickUp(this: World, p: Player, b: Body): void {
+  pickUp(this: World, p: Player, b0: Body): void {
+    const how = this.grasp(p, b0);
+    if (how === "haul") return this.tow(p, this.loosen(b0));
+    // 박힌 것은 용을 써서 뽑는다
+    if (how === "pull") return void this.start(p, { deed: "uproot", target: b0.id, x: b0.x, z: b0.z, done: false });
+    if (!how) return void this.events.push({ type: "heavy", who: p.id, mass: Math.round(this.heft(b0)), limit: p.stats.str * 4 });
+    this.hoistUp(p, this.loosen(b0));
+  },
+  /** 두 손에 든다. */
+  hoistUp(this: World, p: Player, b: Body): void {
     if (!canLift(p.stats.str, b.mass)) return void this.events.push({ type: "heavy", who: p.id, mass: b.mass, limit: p.stats.str * 4 });
     this.end(p);
     p.hold = b.id;
     if (b.foe) (b.foe.t = 0), (b.hurled = false);
-    if (b.lying) (b.lying = false), (b.h = KINDS[b.kind].h);
+    if (b.lying) (b.lying = false), (b.h = KINDS[b.kind].h * (b.size ?? 1));
     b.by = p.id;
     b.vx = b.vy = b.vz = 0;
     this.events.push({ type: "lift", who: p.id, target: b.id });
   },
   /** 앞에서부터 둘레를 돌며 빈자리를 찾아 내려놓는다. 놓을 데가 없으면 그대로 든다. */
-  put(this: World, p: Player, b: Body): void {
+  put(this: World, p: Player, b: Body, at: [number, number] | null = null): void {
+    // 쥔 것은 발 앞에 떨군다
+    if (b.kind === "bit") {
+      const [fx, fz] = dirOf(p.yaw);
+      return this.free(p, b), Object.assign(b, { x: p.x + fx * 0.5, z: p.z + fz * 0.5, y: p.y + 0.4, thrower: p.id }), this.settleBit(b);
+    }
+    // 가리킨 자리가 괜찮으면 거기에 놓는다
+    const q = at && this.spotFor(p, b, at);
+    if (q?.ok) {
+      this.free(p, b), Object.assign(b, { x: q.x, y: q.y, z: q.z, homeX: q.x, homeY: q.y, homeZ: q.z, vx: 0, vz: 0, vy: 0 });
+      if (b.fill) b.fill.leak = 0;
+      return void this.events.push({ type: "put", who: p.id, target: b.id });
+    }
     const far = RULES.radius + b.r + 0.1;
     for (const turn of [0, 0.5, -0.5, 1, -1, 1.7, -1.7, 2.5, -2.5, Math.PI]) {
       const [fx, fz] = dirOf(p.yaw + turn), x = p.x + fx * far, z = p.z + fz * far, [sx, sz] = this.walls.settle(x, z, b.r, p.y, b.h);
@@ -153,6 +183,7 @@ export const objects = {
       this.free(p, b);
       (b.x = sx), (b.z = sz), (b.y = p.y + 0.1);
       b.vx = b.vz = 0;
+      (b.homeX = b.x), (b.homeY = p.y), (b.homeZ = b.z);
       if (b.fill) b.fill.leak = 0;
       return void this.events.push({ type: "put", who: p.id, target: b.id });
     }
@@ -172,6 +203,7 @@ export const objects = {
     const [fx, fz] = dirOf(p.yaw), small = b.mass < 3;
     b.x = p.x + (small ? fx * 0.35 + fz * 0.3 : 0);
     b.z = p.z + (small ? fz * 0.35 - fx * 0.3 : 0);
+    (b.x = Math.max(0.05, Math.min(this.wide - 0.05, b.x))), (b.z = Math.max(0.05, Math.min(this.deep - 0.05, b.z)));
     b.y = p.y + (small ? 0.6 : 1.92);
     // 달리면 넘쳐흐른다. 기름이면 불길이 따라올 자국이 남는다
     const f = b.fill;
@@ -192,6 +224,8 @@ export const objects = {
     this.fillTo(b, f.kg - kg), this.spill(p.x, p.z, kg, f.liquid, 0, 0, 1.8), this.events.push({ type: "drip", x: p.x, y: b.y, z: p.z, liquid: f.liquid });
   },
   fling(this: World, p: Player, b: Body): void {
+    // 모닥불은 던지지 못하고 앞에 내려놓는다
+    if (b.fixed) return this.put(p, b);
     const [fx, fz] = dirOf(p.yaw), { up, high } = THROW, t = flightTime;
     const far = Math.max(0.8, Math.min(throwFar(p.stats.str, b.mass), p.far));
     this.free(p, b);
@@ -261,6 +295,8 @@ export const objects = {
     // 들고 있어도 타고, 상하고, 터진다
     if (b.by) return this.age(b);
     if (b.still > 0) return void (b.still -= TICK);
+    const hands = this.haulers(b);
+    if (hands.length) return this.hauled(b, hands);
     if (b.kind === "dummy") {
       // 용수철처럼 기울었다 돌아온다
       b.wx += (-b.tx * 190 - b.wx * 7) * TICK;
@@ -273,7 +309,7 @@ export const objects = {
     if (b.gone > 0) return;
     if (b.fixed) {
       // 모닥불은 밀리지 않지만, 받치던 상자를 빼면 그 자리로 떨어진다
-      if (!b.made || b.y < 0.01) return;
+      if ((!b.made && b.kind !== "campfire") || b.y < 0.01) return;
       const floor = this.under(b.x, b.z, b.y, b);
       if (b.y <= floor + 1e-4) return void (b.vy = 0);
       b.vy -= RULES.jump.gravity * TICK;
@@ -290,9 +326,12 @@ export const objects = {
         if (k) (b.vx += (ux * k - b.vx) * 0.5), (b.vz += (uz * k - b.vz) * 0.5);
       }
     }
+    // 땅에 가만히 있는 것은 더 볼 것이 없다
+    if (!b.vx && !b.vz && !b.vy && b.y < 0.01 && b.kind !== "bit") return void (b.fly = 0);
     const ground = this.under(b.x, b.z, b.y, b), v = Math.hypot(b.vx, b.vz), bounce = NATURE[b.mat].bounce;
     if (b.y > ground + 1e-4 || b.vy > 0) b.vy -= RULES.jump.gravity * TICK;
     else if (v > 0 || b.y > 0.05) this.rub(b);
+    if (b.kind === "bit" && b.y <= ground + 0.02 && Math.hypot(b.vx, b.vz, b.vy) < 0.5) return this.settleBit(b);
     if (!b.vx && !b.vz && !b.vy) return;
     const nx = b.x + b.vx * TICK, nz = b.z + b.vz * TICK;
     const [sx, sz] = this.walls.settle(nx, nz, b.r, b.y, b.h), hx = sx - nx, hz = sz - nz, hit = Math.hypot(hx, hz);

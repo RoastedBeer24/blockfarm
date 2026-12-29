@@ -114,7 +114,8 @@ describe("무게", () => {
     const go = LOOSE.map((k) => {
       const w = make(), b = w.add(k, 10.9, 15);
       run(w, 4, (n) => ({ shove: n === 0, aim: E }));
-      return [k, b.gone > 0 ? 99 : b.x - 10.9, b.rolls ? 0 : KINDS[k].mass] as const;
+      // 땅에 끌리는 정도는 재질마다 다르므로 나무끼리만 견준다
+      return [k, b.gone > 0 ? 99 : b.x - 10.9, b.rolls || b.mat !== "wood" ? 0 : KINDS[k].mass] as const;
     });
     const slide = go.filter((q) => q[2] && q[1] < 99).sort((a, b) => a[2] - b[2]);
     return [...go.filter((q) => q[1] < 0.3).map((q) => `${q[0]} 꿈쩍 않음`), ...slide.slice(1).flatMap((q, i) => (q[1] > slide[i][1] + 0.3 ? [`${q[0]}이 ${slide[i][0]}보다 멀리`] : []))];

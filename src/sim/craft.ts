@@ -1,5 +1,6 @@
 // 제작: 재료로 만들고, 만든 것을 놓고, 도로 챙긴다. 불을 붙이고 끄는 것도 여기 있다. World에 붙는 함수들이다.
 import { held } from "./chest";
+import { PICKED } from "./hoist";
 import { mod } from "./growth";
 import { anyOf, type Crop, CROPS, type Item, ITEM, type Tag } from "./items";
 import { inWood, WOOD_KEYS, type Wood, woodOf, WOODS } from "./woods";
@@ -45,13 +46,13 @@ export const RECIPES: Recipe[] = [
   { make: "jar", needs: { shard: 3 }, at: "fire", time: 1.8 },
 ];
 /** 놓을 수 있는 물건의 수. */
-export const MOST = 60;
+export const MOST = 300;
 /** 밤사이에 타 없어지는 시간(초): 새벽 2시부터 6시까지. */
 export const NIGHT = 168;
 /** 물건의 종류마다 챙기면 되는 것. */
 const PACK = Object.fromEntries((Object.keys(ITEM) as Item[]).filter((k) => ITEM[k].place).map((k) => [`${ITEM[k].place} ${ITEM[k].wood ?? ""}`, k])) as Record<string, Item | undefined>;
 /** 놓인 물건을 챙기면 되는 것. 무슨 나무인지 적히지 않은 것은 참나무다. */
-export const packOf = (b: Pick<Body, "kind" | "wood">): Item | undefined => PACK[`${b.kind} ${b.wood ?? "oak"}`] ?? PACK[`${b.kind} `];
+export const packOf = (b: Pick<Body, "kind" | "wood" | "form">): Item | undefined => (b.kind === "bit" ? (b.form as Item) : PICKED[b.kind]) ?? PACK[`${b.kind} ${b.wood ?? "oak"}`] ?? PACK[`${b.kind} `];
 
 export const craft = {
   /** 지금 곁에서 쓸 수 있는 자리. */
@@ -96,11 +97,15 @@ export const craft = {
   // ------------------------------------------------------------------ 놓기와 챙기기
   /** 윗면이 판판해 다른 것을 올려놓을 수 있는가. */
   shelf(b: Body): boolean {
-    return b.gone <= 0 && !b.by && !b.lying && (b.kind === "crate" || b.kind === "bench" || b.kind === "barrel");
+    return b.gone <= 0 && !b.by && !b.lying && (["crate", "bench", "barrel", "rock", "stone", "bin", "log"].includes(b.kind));
   },
   /** 놓을 자리. ok가 아니면 note에 까닭이 있다. */
   footing(this: World, p: Player, item: Item, at: [number, number] | null): { x: number; y: number; z: number; r: number; ok: boolean; note: string } {
-    const q = KINDS[ITEM[item].place!], near = RULES.radius + q.r + 0.12, [fx, fz] = dirOf(p.yaw);
+    return this.spotFor(p, KINDS[ITEM[item].place!], at);
+  },
+  /** 그만한 것을 내려놓을 자리. */
+  spotFor(this: World, p: Player, q: { r: number; h: number }, at: [number, number] | null): { x: number; y: number; z: number; r: number; ok: boolean; note: string } {
+    const near = RULES.radius + q.r + 0.12, [fx, fz] = dirOf(p.yaw);
     let dx = at ? at[0] - p.x : fx, dz = at ? at[1] - p.z : fz;
     const l = Math.hypot(dx, dz) || 1, far = Math.min(1.9, Math.max(near, at ? l : near + 0.1));
     if (l < 0.05) (dx = fx), (dz = fz);
@@ -112,24 +117,28 @@ export const craft = {
     const out = (note: string) => ({ x, y, z, r: q.r, ok: !note, note });
     const [sx, sz] = this.walls.settle(x, z, q.r, y, q.h);
     if (Math.hypot(sx - x, sz - z) > 0.02 || (!base && Math.abs(y - p.y) > 0.6)) return out("벽이나 구조물에 막힌다");
-    if (base && (q.r > base.r + 0.02 || y + q.h > p.y + 2.3)) return out(q.r > base.r + 0.02 ? "올려놓기에는 너무 크다" : "손이 닿지 않는다");
+    if (base && (q.r > base.r + (base.mat === "stone" ? 0.1 : 0.02) || y + q.h > p.y + 2.3)) return out(q.r > base.r + (base.mat === "stone" ? 0.1 : 0.02) ? "올려놓기에는 너무 크다" : "손이 닿지 않는다");
     if (this.solid.some((o) => o !== base && o.gone <= 0 && !o.by && o.y < y + q.h && o.y + o.h > y - 0.05 && Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("다른 물건이 있다");
     if (!base && this.plots.some((o) => Math.abs(o.x - x) < 0.5 + q.r * 0.7 && Math.abs(o.z - z) < 0.5 + q.r * 0.7)) return out("밭 위에는 놓지 않는다");
-    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + q.r && (o.gone <= 0 || (o.gone > 1e8 && o.mat !== "tree"))) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "구조물에 막힌다");
+    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + q.r && (o.gone <= 0 || (o.gone > 1e8 && o.mat !== "tree" && (o.until ?? 0) < 1e8))) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "구조물에 막힌다");
     if (this.puddles.some((o) => o.spring && Math.hypot(o.x - x, o.z - z) < o.spring + q.r)) return out("물 위에는 놓을 수 없다");
     if (this.places.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("여기는 비워 둔다");
     if (this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return out("놓은 것이 너무 많다");
     return out("");
   },
   /** 만든 물건을 세상에 세운다. 없어진 것의 몸을 도로 쓴다. */
-  build(this: World, kind: Kind, x: number, z: number, y = 0, wood?: Wood): Body {
-    const used = this.bodies.find((b) => b.made && b.kind === kind && b.wood === wood && b.gone > 0), b = used ?? this.add(kind, x, z, y);
+  build(this: World, kind: Kind, x: number, z: number, y = 0, wood?: Wood, look: { form?: string; size?: number } = {}): Body {
+    const used = this.bodies.find((b) => b.made && b.kind === kind && b.wood === wood && b.form === look.form && b.gone > 0), b = used ?? this.add(kind, x, z, y);
     b.made = true;
     // 나무마다 무게와 튼튼함이 다르다
     const q = WOODS[wood ?? "oak"];
     if (wood) b.wood = wood;
-    (b.mass = KINDS[kind].mass * q.mass), (b.hp = KINDS[kind].hp * q.hard);
-    Object.assign(b, { x, y, z, homeX: x, homeY: y, homeZ: z, vx: 0, vy: 0, vz: 0, gone: 0, until: undefined, by: 0, left: b.hp, lying: false, h: KINDS[kind].h, state: calm(), ache: 0, still: 0, fuel: b.fire });
+    if (look.form) b.form = look.form;
+    // 큰 것일수록 무겁고 굵다
+    const size = look.size ?? 1;
+    (b.size = size), (b.r = KINDS[kind].r * size);
+    (b.mass = KINDS[kind].mass * q.mass * size ** 3), (b.hp = KINDS[kind].hp * q.hard);
+    Object.assign(b, { x, y, z, homeX: x, homeY: y, homeZ: z, vx: 0, vy: 0, vz: 0, gone: 0, until: undefined, by: 0, left: b.hp, lying: false, h: KINDS[kind].h * size, state: calm(), ache: 0, still: 0, fuel: b.fire });
     if (kind === "chest") (b.store = {}), (b.worn = {});
     if (b.fill) this.fillTo(b, 0);
     if (kind === "log") (b.lying = true), (b.h = 0.72), (b.face = 0);
@@ -157,7 +166,10 @@ export const craft = {
   },
   /** 가방의 물건을 꺼내 두 손에 든다. */
   unpack(this: World, p: Player, item: Item): Body | null {
-    if (!this.handy(p, item) || !(p.bag[item] > 0) || p.hold >= 0) return null;
+    if (!(p.bag[item] > 0) || p.hold >= 0) return null;
+    // 놓는 물건이 아니면 하나를 손에 쥔다
+    if (!ITEM[item].place) { const b = this.palm(p, item); return this.pickUp(p, b), b; }
+    if (!this.handy(p, item)) return null;
     if (this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return this.events.push({ type: "lack", who: p.id, need: "놓은 것이 너무 많다" }), null;
     const b = this.build(ITEM[item].place!, p.x, p.z, p.y, ITEM[item].wood), old = p.worn[item]?.pop();
     p.bag[item]--;
@@ -173,7 +185,7 @@ export const craft = {
   },
   stow(this: World, p: Player, b: Body): void {
     if (b.gone > 0 || b.by || this.packable(b) !== "") return;
-    const item = packOf(b)!, worn = b.left < b.hp || (b.fire && (b.fuel ?? 0) < b.fire);
+    const item = packOf(b)!, worn = !PICKED[b.kind] && b.kind !== "bit" && (b.left < b.hp || (b.fire && (b.fuel ?? 0) < b.fire));
     if (worn) (p.worn[item] ??= []).push([b.hp > 1e6 ? 1e9 : b.left, b.fuel ?? 0]);
     p.bag[item]++;
     if (b.fill) this.fillTo(b, 0);
@@ -221,7 +233,7 @@ export const craft = {
     const b = this.plotAt(x, z);
     if (!b) return;
     // 다 큰 나무를 없애면 통나무가 남는다
-    if (b.gone <= 0 && CROPS[b.fix!.name as Crop]?.form === "tree" && (b.grown ?? 0) > 0.5) for (let k = 0; k < 2; k++) this.drop(inWood("trunk", woodOf(b.fix!.name)), b.x, b.z, 0.4);
+    if (b.gone <= 0 && CROPS[b.fix!.name as Crop]?.form === "tree" && (b.grown ?? 0) > 0.5) for (let k = 0; k < 2; k++) this.layLog(b.x + (k - 0.5) * 2.1, b.z, 0, woodOf(b.fix!.name), 0);
     if (b.gone <= 0) this.lose(b, "cut");
     b.moist = false;
     this.clearPlot(b);

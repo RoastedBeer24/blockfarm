@@ -22,6 +22,7 @@ export const RULES = {
   /** 뛰는 힘과 끌어내리는 힘. 1.15칸쯤 뛰어오르고 0.62초쯤 떠 있다. */
   jump: { up: 7.4, gravity: 23.8, cost: 10 },
   shove: { time: 0.5, from: 0.17, to: 0.25, free: 0.38, cost: 12, reach: 1.15, arc: 1.7 },
+  pound: { time: 0.62, at: 0.27, free: 0.5 },
   throw: { time: 0.46, at: 0.17, free: 0.38 },
   /** 불에 검을 댈 수 있는 거리. */
   heatReach: 1.45,
@@ -82,11 +83,11 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
+export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "uproot" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
 /** 만드는 자리: 맨손, 톱질대, 작업대, 불가. */
 export type Bench = "hand" | "saw" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
-export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "heat" | "hurt";
+export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "pound" | "heat" | "hurt";
 
 export interface Player {
   id: number; x: number; y: number; z: number; vy: number; air: boolean; airV: number; yaw: number;
@@ -129,10 +130,14 @@ export interface Player {
   grip: Grip; mark: string | null;
   /** 잠자리에 들어 다른 사람을 기다린다. 쓰러져 아침을 기다린다. */
   bed?: boolean; down?: boolean;
+  /** 끌고 있는 것과, 잡은 자리에서 그것까지의 거리. 번호가 음수면 쓰러진 친구다. */
+  tow?: { id: number; dx: number; dz: number } | null;
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
   ox?: number; oz?: number;
 }
-export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "chest" | "log" | "saw" | "spark" | "frost";
+export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "chest" | "log" | "saw" | "spark" | "frost"
+  // 농장에 놓여 있던 것을 든 것과, 손에 쥔 작은 물건
+  | "branch" | "stone" | "rock" | "bush" | "sign" | "mailbox" | "bin" | "giant" | "bit";
 interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
   /** 처음부터 타고 있으며, 꺼져도 사라지지 않는다. 땔감은 이만큼(초)이다. */
   fire?: number;
@@ -160,12 +165,21 @@ export const KINDS: Record<Kind, Make> = {
   boulder: { r: 0.42, h: 0.7, mass: 60, mat: "stone", hp: 400 },
   crate: { r: 0.46, h: 0.72, mass: 16, mat: "wood", hp: 34 },
   torch: { r: 0.12, h: 0.7, mass: 1.5, mat: "wood", hp: 40, fire: 480 },
-  campfire: { r: 0.42, h: 0.35, mass: 90, mat: "wood", hp: Infinity, fixed: true, fire: 600 },
+  campfire: { r: 0.42, h: 0.35, mass: 26, mat: "wood", hp: Infinity, fixed: true, fire: 600 },
   bench: { r: 0.5, h: 0.78, mass: 38, mat: "wood", hp: 60 },
   chest: { r: 0.46, h: 0.7, mass: 34, mat: "wood", hp: 70 },
   /** 토막 낸 통나무. 뉘어 놓으면 구른다. 도끼로 치면 장작이 된다. */
   log: { r: 0.36, h: 0.95, mass: 22, mat: "wood", hp: 60, rolls: true },
   saw: { r: 0.5, h: 0.66, mass: 26, mat: "wood", hp: 50 },
+  branch: { r: 0.4, h: 0.24, mass: 3, mat: "wood", hp: 12 },
+  stone: { r: 0.3, h: 0.35, mass: 7, mat: "stone", hp: 26 },
+  rock: { r: 0.54, h: 0.66, mass: 66, mat: "stone", hp: 90 },
+  bush: { r: 0.56, h: 0.8, mass: 12, mat: "leaf", hp: 1 },
+  sign: { r: 0.4, h: 1.5, mass: 21, mat: "wood", hp: 34 },
+  mailbox: { r: 0.34, h: 1.27, mass: 19, mat: "wood", hp: 34 },
+  bin: { r: 0.55, h: 0.66, mass: 30, mat: "wood", hp: 80 },
+  giant: { r: 0.8, h: 1.2, mass: 56, mat: "leaf", hp: 40 },
+  bit: { r: 0.14, h: 0.22, mass: 0.5, mat: "clay", hp: Infinity },
   spark: { r: 0.32, h: 0.95, mass: 200, mat: "stone", hp: Infinity, fixed: true, gem: "spark" },
   frost: { r: 0.32, h: 0.95, mass: 200, mat: "stone", hp: Infinity, fixed: true, gem: "frost" },
 };
@@ -193,6 +207,8 @@ export interface Body extends Make {
   turn?: number;
   /** 담긴 것과 그 무게(kg). leak은 흘러넘친 만큼. */
   fill?: { liquid: Liquid; kg: number; leak: number };
+  /** 모습의 이름(돌의 두 가지, 큰 작물, 쥔 물건)과 크기. */
+  form?: string; size?: number;
   /** 무슨 나무로 만들었는가. 적지 않으면 참나무다. */
   wood?: Wood;
   /** 보관 상자에 든 것과, 그 가운데 쓰던 것. */
@@ -216,10 +232,10 @@ export interface Body extends Make {
   /** 수정이 다시 차거나, 나무에 열매가 다시 열릴 때까지. */
   cool?: number;
 }
-export const nameOf = (b: Body): string => b.fix?.name ?? b.kind;
+export const nameOf = (b: Body): string => b.fix?.name ?? (b.kind === "bit" ? b.kind : b.form) ?? b.kind;
 /** 낫으로 치우는 것: 덤불과 잡초, 연못의 부들과 연잎. */
 export const isBrush = (name: string): boolean => name === "bush" || name === "reed" || name === "lily" || name.startsWith("weed");
-export interface Fixture { name: string; blocks: Block[]; thicket?: Thicket; /** 불이 옮겨붙는 거리를 더한다 (큰 나무). */ wide?: number; /** 무기에 상하지 않는다. */ safe?: boolean; /** 불이 붙는 데 드는 시간의 배수와, 타는 시간. */ tough?: number; fuel?: number; /** 다 타도 밑동은 남는다. */ stump?: boolean; /** 치우면 다시 나지 않는다. */ once?: boolean }
+export interface Fixture { name: string; /** 놓인 크기와 돌린 각도. */ size?: number; turn?: number; blocks: Block[]; thicket?: Thicket; /** 불이 옮겨붙는 거리를 더한다 (큰 나무). */ wide?: number; /** 무기에 상하지 않는다. */ safe?: boolean; /** 불이 붙는 데 드는 시간의 배수와, 타는 시간. */ tough?: number; fuel?: number; /** 다 타도 밑동은 남는다. */ stump?: boolean; /** 치우면 다시 나지 않는다. */ once?: boolean }
 export type Mood = "idle" | "ready" | "hop" | "crouch" | "leap" | "splat" | "stun";
 export interface Foe {
   mood: Mood; t: number; wait: number; yaw: number; prey: number;
@@ -273,6 +289,9 @@ export type Happening =
   | { type: "cascade"; x: number; z: number; x1: number; z1: number; liquid: Liquid }
   | { type: "made"; who: number; item: Item; amount: number }
   | { type: "built"; target: number }
+  | { type: "uproot"; target: number; body: number; x: number; y: number; z: number }
+  | { type: "tow"; who: number; target: number }
+  | { type: "pound"; who: number; x: number; y: number; z: number; power: number }
   | { type: "stowed"; who: number; target: number }
   | { type: "spark"; who: number; x: number; z: number; ok: boolean }
   | { type: "job"; who: number; deed: Deed; target: number }
@@ -336,7 +355,7 @@ export interface Save {
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */
-  made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State; wood?: Wood; store?: Partial<Bag>; worn?: Player["worn"] }[];
+  made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State; wood?: Wood; form?: string; size?: number; store?: Partial<Bag>; worn?: Player["worn"] }[];
   worn?: Player["worn"];
   /** 도감: 작물마다 거둔 수. */
   book?: Partial<Record<Crop, number>>;

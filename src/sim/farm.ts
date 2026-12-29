@@ -6,6 +6,7 @@ import { type Bed, fed } from "./crops";
 import { type Bag, type Crop, type CropDef, CROPS, isCrop, type Item, ITEM } from "./items";
 import { seasonOf, WINTER } from "./season";
 import type { Block } from "./shape";
+import { LASTING } from "./hoist";
 import { CAN, DASH, DAY, type Liquid } from "./stuff";
 import { type Body, fold, nameOf, type Night, type Player, RULES, type Save, TICK } from "./types";
 import type { World } from "./world";
@@ -27,7 +28,7 @@ export const farm = {
     const old = this.plotAt(x, z), cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
     if (old) return old.gone > 0;
     if (!this.tillable(cx, cz) || this.plots.length >= MAX_PLOTS) return false;
-    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !b.fix.once && !isCrop(b.fix.name) && b.mat !== "tree")) && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
+    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !b.fix.once && (b.until ?? 0) < 1e8 && !isCrop(b.fix.name) && b.mat !== "tree")) && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
     return !this.puddles.some((q) => q.spring && Math.hypot(q.x - cx, q.z - cz) < q.spring + 0.6);
   },
   till(this: World, x: number, z: number): void {
@@ -233,7 +234,7 @@ export const farm = {
         if (b.gone <= 0) b.state = calm();
         continue;
       }
-      if (b.made && b.gone > 0) continue;
+      if (b.made && b.gone > 0 && (b.until ?? 1e9) > 1e8) continue;
       if (b.gone > 1e8 && (b.until ?? 0) <= this.day) {
         // 나무 자리에 무엇을 놓거나 밭을 일궜으면 자라지 않고 기다린다
         if (b.mat === "tree" && (this.solid.some((o) => o.gone <= 0 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + 0.8) || this.plots.some((o) => Math.hypot(o.x - b.x, o.z - b.z) < 1.1))) continue;
@@ -253,6 +254,7 @@ export const farm = {
     this.falls = [];
     for (const p of this.players) {
       if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
+      p.tow = null;
       this.endChore(p);
       this.end(p);
       Object.assign(p, { health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
@@ -288,7 +290,7 @@ export const farm = {
       v: 3, lay: 1, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0), b.bed]),
-      made: this.bodies.filter((b) => b.made && b.gone <= 0).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }) })),
+      made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }) })),
       worn: agedOf(p.worn), book: { ...this.book },
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
       props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying })),
@@ -352,7 +354,8 @@ export const farm = {
     });
     for (const o0 of q.made ?? []) {
       const o = back(o0);
-      const b = this.build(o.kind, o.x, o.z, o.y, o.wood);
+      const b = this.build(o.kind, o.x, o.z, o.y, o.wood, { form: o.form, size: o.size });
+      if (o.kind === "bit") { b.thrower = 0; }
       Object.assign(b, { left: o.left || b.hp, fuel: o.fuel, turn: o.turn });
       Object.assign(b.state, o.state);
       if (b.kind === "chest") (b.store = Object.fromEntries(Object.entries(o.store ?? {}).filter(([k, n]) => k in ITEM && n! > 0))), (b.worn = agedOf(o.worn));
