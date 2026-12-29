@@ -192,7 +192,7 @@ const out = await p.evaluate(async () => {
       if (!hit || me.bag[k] !== was - 1) return false;
     }
   });
-  test("물뿌리개로 아무 데나 뿌리기", () => { reset(); const n = w.puddles.length; me.can = 5; step(60, (i) => ({ deed: i === 0 ? "water" : null, item: "can", at: [me.x + 1, me.z] })); return me.can === 4 && w.puddles.length === n + 1; });
+  test("물뿌리개로 아무 데나 뿌리기", () => { reset(); w.puddles = w.puddles.filter((q) => q.spring); const n = w.puddles.length; me.can = 5; step(60, (i) => ({ deed: i === 0 ? "water" : null, item: "can", at: [me.x + 1, me.z] })); return me.can === 4 && w.puddles.length === n + 1; });
   for (const r of g.shop.recipes) test(`만들기 ${r.make}`, () => {
     reset(17, 24);
     for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest");

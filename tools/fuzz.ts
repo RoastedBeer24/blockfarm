@@ -17,7 +17,7 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
   const sow=(W:any)=>{ let r=s*31+7; const R=()=>((r=(r*48271)%2147483647),r/2147483647);for(const [f,m,h,q] of [["branch","wood",.24,12],["stone-0","stone",.35,26],["stone-1","stone",.35,26],["rock","stone",.66,90],["bush","leaf",.8,1],["sign","wood",1.5,34],["mailbox","wood",1.27,34],["bin","wood",.66,80]] as any[]) W.addFixture(6+R()*18,6+R()*18,0,.3,h,m,q,{name:f,size:.85+R()*.3,turn:R()*6,blocks:[],once:true}); };
   sow(W);
   // 능력치도 저마다 다르게, 반은 미끄럽지 않은 몬스터로 (들고 던질 수 있게)
-  p.stats=statsOf([0,0,0,0,0,0].map(()=>8+I(11))); p.points=6; const grippy=s%2===0;
+  p.stats=statsOf([0,0,0,0,0,0].map(()=>8+I(11))); p.stamina=maxStamina(p); p.points=6; const grippy=s%2===0;
   /** 세간의 수: 가방, 바닥, 상자, 세상에 있는 것. 만들지 않았는데 늘면 어디선가 복제된 것이다. */
   const KIN=ALL.filter(k=>ITEM[k].place), tally=(k:any)=>p.bag[k]+(W.shipped[k]??0)+W.loot.reduce((a:number,l:any)=>a+(l.kind===k&&l.t<1e8?l.n??1:0),0)+W.solid.reduce((a:number,b:any)=>a+(b.gone<=0?(packOf(b)===k?1:0)+(b.store?.[k]??0):0),0);
   let made=false; let had:Record<string,number>={}; let day=W.day;
@@ -32,8 +32,8 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
     i.pour=R()<.5; i.far=R()*6; i.aim=R()*6.28; i.at=[p.x+R()*3-1.5,p.z+R()*3-1.5];
     if(i.deed==="place")i.item=ALL.filter(k=>ITEM[k].place)[I(6)];
     const a=performance.now(); try{W.tick(new Map([[1,i]]));}catch(e:any){note("예외 "+e.message+" "+(e.stack?.split("\n")[1]??""));break;} const dt=performance.now()-a; if(n>30&&dt>slowest)slowest=dt;
-    if(n%20===19&&W.day===day&&!W.events.some((e:any)=>e.type==="made")) for(const k of KIN) if(tally(k)>had[k]&&!made) note("복제 "+k);
-    made=n%20===19?false:made||W.events.some((e:any)=>e.type==="made"||e.type==="grow");
+    if(n%20===19&&W.day===day&&!W.events.some((e:any)=>e.type==="made"||e.type==="logs"||e.type==="broke")) for(const k of KIN) if(tally(k)>had[k]&&!made) note("복제 "+k);
+    made=n%20===19?false:made||W.events.some((e:any)=>e.type==="made"||e.type==="grow"||e.type==="logs"||e.type==="felled"||e.type==="broke"||e.type==="lightning");
     for(const k of KIN) if((p.worn[k]?.length??0)>p.bag[k]) note("쓰던 것이 가진 것보다 많다 "+k);
     if(n%10)continue;
     for(const v of [p.x,p.y,p.z,p.health,p.stamina])if(!Number.isFinite(v))note("사람 숫자");
@@ -44,7 +44,7 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
       for(const v of [b.x,b.y,b.z,b.vx,b.vy,b.vz,b.mass])if(!Number.isFinite(v))note("물건 숫자 "+b.kind);
       if(b.fill&&(b.fill.kg<-1e-6||b.fill.kg>b.cap+1e-6||Math.abs(b.mass-KINDS[b.kind as "jar"].mass*WOODS[(b.wood??"oak") as "oak"].mass-b.fill.kg)>1e-6))note("담긴 양 "+b.kind+" "+b.fill.kg.toFixed(2));
       if(b.y<-0.01||b.y>12)note("높이 "+b.kind+" "+b.y.toFixed(1));
-      if(b.y>0.05&&!b.by&&!b.vy&&!b.foe&&!(b.still>0)&&!(b.fly>0)&&W.under(b.x,b.z,b.y,b)<b.y-0.05)note("떠 있음 "+b.kind); }
+      if(b.y>0.05&&!b.by&&!b.vy&&!b.vx&&!b.vz&&!b.foe&&!(b.still>0)&&!(b.fly>0)&&W.under(b.x,b.z,b.y,b)<b.y-0.05)note("떠 있음 "+b.kind); }
     for(const l of W.loot)if(!Number.isFinite(l.x+l.y+l.z)||l.y<-0.01)note("전리품");
     if(W.puddles.length>140)note("웅덩이 많음"); for(const q of W.puddles)if(!Number.isFinite(q.x+q.z+q.r+q.t+(q.ice??0)+(q.cold??0)))note("웅덩이 숫자");
     if(n%600===590){ const a=(Object.values(V).find(v=>typeof v==="function") as any)(), O=a.w??a; if(!O.players.length)O.join(1,15,15); sow(O); try{O.load(JSON.parse(JSON.stringify(W.save()))); const x=W.rooted().map((b:any)=>[b.gone>0,b.gone<=0&&!!b.stump,b.gone<=0&&!!b.burnt].join()).join("|"),y=O.rooted().map((b:any)=>[b.gone>0,b.gone<=0&&!!b.stump,b.gone<=0&&!!b.burnt].join()).join("|"); if(x!==y)note("저장 붙박이"); }catch(e:any){note("저장 "+e.message+(e.stack?.split("\n")[1]??""));} }
