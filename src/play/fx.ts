@@ -57,24 +57,6 @@ const PUFF = sheet(6, 48, 48, 24, 24, (p, k) => {
     if (r > 0.6) (p.circle(Math.cos(a) * d, Math.sin(a) * d * 0.55 - k * 5, r, DUST2), p.circle(Math.cos(a) * d - 0.8, Math.sin(a) * d * 0.55 - k * 5 - 1, r * 0.7, DUST));
   }
 });
-/** 불꽃 한 송이. 아래는 희고 노랗고 위로 갈수록 붉게 갈라진다. 처음과 끝이 이어진다. */
-const HOT = ["#fff6c8", "#ffe27a", "#ffb23e", "#f5792a", "#cf4326"].map((c) => hex(c));
-const FLAME = sheet(12, 32, 48, 16, 46, (p, q) => {
-  const w = q * (11 / 12) * Math.PI * 2;
-  p.shade(-16, -46, 16, 2, (x, y) => {
-    const h = -y / 44;
-    if (h < 0 || h > 1) return 0;
-    const sway = Math.sin(h * 5 - w) * 3.4 * h + Math.sin(h * 11 - w * 2 + 1) * 1.6 * h, d = Math.abs(x - sway);
-    const wide = 11 * Math.sin(Math.min(1, h * 1.25 + 0.22) * Math.PI) ** 0.8 * (1 - h * 0.35) + Math.sin(h * 17 - w * 3) * 1.7;
-    if (d > wide) return 0;
-    const v = d / wide + h * 1.05;
-    return HOT[Math.min(4, Math.floor(v * 3.1))];
-  });
-});
-const GLOW = sheet(2, 64, 64, 32, 32, (p) => p.shade(-32, -32, 32, 32, (x, y) => {
-  const r = Math.hypot(x, y);
-  return r < 13 ? hex("#ffe2a0") : r < 22 ? hex("#ffc266") : r < 31 && noise2(x / 4, y / 4, 6) > (r - 26) / 5 ? hex("#ffab4a") : 0;
-}));
 const cloud = (a: string, b: string) => sheet(7, 48, 56, 24, 40, (p, k) => {
   for (let i = 0; i < 5; i++) {
     const s = Math.sin(i * 2.4) * (4 + k * 7), r = (3 + (i % 3) * 1.8) * Math.sin(Math.min(1, k * 1.4 + 0.25) * Math.PI) ** 0.7;
@@ -106,53 +88,6 @@ const STAR = star(false), NEEDLE = star(true);
 interface Card { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; frames: THREE.Texture[]; t: number; life: number; face: boolean }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; spin: number; c: THREE.Color }
 const BITS = 320, WHITE = new THREE.Color(), BLUE2 = new THREE.Color("#a9e0f6"), BLACK = new THREE.Color("#5a3614");
-/** 타고 있는 자리들을 한꺼번에 그린다. 세 박자로 나눠 저마다 다르게 일렁인다. */
-export class Flames {
-  readonly group = new THREE.Group();
-  private sets = [0, 1, 2].map(() => this.make(FLAME, 1, 1.5, 0.75, 45));
-  private glow = this.make(GLOW, 2, 2, 0, 60);
-  private t = 0;
-  private make(f: THREE.Texture[], w: number, h: number, up: number, n: number): THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
-    const g = new THREE.PlaneGeometry(w, h).translate(0, up, 0), uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
-    const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: f[0], transparent: true, depthWrite: false, ...(up ? { alphaTest: 0.5 } : { opacity: 0.17 }) }), n);
-    m.frustumCulled = false;
-    m.count = 0;
-    m.renderOrder = up ? 26 : 5;
-    this.group.add(m);
-    return m;
-  }
-  update(dt: number, camera: THREE.Camera, at: { x: number; y: number; z: number; s: number; /** 화면에서 옆으로 누운 각도. */ lean?: number }[]): void {
-    this.t += dt;
-    const o = new THREE.Object3D();
-    this.sets.forEach((m, k) => {
-      const mine = at.filter((_, i) => i % 3 === k).slice(0, 45);
-      mine.forEach((f, i) => {
-        o.position.set(f.x, f.y, f.z);
-        // 옆으로만 카메라를 보게 세우면 위에서 볼 때 눌려 보인다. 카메라 쪽으로 눕힌다
-        o.quaternion.copy(camera.quaternion);
-        if (f.lean) o.rotateZ(f.lean);
-        o.scale.setScalar(f.s);
-        o.updateMatrix();
-        m.setMatrixAt(i, o.matrix);
-      });
-      m.count = mine.length;
-      m.instanceMatrix.needsUpdate = true;
-      m.material.map = FLAME[Math.floor(this.t * 14 + k * 4) % FLAME.length];
-    });
-    const low = at.filter((f) => f.y < 1).slice(0, 60);
-    low.forEach((f, i) => {
-      o.position.set(f.x, 0.03 + (i % 7) * 0.002, f.z);
-      o.rotation.set(-Math.PI / 2, 0, 0);
-      o.scale.setScalar(f.s * 1.5);
-      o.updateMatrix();
-      this.glow.setMatrixAt(i, o.matrix);
-    });
-    this.glow.count = low.length;
-    this.glow.instanceMatrix.needsUpdate = true;
-  }
-}
-
 export class Fx {
   readonly group = new THREE.Group();
   private cards: Card[] = [];
@@ -228,7 +163,10 @@ export class Fx {
     this.card(STEAM, 48, 56, 0.7, true).position.set(x, y + 0.3, z);
   }
   smoke(x: number, y: number, z: number, k = 0.75): void {
-    const m = this.card(SMOKE, 48, 56, 1.1, true);
+    // 뭉치마다 크기와 좌우, 머무는 때가 다르다
+    const m = this.card(SMOKE, 48, 56, 0.9 + this.rnd() * 0.6, true), big = 0.75 + this.rnd() * 0.6;
+    m.scale.set(this.rnd() < 0.5 ? -big : big, big * (0.85 + this.rnd() * 0.4), 1);
+    m.renderOrder = 25; // 불꽃의 뒤로 오른다
     m.material.opacity = k;
     m.position.set(x, y + 0.3, z);
   }
