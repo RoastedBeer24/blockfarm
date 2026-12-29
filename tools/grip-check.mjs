@@ -54,6 +54,8 @@ const rows = await p.evaluate(async (only) => {
     const things = [];
     if (!h.me.sheathed && !me.bed) things.push(["", body]);
     for (const [k, a] of [["물뿌리개", h.can], ["망치", h.hammer], ...h.prize]) if (a.group.visible) a.group.updateMatrixWorld(true), things.push([k, points(a, false)]);
+    // 땅에서 집어 든 것
+    if (me.hold >= 0 && !me.job) { const d = g.props[me.hold] ?? g.builds.get(me.hold); if (d) d.stand.updateMatrixWorld(true), things.push([w.bodies[me.hold].kind, points(d.actor, false)]); }
     for (const [k, c] of things) {
       if (!c) continue;
       const mats = new Map(), size = k ? 1 : h.me.size;
@@ -168,6 +170,11 @@ const rows = await p.evaluate(async (only) => {
     for (const [n, f] of [["서 있기", {}], ["걷기", { mx: 1 }], ["달리기", { mx: 1, run: true }]]) await act(`${k} 들고 ${n}`, 0, () => { reset(); g.bag.slots[5] = k; g.bag.pick(5); }, 60, () => ({ wield: null, item: k, ...f }));
     g.bag.pick(0);
   }
+  for (const k of ["pail", "jar", "crate", "barrel", "torch"]) {
+    const q = w.bodies.find((q) => q.kind === k && q.gone <= 0) ?? w.build(k, 17, 23);
+    if (!q) continue;
+    for (const [n, f] of [["서 있기", {}], ["달리기", { mx: 1, run: true }], ["뛰어오르기", { jump: true }]]) await act(`집은 ${k}: ${n}`, 0, () => { reset(), (me.hold = q.id), (q.by = 1), (q.gone = 0), (q.state.burn = 0); }, 50, () => f);
+  }
   for (const k of ["torch", "pail", "crate"]) await act(`${k} 놓기`, 0, () => reset(17, 24), 50, (i) => ({ item: k, deed: i === 0 ? "place" : null, at: [17, 23.1] }));
   for (const r of g.shop.recipes) await act(`만들기 ${r.make}`, 0, () => { reset(17, 24); for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest"); w.build("bench", 18.2, 24), (w.build("campfire", 15.7, 24).state.burn = 200); }, 100, once({ craft: { make: r.make, count: 1 } }));
   return rows;
@@ -179,7 +186,7 @@ const DIG = { "곡괭이: 구르기": 2, "검: 뛰어 두 번 치기": 10, "도�
 const LIMIT = 1.2, all = process.argv.includes("all");
 let bad = 0;
 /** 앞뒤 장보다 훌쩍 크게 옮겨 간 때 (빠르게 휘두르는 것은 앞뒤도 함께 크다). */
-const snap = (trace) => { for (const q of trace ?? []) for (let i = 1; i < q.length - 1; i++) if (q[i] > 0.22 && q[i] > 2.4 * Math.max(q[i - 1], q[i + 1])) return i; return 0; };
+const snap = (trace) => { for (const q of trace ?? []) for (let i = 1; i < q.length - 1; i++) if (q[i] > 0.55 || (q[i] > 0.22 && q[i] > 2.4 * Math.max(q[i - 1], q[i + 1]))) return i; return 0; };
 // 맨손은 옷자락을 스친다
 const over = (k, name) => (k === "땅" && DIG[name]) || (k.startsWith("손") || k === "왼팔" ? 1.3 : LIMIT);
 for (const r of rows) {

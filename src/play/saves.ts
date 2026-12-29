@@ -1,7 +1,8 @@
 // 저장 칸 셋. 이 브라우저에 둔다. 8판의 저장(칸이 하나뿐이던 것)은 첫 칸으로 옮겨 온다.
 import { type Look, PRESETS, upgrade } from "../looks";
 import type { Save } from "../sim/world";
-import type { Thing } from "./bag";
+import { ITEM } from "../sim/items";
+import { type Thing, WIELD } from "./bag";
 import { store } from "./options";
 
 export interface Kept { w: Save; slots: (Thing | null)[]; look: Look; name: string; at: number; /** 저절로 저장한 것이면 하던 칸. */ from?: number }
@@ -10,11 +11,15 @@ export const SLOTS_N = 3;
 export const AUTO = 3;
 const key = (i: number) => (i === AUTO ? "blockfarm-auto" : `blockfarm-slot-${i + 1}`), OLD = "blockfarm-save-2", MOVED = "blockfarm-moved";
 export const copyLook = (l: Look): Look => ({ parts: { ...l.parts }, colors: { ...l.colors }, size: l.size });
+/** 덜 적히거나 망가진 저장: 없는 것은 처음 값으로 채워, 남은 것만이라도 이어 하게 한다. */
+const num = (v: unknown, or: number): number => (typeof v === "number" && Number.isFinite(v) ? v : or), list = <T>(v: T[] | undefined): T[] => (Array.isArray(v) ? v : []);
+const mend = (w: Save): Save => ({ ...w, day: num(w.day, 1), money: num(w.money, 0), can: num(w.can, 0), bag: w.bag ?? {}, fixed: list(w.fixed), plots: list(w.plots) }) as Save;
+const mendSlots = (l: unknown): (Thing | null)[] => list(l as unknown[]).map((k) => (typeof k === "string" && (k === "can" || k in ITEM || k in WIELD) ? (k as Thing) : null));
 export function peek(i: number): Kept | null {
   try {
     const q = JSON.parse(store.get(key(i)) ?? "null");
     if (q?.w?.v !== 2 && q?.w?.v !== 3) return null;
-    return { ...q, name: !q.name || q.name === "이름 없음" ? PRESETS[0].name : q.name, look: upgrade(q.look) };
+    return { ...q, w: mend(q.w), slots: mendSlots(q.slots), name: !q.name || q.name === "이름 없음" ? PRESETS[0].name : q.name, look: q.look?.parts && q.look.colors ? upgrade(q.look) : copyLook(PRESETS[0].look) };
   } catch {
     return null;
   }

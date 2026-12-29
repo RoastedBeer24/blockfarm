@@ -126,6 +126,7 @@ const PHOTOS: Record<string, Pose> = {
 interface Hero { id: number; me: Actor; hammer: Actor; can: Actor; prize: Map<Item, Actor>; ox: number; oy: number; oz: number; stride: number; wade: number; rustle: number; beat: number; pending: { t: number; go: () => void } | null; tag: HTMLElement | null; wore: string }
 function makeHero(id: number, body: Actor): Hero {
   const h: Hero = { id, me: body, hammer: new Actor(), can: new Actor(), prize: new Map(), ox: START.x, oy: 0, oz: START.z, stride: 0, wade: 0, rustle: 0, beat: 0, pending: null, tag: null, wore: "" };
+  body.hands = true;
   void h.hammer.wear(["hammer"]), void h.can.wear(["can"]);
   for (const a of [h.hammer, h.can]) (a.group.visible = false), scene.add(a.group);
   scene.add(body.group);
@@ -657,7 +658,12 @@ const host = {
   load: (i: number) => {
     const q = peek(i);
     if (!q) return say("불러올 것이 없다");
-    enter(i === AUTO ? q.from ?? -1 : i, q);
+    // 망가져 읽지 못하는 저장이면 하다 만 세상에 남지 않고 메인 화면으로 돌아간다. 저장은 그대로 둔다
+    try {
+      enter(i === AUTO ? q.from ?? -1 : i, q);
+    } catch (err) {
+      console.error("불러오기", err), title(), front.tell("이 저장은 망가져서 읽을 수 없다");
+    }
   },
   start: (i: number) => (enter(i, null), i >= 0 && host.save(i)),
   title: () => (autosave(), title()),
@@ -1436,6 +1442,8 @@ const TONGUES = [[0, -0.06, 0.86, 0.8], [-0.19, 0.02, 0.68, 0.78], [0.18, 0, 0.6
 const sways: Record<number, { x: number; z: number; wx: number; wz: number; vx: number; vz: number }> = {};
 /** 횃불을 든 왼팔의 각도 (위팔, 아래팔). */
 const TORCH: [number, number, number][] = [[58, 0, -10], [34, 0, 0]];
+/** 머리 위로 받쳐 든 팔 (rig.ts의 laden과 같다). */
+const ALOFT = { armR: [164, 0, -30], armL: [164, 0, 30], foreR: [10, 0, 0], foreL: [10, 0, 0] } satisfies Record<string, [number, number, number]>;
 const PAIL: [number, number, number] = [4, 0, -24];
 /** 사람마다 지금 그려진 자리. */
 const seen = new Map<number, THREE.Vector3>();
@@ -1484,8 +1492,11 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   // 휘두를 때는 반 바퀴, 수확할 때는 날을 눕혀 안쪽을 보게 한다
   me.twist = reap ? (reaping ? -Math.PI / 2 : Math.PI) * (turnIn(reap[0] / reap[1]) - turnIn((reap[0] - reap[2]) / 0.2)) : 0;
   // 양동이는 다리에 닿지 않게 팔을 벌려 든다
-  const pail = gear === "pail" && !p.job && p.act !== "roll" && p.act !== "throw";
-  torch ? (me.over.set("armL", TORCH[0]), me.over.set("foreL", TORCH[1])) : pail ? (me.over.set("armL", PAIL), me.over.delete("foreL")) : me.over.clear();
+  const pail = (held?.kind ?? gear) === "pail" && !p.job && p.act !== "roll" && p.act !== "throw";
+  // 머리 위에 든 것은 서거나 뛰거나 두 손으로 받친다
+  const aloft = big && p.act === "none" && !p.down;
+  if (aloft) for (const n of ["armR", "armL", "foreR", "foreL"] as const) me.over.set(n, ALOFT[n]);
+  else torch ? (me.over.clear(), me.over.set("armL", TORCH[0]), me.over.set("foreL", TORCH[1])) : pail ? (me.over.clear(), me.over.set("armL", PAIL)) : me.over.clear();
   me.real = dt;
   me.update(p.still > 0 ? 0 : dt);
   handsFull(p, w);
@@ -1774,7 +1785,12 @@ void ready.then(() =>
     if (held) return;
     left += dt;
     if (frozen()) left = 0;
-    while (left >= TICK && !frozen()) (left -= TICK), tick();
+    // 한 번 어긋났다고 화면까지 멈추면 저장도 못 한다. 적어 두고 이어 간다
+    try {
+      while (left >= TICK && !frozen()) (left -= TICK), tick();
+    } catch (err) {
+      console.error("계산", err);
+    }
     try {
       draw(dt, left / TICK);
     } catch (err) {

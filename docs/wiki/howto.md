@@ -30,8 +30,8 @@ npm run build           # 타입 검사와 빌드
 - Blockbench는 처음 한 번 소스에서 빌드한다 (`.cache/blockbench`, 저장소에 올리지 않는다).
 - 도구의 뿌리는 `RoastedBeer24/alles`의 브랜치 `claude/relaxed-goodall-6jwdj6`에서 가져왔다.
 
-### 붙박이와 불
-- 탈 수 있는 붙박이는 `src/render/farm.ts`의 `FIXED`에 재질과 튼튼함을 적으면 된다. 막는 모양은 모델에서 저절로 나온다.
+### 구조물과 불
+- 탈 수 있는 구조물은 `src/render/farm.ts`의 `FIXED`에 재질과 튼튼함을 적으면 된다. 막는 모양은 모델에서 저절로 나온다.
 - 그을림과 사라짐은 `Stand.char(번호, 그을림, 사라짐)`. 탄 것이 있을 때만 무거운 재질로 바뀐다.
 
 ### 남는 것, 액체
@@ -44,15 +44,15 @@ npm run build           # 타입 검사와 빌드
 - **물건**: `items.ts`의 `ITEM`에 한 줄 (이름, 값, 먹기, 굽기, 땔감, 씨앗, 주문 값)과 `loot-이름` 모델 하나. 바닥에 떨어진 것, 손에 든 것, 아이콘이 모두 이 모델에서 나온다 (`render/icons.ts`가 켤 때 찍는다). 찍는 각도를 바꾸려면 `main.ts`의 `PHOTOS`. 물건이 아닌 표시(밀치기, 설정)는 `ui.ts`의 `DRAW`에 pixelfx로 그린다.
 - **제작**: `src/sim/craft.ts`의 `RECIPES`에 한 줄 (재료, 자리, 시간). 놓는 물건이면 `ITEM`에 `place`, 종류의 성질은 `KINDS`, 부서지고 타면 남는 것은 `LEAVE`와 `BURN`. 만든 몸은 `made`가 참이고 아침에 돌아오지 않으며 따로 저장된다. 창과 툴팁, 비쳐 보이는 모습은 저절로 나온다.
 - **그릇**: 모델은 속을 비우고, 수면의 높이와 너비는 `main.ts`의 `VESSEL`에 적는다. 무게는 `fillTo`로만 바꾼다.
-- **작물**: `items.ts`의 `CROPS`에 한 줄 (자라는 날, 다시 열리는 날, 거두는 동작과 때, 크기)과 `ITEM`에 작물과 씨앗. 작물 모델 하나면 싹에서 다 자란 모습까지 저절로 그린다 (`render/plants.ts`).
+- **작물**: `items.ts`의 `CROPS`에 한 줄 (자라는 날, 다시 열리는 날, 수확하는 동작과 때, 크기)과 `ITEM`에 작물과 씨앗. 작물 모델 하나면 싹에서 다 자란 모습까지 저절로 그린다 (`render/plants.ts`).
 - **일**: `jobs.ts`의 `JOBS`에 한 줄 (이름, 동작, 시간, 결과가 나는 때, 다가설 거리, 결과). 언제 할 수 있는지는 `work.ts`의 `offers`. 동작은 `human/rig.ts`. 상태는 `p.job` 하나에만 둔다. 소리와 이펙트는 `main.ts`의 `jobDone`.
-- **연장이 있어야 하는 일**: `JOBS`의 `needs`. 그것을 들고 있을 때만 고르는 판과 안내에 나온다. 저절로 꺼내 쓰지 않는다.
+- **도구가 있어야 하는 일**: `JOBS`의 `needs`. 그것을 들고 있을 때만 고르는 판과 안내에 나온다. 저절로 꺼내 쓰지 않는다.
 - **타는 빠르기**: `stuff.ts`의 `BURN`에 이름마다 붙기까지의 배수와 다 타는 시간.
 - **고르는 일**: 재료를 골라야 하는 일은 `JOBS`에 `uses`(쓸 수 있는 물건)를 적는다. 그러면 창이 저절로 뜬다. 무엇이 되는지는 `station.ts`의 `RESULT`에 한 줄.
 - **외형**: 부품 모델을 하나 더하고 `looks.ts`의 `SLOTS`에서 그 칸의 목록에 `이름:부르는 말`을 적는다. 꾸미는 창의 사진은 저절로 찍힌다 (`play/booth.ts`). 새 칸이나 색 채널을 더하면 `art/model/index.ts`의 `settleSlots`, `upgrade`(옛 저장), `tools/flicker.mjs`의 조합에도 더한다.
 - **머리와 얼굴**: `hair.ts`의 `make` 하나에서 앞쪽 가닥(`clump`의 "F")은 `bang-`, 나머지는 `hair-`로 나뉜다. 눈썹, 입, 표식은 `body.ts`에 글자로 그린다. 표식은 앞머리보다 아래에 있어야 보인다.
 - **조작과 설정**: `options.ts`의 `ACTIONS`에 한 줄이면 키 바꾸는 창에 나온다. 화면에 키 이름을 쓸 때는 글자로 적지 말고 `keyOf`를 쓴다.
-- **연장**: `weapons.ts`의 `TOOLS` 끝에 한 줄. 재질마다의 보정은 `bite`, `bag.ts`의 `TOOLS`와 `WIELD`.
+- **도구**: `weapons.ts`의 `TOOLS` 끝에 한 줄. 재질마다의 보정은 `bite`, `bag.ts`의 `TOOLS`와 `WIELD`.
 - 동작은 몸의 무게가 어디에 실리는지부터 정한다.
 - 밭은 몸(`Body`)이 칸마다 하나씩 있고 비면 사라진 상태다. 땅 그림은 칸마다 따로 칠하되 이랑은 세계 자리로 정해져 이어진다 (`ground.ts`의 `soilAt`).
 - 새 물건이나 규칙을 더하면 `tests/burn.test.ts`와 `tests/water-weight.test.ts`의 표에 걸리는지 본다.
@@ -135,7 +135,7 @@ npm run build           # 타입 검사와 빌드
 - 새 모자: `src/render/fit.ts`의 `HATS`에 갈래(shell, cap, ring, perch)와 속의 크기를 적고 `tools/fit-shot.mjs`로 본다. 앞머리가 어울리지 않는 머리는 `src/looks.ts`의 `BARE`에 넣는다.
 - 새 그릇: `KINDS`에 `cap`을 주면 붓기, 뜨기, 채우기, 씻기가 저절로 된다. `tests/vessel.test.ts`에 한 줄 더한다.
 - 재질의 되튐과 끌림은 `NATURE`의 `bounce`, `grip`이다.
-- 새 무기나 연장: `weapons.ts`에 `forge({ mass, … })`로 적는다. 시간과 스태미나는 롱소드(1.6kg)를 휘두를 때의 값으로 적고 무게에 따른 차이는 forge가 매긴다. 이어 하는 일의 휘두르기가 연격과 다르면 `work`에 둔다.
+- 새 무기나 도구: `weapons.ts`에 `forge({ mass, … })`로 적는다. 시간과 스태미나는 롱소드(1.6kg)를 휘두를 때의 값으로 적고 무게에 따른 차이는 forge가 매긴다. 이어 하는 일의 휘두르기가 연격과 다르면 `work`에 둔다.
 
 ## 능력치와 기술에 쓰임을 더할 때
 - 셈은 `src/sim/growth.ts`의 `mod(점수)`와 `levelOf(경험치)`로 한다. 체력과 스태미나의 끝은 100이 아니라 `maxHealth(p)`, `maxStamina(p)`다.
@@ -145,4 +145,4 @@ npm run build           # 타입 검사와 빌드
 
 ## 불을 더할 때
 - `burning.push({ x, y, z, s, key, wide })`. 움직이는 것에 붙은 불은 꼭 `key`를 준다 (없으면 자리로 가려서, 움직일 때마다 새 불로 여긴다). `wide`가 크면 낮고 넓게, 작으면 가늘게 탄다.
-- 거두는 데 낫이 필요한 작물은 `CROPS`의 `sickle: true`다.
+- 수확하는 데 낫이 필요한 작물은 `CROPS`의 `sickle: true`다.

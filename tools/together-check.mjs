@@ -44,6 +44,17 @@ await wait(600);
 ok("가방을 열어도 세상이 멈추지 않는다", (await c.evaluate(() => window.__play.world.now.n)) > n0 + 5);
 await c.keyboard.press("Tab");
 await c.keyboard.press("Space"), await wait(200);
+// 상대가 큰 물건을 들면 내 창에서도 무기를 넣는다 (그리기만 바꿔 보고 되돌린다)
+const bare = await a.evaluate(() => {
+  const g = window.__play, w = g.world.now, p = w.players.find((q) => q.id === 2), h = g.others.get(2), b = w.bodies.find((q) => q.kind === "crate" && q.gone <= 0), was = p.hold;
+  g.draw(0.016, 1);
+  const before = h.me.bone("held").scale.x;
+  (p.hold = b.id), g.draw(0.016, 1);
+  const after = h.me.bone("held").scale.x;
+  (p.hold = was), g.draw(0.016, 1);
+  return [before, after];
+});
+ok("상대가 큰 물건을 들면 무기를 넣는다", bare[0] > 0.9 && bare[1] < 0.1, bare.map((v) => v.toFixed(2)).join(" → "));
 // 아무렇게나 15초. 양쪽 다 누른다
 const keys = ["KeyW", "KeyA", "KeyS", "KeyD", "Space", "KeyJ", "KeyF", "KeyV", "KeyC", "Digit1", "Digit3", "Digit6"];
 let r = 5;

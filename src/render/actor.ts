@@ -84,6 +84,8 @@ export class Actor {
   private turn = 0;
   /** 물건 뒤에 가려진 몸을 비쳐 보인다. */
   ghost = false;
+  /** 손에 든 것을 넣고 빼고, 제 몸을 비켜 들게 한다. 놀이에 나오는 사람은 모두 켠다 (꾸미는 창의 인형은 끈다). */
+  hands = false;
   /** 키. 다음에 입을 때부터 바뀐다. */
   size = 1;
   /** 웃는 얼굴로 고정한다. */
@@ -181,7 +183,7 @@ export class Actor {
     const arm = solid.skin.filter((q) => q.userData.held);
     this.tool = outline(arm, bones.get("held") ? new THREE.Vector3().setFromMatrixPosition(bones.get("held")!.matrixWorld) : new THREE.Vector3());
     this.ember = null;
-    if (this.ghost && arm.length) {
+    if (this.hands && arm.length) {
       // 달궈진 날의 빛: 손에 든 것 위에 덧그린다. 손잡이 쪽은 식어 있다
       const g = new THREE.MeshBasicMaterial({ color: "#ff3a08", transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
       g.onBeforeCompile = (sh) => {
@@ -270,6 +272,7 @@ export class Actor {
   /** 이어 갈 앞 자세와 남은 몫 (1에서 0으로). */
   private past = new Map<THREE.Bone, THREE.Quaternion>();
   private bond = 0;
+  private wornOver = "";
   /** 진짜 흐른 시간. 맞아서 멈춘 동안에도 자세는 마저 이어진다. */
   real = 1 / 60;
   private link(): void {
@@ -287,6 +290,8 @@ export class Actor {
     const a = this.actions.get(name), b = this.actions.get(this.now);
     if (a) a.timeScale = speed;
     if (!a || name === this.now) return;
+    // 아직 사라지는 중이던 동작을 되감으면 자세가 튄다. 지금 자세에서 이어 간다
+    if (a.isScheduled() && a.getEffectiveWeight() > 0.1) this.link();
     a.reset().play();
     if (b) a.crossFadeFrom(b, fade, false);
     this.now = name;
@@ -301,24 +306,27 @@ export class Actor {
   private under = new Map<THREE.Bone, THREE.Quaternion>();
   update(dt: number): void {
     this.time.value += dt;
+    // 덧댄 자세가 생기거나 없어질 때도 툭 바뀌지 않게 잇는다
+    const worn = [...this.over.keys()].join();
+    if (worn !== this.wornOver) (this.wornOver = worn), this.link();
     // 덧댄 것을 걷어 낸 뒤에 동작을 돌려야 그만둘 때 제자리로 돌아간다
     for (const [b, q] of this.under) b.quaternion.copy(q);
     this.under.clear();
     this.mixer?.update(dt);
-    if (this.bond > 0) {
-      const k = (this.bond = Math.max(0, this.bond - this.real / 0.07)), e = k * k * (3 - 2 * k);
-      for (const [b, q] of this.past) this.under.set(b, b.quaternion.clone()), b.quaternion.slerp(q, e);
-    }
     for (const [n, [x, y, z]] of this.over) {
       const b = this.bones.get(n);
-      if (b) this.under.has(b) || this.under.set(b, b.quaternion.clone()), b.rotation.set(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD);
+      if (b) this.under.has(b) || this.under.set(b, b.quaternion.clone()), b.rotation.set(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD, "ZYX");
+    }
+    if (this.bond > 0) {
+      const k = (this.bond = Math.max(0, this.bond - this.real / 0.07)), e = k * k * (3 - 2 * k);
+      for (const [b, q] of this.past) this.under.has(b) || this.under.set(b, b.quaternion.clone()), b.quaternion.slerp(q, e);
     }
     // 손목을 돌려 쥔다
     const grip = this.twist ? this.bones.get("held") : undefined;
     if (grip) this.under.has(grip) || this.under.set(grip, grip.quaternion.clone()), grip.rotateZ(this.twist);
     if (this.glow > 0 && this.skin) this.skin.emissive.setScalar((this.glow = Math.max(0, this.glow - dt * 7)) * 0.2);
     if (this.ember) this.ember.opacity = this.hot * 0.92;
-    if (this.ghost) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1), dodge(this.group, this.bones, this.tool, (b) => void (this.under.has(b) || this.under.set(b, b.quaternion.clone())));
+    if (this.hands) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1), dodge(this.group, this.bones, this.tool, (b) => void (this.under.has(b) || this.under.set(b, b.quaternion.clone())));
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.6 + ((this.blink * 7919) % 1) * -2.4;
     const shut = this.blink < 0;
