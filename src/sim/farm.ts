@@ -186,6 +186,7 @@ export const farm = {
       p.bag[c.item] += n;
       if (n > 1) this.events.push({ type: "many", who: p.id, loot: c.item, n, x: b.x, z: b.z });
     }
+    if (c.straw) p.bag.straw++, this.events.push({ type: "got", who: p.id, loot: "straw" });
     this.gain(p, "farm", b.giant ? 30 : 8);
     const name = nameOf(b) as Crop;
     if (!this.book[name]) this.events.push({ type: "first", who: p.id, crop: name });

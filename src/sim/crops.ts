@@ -46,10 +46,10 @@ const ROWS = {
   bamboo: "죽순|leaf|stalk|soil|8+1|0|year|0|비 온 다음 날 쑥 자란다",
   watercress: "물냉이|leaf|water|shore|3+2|0||0|물가에 무성한 매콤한 잎",
   wasabi: "고추냉이|leaf|root|shore|10|0||5|맑은 물에서만 나는 귀한 뿌리",
-  wheat: "봄밀|grain|grain|soil|6|0||0|빵이 되는 기본 곡식",
-  spelt: "스펠트밀|grain|grain|soil|8|0||0|알이 길쭉한 옛 밀",
-  barley: "보리|grain|grain|soil|5|01||0|수염이 긴 은빛 이삭",
-  oat: "귀리|grain|grain|soil|5|0||0|동물도 사람도 좋아한다",
+  wheat: "봄밀|grain|grain|soil|6|0|straw|0|빵이 되는 기본 곡식",
+  spelt: "스펠트밀|grain|grain|soil|8|0|straw|0|알이 길쭉한 옛 밀",
+  barley: "보리|grain|grain|soil|5|01|straw|0|수염이 긴 은빛 이삭",
+  oat: "귀리|grain|grain|soil|5|0|straw|0|동물도 사람도 좋아한다",
   pea: "완두|bean|vine|soil|5+2|0|trellis|0|꼬투리 속 동그란 콩",
   favabean: "누에콩|bean|fruit|soil|6|0||0|크고 부드러운 초록 콩",
   canola: "유채|craft|grain|soil|6|0||0|밭을 노랗게 물들인다. 기름을 짠다",
@@ -104,13 +104,13 @@ const ROWS = {
   cowpea: "동부콩|bean|fruit|soil|6+3|1||0|눈 같은 점이 있는 콩",
   mungbean: "녹두|bean|fruit|soil|5+2|1||0|작고 동그란 초록 콩",
   peanut: "땅콩|bean|tuber|soil|7|1|many|0|캐면 주렁주렁 달려 나온다",
-  rice: "벼|grain|grain|paddy|10|12||0|초록 물결이 금빛이 된다. 가을까지 자란다",
+  rice: "벼|grain|grain|paddy|10|12|straw|0|초록 물결이 금빛이 된다. 가을까지 자란다",
   corn: "옥수수|grain|grain|soil|8+4|12||0|사람보다 크게 자란다",
-  sorghum: "수수|grain|grain|soil|7|1||0|붉은 알이 뭉친 이삭",
-  foxtail: "조|grain|grain|soil|6|1||0|고개를 푹 숙인 노란 이삭",
-  millet: "기장|grain|grain|soil|5|1||0|가장 빨리 여무는 여름 곡식",
-  jobstears: "율무|grain|grain|paddy|9|1||0|구슬처럼 단단한 알",
-  teff: "테프|grain|grain|soil|5|1||0|모래알처럼 작은 곡식",
+  sorghum: "수수|grain|grain|soil|7|1|straw|0|붉은 알이 뭉친 이삭",
+  foxtail: "조|grain|grain|soil|6|1|straw|0|고개를 푹 숙인 노란 이삭",
+  millet: "기장|grain|grain|soil|5|1|straw|0|가장 빨리 여무는 여름 곡식",
+  jobstears: "율무|grain|grain|paddy|9|1|straw|0|구슬처럼 단단한 알",
+  teff: "테프|grain|grain|soil|5|1|straw|0|모래알처럼 작은 곡식",
   cotton: "목화|craft|fruit|soil|9+3|1||0|하얀 솜이 터진다",
   sugarcane: "사탕수수|craft|grain|soil|10+5|1||0|베어 졸이면 설탕이 된다",
   sesame: "참깨|craft|grain|soil|7|1||0|고소한 기름을 짠다",
@@ -172,14 +172,14 @@ const ROWS = {
   chickpea: "병아리콩|bean|fruit|soil|7|2||0|고소하고 동그란 콩",
   pintobean: "얼룩콩|bean|vine|soil|6+3|2|trellis|0|꼬투리마다 무늬가 다르다",
   adzuki: "팥|bean|fruit|soil|7|2||0|달게 졸이는 붉은 콩",
-  rye: "호밀|grain|grain|soil|6|2||0|검은 빵이 되는 곡식",
-  winterwheat: "겨울밀|grain|grain|soil|7|23||0|추위에도 자라는 밀. 겨울까지 심는다",
+  rye: "호밀|grain|grain|soil|6|2|straw|0|검은 빵이 되는 곡식",
+  winterwheat: "겨울밀|grain|grain|soil|7|23|straw|0|추위에도 자라는 밀. 겨울까지 심는다",
   buckwheat: "메밀|grain|grain|soil|5|2||0|하얀 꽃밭이 된다",
   amaranth: "아마란스|grain|grain|soil|7+3|2||0|진분홍 이삭이 늘어진다",
   quinoa: "퀴노아|grain|grain|soil|7|2||0|노랑, 빨강, 주황 이삭",
-  wildrice: "와일드라이스|grain|grain|shore|9|2||3|물가에서 자라는 검은 쌀",
+  wildrice: "와일드라이스|grain|grain|shore|9|2|straw|3|물가에서 자라는 검은 쌀",
   sugarbeet: "사탕무|craft|root|soil|6|2||0|끓이면 설탕이 된다",
-  broomcorn: "빗자루수수|craft|grain|soil|8|2||0|묶으면 빗자루가 된다",
+  broomcorn: "빗자루수수|craft|grain|soil|8|2|straw|0|묶으면 빗자루가 된다",
   saffron: "사프란|craft|low|soil|6|2||5|꽃 하나에 붉은 실 세 가닥",
   olive: "올리브|craft|tree|tree|28+5|2|year|4|기름을 짜는 은빛 나무",
   sage: "세이지|herb|herb|soil|6+2|2||0|은빛 털이 난 부드러운 잎",
@@ -234,6 +234,8 @@ export interface CropDef {
   /** 자라는 철: 0 봄, 1 여름, 2 가을, 3 겨울. */
   when: number[];
   trellis: boolean; year: boolean; many: boolean; big: boolean;
+  /** 줄기가 곧고 말라 짚이 되는 곡식. */
+  straw: boolean;
   /** 이 농사 레벨부터 주문할 수 있다. */
   level: number;
   about: string;
@@ -275,7 +277,7 @@ const parse = (id: Crop): CropDef => {
   const [name, sort, form, bed, span, when, tags, level, about] = ROWS[id].split("|") as [string, Sort, Form, Bed, string, string, string, string, string], [days, again] = span.split("+").map(Number), [hand, r, slow, h] = BODY[form], has = (t: string) => tags.includes(t);
   const reaped = id === "scallion" || id === "leek" ? "pull" : id === "taro" ? "fish" : id === "wasabi" ? "fish" : id === "poinsettia" || id === "rhubarb" ? "gather" : hand;
   // 해마다 나는 것은 거두어도 포기가 남는다
-  return { name, sort, form, bed, days, ...((again || has("year")) && { again: again || days }), when: bed === "pot" ? [0, 1, 2, 3] : [...when].map(Number), trellis: has("trellis"), year: has("year"), many: has("many"), big: has("big"), level: +level, about, item: id, seed: seedOf(id), ...HANDS[reaped], r, slow, h: TALL[id] ?? h };
+  return { name, sort, form, bed, days, ...((again || has("year")) && { again: again || days }), when: bed === "pot" ? [0, 1, 2, 3] : [...when].map(Number), trellis: has("trellis"), year: has("year"), many: has("many"), big: has("big"), straw: has("straw"), level: +level, about, item: id, seed: seedOf(id), ...HANDS[reaped], r, slow, h: TALL[id] ?? h };
 };
 export const CROPS = Object.fromEntries((Object.keys(ROWS) as Crop[]).map((k) => [k, parse(k)])) as Record<Crop, CropDef>;
 export const isCrop = (name: string): name is Crop => name in CROPS;

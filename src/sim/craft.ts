@@ -22,14 +22,14 @@ export interface Recipe {
 /** 제작표. 새 것은 여기에 한 줄, 새 물건이면 ITEM에도 한 줄. 놓는 물건이면 ITEM에 place를 적는다. */
 const each = (f: (w: Wood) => Recipe): Recipe[] => WOOD_KEYS.map(f);
 export const RECIPES: Recipe[] = [
-  { make: "rope", needs: { straw: 3 }, at: "hand", time: 0.9 },
+  { make: "rope", needs: { "#fiber": 3 }, at: "hand", time: 0.9 },
   { make: "flint", needs: { stone: 2 }, at: "hand", time: 0.9 },
   { make: "skewer", n: 2, needs: { stick: 1 }, at: "hand", time: 0.8 },
-  { make: "torch", n: 2, needs: { stick: 1, straw: 2 }, at: "hand", time: 0.9 },
+  { make: "torch", n: 2, needs: { stick: 1, "#fiber": 2 }, at: "hand", time: 0.9 },
   { make: "campfire", needs: { stone: 4, stick: 4 }, at: "hand", time: 1.4 },
   { make: "saw", needs: { "#trunk": 2, stone: 2 }, at: "hand", time: 1.6 },
   ...each((w) => ({ make: inWood("bench", w), needs: { [inWood("plank", w)]: 8, stone: 2 }, at: "hand", time: 1.6 })),
-  { make: "paddy", n: 4, needs: { stone: 2, straw: 1 }, at: "hand", time: 0.9 },
+  { make: "paddy", n: 4, needs: { stone: 2, "#fiber": 1 }, at: "hand", time: 0.9 },
   { make: "log", needs: { "#trunk": 1 }, at: "hand", time: 1.1 },
   { make: "pot", needs: { stone: 3 }, at: "hand", time: 1.1 },
   // 톱질대에서 켠다

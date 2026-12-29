@@ -4,7 +4,7 @@ import { pushOut } from "./shape";
 import { LASTING } from "./hoist";
 import { LEAVE } from "./stuff";
 import { inWood, WOODS } from "./woods";
-import { type Item, ITEM, isCrop } from "./items";
+import { type Crop, CROPS, type Item, ITEM, isCrop } from "./items";
 import { isItem } from "./jobs";
 import type { Liquid } from "./stuff";
 import { type Body, dirOf, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
@@ -80,7 +80,9 @@ export const objects = {
     if (how === "cut" && nameOf(b) === "bush") this.drop("stick", b.x, b.z, b.y);
     if (b.store && how !== "harvest") this.unload(b);
     if (b.kind === "giant" && how !== "harvest") this.splitGiant(b);
-    if (how === "cut" && ((b.kind === "grass" && this.dice() < 0.3) || ((b.dead || nameOf(b).startsWith("weed") || nameOf(b) === "reed") && this.dice() < 0.5))) this.drop("straw", b.x, b.z, b.y);
+    // 짚은 곡식의 마른 줄기에서만, 들풀에서는 섬유가 나온다 (docs/materials.md 6장)
+    if (how === "cut" && b.dead && isCrop(nameOf(b)) && CROPS[nameOf(b) as Crop].straw) this.drop("straw", b.x, b.z, b.y);
+    if (how === "cut" && b.fix) for (let i = nameOf(b) === "reed" ? 2 : nameOf(b).startsWith("weed") ? 1 : 0; i > 0; i--) this.drop("fiber", b.x, b.z, b.y);
     if (how === "broke") this.noise(b.x, b.z);
     if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6, Math.max(0.9, b.y - this.walls.land(b.x, b.z) + 0.9)), this.fillTo(b, 0);
   },

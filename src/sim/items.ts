@@ -34,10 +34,11 @@ const GOODS = item({
   stick: { name: "나뭇가지", price: 2, fuel: 40, about: "꼬치를 깎거나 횃불과 모닥불을 만든다" },
   firewood: { name: "장작", price: 5, fuel: 160, about: "통나무를 도끼로 쪼갠 것. 땔감으로 쓴다" },
   skewer: { name: "꼬치", price: 2, about: "나뭇가지를 깎아 만들었다. 모닥불에서 재료를 꿰어 굽는다" },
-  straw: { name: "짚", price: 2, fuel: 30, about: "빨리 타는 땔감. 끈을 만드는 데도 쓴다" },
+  straw: { name: "짚", price: 2, fuel: 30, about: "밀이나 벼 같은 곡식의 마른 줄기. 빨리 타는 땔감이고, 끈도 만든다" },
+  fiber: { name: "섬유", price: 1, fuel: 24, about: "잡초와 부들에서 얻는 질긴 풀잎. 끈과 횃불을 만든다" },
   stone: { name: "돌", price: 3, about: "바위에서 캔 돌" },
   shard: { name: "항아리 조각", price: 1, about: "깨진 항아리에서 나온 조각. 다시 구우면 항아리가 된다" },
-  rope: { name: "끈", price: 6, about: "짚으로 만든 끈" },
+  rope: { name: "끈", price: 6, about: "섬유나 짚을 꼬아 만든 끈" },
   flint: { name: "부싯돌", price: 8, about: "모닥불, 횃불, 마른 풀과 짚, 기름에 불을 붙인다. 닳지 않는다" },
   torch: { name: "횃불", price: 6, place: "torch", about: "땅에 놓고 불을 붙인다. 끄면 남은 만큼 다시 쓴다" },
   campfire: { name: "모닥불", price: 14, place: "campfire", about: "땅에 놓고 불을 붙인다. 굽고, 숯을 만든다. 땔감을 넣으면 오래 간다" },
@@ -61,8 +62,8 @@ export type WoodenBase = keyof typeof WOODEN;
 export const WOODEN_KEYS = Object.keys(WOODEN) as WoodenBase[];
 const woods = Object.fromEntries(WOODEN_KEYS.flatMap((k) => WOOD_KEYS.map((w) => [inWood(k, w), { ...WOODEN[k], name: `${WOODS[w].name} ${WOODEN[k].name}`, wood: w, base: k, ...(WOODEN[k].fuel && { fuel: Math.round((WOODEN[k].fuel! * WOODS[w].last) / 10) * 10 }) }]))) as Record<Wooden<WoodenBase>, ItemDef>;
 /** 여러 물건을 한데 부르는 이름. 제작 재료에 쓰면 그 가운데 아무것이나 된다. */
-export type Tag = "#trunk" | "#plank" | "#veg" | "#mush" | "#fruit";
-export const TAG_NAMES: Record<Tag, string> = { "#trunk": "아무 통나무", "#plank": "아무 판자", "#veg": "아무 채소", "#mush": "아무 버섯", "#fruit": "아무 과일" };
+export type Tag = "#trunk" | "#plank" | "#veg" | "#mush" | "#fruit" | "#fiber";
+export const TAG_NAMES: Record<Tag, string> = { "#trunk": "아무 통나무", "#plank": "아무 판자", "#veg": "아무 채소", "#mush": "아무 버섯", "#fruit": "아무 과일", "#fiber": "섬유나 짚" };
 type Goods = keyof typeof GOODS;
 export type Item = Goods | Wooden<WoodenBase> | Crop | Seed;
 const span = (c: CropDef): string => `${fed(c.bed) ? "" : "물을 주면 "}${c.days}일 만에 다 자란다${c.again && c.again !== c.days ? `. 그 뒤 ${c.again}일마다 다시 거둔다` : ""}`;
@@ -86,6 +87,7 @@ export const MEALS = ALL.filter((k) => ITEM[k].food).sort((a, b) => ITEM[b].food
 const veg = new Set(["root", "leaf", "fruit", "bean"]);
 export const TAGS: Record<Tag, Item[]> = {
   "#trunk": WOOD_KEYS.map((w) => inWood("trunk", w)), "#plank": WOOD_KEYS.map((w) => inWood("plank", w)),
+  "#fiber": ["fiber", "straw"],
   "#veg": (Object.keys(CROPS) as Crop[]).filter((k) => veg.has(CROPS[k].sort) && ITEM[k].raw), "#mush": (Object.keys(CROPS) as Crop[]).filter((k) => CROPS[k].sort === "mushroom"), "#fruit": (Object.keys(CROPS) as Crop[]).filter((k) => CROPS[k].sort === "orchard"),
 };
 export const isTag = (k: string): k is Tag => k in TAGS;

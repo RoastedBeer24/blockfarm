@@ -588,6 +588,12 @@ export const things: ModelDef[] = [
     h.add("root", [-0.45, -1, -0.45], [0.45, 7, 0.45], wood(C.wood));
     h.add("root", [-1.1, 5.6, -2.2], [1.1, 7.8, 2.2], mat(C.iron, { lift: 0.1 }));
   }),
+  make("loot-fiber", (h) => {
+    // 질긴 풀잎 한 다발: 가운데를 풀로 묶고, 잎 끝이 옆으로 휘어 늘어진다
+    const blade = (dark: boolean): Paint => (t) => pick(dark ? C.leaf : C.moss, 0.25 + t.y * 0.07 + hash(Math.floor(t.x * 2), Math.floor(t.z * 2)) * 0.2);
+    for (const [x, z, a, b, y] of [[0, 0, 4, 0, 8], [-0.9, 0.5, 0, 16, 7.4], [0.9, 0.3, 0, -18, 7.6], [0.2, -0.9, 18, 6, 7], [-0.3, 0.9, -20, -5, 6.6], [-1.2, -0.5, 10, 30, 6], [1.2, -0.5, 8, -32, 6.2]].map((q) => q as number[])) h.add("root", [x - 0.45, 0, z - 0.45], [x + 0.45, y, z + 0.45], blade(y < 7), [a, 0, b]);
+    h.add("root", [-1.7, 1.9, -1.5], [1.7, 2.8, 1.5], mat(C.moss, { lift: 0.25 }));
+  }),
   make("loot-straw", (h) => {
     // 허리를 묶은 짚단: 위아래가 벌어진다
     const hay = mat(C.straw, { grain: 0.3 });
