@@ -614,7 +614,7 @@ const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(
     felling.clear();
     scar.clear(), leafy.clear(), growing.clear();
     farm.wild.forEach((_, n) => farm.grow(n, 1));
-    pools.clear(), above.clear(), fx.clear();
+    pools.clear(), above.clear(), fx.clear(), setDown(), endNight();
     for (const o of lootA.values()) scene.remove(o), (lootOf[o.name] ??= []).push(o.userData.actor);
     lootA.clear();
     (sooty.length = rolled.length = 0), (left = 0), (myself.pending = null), (stoke = false), (order = null), (making = null), (sale = null), (zone = ""), (fade = 0);
@@ -796,12 +796,21 @@ $("#bagbtn").onclick = () => bag.show(bag.open ? "" : "bag");
 $("#close").onclick = () => bag.show("");
 bag.onPick = () => sound.lift();
 bag.onTrade = (t) => ((sale = t), sound.got(1), net.on || tick());
+/** 하던 것을 모두 내려놓는다: 연 창, 겨누던 것, 시키려던 일. 밤이 지나거나, 쓰러지거나, 다른 세상으로 갈 때. */
+function setDown(): void {
+  if (bag.open) bag.show("");
+  if (station.at) station.show(null);
+  if (shop.at) shop.show(null);
+  controls.drop();
+  (order = null), (making = null), (sale = null), (raising = null);
+}
+let wasDown = false;
 /** 밤이 지나는 동안의 까만 막과, 아침에 보는 셈. */
 let night = false;
 function nightfall(e: Extract<World["events"][number], { type: "dawn" }>): void {
   const why = { sleep: "잘 잤다", late: "길에서 잠들었다", fell: "쓰러져 집으로 옮겨졌다" }[e.why], sum = e.sold.reduce((a, q) => a + q[2], 0);
   night = true;
-  bag.show("");
+  setDown();
   const line = (k: Item, n: string, g: string) => `<div>${icon(k)}<span>${ITEM[k].name} ${n}</span><b>${g}</b></div>`;
   $("#nightsum").innerHTML = `<h2>봄 ${e.day}일</h2><p>${why}</p>${e.sold.map(([k, n, g]) => line(k, `${n}개`, `${g}골드`)).join("")}${e.sold.length ? `<div class="sum"><span>모두</span><b>${sum}골드</b></div>` : ""}${e.lost ? `<div><span>잃은 돈</span><b>-${e.lost}골드</b></div>` : ""}${e.came.filter((q) => q[2] === world.now!.self).map(([k, n]) => line(k, "", `${n}개 도착`)).join("")}`;
   $("#night").hidden = false;
@@ -1158,6 +1167,7 @@ function offer(w: World): void {
   const put1 = held ? null : setting();
   if (put1 && !html && p.act === "none") put($("#offer"), `${able || !w.handy(p, put1) ? "" : `<b>${lift}</b>${icon("lift")}꺼내 들기`}<b>${keyOf("skill3")}</b>돌리기`), ($("#offer").hidden = !ring.hidden);
   bag.draw(w);
+  if (!!w.me.down !== wasDown && (wasDown = !!w.me.down)) setDown();
   station.draw(w);
   shop.draw(w);
   hint.draw(w);

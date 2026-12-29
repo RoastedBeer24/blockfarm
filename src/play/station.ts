@@ -30,6 +30,8 @@ export class Station {
   draw(w: World): void {
     const q = this.at;
     if (!q) return;
+    // 쓰던 것이 없어졌거나 멀어졌으면 닫는다
+    if (q.target.gone > 0 || Math.hypot(q.target.x - w.me.x, q.target.z - w.me.z) > 3) return this.show(null);
     const p = w.me, lit = q.target.state.burn, have = JOBS[q.tab].uses!.filter((k) => p.bag[k] > 0).sort((a, b) => +(b === q.first) - +(a === q.first)), key = JSON.stringify([q.tab, q.tabs, have.map((k) => p.bag[k]), Math.ceil(lit)]);
     if (key === this.last) return;
     this.last = key;
