@@ -12,6 +12,8 @@ export type Binds = Record<Action, string[]>;
 export const defaults = (): Binds => Object.fromEntries(ACTIONS.map(([a, , k]) => [a, [...k]])) as Binds;
 const NAMES: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", ShiftLeft: "Shift", ShiftRight: "오른쪽 Shift", ControlLeft: "Ctrl", ControlRight: "오른쪽 Ctrl", AltLeft: "Alt", AltRight: "오른쪽 Alt", Space: "Space", Tab: "Tab", Enter: "Enter", Backspace: "Backspace", Minus: "-", Equal: "=", Mouse0: "왼쪽 클릭", Mouse1: "가운데 클릭", Mouse2: "오른쪽 클릭", Mouse3: "마우스 4", Mouse4: "마우스 5", Backquote: "`", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" };
 export const keyName = (code?: string): string => (code ? NAMES[code] ?? code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "숫자판 ") : "");
+/** 툴바 칸에 적는 짧은 이름. */
+export const keyShort = (code?: string): string => (code?.startsWith("Mouse") ? ["좌", "휠", "우", "M4", "M5"][+code.slice(5)] ?? "M" : keyName(code).replace("숫자판 ", "#").replace("오른쪽 ", "").slice(0, 4));
 
 export interface Options { volume: number; shake: boolean; sharp: 1 | 1.5 | 2; shadow: boolean; help: boolean; bind: Binds }
 /** 막혀 있거나 가득 찬 곳에서도 이번 동안은 이어지게, 저장이 안 된 것만 기억에 둔다. 기억에 있는 것이 더 새것이다. */

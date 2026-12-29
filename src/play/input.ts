@@ -64,7 +64,20 @@ export class Controls {
     });
     addEventListener("keyup", (e) => this.up(e.code, e.timeStamp));
     addEventListener("blur", () => (this.keys.clear(), this.cancel(), (this.ready = -1), (this.shoving = false)));
-    pad.addEventListener("wheel", (e) => Math.abs(e.deltaY) > 8 && (this.hold && !this.hold.lift ? this.onTurn(e.deltaY > 0 ? 1 : -1) : this.onWheel(e.deltaY > 0 ? 1 : -1)), { passive: true });
+    // 마우스 휠은 한 번에 크게, 터치패드는 잘게 여러 번 온다. 어느 쪽이든 한 번 굴린 만큼만 넘긴다
+    let rolled = 0, lastRoll = 0, lastStep = 0;
+    pad.addEventListener("wheel", (e) => {
+      const d = e.deltaY * (e.deltaMode ? 33 : 1), t = e.timeStamp, to = Math.sign(d);
+      // 집중(Ctrl)하는 동안 굴려도 화면이 확대되지 않게 한다
+      if (e.ctrlKey && !this.idle()) e.preventDefault();
+      if (!d) return;
+      if (t - lastRoll > 250 || rolled * d < 0) rolled = 0;
+      (rolled += d), (lastRoll = t);
+      const notch = Math.abs(d) >= 40;
+      if (!(notch || Math.abs(rolled) >= 60) || t - lastStep < (notch ? 40 : 90)) return;
+      (rolled = 0), (lastStep = t);
+      this.hold && !this.hold.lift ? this.onTurn(to) : this.onWheel(to);
+    }, { passive: false });
     pad.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("pointermove", (e) => {
       this.mouse = { x: e.clientX, y: e.clientY };

@@ -2,6 +2,7 @@
 import { type Bag, ITEM, type Item, SEEDS } from "../sim/items";
 import { CAN } from "../sim/stuff";
 import type { Player, World } from "../sim/world";
+import { keyShort, options } from "./options";
 import { type Icon, icon } from "./ui";
 
 export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can";
@@ -166,7 +167,7 @@ export class BagView {
       b.classList.toggle("lifted", b.parentElement!.id === "grid" && i === this.held && !!this.drag?.moved);
       t ? (b.dataset.thing = t) : delete b.dataset.thing;
       b.setAttribute("aria-label", t ? this.name(t) : "빈 칸");
-      b.innerHTML = (i < ROW ? `<s>${"1234567890-="[i]}</s>` : "") + (t ? icon(t as Icon) + (t === "can" ? `<u style="--k:${p.can / CAN}"></u>` : !isTool(t) && p.bag[t] > 1 ? `<b>${p.bag[t]}</b>` : "") : "");
+      b.innerHTML = (i < ROW ? `<s>${keyShort(options.bind[`slot${i + 1}`]?.[0])}</s>` : "") + (t ? icon(t as Icon) + (t === "can" ? `<u style="--k:${p.can / CAN}"></u>` : !isTool(t) && p.bag[t] > 1 ? `<b>${p.bag[t]}</b>` : "") : "");
     };
     [...$("#toolbar").children].forEach((b, i) => fill(b as HTMLElement, i));
     if (!this.open) return;

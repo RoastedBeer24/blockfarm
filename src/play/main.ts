@@ -573,6 +573,7 @@ function apply(): void {
   size();
   document.querySelectorAll("#skills b").forEach((b, i) => (b.textContent = keyOf(`skill${i + 1}` as "skill1")));
   const pc = [[["up", "left", "down", "right"].map((a) => keyOf(a as "up")).join(""), "이동"], [keyOf("run"), "달리기, 톡 치면 구르기"], [keyOf("jump"), "점프"], [keyName(options.bind.use[0]), "손에 든 것 쓰기"], [keyOf("act"), "상호작용, 누르고 있으면 고르기"], [keyOf("grab"), "들기, 놓기, 누른 채 끌어 던지기"], [keyOf("shove"), "밀치기"], [keyOf("focus"), "누른 채 살피기"], [["skill1", "skill2", "skill3"].map((a) => keyOf(a as "skill1")).join(" "), "스킬, 누르고 있으면 겨누기"], [keyOf("bag"), "가방"], [keyOf("craft"), "만들기"], ["Esc", "멈춤"]];
+  bag.refresh();
   $("#help").innerHTML = pc.map(([k, t]) => `<span><b>${k}</b> ${t}</span>`).join("");
 }
 
@@ -1843,11 +1844,24 @@ void ready.then(() =>
 );
 // 창이 뒤로 가면 브라우저가 그리기를 멈춘다. 함께할 때는 계산만이라도 이어 가야 남이 기다리지 않는다
 let hiddenAt = 0;
-setInterval(() => {
+steady(() => {
   const now = performance.now();
   if (document.hidden && net.on && hiddenAt) for (let t = Math.min(3, (now - hiddenAt) / 1000); t >= TICK; t -= TICK) tick();
   hiddenAt = now;
-}, 200);
+});
+/** 가려진 창에서도 늦춰지지 않는 시계. 브라우저는 오래 가려진 창의 시계를 1분에 한 번까지 늦추지만 일꾼(Worker)의 시계는 그대로 둔다. */
+function steady(f: () => void): void {
+  const plain = () => void setInterval(f, 200);
+  try {
+    const clock = new Worker(new URL("./clock.js", import.meta.url));
+    let on = false;
+    clock.onmessage = () => ((on = true), f());
+    // 일꾼을 막아 둔 곳에서는 보통 시계를 쓴다
+    setTimeout(() => on || (clock.terminate(), plain()), 3000);
+  } catch {
+    plain();
+  }
+}
 /** 시험 도구의 손잡이. */
 /** 지금 사람이 벽이나 물건을 가장 깊이 파고든 정도 (칸)와 그 상대. 시험 도구가 잰다. */
 function sunk(): [number, string] {
