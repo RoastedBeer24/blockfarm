@@ -10,6 +10,8 @@ const block = (bone: string, a: [number, number, number], b: [number, number, nu
   bone, mid: new THREE.Vector3(...a).add(new THREE.Vector3(...b)).multiplyScalar(U / 2), half: new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).multiplyScalar(U / 2),
 });
 export const HEAD = block("head", [-5.5, 0.6, -5], [5.5, 10, 4.6]), TRUNK = block("body", [-3.3, 0, -2], [3.3, 7.8, 2]);
+/** 오른 허벅지. 도구만 비켜 간다 (손은 늘 그 곁에 늘어뜨린다). */
+const THIGH = block("legR", [-1.3, -4.7, -1.35], [1.4, 0, 1.35]);
 /** 팔뚝에서 재는 두 점(손과 손목)의 높이와 굵기. */
 const HAND: [number, number][] = [[-4, 1.1], [-2, 0.9]];
 
@@ -72,6 +74,7 @@ export function dodge(root: THREE.Object3D, bones: Map<string, THREE.Bone>, tool
   }
   const held = bones.get("held"), fore = bones.get("foreR");
   if (!held || !fore || !tool.length || held.scale.x < 0.1) return;
+  const leg = bones.get("legR"), around = leg ? [...blocks, [THIGH, leg.matrixWorld.clone().invert(), leg.matrixWorld] as const] : blocks;
   const sleeve = new THREE.Matrix4().copy(fore.matrixWorld).invert(), s = new THREE.Vector3();
   for (let n = 0; n < 12; n++) {
     let worst = 0.004, from: THREE.Vector3 | null = null;
@@ -80,7 +83,7 @@ export function dodge(root: THREE.Object3D, bones: Map<string, THREE.Bone>, tool
       // 제 팔 속에 묻힌 자루 끝은 보이지 않는다
       s.copy(at).applyMatrix4(sleeve);
       if (Math.abs(s.x) < 1.25 * U && Math.abs(s.z) < 1.25 * U && s.y > -5 * U) continue;
-      for (const [b, inv, w] of blocks) {
+      for (const [b, inv, w] of around) {
         const d = exit(b, inv, w, 0.3 * U, 1, at, spare);
         if (d > worst) (worst = d), (from = p), exit(b, inv, w, 0.3 * U, 1, at, to);
       }

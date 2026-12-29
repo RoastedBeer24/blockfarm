@@ -123,9 +123,9 @@ const PHOTOS: Record<string, Pose> = {
  * 사람 하나의 모습: 몸과 손에 드는 것들, 앞 순간의 자리. 그리는 함수들은 지금 그리는 사람(hero)의 것을 쓴다.
  * 손에 드는 것은 처음 들 때 만든다.
  */
-interface Hero { id: number; me: Actor; hammer: Actor; can: Actor; prize: Map<Item, Actor>; ox: number; oy: number; oz: number; stride: number; wade: number; rustle: number; beat: number; pending: { t: number; go: () => void } | null; tag: HTMLElement | null; wore: string }
+interface Hero { id: number; me: Actor; hammer: Actor; can: Actor; prize: Map<Item, Actor>; ox: number; oy: number; oz: number; stride: number; wade: number; rustle: number; beat: number; /** 들고 있거나 막 던진 것이 한 손에 드는 것인가. */ light: boolean; pending: { t: number; go: () => void } | null; tag: HTMLElement | null; wore: string }
 function makeHero(id: number, body: Actor): Hero {
-  const h: Hero = { id, me: body, hammer: new Actor(), can: new Actor(), prize: new Map(), ox: START.x, oy: 0, oz: START.z, stride: 0, wade: 0, rustle: 0, beat: 0, pending: null, tag: null, wore: "" };
+  const h: Hero = { id, me: body, hammer: new Actor(), can: new Actor(), prize: new Map(), ox: START.x, oy: 0, oz: START.z, stride: 0, wade: 0, rustle: 0, beat: 0, light: false, pending: null, tag: null, wore: "" };
   body.hands = true;
   void h.hammer.wear(["hammer"]), void h.can.wear(["can"]);
   for (const a of [h.hammer, h.can]) (a.group.visible = false), scene.add(a.group);
@@ -1234,7 +1234,7 @@ function working(w: World, p: World["players"][0]): void {
 /** 머리 위와 앞자리 사이로 옮기는 길. 몸을 뚫지 않게, 내릴 때는 먼저 앞으로 내밀고 올릴 때는 먼저 들어 올린다. */
 function arc(out: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3, k: number): void {
   const ease = (v: number) => { const q = Math.max(0, Math.min(1, v)); return q * q * (3 - 2 * q); };
-  const first = ease(k / 0.6), last = ease((k - 0.4) / 0.6), down = to.y < from.y, flat = down ? first : last, tall = down ? last : first;
+  const first = ease(k / 0.6), last = ease((k - 0.55) / 0.45), down = to.y < from.y, flat = down ? first : last, tall = down ? last : first;
   out.set(from.x + (to.x - from.x) * flat, from.y + (to.y - from.y) * tall, from.z + (to.z - from.z) * flat);
 }
 /** 방금 들거나 놓은 물건: 화면에서만 잠깐 이어 옮긴다. 물건마다 떠난 자리와 지난 시간. */
@@ -1461,7 +1461,9 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   if (p.brush < 0.65 && p.speed > 0.4 && (hero.rustle += p.speed * dt) > 0.45) (hero.rustle = 0), sound.cut(), fx.cut(x, y + 0.2, z, 0, 0);
   const reaping = p.job?.deed === "harvest" && !!CROPS[w.bodies[p.job.target].fix!.name as keyof typeof CROPS]?.sickle;
   // 베어 수확할 때는 들고 있던 낫을 그대로 쓴다. 벤 뒤 두 손으로 작물을 들면 낫은 넣어 둔다
-  me.sheathed = big || (!p.chore && !p.job && WIELD[carried(p) as Thing] === undefined) || (reaping && p.job!.done && p.t / timing(w, p.job!).time > 0.56) || (!!p.job && !reaping && p.job.deed !== "coat" && p.job.deed !== "till" && p.job.deed !== "raze") || (p.act === "throw" && p.t < 0.3);
+  // 던진 것은 곧 손을 떠나므로, 들고 있을 때 가벼운 것이었는지 적어 둔다
+  if (held) hero.light = held.mass < 3;
+  me.sheathed = big || (!p.chore && !p.job && WIELD[carried(p) as Thing] === undefined) || (reaping && p.job!.done && p.t / timing(w, p.job!).time > 0.56) || (!!p.job && !reaping && p.job.deed !== "coat" && p.job.deed !== "till" && p.job.deed !== "raze") || (p.act === "throw" && !hero.light && p.t < 0.3);
   me.hot += (Math.max(p.blade.burn > 0 ? 0.9 : 0, p.blade.hot > 0 ? 0.35 + Math.min(0.65, p.blade.hot / 12) : 0, p.act === "heat" ? p.blade.heat / 1.5 : 0) - me.hot) * Math.min(1, dt * 8);
   if (p.down) me.drive("cook", 0.5);
   else if (p.act === "blow") me.drive(p.move!.clip, p.t / p.move!.time);
@@ -1469,7 +1471,7 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   else if (p.act === "shove") me.drive("shove", p.t / RULES.shove.time);
   else if (p.act === "hurt") me.drive("hurt", p.t / RULES.hurt.time);
   else if (p.act === "job") working(w, p);
-  else if (p.act === "throw") me.drive("throw", p.t / RULES.throw.time);
+  else if (p.act === "throw") me.drive(hero.light ? "lob" : "throw", p.t / RULES.throw.time);
   else if (p.act === "heat") me.play("heat");
   else if (p.air) me.drive("jump", 0.5 - p.vy / (RULES.jump.up * 2));
   else if (p.speed > 0.3 && big) me.play("haul", p.speed / RULES.walk * 1.2);
@@ -1496,7 +1498,7 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   // 머리 위에 든 것은 서거나 뛰거나 두 손으로 받친다
   const aloft = big && p.act === "none" && !p.down;
   if (aloft) for (const n of ["armR", "armL", "foreR", "foreL"] as const) me.over.set(n, ALOFT[n]);
-  else torch ? (me.over.clear(), me.over.set("armL", TORCH[0]), me.over.set("foreL", TORCH[1])) : pail ? (me.over.clear(), me.over.set("armL", PAIL)) : me.over.clear();
+  else torch ? (me.over.clear(), me.over.set("armL", TORCH[0]), me.over.set("foreL", TORCH[1])) : pail ? (me.over.clear(), me.over.set("armL", PAIL), me.over.set("foreL", [10, 0, 0])) : me.over.clear();
   me.real = dt;
   me.update(p.still > 0 ? 0 : dt);
   handsFull(p, w);
@@ -1607,6 +1609,13 @@ function draw(dt: number, k: number): void {
     if (go) {
       const to = d.stand.position.clone();
       (go.t += dt) >= SHIFT || b.gone > 0 || go.from.distanceTo(to) > 3 ? moving.delete(b.id) : arc(d.stand.position, go.from, to, go.t / SHIFT);
+      // 큰 것을 들어 올릴 때는 머리 위로 넘어갈 때까지 몸 앞에 떼어 둔다. 기울어 있던 것도 그동안 바로 선다
+      if (b.by && b.mass >= 3 && moving.has(b.id)) {
+        const s = d.stand.position, low = Math.max(0, Math.min(1, (at0.y + 1.9 - s.y) / 0.12)), dx = s.x - at0.x, dz = s.z - at0.z, l = Math.hypot(dx, dz), need = (0.4 + b.r) * low;
+        if (l < need) l > 0.05 ? ((s.x = at0.x + (dx / l) * need), (s.z = at0.z + (dz / l) * need)) : ((s.x = at0.x - Math.sin(by.yaw) * need), (s.z = at0.z - Math.cos(by.yaw) * need));
+        const stand = Math.min(1, dt * 22);
+        (d.stand.rotation.x -= Math.atan2(Math.sin(d.stand.rotation.x), Math.cos(d.stand.rotation.x)) * stand), (d.stand.rotation.z -= Math.atan2(Math.sin(d.stand.rotation.z), Math.cos(d.stand.rotation.z)) * stand);
+      }
     }
     // 끼얹는 동안: 그릇을 앞으로 기울이고, 주둥이에서 줄기가 뻗는다
     const flow = b.by ? w.streams.find((q) => q.who === b.by) : undefined;

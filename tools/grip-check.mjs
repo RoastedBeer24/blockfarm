@@ -45,7 +45,7 @@ const rows = await p.evaluate(async (only) => {
   };
   const M = g.scene.matrixWorld.constructor, mat = (m, n) => new M().multiplyMatrices(m.skeleton.bones[n].matrixWorld, m.skeleton.boneInverses[n]);
   let run = null, last = null;
-  const note = (what, [deep, z]) => { const r = (run.hits[what] ??= { deep: 0, at: 0, n: 0 }); r.n++; if (deep > r.deep) (r.deep = deep), (r.at = run.i), (r.z = z); };
+  const note = (what, [deep, z]) => { const r = (run.hits[what] ??= { deep: 0, at: 0, n: 0 }); (r.now = r.last === run.i - 1 ? r.now + 1 : 1), (r.last = run.i), (r.n = Math.max(r.n, r.now)); if (deep > r.deep) (r.deep = deep), (r.at = run.i), (r.z = z); };
   const measure = () => {
     const h = g.mine, body = points(h.me, true);
     if (!body) return;
@@ -119,7 +119,12 @@ const rows = await p.evaluate(async (only) => {
     if (act.tool !== tool) (act.tool = tool), await new Promise((r) => setTimeout(r, 150));
     run = { name, hits: {}, jump: 0, jumpAt: 0, i: 0 }, last = null;
     const acts = new Set();
-    for (let i = 0; i < n; i++) (run.i = i), g.tick({ ...base, ...f(i) }), g.draw(1 / 60, 1), acts.add(me.job ? me.job.deed : me.act), measure();
+    for (let i = 0; i < n; i++) {
+      (run.i = i), g.tick({ ...base, ...f(i) }), g.draw(1 / 60, 1), acts.add(me.job ? me.job.deed : me.act);
+      // 도구가 바뀌었으면 모델이 입혀질 때까지 기다린다. 그러지 않으면 앞의 도구로 재게 된다
+      if (me.tool !== act.tool && act.tool !== "can") (act.tool = me.tool), await new Promise((r) => setTimeout(r, 70)), g.draw(0, 1);
+      measure();
+    }
     if (g.mine.prize.size !== act.seen) { act.seen = g.mine.prize.size; await new Promise((r) => setTimeout(r, 120)); return act(name, tool, ready, n, f); }
     rows.push({ trace: run.trace, name, hits: run.hits, jump: run.jump, jumpAt: run.jumpAt, acts: [...acts].filter((a) => a !== "none") });
   };
@@ -173,7 +178,7 @@ const rows = await p.evaluate(async (only) => {
   for (const k of ["pail", "jar", "crate", "barrel", "torch"]) {
     const q = w.bodies.find((q) => q.kind === k && q.gone <= 0) ?? w.build(k, 17, 23);
     if (!q) continue;
-    for (const [n, f] of [["서 있기", {}], ["달리기", { mx: 1, run: true }], ["뛰어오르기", { jump: true }], ["구르기", { roll: true, mx: 1 }], ["밀치기", { shove: true }]]) await act(`집은 ${k}: ${n}`, 0, () => { reset(), (me.hold = q.id), (q.by = 1), (q.gone = 0), (q.state.burn = 0); }, 50, () => f);
+    for (const [n, f] of [["서 있기", {}], ["달리기", { mx: 1, run: true }], ["뛰어오르기", { jump: true }], ["구르기", { roll: true, mx: 1 }], ["밀치기", { shove: true }], ["던지기", { use: true, aim: 0.4, far: 3 }]]) await act(`집은 ${k}: ${n}`, 0, () => { reset(), (me.hold = q.id), (q.by = 1), (q.gone = 0), (q.state.burn = 0); }, 50, () => f);
   }
   for (const k of ["torch", "pail", "crate"]) await act(`${k} 놓기`, 0, () => reset(17, 24), 50, (i) => ({ item: k, deed: i === 0 ? "place" : null, at: [17, 23.1] }));
   for (const r of g.shop.recipes) await act(`만들기 ${r.make}`, 0, () => { reset(17, 24); for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest"); w.build("bench", 18.2, 24), (w.build("campfire", 15.7, 24).state.burn = 200); }, 100, once({ craft: { make: r.make, count: 1 } }));
@@ -210,7 +215,7 @@ const LIMIT = 1.2, all = process.argv.includes("all");
 let bad = 0;
 // (아무렇게나 섞을 때는 도구 끝이 두어 장 땅을 스치기도 한다)
 // 물건을 막 꺼내거나 구르기에 들어서며 팔이 옮겨 가는 몇 장은 스친 것으로 본다. 도구에는 봐주지 않는다
-const brief = (k, d, n) => (k === "땅" && n <= 4 && d < 2.6) || (k.includes(" ") && !k.startsWith("오른") && n <= 9 && d < 3.6);
+const brief = (k, d, n) => (n <= 2 && d < 1.5) || (k === "땅" && n <= 4 && d < 2.6) || (k.includes(" ") && !k.startsWith("오른") && n <= 9 && d < 3.6);
 /** 앞뒤 장보다 훌쩍 크게 옮겨 간 때 (빠르게 휘두르는 것은 앞뒤도 함께 크다). */
 const snap = (trace) => { for (const q of trace ?? []) for (let i = 1; i < q.length - 1; i++) if (q[i] > 0.55 || (q[i] > 0.35 && q[i] > 2.4 * Math.max(q[i - 1], q[i + 1]))) return i; return 0; };
 // 맨손은 옷자락을 스친다

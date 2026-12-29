@@ -75,6 +75,8 @@ const out = await Promise.all(jobs.map(async (job) => {
     const many = job === "scene";
     for (const [name, l] of looks) {
       await v.wear(l);
+      // 새로 입히면 앞 자세에서 0.1초 동안 이어진다. 다 옮겨 간 뒤에 잰다
+      for (let k = 0; k < 10; k++) v.hero.update(1 / 60);
       v.look("hero");
       let a = 0, s = 0;
       for (const turn of [0.3, 2.6]) for (const [clip, t] of [["idle", 0.4], ["walk", 0.2], ["run", 0.3]]) {

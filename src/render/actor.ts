@@ -60,6 +60,17 @@ function atlas(images: HTMLImageElement[], colors: Partial<Record<Channel, strin
   return { at, size, map: pixelTexture(data) };
 }
 
+/**
+ * live를 past 쪽으로 e만큼 섞는다. 처음 장에 가까운 쪽으로 돌기로 했으면 끝까지 그쪽으로 돈다.
+ * 목표가 움직여 반 바퀴를 넘어서도 도는 쪽을 뒤집지 않는다 (three의 slerp는 장마다 가까운 쪽을 새로 고른다).
+ */
+function blend(live: THREE.Quaternion, past: THREE.Quaternion, e: number, last: Map<THREE.Quaternion, THREE.Quaternion>): void {
+  const near = last.get(past) ?? past, s = live.dot(near) < 0 ? -1 : 1, x = live.x * s, y = live.y * s, z = live.z * s, w = live.w * s;
+  last.set(past, (last.get(past) ?? new THREE.Quaternion()).set(x, y, z, w));
+  const cos = Math.max(-1, Math.min(1, x * past.x + y * past.y + z * past.z + w * past.w)), angle = Math.acos(cos), sin = Math.sin(angle);
+  const a = sin < 1e-3 ? 1 - e : Math.sin((1 - e) * angle) / sin, b = sin < 1e-3 ? e : Math.sin(e * angle) / sin;
+  live.set(x * a + past.x * b, y * a + past.y * b, z * a + past.z * b, w * a + past.w * b).normalize();
+}
 const SHIFTS = ["tumble", "body"], HALF = new THREE.Vector3();
 export class Actor {
   readonly group = new THREE.Group();
@@ -209,8 +220,12 @@ export class Actor {
     this.made = made;
     root.scale.setScalar(this.size);
     this.group.add(root);
+    // 도구를 바꿔 새로 입혀도 하던 자세에서 이어진다
+    const before = this.bones;
     this.bones = bones;
-    this.under.clear(), this.spots.clear(), this.past.clear(), this.gone.clear();
+    this.under.clear(), this.spots.clear(), this.past.clear(), this.gone.clear(), this.last.clear();
+    this.bond = before.size ? 1 : 0;
+    for (const [n, b] of bones) { const o = before.get(n); if (o) this.past.set(b, o.quaternion.clone()), SHIFTS.includes(n) && this.gone.set(b, o.position.clone()); }
     for (const n of hide) bones.get(n)?.scale.setScalar(1e-4);
     this.mixer = new THREE.AnimationMixer(root);
     this.actions.clear();
@@ -272,6 +287,8 @@ export class Actor {
   /** 이어 갈 앞 자세와 남은 몫 (1에서 0으로). */
   private past = new Map<THREE.Bone, THREE.Quaternion>();
   private bond = 0;
+  /** 섞는 목표가 앞 장에 있던 자세. */
+  private last = new Map<THREE.Quaternion, THREE.Quaternion>();
   /** 앞 자세의 몸 높이와, 되돌릴 자리. */
   private gone = new Map<THREE.Bone, THREE.Vector3>();
   private spots = new Map<THREE.Bone, THREE.Vector3>();
@@ -281,7 +298,7 @@ export class Actor {
   private link(): void {
     // 같은 장에서 두 번 부르면, 이미 동작을 갈아 끼운 뒤의 자세를 적게 된다
     if (this.bond === 1) return;
-    this.past.clear(), this.gone.clear(), (this.bond = 1);
+    this.past.clear(), this.gone.clear(), this.last.clear(), (this.bond = 1);
     for (const b of this.bones.values()) this.past.set(b, b.quaternion.clone());
     for (const n of SHIFTS) { const b = this.bones.get(n); if (b) this.gone.set(b, b.position.clone()); }
   }
@@ -329,7 +346,7 @@ export class Actor {
   update(dt: number): void {
     this.time.value += dt;
     // 덧댄 자세가 생기거나 없어질 때도 툭 바뀌지 않게 잇는다
-    const worn = [...this.over.keys()].join();
+    const worn = [...this.over].join();
     if (worn !== this.wornOver) (this.wornOver = worn), this.link(), this.only(this.now);
     // 덧댄 것을 걷어 낸 뒤에 동작을 돌려야 그만둘 때 제자리로 돌아간다
     for (const [b, q] of this.under) b.quaternion.copy(q);
@@ -342,7 +359,7 @@ export class Actor {
     }
     if (this.bond > 0) {
       const k = (this.bond = Math.max(0, this.bond - this.real / 0.1)), e = k * k * (3 - 2 * k);
-      for (const [b, q] of this.past) this.under.has(b) || this.under.set(b, b.quaternion.clone()), b.quaternion.slerp(q, e);
+      for (const [b, q] of this.past) this.under.has(b) || this.under.set(b, b.quaternion.clone()), blend(b.quaternion, q, e, this.last);
       for (const [b, v] of this.gone) this.spots.set(b, b.position.clone()), b.position.lerp(v, e);
     }
     // 손목을 돌려 쥔다
