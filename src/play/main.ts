@@ -1238,6 +1238,13 @@ function gearOf(p: Player): Kind | null {
   const t = carried(p), j = p.job;
   return p.hold < 0 && !p.chore && p.act !== "roll" && t && !isTool(t) && (!j || (j.deed === "place" && !j.done)) && world.now!.handy(p, t) ? ITEM[t].place! : null;
 }
+/** 손에 든 것이 옆구리와 다리에 겹치지 않으려면 오른쪽으로 얼마나 밀어야 하는가. wide는 든 것의 반너비. 팔을 앞으로 뻗었으면 밀지 않는다. */
+const off = new THREE.Vector3();
+function aside(p: Player, wide: number, r: THREE.Vector3): THREE.Vector3 {
+  const b = me.group.position, rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw), dx = r.x - b.x, dz = r.z - b.z, side = dx * rx + dz * rz, ahead = -dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw);
+  const need = Math.max(0, 0.23 + wide - side) * Math.max(0, Math.min(1, (0.2 + wide - ahead) / 0.15));
+  return off.set(rx * need, 0, rz * need);
+}
 function handsFull(p: World["players"][0], w: World): void {
   const { hammer, can } = hero, inHand = carried(p), j = p.job, crop = j?.deed === "harvest" ? CROPS[w.bodies[j.target].fix!.name as keyof typeof CROPS] : null, idle = !j && p.hold < 0 && !p.chore && p.act !== "roll";
   // 두 손으로 드는 것(거둔 작물)과 한 손에 드는 것
@@ -1260,7 +1267,11 @@ function handsFull(p: World["players"][0], w: World): void {
     if (crop!.clip !== "pull") pg.position.lerp(hand.set(from.x, from.y + (both === "sunflower" ? 0.95 : 0.15), from.z), 1 - k);
     tuck = Math.min(1, (crop!.time * 0.97 - p.t) / (crop!.time * 0.12));
   }
-  if (!both && one) pg.position.copy(r).add(hand.set(sx * 0.1, -0.1, sz * 0.1));
+  if (!both && one) {
+    // 넓은 것일수록 몸에서 떼어 든다: 옆구리와 다리 바깥에 오도록 손에서 오른쪽으로 민다
+    const g = prizeOf(one).girth(), k = ITEM[one].place ? 0.42 / Math.max(0.42, KINDS[ITEM[one].place!].h) : 1, wide = Math.max(g.x, g.z) * k;
+    pg.position.copy(r).add(aside(p, wide, r)).add(hand.set(sx * 0.1, -0.1, sz * 0.1));
+  }
   pg.rotation.set(0, p.yaw + Math.PI, 0);
   const gear = gearOf(p);
   if (gear && what) {
@@ -1275,15 +1286,15 @@ function handsFull(p: World["players"][0], w: World): void {
   // 꼬치는 불 쪽으로 눕혀 돌린다
   if (j?.deed === "cook") {
     pg.rotation.set(j.done ? 0.3 : 1.25, p.yaw, 0, "YXZ");
-    if (!j.done) pg.rotateY(p.t * 3), pg.position.add(hand.set(sx * 0.42, 0.06, sz * 0.42)), (pg.position.y = Math.min(pg.position.y, p.y + 0.52));
+    if (!j.done) pg.rotateY(p.t * 3), pg.position.add(hand.set(sx * 0.55, 0.06, sz * 0.55)), (pg.position.y = Math.min(pg.position.y, p.y + 0.52));
   }
   // 먹는 것은 얼굴 속이 아니라 입 앞에 둔다
   if (j?.deed === "eat") pg.position.set(me.group.position.x + sx * 0.54, p.y + 1.36, me.group.position.z + sz * 0.54);
   // 큰 세간은 줄여서 든다. 만드는 동안에는 두 손 앞에서 모양이 잡혀 간다
   const large = what && ITEM[what].place ? 0.42 / Math.max(0.42, KINDS[ITEM[what].place!].h) : 1;
   if (j?.deed === "craft") {
-    const k = p.t / timing(w, j).time, fire = w.bodies[j.target]?.kind === "campfire";
-    pg.position.set(me.group.position.x + sx * (fire ? 0.62 : 0.56), p.y + (fire ? 0.42 : hammer.group.visible ? 0.8 : 0.72), me.group.position.z + sz * (fire ? 0.62 : 0.56));
+    const k = p.t / timing(w, j).time, fire = w.bodies[j.target]?.kind === "campfire", ahead = Math.max(fire ? 0.62 : 0.56, 0.62 + prizeOf(what!).girth().z * large);
+    pg.position.set(me.group.position.x + sx * ahead, p.y + (fire ? 0.42 : hammer.group.visible ? 0.8 : 0.72), me.group.position.z + sz * ahead);
     pg.visible = k > 0.12;
     pg.scale.setScalar(large * (0.35 + 0.65 * Math.min(1, k / 0.8)));
     hammer.group.position.copy(r);
@@ -1292,7 +1303,7 @@ function handsFull(p: World["players"][0], w: World): void {
     return;
   }
   pg.scale.setScalar(large * tuck * (j?.deed === "eat" ? 0.7 - 0.3 * Math.min(1, p.t / 0.62) : 1));
-  can.group.position.copy(r);
+  can.group.position.copy(r).add(aside(p, 0.16, r));
   if (j?.deed === "fill") dipping(p, p.t / JOBS.fill.time!, r, 0.4, can.group.position);
   can.group.rotation.set(j?.deed === "water" ? -0.7 : j?.deed === "fill" && p.t < 0.55 ? 0.5 : 0, me.group.rotation.y, 0, "YXZ");
   if (j?.deed === "water" && p.t > 0.16 && p.t < 0.6) fx.drip(r.x + (j.x - r.x) * 0.55, r.y - 0.12, r.z + (j.z - r.z) * 0.55, 2, 0.5, 0.75);
@@ -1425,6 +1436,7 @@ const TONGUES = [[0, -0.06, 0.86, 0.8], [-0.19, 0.02, 0.68, 0.78], [0.18, 0, 0.6
 const sways: Record<number, { x: number; z: number; wx: number; wz: number; vx: number; vz: number }> = {};
 /** 횃불을 든 왼팔의 각도 (위팔, 아래팔). */
 const TORCH: [number, number, number][] = [[58, 0, -10], [34, 0, 0]];
+const PAIL: [number, number, number] = [4, 0, -24];
 /** 사람마다 지금 그려진 자리. */
 const seen = new Map<number, THREE.Vector3>();
 /** 한 사람을 제자리에 세우고 하고 있는 동작을 돌린다. */
@@ -1471,7 +1483,10 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   const reap = p.act === "blow" && p.weapon.tool === "sickle" ? [p.t / p.move!.time, 0.16, 0.7] : reaping ? [p.t / timing(w, p.job!).time, 0.14, 0.56] : null, turnIn = (v: number) => THREE.MathUtils.smoothstep(v, 0, 1);
   // 휘두를 때는 반 바퀴, 수확할 때는 날을 눕혀 안쪽을 보게 한다
   me.twist = reap ? (reaping ? -Math.PI / 2 : Math.PI) * (turnIn(reap[0] / reap[1]) - turnIn((reap[0] - reap[2]) / 0.2)) : 0;
-  torch ? (me.over.set("armL", TORCH[0]), me.over.set("foreL", TORCH[1])) : me.over.clear();
+  // 양동이는 다리에 닿지 않게 팔을 벌려 든다
+  const pail = gear === "pail" && !p.job && p.act !== "roll" && p.act !== "throw";
+  torch ? (me.over.set("armL", TORCH[0]), me.over.set("foreL", TORCH[1])) : pail ? (me.over.set("armL", PAIL), me.over.delete("foreL")) : me.over.clear();
+  me.real = dt;
   me.update(p.still > 0 ? 0 : dt);
   handsFull(p, w);
 
@@ -1784,4 +1799,4 @@ function sunk(): [number, string] {
   for (const b of w.bodies) if (b.kind !== "grass" && b.kind !== "dummy" && !b.fix && b.gone <= 0 && !b.by && b.fly <= 0 && b.y + b.h > p.y + 0.27 && b.y < p.y + 1.8) note(RULES.radius + b.r - Math.hypot(b.x - p.x, b.z - p.z), b.kind);
   return [worst, who];
 }
-Object.assign(window, { __play: { sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, get me() { return myself.me; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { dist = v; }, clashes: () => farm.clashes() } });
+Object.assign(window, { __play: { sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { dist = v; }, clashes: () => farm.clashes() } });

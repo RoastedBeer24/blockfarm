@@ -5,6 +5,7 @@ import { BREEZE, FALL } from "../sim/stuff";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { type Channel, dye } from "../art/dye";
+import { dodge, outline } from "./dodge";
 import { fit, type Piece } from "./fit";
 import { GREEN, gelMaterials, wobble } from "./gel";
 import { bodyStencil, dropEdgeOn, evenLight, lineStencil, loadModel, type Model, nextId, OUTLINE_COLOR, pixelsOf, pixelTexture, skipOwnShadow } from "./models";
@@ -59,6 +60,7 @@ function atlas(images: HTMLImageElement[], colors: Partial<Record<Channel, strin
   return { at, size, map: pixelTexture(data) };
 }
 
+const LIMBS = ["body", "head", "armR", "armL", "foreR", "foreL", "held", "legR", "legL", "shinR", "shinL"], HALF = new THREE.Vector3();
 export class Actor {
   readonly group = new THREE.Group();
   private mixer: THREE.AnimationMixer | null = null;
@@ -177,6 +179,7 @@ export class Actor {
       mesh(mergeGeometries(solid.skin.filter((q) => !q.userData.held)), g, 15);
     }
     const arm = solid.skin.filter((q) => q.userData.held);
+    this.tool = outline(arm, bones.get("held") ? new THREE.Vector3().setFromMatrixPosition(bones.get("held")!.matrixWorld) : new THREE.Vector3());
     this.ember = null;
     if (this.ghost && arm.length) {
       // 달궈진 날의 빛: 손에 든 것 위에 덧그린다. 손잡이 쪽은 식어 있다
@@ -254,9 +257,31 @@ export class Actor {
   drive(name: string, k: number): void {
     const a = this.actions.get(name);
     if (!a) return;
-    if (name !== this.now) this.play(name, 1, 0.05);
+    const same = name === this.now;
+    if (!same) this.play(name, 1, 0.05);
+    // 같은 동작을 다시 시작하거나 착지하며 건너뛰면, 지금 자세에서 짧게 이어 간다
+    else if (a.paused && (k < this.far - 0.2 || k > this.far + 0.05)) this.link();
+    this.far = k;
     a.paused = true;
     a.time = Math.min(0.999, k) * a.getClip().duration;
+  }
+  /** drive로 돌리던 동작의 진행. */
+  private far = 0;
+  /** 이어 갈 앞 자세와 남은 몫 (1에서 0으로). */
+  private past = new Map<THREE.Bone, THREE.Quaternion>();
+  private bond = 0;
+  /** 진짜 흐른 시간. 맞아서 멈춘 동안에도 자세는 마저 이어진다. */
+  real = 1 / 60;
+  private link(): void {
+    this.past.clear(), (this.bond = 1);
+    for (const n of LIMBS) { const b = this.bones.get(n); if (b) this.past.set(b, b.quaternion.clone()); }
+  }
+  /** 크기의 반 (칸). 든 물건을 몸에서 뗄 때 쓴다. */
+  girth(): THREE.Vector3 {
+    const m = this.group.children[0]?.children.find((o) => (o as THREE.Mesh).isMesh) as THREE.Mesh | undefined, g = m?.geometry;
+    if (!g) return HALF.set(0, 0, 0);
+    if (!g.boundingBox) g.computeBoundingBox();
+    return g.boundingBox!.getSize(HALF).multiplyScalar(0.5);
   }
   play(name: string, speed = 1, fade = 0.12): void {
     const a = this.actions.get(name), b = this.actions.get(this.now);
@@ -270,6 +295,8 @@ export class Actor {
   /** 동작 위에 덧대는 자세: 뼈의 이름과 각도(도). 횃불을 앞으로 내미는 팔처럼 무엇을 하든 그대로인 것. */
   /** 손에 든 것을 자루를 축으로 돌린 각도 (낫을 안쪽으로 벨 때 날을 앞세운다). */
   twist = 0;
+  /** 든 것의 윤곽 (비켜 들 때 잰다). */
+  private tool: THREE.Vector3[] = [];
   readonly over = new Map<string, [number, number, number]>();
   private under = new Map<THREE.Bone, THREE.Quaternion>();
   update(dt: number): void {
@@ -278,16 +305,20 @@ export class Actor {
     for (const [b, q] of this.under) b.quaternion.copy(q);
     this.under.clear();
     this.mixer?.update(dt);
+    if (this.bond > 0) {
+      const k = (this.bond = Math.max(0, this.bond - this.real / 0.07)), e = k * k * (3 - 2 * k);
+      for (const [b, q] of this.past) this.under.set(b, b.quaternion.clone()), b.quaternion.slerp(q, e);
+    }
     for (const [n, [x, y, z]] of this.over) {
       const b = this.bones.get(n);
-      if (b) this.under.set(b, b.quaternion.clone()), b.rotation.set(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD);
+      if (b) this.under.has(b) || this.under.set(b, b.quaternion.clone()), b.rotation.set(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD);
     }
     // 손목을 돌려 쥔다
     const grip = this.twist ? this.bones.get("held") : undefined;
     if (grip) this.under.has(grip) || this.under.set(grip, grip.quaternion.clone()), grip.rotateZ(this.twist);
     if (this.glow > 0 && this.skin) this.skin.emissive.setScalar((this.glow = Math.max(0, this.glow - dt * 7)) * 0.2);
     if (this.ember) this.ember.opacity = this.hot * 0.92;
-    if (this.ghost) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1);
+    if (this.ghost) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1), dodge(this.group, this.bones, this.tool, (b) => void (this.under.has(b) || this.under.set(b, b.quaternion.clone())));
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.6 + ((this.blink * 7919) % 1) * -2.4;
     const shut = this.blink < 0;

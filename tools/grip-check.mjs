@@ -1,0 +1,192 @@
+// 손에 든 것이 제 몸이나 땅을 파고드는지, 자세가 갑자기 튀는지 잰다 (먼저 빌드한다. 20초쯤).
+// 진짜 조작을 넣어 1/60초마다 그린 자세를 재므로, 새 도구나 동작은 아래 표에 한 줄 더한다.
+//  node tools/grip-check.mjs          기준을 넘은 것만
+//  node tools/grip-check.mjs all      잰 것 모두
+//  node tools/grip-check.mjs 검,구르기  이름에 든 것만
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const PORT = process.env.PORT ?? "4195", server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", PORT, "--strictPort"], { stdio: "ignore" });
+process.on("exit", () => server.kill());
+for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 320, height: 200 } });
+let broke = 0;
+p.on("pageerror", (e) => (broke++, console.log("오류", e.message)));
+await p.goto(`http://localhost:${PORT}/play.html`);
+await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
+const only = process.argv.slice(2).find((q) => q !== "all") ?? "";
+const rows = await p.evaluate(async (only) => {
+  const g = window.__play, w = g.world.now, me = w.players[0], V = g.scene.position.constructor, rows = [];
+  g.hold(true);
+  g.renderer.render = () => {};
+  // 몸의 부위: 뼈마다 가만히 있을 때의 상자. 옷 두께만큼은 스쳐도 된다
+  const PARTS = { head: "머리", body: "몸통", armL: "왼팔", foreL: "왼팔", armR: "오른 어깨", foreR: "오른팔", legR: "오른다리", legL: "왼다리", shinR: "오른다리", shinL: "왼다리" };
+  const skins = (a) => { const out = []; a.group.traverse((o) => o.isSkinnedMesh && out.push(o)); return out; };
+  /** 겉면의 점들: 뼈와 그 뼈가 쉴 때의 자리. 긴 면은 잘게 나눠 찍는다. */
+  const cache = new WeakMap(), points = (a, held) => {
+    const m = skins(a)[0];
+    if (!m) return null;
+    let c = cache.get(m);
+    if (c) return c;
+    const pos = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, ix = m.geometry.index, pts = [], box = {}, A = new V(), B = new V(), C = new V();
+    for (let i = 0; i < ix.count; i += 3) {
+      const [x, y, z] = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], n = si.getX(x), name = m.skeleton.bones[n].name;
+      for (const [q, v] of [[x, A], [y, B], [z, C]]) v.fromBufferAttribute(pos, q);
+      if (!held || name === "held") {
+        const s = Math.max(1, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / 0.06));
+        for (let u = 0; u <= s; u++) for (let v = 0; v <= s - u; v++) pts.push([n, new V().addScaledVector(A, u / s).addScaledVector(B, v / s).addScaledVector(C, 1 - (u + v) / s)]);
+      }
+      if (held && name in PARTS) for (const q of [A, B, C]) { const k = (box[name] ??= { n, a: [9, 9, 9], b: [-9, -9, -9] }); q.toArray().forEach((e, j) => ((k.a[j] = Math.min(k.a[j], e)), (k.b[j] = Math.max(k.b[j], e)))); }
+    }
+    // 머리, 몸통, 다리는 옷을 뺀 맨몸으로 잰다 (render/dodge.ts와 같은 크기). 뼈가 쉴 때의 자리(모델 단위)다
+    if (held) for (const [k, a, b] of [["head", [-5.5, 18.6, -5], [5.5, 28, 4.6]], ["body", [-3.3, 9.5, -2], [3.3, 17.3, 2]], ["legR", [0.2, 4.8, -1.35], [2.9, 9.5, 1.35]], ["legL", [-2.9, 4.8, -1.35], [-0.2, 9.5, 1.35]], ["shinR", [0.3, 0, -1.25], [2.8, 5.2, 1.25]], ["shinL", [-2.8, 0, -1.25], [-0.3, 5.2, 1.25]]]) (box[k].a = a.map((e) => e / 16)), (box[k].b = b.map((e) => e / 16));
+    cache.set(m, (c = { m, pts, box }));
+    return c;
+  };
+  const M = g.scene.matrixWorld.constructor, mat = (m, n) => new M().multiplyMatrices(m.skeleton.bones[n].matrixWorld, m.skeleton.boneInverses[n]);
+  let run = null, last = null;
+  const note = (what, [deep, z]) => { const r = (run.hits[what] ??= { deep: 0, at: 0, n: 0 }); r.n++; if (deep > r.deep) (r.deep = deep), (r.at = run.i), (r.z = z); };
+  const measure = () => {
+    const h = g.mine, body = points(h.me, true);
+    if (!body) return;
+    h.me.group.updateMatrixWorld(true);
+    const boxes = Object.entries(body.box).map(([k, q]) => [k, q, mat(body.m, q.n).invert()]), inv = boxes.filter(([k]) => k !== "foreR"), sleeve = boxes.filter(([k]) => k === "foreR" || k === "armR").map(([, q, i]) => [q, i]), t = new V(), u = new V(), worst = {};
+    const things = [];
+    if (!h.me.sheathed && !me.bed) things.push(["", body]);
+    for (const [k, a] of [["물뿌리개", h.can], ["망치", h.hammer], ...h.prize]) if (a.group.visible) a.group.updateMatrixWorld(true), things.push([k, points(a, false)]);
+    for (const [k, c] of things) {
+      if (!c) continue;
+      const mats = new Map(), size = k ? 1 : h.me.size;
+      let low = 0;
+      for (const [n, q] of c.pts) {
+        if (!mats.has(n)) mats.set(n, mat(c.m, n));
+        t.copy(q).applyMatrix4(mats.get(n));
+        low = Math.max(low, h.me.group.position.y - t.y);
+        // 제 오른팔 속에 묻힌 자루는 보이지 않는다
+        if (sleeve.some(([e, i]) => (u.copy(t).applyMatrix4(i), u.x > e.a[0] && u.x < e.b[0] && u.y > e.a[1] && u.y < e.b[1] && u.z > e.a[2] && u.z < e.b[2]))) continue;
+        for (const [part, e, i] of inv) {
+          // 왼손은 자루를 함께 쥐거나 물건을 받친다
+          if (part === "foreL" || (part === "armL" && k)) continue;
+          u.copy(t).applyMatrix4(i);
+          const d = Math.min(u.x - e.a[0], e.b[0] - u.x, u.y - e.a[1], e.b[1] - u.y, u.z - e.a[2], e.b[2] - u.z);
+          if (d > 0.02) { const s = `${k} ${PARTS[part]}`.trim(); if (d > (worst[s]?.[0] ?? 0)) worst[s] = [d, q.z]; }
+        }
+      }
+      if (low > 0.03) worst[`${k} 땅`.trim()] = [low, 0];
+    }
+    // 맨손과 팔뚝이 머리나 몸통에 들어가는가. 상자의 아래 절반(손 쪽)만 본다
+    for (const [k, e, i] of boxes) if (k === "foreR" || k === "foreL") {
+      const m = mat(body.m, e.n);
+      for (let a = 0; a <= 4; a++) for (let b = 0; b <= 6; b++) for (let c = 0; c <= 4; c++) {
+        t.set(e.a[0] + ((e.b[0] - e.a[0]) * a) / 4, e.a[1] + ((e.b[1] - e.a[1]) * b) / 12, e.a[2] + ((e.b[2] - e.a[2]) * c) / 4).applyMatrix4(m);
+        for (const [part, q, j] of boxes) if (part === "head" || part === "body") {
+          u.copy(t).applyMatrix4(j);
+          const d = Math.min(u.x - q.a[0], q.b[0] - u.x, u.y - q.a[1], q.b[1] - u.y, u.z - q.a[2], q.b[2] - u.z), s = `손${k === "foreR" ? "R" : "L"}→${PARTS[part]}`;
+          if (d > 0.02 && d > (worst[s]?.[0] ?? 0)) worst[s] = [d, 0];
+        }
+      }
+    }
+    for (const k in worst) note(k, worst[k]);
+    // 손의 자리를 몸에서 보아, 한 장 사이에 얼마나 옮겨 갔는가
+    const hands = ["foreR", "foreL"].map((n) => h.me.group.worldToLocal(h.me.spot(n, new V(0, -0.27, 0))));
+    if (last) hands.forEach((q, i) => { const d = q.distanceTo(last[i]); (run.trace ??= [[], []])[i].push(+d.toFixed(2)); if (d > run.jump) (run.jump = d), (run.jumpAt = run.i); });
+    last = hands;
+  };
+  const reset = (x = 25.4, z = 24.6) => {
+    // 도구는 여기서 바꾸지 않는다: 조작(wield)으로 바꿔야 손의 모델도 바뀐다
+    (me.job = me.chore = null), (g.controls.ready = -1), g.station.show(null), g.shop.show(null), g.bag.show(""), g.endNight();
+    if (me.hold >= 0) (w.bodies[me.hold].by = 0), (me.hold = -1);
+    Object.assign(me, { x, z, y: 0, vy: 0, air: false, act: "none", t: 0, move: null, still: 0, health: 100, mercy: 0, stamina: 100, tired: 0, gx: 0, gz: 0, yaw: 0 });
+    me.later.deed = null;
+    for (const k of ["burn", "wet", "oil", "ice", "hot", "heat"]) (me.state[k] = 0), (me.blade[k] = 0);
+    for (const k in me.bag) me.bag[k] = 5;
+    w.flowing = false;
+    for (const o of w.bodies) if (o.foe) o.gone = 1e9;
+  };
+  /** 한 가지를 해 본다. pre는 재지 않고 자세를 잡는 시간. */
+  const act = async (name, tool, ready, n, f) => {
+    if (only && !only.split(",").some((q) => name.includes(q))) return;
+    ready();
+    if (tool === "can") (g.bag.slots[5] = "can"), g.bag.pick(5);
+    else if (tool !== null && g.bag.at === 5 && g.bag.slots[5] === "can") g.bag.pick(0);
+    const base = { aim: null, far: null, wield: tool === "can" ? 0 : tool, item: tool === "can" ? "can" : null };
+    const yaw = me.yaw;
+    for (let i = 0; i < 25; i++) g.tick(base), g.draw(1 / 60, 1);
+    me.yaw = yaw;
+    // 도구를 바꾸면 모델은 조금 뒤에 입혀진다
+    if (act.tool !== tool) (act.tool = tool), await new Promise((r) => setTimeout(r, 150));
+    run = { name, hits: {}, jump: 0, jumpAt: 0, i: 0 }, last = null;
+    const acts = new Set();
+    for (let i = 0; i < n; i++) (run.i = i), g.tick({ ...base, ...f(i) }), g.draw(1 / 60, 1), acts.add(me.job ? me.job.deed : me.act), measure();
+    if (g.mine.prize.size !== act.seen) { act.seen = g.mine.prize.size; await new Promise((r) => setTimeout(r, 120)); return act(name, tool, ready, n, f); }
+    rows.push({ trace: run.trace, name, hits: run.hits, jump: run.jump, jumpAt: run.jumpAt, acts: [...acts].filter((a) => a !== "none") });
+  };
+  act.seen = 0;
+  const fix = (n) => { const all = w.bodies.filter((q) => q.fix?.name === n); if (all.every((q) => q.gone > 0)) w.restore(all[0]); return all.find((q) => q.gone <= 0); };
+  const one = (k) => { const all = w.bodies.filter((q) => q.kind === k && !q.made); if (all.every((q) => q.gone > 0)) w.restore(all[0]); return all.find((q) => q.gone <= 0); };
+  const by = (q, d = 0.35) => () => { const o = q(); reset(o.x + o.r + d + 0.3, o.z), (me.yaw = Math.PI / 2); };
+  const once = (o) => (i) => (i === 0 ? o : {}), pool = (l) => () => { const q = w.puddles.find((k) => k.spring && k.liquid === l); reset(q.x, q.z); };
+  const NAMES = ["검", "도끼", "곡괭이", "낫", "괭이", "물뿌리개"], TOOL = [0, 1, 2, 3, 4, "can"];
+  for (const [i, t] of TOOL.entries()) {
+    const T = NAMES[i], open = () => reset();
+    await act(`${T}: 서 있기`, t, open, 150, () => ({}));
+    await act(`${T}: 걷기`, t, open, 60, () => ({ mx: 1 }));
+    await act(`${T}: 달리기`, t, open, 60, () => ({ mx: 1, run: true }));
+    await act(`${T}: 뛰어오르기`, t, open, 60, once({ jump: true }));
+    await act(`${T}: 구르기`, t, open, 60, once({ roll: true, mx: 1 }));
+    await act(`${T}: 밀치기`, t, open, 45, once({ shove: true }));
+    await act(`${T}: 다침`, t, open, 45, (k) => (k === 0 && w.wound(me, 5, me.x, me.z - 1), {}));
+    if (t === "can") continue;
+    await act(`${T}: 휘두르기 이어서`, t, open, 200, (k) => ({ use: k % 8 === 0 && k < 130, aim: 0 }));
+    await act(`${T}: 걷다 휘두르기`, t, open, 100, (k) => ({ mx: k < 30 || k > 60 ? 1 : 0, use: k === 30, aim: -Math.PI / 2 }));
+    await act(`${T}: 뛰어 치기`, t, open, 100, (k) => ({ jump: k === 0, use: k === 8 }));
+    await act(`${T}: 뛰어 두 번 치기`, t, open, 110, (k) => ({ jump: k === 0, use: k === 6 || k === 26 }));
+  }
+  for (const s of [0, 1, 2]) await act(`검: 스킬 ${["돌진 찌르기", "회전 베기", "칼자루 치기"][s]}`, 0, () => reset(), 80, once({ skill: s }));
+  await act("검: 달구기", 0, by(() => one("campfire")), 60, (i) => ({ heat: i < 45 }));
+  await act("검: 기름 바르기", 0, pool("oil"), 80, once({ deed: "coat" }));
+  await act("도끼: 나무 베기", 1, by(() => fix("tree-0"), 0.3), 100, once({ deed: "chop" }));
+  await act("곡괭이: 바위 캐기", 2, by(() => fix("rock"), 0.3), 100, once({ deed: "mine" }));
+  await act("낫: 덤불 베기", 3, by(() => fix("bush"), 0.3), 100, once({ deed: "clear" }));
+  await act("괭이: 밭 갈기", 4, () => { const s = Array.from({ length: 400 }, (_, i) => [10.5 + (i % 20), 10.5 + Math.floor(i / 20)]).find(([x, z]) => w.canTill(x + 0.85, z) && w.canTill(x, z)); reset(...s), (me.yaw = -Math.PI / 2); }, 60, once({ deed: "till" }));
+  await act("곡괭이: 밭 없애기", 2, by(() => fix("carrot"), 0.1), 70, once({ deed: "raze" }));
+  for (const [n, k] of [["carrot", "당근"], ["tomato", "토마토"], ["cabbage", "양배추"], ["sunflower", "해바라기"]]) {
+    await act(`수확 ${k}`, 3, by(() => { const q = fix(n); return w.raise(q, n, 1), q; }, 0.1), 95, once({ deed: "harvest" }));
+    const s = "seed" + n[0].toUpperCase() + n.slice(1);
+    await act(`심기 ${k}`, 0, () => { const q = w.plots.find((q) => q.gone > 0) ?? w.plots[0]; if (q.gone <= 0) w.lose(q, "harvest"); reset(q.x + 0.6, q.z), (me.yaw = Math.PI / 2); }, 70, (i) => ({ deed: i === 0 ? "plant" : null, item: s }));
+  }
+  await act("물뿌리개: 물 주기", "can", by(() => { const q = fix("carrot"); return (q.grown = 0.5), (q.moist = false), (me.can = 5), q; }, 0.1), 60, once({ deed: "water" }));
+  await act("물뿌리개: 채우기", "can", () => (reset(5.4, 12.6), (me.can = 0)), 80, once({ deed: "fill" }));
+  await act("씻기", 0, () => reset(5.4, 12.6), 90, once({ deed: "wash" }));
+  await act("흔들기", 0, by(() => fix("tree-1"), 0.3), 45, once({ deed: "shake" }));
+  await act("굽기", 0, by(() => one("campfire")), 130, once({ deed: "cook" }));
+  await act("땔감 넣기", 0, by(() => one("campfire")), 60, once({ deed: "stoke" }));
+  await act("먹기", 0, () => (reset(), (me.health = 40)), 65, once({ eat: "apple" }));
+  await act("팻말 읽기", 0, by(() => fix("sign"), 0.2), 40, once({ deed: "read" }));
+  // 가방의 것을 손에 든 채로
+  for (const k of ["torch", "pail", "jar", "crate", "bench", "campfire", "tub", "apple", "seedCarrot", "plank"]) {
+    for (const [n, f] of [["서 있기", {}], ["걷기", { mx: 1 }], ["달리기", { mx: 1, run: true }]]) await act(`${k} 들고 ${n}`, 0, () => { reset(); g.bag.slots[5] = k; g.bag.pick(5); }, 60, () => ({ wield: null, item: k, ...f }));
+    g.bag.pick(0);
+  }
+  for (const k of ["torch", "pail", "crate"]) await act(`${k} 놓기`, 0, () => reset(17, 24), 50, (i) => ({ item: k, deed: i === 0 ? "place" : null, at: [17, 23.1] }));
+  for (const r of g.shop.recipes) await act(`만들기 ${r.make}`, 0, () => { reset(17, 24); for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest"); w.build("bench", 18.2, 24), (w.build("campfire", 15.7, 24).state.burn = 200); }, 100, once({ craft: { make: r.make, count: 1 } }));
+  return rows;
+}, only);
+await b.close();
+/** 칸(1/16) 단위. 이만큼까지는 옷이 접히거나 스치는 정도로 본다. */
+// 땅에 박거나 스치는 것이 맞는 동작
+const DIG = { "곡괭이: 구르기": 2, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "곡괭이: 밭 없애기": 5 };
+const LIMIT = 1.2, all = process.argv.includes("all");
+let bad = 0;
+/** 앞뒤 장보다 훌쩍 크게 옮겨 간 때 (빠르게 휘두르는 것은 앞뒤도 함께 크다). */
+const snap = (trace) => { for (const q of trace ?? []) for (let i = 1; i < q.length - 1; i++) if (q[i] > 0.22 && q[i] > 2.4 * Math.max(q[i - 1], q[i + 1])) return i; return 0; };
+// 맨손은 옷자락을 스친다
+const over = (k, name) => (k === "땅" && DIG[name]) || (k.startsWith("손") || k === "왼팔" ? 1.3 : LIMIT);
+for (const r of rows) {
+  const hits = Object.entries(r.hits).map(([k, h]) => [k, h.deep * 16, h.n, h.at, h.z * 16]).filter(([k, d]) => all || d > over(k, r.name)), at = snap(r.trace), leap = at > 0;
+  if (hits.length || leap) bad += hits.some(([k, d]) => d > over(k, r.name)) || leap;
+  if (process.env.TRACE && r.trace) console.log(r.name, r.trace.map((q, i) => "RL"[i] + " " + q.join(" ")).join("\n"));
+  if (hits.length || leap || all) console.log(r.name.padEnd(18), `[${r.acts}]`, hits.map(([k, d, n, at, z]) => `${k} ${d.toFixed(1)}칸(${n}장, ${at}째, z${z.toFixed(0)})`).join(", "), leap || all ? `손 ${r.jump.toFixed(2)}/장${leap ? ` 튐(${at}째)` : ""}` : "");
+}
+console.log(`${rows.length}가지를 쟀다. 기준을 넘은 것 ${bad}가지, 오류 ${broke}`);
+process.exit(bad || broke ? 1 : 0);
