@@ -70,10 +70,19 @@ export const farm = {
     if (c.bed === "shore") {
       if (plot?.bed === "shore") return plot.gone > 0 ? yes : no("이미 심은 자리다");
       const e = this.pond ? -this.pond.edge(cx, cz) : -1;
-      return this.ice > 0 ? no("연못이 얼어 있다") : !plot && e > 0.15 && e < 1.45 && this.shallow(cx, cz) && this.plots.length < MAX_PLOTS ? yes : no("연못의 얕은 가장자리에 심는다");
+      return this.ice > 0 ? no("연못이 얼어 있다") : !plot && e > 0.15 && e < 1.45 && !this.weedy(cx, cz) && this.plots.length < MAX_PLOTS ? yes : no(!plot && e > 0.15 && e < 1.45 && this.weedy(cx, cz) ? "부들이나 연잎을 먼저 치운다" : "연못의 얕은 가장자리에 심는다");
     }
     if (!plot || (plot.bed ?? "soil") !== c.bed) return no({ soil: "갈아 둔 빈 밭에 심는다", paddy: "논에 심는다. 논둑을 밭에 놓으면 논이 된다", log: "버섯 통나무에 심는다", pot: "화분에 심는다" }[c.bed]);
     return plot.gone > 0 ? yes : no("이미 심은 자리다");
+  },
+  /** 부들이나 연잎이 차지한 물가인가. 치우면 심을 수 있다. */
+  weedy(this: World, x: number, z: number): boolean {
+    for (const b of this.around(x, z, 2)) if (b.gone <= 0 && (nameOf(b) === "reed" || nameOf(b) === "lily") && Math.hypot(b.x - x, b.z - z) < 0.75) return true;
+    return false;
+  },
+  /** 겨울이라 물 위에서 사라진 연잎인가. 봄에 다시 뜬다. */
+  asleep(this: World, b: Body): boolean {
+    return this.seasons && b.fix?.name === "lily" && seasonOf(this.day) === WINTER;
   },
   /** 빈 밭 한 칸. 밭마다 몸이 하나씩 있어 심은 것이 불과 물의 규칙을 그대로 따른다. */
   addPlot(this: World, cx: number, cz: number, bed: Bed = "soil"): Body {

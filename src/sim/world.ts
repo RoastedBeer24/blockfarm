@@ -48,8 +48,6 @@ export class World {
   /** 일군 밭. tillable은 일굴 수 있는 땅인지 알려 준다 (지도가 정한다). */
   plots: Body[] = [];
   tillable: (x: number, z: number) => boolean;
-  /** 연못의 얕은 자리 가운데 갈대나 연잎이 없는 곳. */
-  shallow: (x: number, z: number) => boolean;
   /** 지도의 이름, 처음 가방에 든 것, 연못. */
   map = "yard"; kit: Partial<Bag> | null = null; pond: Pond | null = null;
   /** 계절이 있는 땅인가, 날씨를 정하는 수, 시험하려고 정해 둔 날씨. */
@@ -83,9 +81,8 @@ export class World {
   /** 시간이 흐르면 달라지는 풀 (타거나, 젖었거나, 다시 자라는). */
   busy = new Set<Body>();
 
-  constructor(map: { seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; shallow?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
+  constructor(map: { seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
     this.tillable = map.tillable ?? (() => true);
-    this.shallow = map.shallow ?? (() => true);
     (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null), (this.seasons = !!map.seasons), (this.wide = map.w), (this.deep = map.h);
     this.places = map.places ?? [];
     this.springs = [...(map.wells ?? []), ...this.places.filter((q) => q.kind === "well")];

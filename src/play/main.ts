@@ -22,7 +22,7 @@ import { Felling } from "../render/felling";
 import { Plants, SEAT, type Sprig, stageOf } from "../render/plants";
 import { canLift, ABOUT, NATURE, throwFar } from "../sim/matter";
 import { type Block, pushOut, RISE } from "../sim/shape";
-import { type Body, type Deed, type Foe, type Input, type Kind, KINDS, level, type Player, RULES, TICK, World, yawOf, IDLE } from "../sim/world";
+import { type Body, type Deed, type Foe, type Input, isBrush, type Kind, KINDS, level, type Player, RULES, TICK, World, yawOf, IDLE } from "../sim/world";
 import { type Fire, Flames, waver } from "./flames";
 import { Fx } from "./fx";
 import { Controls, type Grip } from "./input";
@@ -263,7 +263,7 @@ function describe(b: Body): string[] {
   if (s.wet > 0 && !b.foe) out.push("젖어 있어 불이 붙지 않는다");
   if ((s.oil ?? 0) > 0 && !b.foe) out.push("기름이 묻어 불이 쉽게 붙는다");
   if (b.fix && isCrop(b.fix.name) && (b.grown ?? 1) < 1) out.push(`물 준 날로 ${Math.ceil((1 - b.grown!) * CROPS[b.fix.name].days - 1e-6)}일 더 자라야 한다${b.moist ? ". 오늘은 물을 주었다" : ". 땅이 말랐다"}`);
-  const tool = b.mat === "tree" ? "도끼" : b.mat === "stone" && !b.gem ? "곡괭이" : b.fix?.name === "bush" || b.fix?.name.startsWith("weed") ? "낫" : "";
+  const tool = b.mat === "tree" ? "도끼" : b.mat === "stone" && !b.gem ? "곡괭이" : b.fix && isBrush(b.fix.name) ? "낫" : "";
   if (b.stump) out[1] = b.burnt ? "숯이 된 그루터기. 제거하면 숯이 조금 나온다" : "그대로 두면 다시 자란다. 제거하면 자리가 빈다";
   else if (b.burnt) out[1] = "다 타서 숯이 되었다. 베면 숯이 나온다";
   if (tool) out.push(`${withEul(tool)} 들면 이어서 ${b.mat === "tree" ? "벨" : b.mat === "stone" ? "캘" : "베어 낼"} 수 있다`);
@@ -607,7 +607,7 @@ const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(
   build = () => {
     for (const b of blocks) b.off = false;
     for (const t of soft.values() as Iterable<{ off?: boolean }>) t.off = false;
-    const w = (world.now = new World({ w: W, h: H, high: (x, z) => high(x, z) > 0, blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, shallow: (x, z) => ![...(MAP.set.reed ?? []), ...(MAP.set.lily ?? [])].some((q) => Math.hypot(q[0] - x, q[2] - z) < 0.75), tillable: (x, z) => x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places: PLACES, springs: SPRINGS }));
+    const w = (world.now = new World({ w: W, h: H, high: (x, z) => high(x, z) > 0, blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, tillable: (x, z) => x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places: PLACES, springs: SPRINGS }));
     stage.blocks = blocks;
     w.join(1, START.x, START.z);
     for (const k of Object.keys(YARD) as (keyof typeof YARD)[]) for (const [x, z] of YARD[k]) w.add(k, x, z);

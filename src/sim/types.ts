@@ -211,6 +211,8 @@ export interface Body extends Make {
   cool?: number;
 }
 export const nameOf = (b: Body): string => b.fix?.name ?? b.kind;
+/** 낫으로 치우는 것: 덤불과 잡초, 연못의 부들과 연잎. */
+export const isBrush = (name: string): boolean => name === "bush" || name === "reed" || name === "lily" || name.startsWith("weed");
 export interface Fixture { name: string; blocks: Block[]; thicket?: Thicket; /** 불이 옮겨붙는 거리를 더한다 (큰 나무). */ wide?: number; /** 무기에 상하지 않는다. */ safe?: boolean; /** 불이 붙는 데 드는 시간의 배수와, 타는 시간. */ tough?: number; fuel?: number; /** 다 타도 밑동은 남는다. */ stump?: boolean; /** 치우면 다시 나지 않는다. */ once?: boolean }
 export type Mood = "idle" | "ready" | "hop" | "crouch" | "leap" | "splat" | "stun";
 export interface Foe {

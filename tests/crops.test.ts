@@ -113,6 +113,22 @@ describe("심고 기르고 거둔다", () => {
     }
     expect(done).toBe(true);
   });
+  it("부들과 연잎이 있는 물가에는 심지 못하고, 치우면 심는다. 겨울에는 연잎이 없는 셈이다", () => {
+    for (const name of ["reed", "lily"]) {
+      const w = land(), b = w.addFixture(30.5, 25.5, 0, 0.4, 0.5, "leaf", 1, { name, blocks: [], once: true });
+      (w.me.x = 30.5), (w.me.z = 24.6), (w.me.yaw = Math.PI);
+      const deeds = () => w.targets(w.me).filter((q) => q.target === b).flatMap((q) => q.list.map((o) => o.deed));
+      (w.me.tool = 3), (w.me.grip = null);
+      expect(w.canSet("seedWasabi", 30.5, 25.5).ok).toBe(false);
+      expect(deeds()).toEqual(["clear"]);
+      w.day = 28 * 3 + 1;
+      expect(deeds()).toEqual(name === "lily" ? [] : ["clear"]);
+      (w.day = 1), w.lose(b, "cut");
+      expect(w.canSet("seedWasabi", 30.5, 25.5).ok).toBe(true);
+      w.dawn("sleep"), w.dawn("sleep");
+      expect(b.gone).toBeGreaterThan(0);
+    }
+  });
   it("저장하고 불러와도, 함께하는 창에서도 심는 자리와 작물이 같다", () => {
     const w = land(30), all: Crop[] = ["rice", "woodear", "peach", "waterlily", "corn"];
     all.forEach((c, i) => {

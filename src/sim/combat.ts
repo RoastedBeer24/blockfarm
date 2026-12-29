@@ -61,7 +61,7 @@ export const combat = {
     }
     const flaming = p.blade.burn > 0, hot = p.blade.hot > 0 || flaming;
     for (const b of near) {
-      if (b.gone > 0 || b.by || p.struck.includes(b.id) || b.y > p.y + 1.6 || b.y + b.h < p.y - 0.3) continue;
+      if (b.gone > 0 || b.by || p.struck.includes(b.id) || this.asleep(b) || b.y > p.y + 1.6 || b.y + b.h < p.y - 0.3) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
       if (d > m.reach + b.r) continue;
       // 가까울수록 몸집만큼 각도가 넉넉하다

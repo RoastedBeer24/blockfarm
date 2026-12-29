@@ -94,6 +94,26 @@ ok("연못 깊은 데로는 들어가지 못한다", q.깊이 > 0.5 && q.깊이 
 ok("연못에 빠진 것은 물가로 나온다", q.물건.every((o) => o[1] || o[2] < 0.6) && q.돌 < 0.6, [q.물건, q.돌]);
 ok("연못에서 물을 긷고 씻는다", q.물 > 10 && q.할일.includes("wash"), [q.물, q.할일]);
 ok("물에 들어가면 몸의 불이 꺼진다", q.불 <= 0, q.불);
+// 부들과 연잎: 물가까지 걸어가 낫을 들고 F로 치운다. 저장의 차례가 밀리지 않게 붙박이의 맨 뒤에 있어야 한다
+const dirt = await p.evaluate(async () => {
+  const g = window.__play, w = g.world.now, m = w.me, P = w.pond, run = (n, f) => { for (let i = 0; i < n; i++) g.tick(f(i)), i % 6 === 0 && g.draw(0.1, 1); };
+  const root = w.rooted(), list = root.filter((o) => /^(reed|lily)$/.test(o.fix.name)), out = { n: list.length, last: root.slice(-list.length).every((o) => list.includes(o)), left: [], again: 0 };
+  g.bag.pick(g.bag.slots.indexOf("sickle"));
+  for (const o of list) {
+    // 물 바깥에서 그쪽으로 걸어 들어간다
+    let [x, z] = [o.x, o.z];
+    for (let i = 0; i < 60 && P.edge(x, z) < 0.6; i++) { const [ux, uz] = P.out(x, z); (x += ux * 0.1), (z += uz * 0.1); }
+    [m.x, m.z] = w.fit(m, x, z), (m.y = 0), (m.act = "none"), (m.chore = null), (m.stamina = 100), (m.yaw = Math.atan2(-(o.x - m.x), -(o.z - m.z)));
+    run(90, (i) => { const dx = o.x - m.x, dz = o.z - m.z, l = Math.hypot(dx, dz); return { wield: 3, item: null, mx: l > 0.7 && i < 80 ? dx / l : 0, mz: l > 0.7 && i < 80 ? dz / l : 0 }; });
+    run(200, (i) => ({ wield: i ? null : 3, item: null, deed: i === 2 ? "clear" : null, mark: `b${o.id}` }));
+    if (o.gone <= 0) out.left.push([o.fix.name, +o.x.toFixed(1), +o.z.toFixed(1), +Math.hypot(o.x - m.x, o.z - m.z).toFixed(2), m.act]);
+  }
+  w.dawn("sleep"), g.tick({}), g.endNight();
+  g.host.save(0), g.host.load(0), g.hold(true);
+  out.again = g.world.now.rooted().filter((o) => /^(reed|lily)$/.test(o.fix.name) && o.gone <= 0).length;
+  return out;
+});
+ok("부들과 연잎을 낫으로 모두 치우고, 다시 나지 않는다", dirt.n === 9 && dirt.last && !dirt.left.length && dirt.again === 0, dirt);
 // 파고들지 않는가: 물건이 빽빽한 데를 아무렇게나 뛰고 구른다
 const deep = await p.evaluate(() => {
   const g = window.__play, w = g.world.now, m = w.me;

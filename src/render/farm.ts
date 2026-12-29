@@ -32,6 +32,7 @@ export const FIXED: Record<string, { mat: Matter; hp: number; name: string; safe
   fence: { mat: "wood", hp: 30, name: "울타리" }, post: { mat: "wood", hp: 30, name: "말뚝" }, crate: { mat: "wood", hp: 34, name: "상자" }, sign: { mat: "wood", hp: 34, name: "팻말" },
   bin: { mat: "wood", hp: 80, name: "출하 상자" },
   mailbox: { mat: "wood", hp: 34, name: "우편함" }, "stone-0": { mat: "stone", hp: 26, name: "돌" }, "stone-1": { mat: "stone", hp: 26, name: "돌" }, branch: { mat: "wood", hp: 12, name: "나뭇가지" },
+  reed: { mat: "leaf", hp: 1, name: "부들" }, lily: { mat: "leaf", hp: 1, name: "연잎" },
   "weed-0": { mat: "leaf", hp: 1, name: "잡초" }, "weed-1": { mat: "leaf", hp: 1, name: "잡초" },
   scarecrow: { mat: "straw", hp: 24, name: "밭 허수아비" }, bush: { mat: "leaf", hp: 1, name: "덤불" },
   sunflower: { mat: "leaf", hp: 1, name: "해바라기", safe: true }, tomato: { mat: "leaf", hp: 1, name: "토마토", safe: true }, cabbage: { mat: "leaf", hp: 1, name: "양배추", safe: true }, carrot: { mat: "leaf", hp: 1, name: "당근", safe: true },
@@ -153,7 +154,9 @@ export class Farm {
     const made = this.things.slice();
     // 붙박이의 번호는 어느 창에서든 같아야 한다. 다 만든 뒤 적힌 차례대로 번호를 매긴다
     const kinds = Object.entries(set), stands = await Promise.all(kinds.map(([n, q]) => scatter(n, q, true, n in SOFT, n in FIXED ? { stump: FIXED[n].stump ?? 0, fruit: n === "tomato" ? 2.8 / 16 : undefined } : null)));
-    kinds.forEach(([n, q], k) => n in FIXED && q.forEach((spot, i) => this.fixed.push({ thing: made.find((t) => t.spot === spot)!, stand: stands[k], i })));
+    // 저장은 이 차례로 적힌다. 나중에 붙박이가 된 부들과 연잎은 맨 뒤에 두어, 예전 저장의 차례가 밀리지 않게 한다
+    const late = (n: string) => n === "reed" || n === "lily";
+    for (const last of [false, true]) kinds.forEach(([n, q], k) => n in FIXED && late(n) === last && q.forEach((spot, i) => this.fixed.push({ thing: made.find((t) => t.spot === spot)!, stand: stands[k], i })));
     this.group.add(...stands, ...(await Promise.all([...Object.entries(wild).map(async ([n, q]) => {
       const g = await scatter(n, q, false, true);
       q.forEach((spot, i) => this.wild.push({ spot, mesh: g.children[0] as THREE.InstancedMesh, i }));
