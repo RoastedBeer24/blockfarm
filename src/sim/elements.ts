@@ -1,4 +1,5 @@
 // 속성: 불, 물, 기름, 번개, 얼음, 폭발. World에 붙는 함수들이다 (world.ts가 모은다).
+import { maxHealth, mod } from "./growth";
 import { calm, type Change, chill, NATURE, pass, smear, soak, warm } from "./matter";
 import { BREEZE, BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Item, isCrop } from "./items";
@@ -137,16 +138,16 @@ export const elements = {
     if (pass(p.state, TICK) === "out") this.events.push({ type: "change", what: "player", id: p.id, change: "out" });
     p.hurtT += TICK;
     if (was) {
-      const got = NATURE.flesh.hurt! * TICK;
+      const got = NATURE.flesh.hurt! * TICK * (1 - 0.08 * mod(p.stats.con));
       p.health -= got;
       p.hurtT = 0;
       if (this.n % 30 === 0) this.events.push({ type: "hurt", who: p.id, amount: Math.round(NATURE.flesh.hurt! / 2) });
-    } else if (p.hurtT > 5) p.health = Math.min(100, p.health + 2 * TICK);
+    } else if (p.hurtT > 5) p.health = Math.min(maxHealth(p), p.health + 2 * TICK);
     if (p.health <= 0) {
       this.events.push({ type: "fell", who: p.id });
       // 함께 할 때는 모두 쓰러져야 날이 넘어간다. 지금은 혼자다
       if (this.bed) this.fall(p);
-      else (p.health = 100), (p.mercy = 3), (p.state = calm());
+      else (p.health = maxHealth(p)), (p.mercy = 3), (p.state = calm());
     }
   },
   feed(this: World, b: Body, t: number): boolean {

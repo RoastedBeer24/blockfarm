@@ -1,4 +1,5 @@
 // 싸움: 휘두르기, 밀치기, 베어 넘기기, 다치기. World에 붙는 함수들이다 (world.ts가 모은다).
+import { levelOf, might, mod } from "./growth";
 import { calm, HOT_EDGE, NATURE, shoveFar } from "./matter";
 import { FALL, FLAME_EDGE, LIQUIDS } from "./stuff";
 import { type Item, isCrop } from "./items";
@@ -73,14 +74,18 @@ export const combat = {
       if (b.kind === "grass" || b.mat === "leaf") {
         // 달궈진 날은 풀에 불을 옮긴다
         if (hot && b.state.wet <= 0) this.kindle(b);
-        else this.lose(b, "cut");
+        else {
+          if (b.fix) this.gain(p, "gather", 2);
+          this.lose(b, "cut");
+        }
         continue;
       }
       const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz, ux = nx * 0.6 + fx * 0.4, uz = nz * 0.6 + fz * 0.4;
       // 무엇으로든 상한다. 다만 알맞은 연장은 몇 배로 잘 듣는다
       const bite = p.weapon.bite?.[b.mat] ?? 0;
       const g = this.guardOf(b), crit = !!m.precise && !!b.foe && this.pierced(p, m, b);
-      const amount = Math.max(1, Math.round(crit ? m.power * CRIT : bite ? m.power * bite : m.power * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire) : 0;
+      const force = m.power * might(p) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1);
+      const amount = Math.max(1, Math.round(crit ? force * (CRIT + 0.1 * mod(p.stats.dex)) : bite ? force * bite : force * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire) : 0;
       p.still = Math.max(p.still, crit ? m.stop + 0.07 : m.stop);
       b.still = crit ? m.stop + 0.07 : m.stop;
       this.events.push({ type: "hit", who: p.id, target: b.id, kind: m.kind, precise: !!m.precise, crit, weak: !crit && !bite && g[m.kind] < 0.5, amount, fire, x: b.x - nx * b.r, y: p.y, z: b.z - nz * b.r, dx: nx, dz: nz });
@@ -95,8 +100,13 @@ export const combat = {
         b.state.fed = 1.5;
       }
       if (fire && b.foe?.soak === "water") b.foe.full = Math.max(0, b.foe.full - 0.2);
-      if (b.mat === "tree" && b.fix && b.left <= amount + fire) b.stump ? this.uproot(b) : this.fell(b, fx, fz, p.id);
-      else this.damage(b, amount + fire);
+      if (b.mat === "tree" && b.fix && b.left <= amount + fire) {
+        this.gain(p, "gather", b.stump ? 6 : 14);
+        b.stump ? this.uproot(b) : this.fell(b, fx, fz, p.id);
+      } else {
+        this.damage(b, amount + fire);
+        if (b.gone > 0 && b.mat === "stone" && b.fix) this.gain(p, "gather", 10);
+      }
     }
   },
   /** 받는 피해의 비율. 슬라임은 빨아들인 만큼 달라진다. */
@@ -174,7 +184,7 @@ export const combat = {
     Object.assign(w, { events: [], players: [], solid: this.solid.filter((o) => o !== b && !o.by && Math.hypot(o.x - b.x, o.z - b.z) < 6).map(twin).concat(me) });
     for (const k of ["slamInto", "trample", "crash", "damage", "burst", "spill", "feed", "noise", "age", "shatter", "stagger"] as const) (w as unknown as Record<string, unknown>)[k] = none;
     const [fx, fz] = dirOf(yaw), path: [number, number, number][] = [[b.x, b.y, b.z]];
-    w.kick(me, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.strength, b.mass)), p.id);
+    w.kick(me, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str, b.mass)), p.id);
     for (let n = 0; n < 240 && (n < 2 || Math.hypot(me.vx, me.vz) > 0.05 || me.vy); n++) w.drift(me), n % 4 === 3 && path.push([me.x, me.y, me.z]);
     return path.push([me.x, me.y, me.z]), path;
   },
@@ -188,7 +198,7 @@ export const combat = {
       this.events.push({ type: "bump", target: b.id, power: 8, x: b.x - fx * b.r, y: b.y + 0.6, z: b.z - fz * b.r });
       if (b.foe) this.stagger(b, 0.6, p);
       if (b.fixed) (b.wx += fx * 9), (b.wz += fz * 9);
-      else this.kick(b, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.strength, b.mass)), p.id);
+      else this.kick(b, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str, b.mass)), p.id);
     }
     // 나무를 흔들면 열매가 떨어진다
     for (const b of this.around(p.x, p.z, 1)) if (b.mat === "tree" && b.gone <= 0 && !p.struck.includes(b.id) && Math.hypot(b.x - p.x, b.z - p.z) < q.reach + b.r) {

@@ -31,7 +31,7 @@ export interface Blow {
   stun?: number;
   name?: string;
 }
-export interface Weapon { name: string; /** 무게(kg). 빠르기와 스태미나와 미는 힘이 여기서 정해진다 (forge). */ mass: number; /** 베기나 캐기를 이어 할 때의 휘두르기. 없으면 연격의 첫째. */ work?: Blow; /** 재질에 따라 곱하는 피해. 연장이 제 일에 강한 까닭이다. */ bite?: Partial<Record<Matter, number>>; tool?: "axe" | "pick" | "sickle" | "hoe"; model: string; blows: Blow[]; air: Blow[]; /** 장착한 스킬 (셋까지). */ skills: Blow[] }
+export interface Weapon { name: string; /** 가벼운 날: 근력 대신 민첩으로도 휘두른다. */ fine?: boolean; /** 무게(kg). 빠르기와 스태미나와 미는 힘이 여기서 정해진다 (forge). */ mass: number; /** 베기나 캐기를 이어 할 때의 휘두르기. 없으면 연격의 첫째. */ work?: Blow; /** 재질에 따라 곱하는 피해. 연장이 제 일에 강한 까닭이다. */ bite?: Partial<Record<Matter, number>>; tool?: "axe" | "pick" | "sickle" | "hoe"; model: string; blows: Blow[]; air: Blow[]; /** 장착한 스킬 (셋까지). */ skills: Blow[] }
 /** 표의 숫자는 이 무게(롱소드)를 휘두를 때의 것이다. */
 const EVEN = 1.6;
 /** 무거울수록 느리고 숨차며, 맞은 것을 멀리 민다. 표에는 길이만 적고 무게는 여기서 한 번에 매긴다. */
@@ -80,7 +80,7 @@ export const PICK: Weapon = forge({
   blows: [{ kind: "pierce", power: 12, cost: 8, time: 0.72, from: 0.3, to: 0.37, free: 0.53, reach: 1.45, arc: 1.2, step: 0.2, stop: 0.09, push: 0.4, clip: "swing" }],
 });
 export const SICKLE: Weapon = forge({
-  name: "낫", mass: 0.7, model: "held-sickle", tool: "sickle", bite: { straw: 2.5 }, skills: [], air: [LONGSWORD.air[0]],
+  name: "낫", mass: 0.7, fine: true, model: "held-sickle", tool: "sickle", bite: { straw: 2.5 }, skills: [], air: [LONGSWORD.air[0]],
   blows: [{ kind: "slash", power: 5, cost: 7, time: 0.76, from: 0.27, to: 0.42, free: 0.52, reach: 1.6, arc: 3, step: 0.15, stop: 0.03, push: 0.3, clip: "cut1" }],
 });
 export const HOE_TOOL: Weapon = forge({

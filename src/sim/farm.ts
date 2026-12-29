@@ -1,4 +1,5 @@
 // 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
+import { DEFAULT, levelOf, maxHealth, maxStamina, mod, statsOf } from "./growth";
 import { calm } from "./matter";
 import { type Bag, type Crop, CROPS, isCrop, type Item, ITEM } from "./items";
 import { CAN, DASH, DAY, type Liquid } from "./stuff";
@@ -64,6 +65,7 @@ export const farm = {
     if (!crop || b.gone <= 0 || !(p.bag[seed] > 0)) return;
     if (this.crowd(b, b.x, b.z, b.y)) return void this.events.push({ type: "full", who: p.id });
     p.bag[seed]--;
+    this.gain(p, "farm", 3);
     this.raise(b, crop, 0);
   },
   /** 물뿌리개로 뿌린다: 그릇이면 담기고, 밭이면 젖고, 맨땅이면 작은 웅덩이가 생긴다. */
@@ -72,9 +74,9 @@ export const farm = {
     p.can--;
     const b = this.vesselAt(x, z);
     if (b) return this.fillTo(b, Math.min(b.cap!, b.fill!.kg + DASH), "water");
+    const plot = this.plotAt(x, z), dry = !!plot && !plot.moist && plot.gone <= 0;
     this.drench(x, z, 0.35, "water", p.id);
-    const plot = this.plotAt(x, z);
-    if (plot) plot.moist = true;
+    if (plot) dry && this.gain(p, "farm", 1), (plot.moist = true);
     else this.spill(x, z, 0.5, "water");
   },
   /** 물뿌리개를 채운다. 우물과 샘에서는 가득, 그릇에서는 담긴 만큼만 옮겨 담는다. */
@@ -92,6 +94,9 @@ export const farm = {
     if (b.gone > 0 || (b.grown ?? 1) < 1) return;
     const c = CROPS[nameOf(b) as Crop];
     p.bag[c.item]++;
+    this.gain(p, "farm", 8);
+    // 덤: 지혜로운 눈과 익은 솜씨가 하나 더 찾아낸다
+    if (this.dice() < 0.05 * Math.max(0, mod(p.stats.wis)) + 0.02 * levelOf(p.skills.farm)) p.bag[c.item]++, this.events.push({ type: "got", who: p.id, loot: c.item });
     if (this.dice() < (c.again ? 0.15 : 0.5)) p.bag[c.seed]++;
     if (c.again) b.grown = 1 - c.again / c.days;
     else this.lose(b, "harvest");
@@ -104,7 +109,7 @@ export const farm = {
   },
   /** 밤이 지나 아침이 된다: 판 것은 돈이 되고, 물 준 작물은 자라고, 부서진 것은 돌아온다. */
   dawn(this: World, why: Night): void {
-    const sold: [Item, number, number][] = (Object.entries(this.shipped) as [Item, number][]).filter((q) => q[1] > 0).map(([k, n]) => [k, n, n * ITEM[k].price]);
+    const sold: [Item, number, number][] = (Object.entries(this.shipped) as [Item, number][]).filter((q) => q[1] > 0).map(([k, n]) => [k, n, n * this.worth(k)]);
     const lost = why === "sleep" ? 0 : Math.min(500, Math.floor(this.money * 0.1)), came = (Object.entries(this.ordered) as [Item, number][]).filter((q) => q[1] > 0);
     this.money += sold.reduce((a, q) => a + q[2], 0) - lost;
     (this.shipped = {}), (this.ordered = {});
@@ -142,7 +147,7 @@ export const farm = {
       if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
       this.endChore(p);
       this.end(p);
-      Object.assign(p, { health: why === "sleep" && !p.down ? 100 : 60, down: false, bed: false, stamina: RULES.stamina, tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
+      Object.assign(p, { health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
       for (const [k, n] of came) p.bag[k] += n;
       if (this.bed) (p.x = this.bed.x + (this.players.indexOf(p) % 2) * 0.95), (p.z = this.bed.z + Math.floor(this.players.indexOf(p) / 2) * 0.95), this.clear(p);
     }
@@ -161,6 +166,7 @@ export const farm = {
       body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
       loot: this.loot.filter((l) => l.t < 1e8).map((l) => [l.kind, n3(l.x), n3(l.z)]),
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
+      stats: { ...p.stats }, skills: { ...p.skills }, points: p.points,
       v: 3, day: this.day, money: this.money, can: p.can, bag: { ...p.bag }, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), b.moist ? 1 : 0]),
@@ -179,6 +185,7 @@ export const farm = {
   },
   load(this: World, q: Save): void {
     const p = this.players[0], bag = q.bag as Partial<Bag>;
+    (p.stats = { ...(q.stats ?? statsOf(DEFAULT)) }), (p.skills = { farm: 0, gather: 0, fight: 0, ...q.skills }), (p.points = q.points ?? 0), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     (this.day = q.day), (this.money = q.money), (p.can = q.can), (this.clock = q.clock ?? DAY.from);
     (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered });
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;

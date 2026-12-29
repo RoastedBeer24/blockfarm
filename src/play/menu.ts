@@ -1,5 +1,6 @@
 // 메인 화면과 멈춤 창: 시작, 저장과 불러오기, 꾸미기, 설정, 조작. 놀이와는 Host로만 이야기한다.
 import { BARE, COLORS, GEAR, type Look, NONE, PRESETS, SIZE, SLOTS, type Slot, TABS } from "../looks";
+import { ARRAY, mod, type Stat, STATS, type Stats, statsOf } from "../sim/growth";
 import type { Near, Shot } from "./booth";
 import { ACTIONS, type Action, defaults, keyName, kept, options, rebind, saveOptions } from "./options";
 import { AUTO, copyLook, empty, erase, type Kept, latest, peek, SLOTS_N } from "./saves";
@@ -7,6 +8,8 @@ import { type Icon, icon } from "./ui";
 
 export interface Host {
   look: Look; name: string;
+  /** 새로 시작하거나 남의 방에 들어갈 때의 능력치. */
+  stats: Stats;
   /** 지금 이어 하는 칸 (없으면 -1). */
   slot: number;
   save(i: number): void;
@@ -28,6 +31,11 @@ export interface Host {
   shots(list: Shot[]): void;
   apply(): void;
 }
+/** 차림마다 어울리는 처음 능력치 (PRESETS와 같은 차례. 근력 민첩 건강 지능 지혜 매력). */
+const NATURAL = [[15, 13, 14, 8, 12, 10], [8, 13, 12, 15, 14, 10], [13, 12, 15, 8, 14, 10], [12, 15, 13, 10, 14, 8], [15, 10, 14, 8, 12, 13], [15, 10, 14, 13, 12, 8], [10, 13, 12, 8, 14, 15], [10, 14, 12, 13, 8, 15], [12, 15, 10, 13, 14, 8], [10, 8, 13, 12, 15, 14], [14, 15, 13, 8, 12, 10], [8, 12, 10, 14, 13, 15]];
+/** 꾸미기에 덧붙는 갈래: 새로 시작할 때만 나온다. */
+const ABLE = "able";
+export const signed = (n: number): string => (n < 0 ? `-${-n}` : `+${n}`);
 /** 새 칸이 아니라 남의 방에 들어가는 중. */
 const JOIN = 99;
 type Screen = "" | "title" | "pause" | "save" | "load" | "new" | "look" | "options" | "keys";
@@ -47,7 +55,7 @@ export class Menu {
   private wait: { action: Action; at: number } | null = null;
   private note = "";
   /** 꾸미기에서 연 갈래와 칸. */
-  private tab = TABS[0].id;
+  private tab: string = TABS[0].id;
   private slot: Slot = "bang";
   private slow = 0;
   private box = $("#menu .win");
@@ -139,7 +147,12 @@ export class Menu {
       const slot = this.fresh;
       if (slot === JOIN) return this.draw(), (this.note = "방을 찾는 중"), h.join(), this.draw();
       this.enter(() => h.start(slot));
+    } else if (a === "swap") {
+      // 바로 위나 아래 점수를 가진 능력과 맞바꾼다. 여섯 점수는 늘 그대로다
+      const k = d.k as Stat, l = [...ARRAY].sort((x, y) => x - y), to = l[l.indexOf(h.stats[k]) + +d.by!], other = STATS.find(([q]) => h.stats[q] === to)?.[0];
+      if (other) (h.stats[other] = h.stats[k]), (h.stats[k] = to), (this.set = true), this.draw();
     } else if (a === "tab") {
+      if (d.k === ABLE) return (this.tab = ABLE), h.aim("all"), this.draw();
       const t = TABS.find((q) => q.id === d.k)!;
       (this.tab = t.id), t.slots.length && (this.slot = t.slots[0]);
       this.aim(), this.draw(), (this.box.querySelector(".grid") ?? this.box).scrollTo(0, 0);
@@ -153,10 +166,11 @@ export class Menu {
     else if (a === "preset") {
       // 손수 적은 이름은 차림을 바꿔도 그대로 둔다
       if (!h.name || PRESETS.some((q) => q.name === h.name)) h.name = PRESETS[i].name;
+      if (!this.set) h.stats = statsOf(NATURAL[i]);
       (this.model = i), Object.assign(h.look, copyLook(PRESETS[i].look)), h.dress(), this.draw();
     }
     else if (a === "dice") {
-      const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)], now = TABS.find((q) => q.id === this.tab)!, c = h.look.colors;
+      const any = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)], now = TABS.find((q) => q.id === this.tab) ?? TABS[0], c = h.look.colors;
       // 연 갈래가 있으면 그 갈래만, 차림에서는 모두 섞는다
       const all = this.tab === "preset", mine = SLOTS.filter((q) => !GEAR.has(q.slot) && (all || now.slots.includes(q.slot)));
       for (const q of mine) {
@@ -190,9 +204,11 @@ export class Menu {
   }
   /** 마지막에 고른 차림. 이름을 비우면 이 차림의 이름을 쓴다. */
   private model = 0;
+  /** 능력치를 손수 바꿨는가. 그러면 차림을 바꿔도 그대로 둔다. */
+  private set = false;
   /** 꾸미기를 여는 모습과 이름: 저장한 것이 있으면 그대로, 없으면 첫 차림. */
   private guise(q: Kept | null): void {
-    this.model = 0;
+    (this.model = 0), (this.set = !!q?.w.stats), (this.host.stats = q?.w.stats ? { ...q.w.stats } : statsOf(NATURAL[0]));
     Object.assign(this.host.look, copyLook((q ?? PRESETS[0]).look)), (this.host.name = q?.name || PRESETS[0].name);
     this.host.dress();
   }
@@ -203,7 +219,7 @@ export class Menu {
   }
   /** 연 칸에 맞춰 가까이 비춘다. */
   private aim(): void {
-    const t = TABS.find((q) => q.id === this.tab)!;
+    const t = TABS.find((q) => q.id === this.tab) ?? TABS[0];
     this.host.aim(t.slots.length ? SLOTS.find((q) => q.slot === this.slot)!.near : "all");
   }
   /** 보이는 칸들의 작은 사진을 채운다. */
@@ -266,15 +282,16 @@ export class Menu {
       };
       html = head("조작") + `<p>칸을 누르고 새 키나 마우스 단추를 누른다. Esc는 그만두기</p>${note}<div class="binds">${ACTIONS.map(([a, t]) => `<div class="row"><span>${t}</span>${cell(a, 0)}${cell(a, 1)}</div>`).join("")}</div>${button("unbind", "back", this.sure === "unbind" ? "한 번 더 누르면 되돌린다" : "처음대로")}`;
     } else if (s === "look") {
-      const l = h.look, tab = TABS.find((q) => q.id === this.tab)!, slot = SLOTS.find((q) => q.slot === this.slot)!;
+      const l = h.look, able = this.tab === ABLE, tab = TABS.find((q) => q.id === this.tab) ?? TABS[0], slot = SLOTS.find((q) => q.slot === this.slot)!;
       const swatches = (list: readonly string[]) => list.map((ch) => {
         const c = COLORS.find((q) => q.channel === ch)!, now = l.colors[c.channel], own = !c.items.includes(now), name = `${c.name} 색`;
         return `<div class="row"><span>${name}</span><div class="swatches">${c.items.map((x) => `<button data-act="color" data-channel="${c.channel}" data-hex="${x}" class="${x === now ? "on" : ""}" style="--c:${x}" aria-label="${name} ${x}"></button>`).join("")}<label class="own${own ? " on" : ""}" title="직접 고르기"><input type="color" value="${now}" data-set="color" data-channel="${c.channel}" aria-label="${name} 직접 고르기"></label></div></div>`;
       }).join("");
       const tile = (act: string, more: string, shot: string, name: string, on: boolean) => `<button class="tile${on ? " on" : ""}" data-act="${act}" ${more} aria-pressed="${on}"><img alt="" data-shot="${shot}"><span>${name}</span></button>`;
       const chips = (act: string, list: [string, string][], now: string) => list.map(([k, n]) => `<button data-act="${act}" data-k="${k}" class="${k === now ? "on" : ""}" aria-pressed="${k === now}">${n}</button>`).join("");
-      html = `<header><h2>${this.fresh === JOIN ? "함께할 모습" : this.fresh >= 0 ? "새 모험가" : "꾸미기"}</h2>${button("dice", "dice", tab.id === "preset" ? "모두 섞기" : `${tab.name} 섞기`)}</header><div class="tabs">${chips("tab", TABS.map((t) => [t.id, t.name]), tab.id)}</div>`;
-      if (tab.id === "preset") html += `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="${PRESETS[this.model].name}" data-set="name"></label><div class="grid">${PRESETS.map((q, i) => tile("preset", `data-i="${i}"`, String(i), q.name, false)).join("")}</div>`;
+      html = `<header><h2>${this.fresh === JOIN ? "함께할 모습" : this.fresh >= 0 ? "새 모험가" : "꾸미기"}</h2>${able ? "" : button("dice", "dice", tab.id === "preset" ? "모두 섞기" : `${tab.name} 섞기`)}</header><div class="tabs">${chips("tab", [...TABS.map((t) => [t.id, t.name] as [string, string]), ...(this.fresh >= 0 ? [[ABLE, "능력"] as [string, string]] : [])], this.tab)}</div>`;
+      if (able) html += `<p>여섯 점수를 나눠 갖는다. +와 -를 누르면 그 점수를 가진 능력과 맞바꾼다</p><div class="stats">${STATS.map(([k, n, about]) => `<div><b>${n}</b><button data-act="swap" data-k="${k}" data-by="-1" aria-label="${n} 낮추기" ${h.stats[k] <= Math.min(...ARRAY) ? "disabled" : ""}>-</button><i>${h.stats[k]}</i><button data-act="swap" data-k="${k}" data-by="1" aria-label="${n} 높이기" ${h.stats[k] >= Math.max(...ARRAY) ? "disabled" : ""}>+</button><u>${signed(mod(h.stats[k]))}</u><small>${about}</small></div>`).join("")}</div>`;
+      else if (tab.id === "preset") html += `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="${PRESETS[this.model].name}" data-set="name"></label><div class="grid">${PRESETS.map((q, i) => tile("preset", `data-i="${i}"`, String(i), q.name, false)).join("")}</div>`;
       else if (tab.id === "body") html += `<label class="row"><span>키</span><input type="range" min="${SIZE[0]}" max="${SIZE[1]}" step="0.01" value="${l.size}" data-set="size"></label>${swatches(["skin"])}`;
       else html += `<div class="subs">${chips("sub", tab.slots.map((k) => [k, SLOTS.find((q) => q.slot === k)!.name]), this.slot)}</div>${swatches(slot.colors)}${slot.slot === "bang" && BARE.has(l.parts.hair) ? "<p>지금 고른 뒷머리는 이마가 드러나 앞머리가 보이지 않는다</p>" : ""}<div class="grid">${slot.items.map(([k, n]) => tile("part", `data-slot="${slot.slot}" data-k="${k}"`, k, n, l.parts[slot.slot] === k)).join("")}</div>`;
       html += `${note}<footer>${this.fresh >= 0 ? button("back", "back", "그만두기") + button("begin", "play", this.fresh === JOIN ? "들어간다" : "시작한다") : button("back", "back", "다 됐다")}</footer>`;

@@ -21,9 +21,11 @@ export function makeStage(canvas: HTMLCanvasElement) {
   sun.shadow.bias = -0.0006;
   scene.add(sun, sun.target);
   // 그림자가 드리우는 범위를 사람을 따라 옮긴다. 그림자 그림의 한 칸 단위로만 옮겨야 가장자리가 지글거리지 않는다
-  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize(), up = new THREE.Vector3().crossVectors(SUN, right), step = 38 / 2048;
+  const TOP = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3(), up = new THREE.Vector3(), p = new THREE.Vector3(), step = 38 / 2048;
   const follow = (x: number, z: number) => {
-    const p = new THREE.Vector3(x, 0, z), a = Math.round(p.dot(right) / step) * step, b = Math.round(p.dot(up) / step) * step;
+    // 해가 옮겨 가면 재는 축도 따라 돈다
+    right.crossVectors(TOP, SUN).normalize(), up.crossVectors(SUN, right), p.set(x, 0, z);
+    const a = Math.round(p.dot(right) / step) * step, b = Math.round(p.dot(up) / step) * step;
     sun.target.position.copy(right).multiplyScalar(a).addScaledVector(up, b).addScaledVector(SUN, p.dot(SUN));
     sun.position.copy(sun.target.position).addScaledVector(SUN, 32);
   };

@@ -18,9 +18,21 @@ export const work = {
   },
   /** 기억해 둔 일을 할 수 있으면 시작한다. */
   tryDeed(this: World, p: Player): boolean {
-    const { item, at } = p.later, deed = p.later.deed!, d = JOBS[deed], held = p.hold >= 0;
+    const { item, at } = p.later, deed = p.later.deed!, d = JOBS[deed];
+    let held = p.hold >= 0;
     let mark = p.later.mark;
     p.later.deed = null;
+    if (deed === "stow" && held) {
+      // 빈 것을 들고 있으면 그대로 가방에 넣는다
+      const b = this.bodies[p.hold];
+      if (this.packable(b) !== "") return false;
+      return this.free(p, b), this.stow(p, b), true;
+    }
+    if (deed === "draw" && !held) {
+      // 가방의 그릇을 고른 채로도 뜬다. 꺼내 들고 담근다
+      if (!this.canDraw(p) || !isItem(p.grip) || !this.unpack(p, p.grip)) return false;
+      held = true;
+    }
     if (held !== !!d.held || deed === "craft") return false;
     if (!fits(p, deed)) return false;
     if (at && !mark && deed === "water") {
@@ -97,7 +109,7 @@ export const work = {
   scoopUp(this: World, p: Player): void {
     const from = this.canDraw(p);
     if (!from) return;
-    const b = this.bodies[p.hold], full = KINDS[b.kind].mass + b.cap!, want = Math.min(b.cap!, b.cap! - Math.max(0, full - p.strength * 4)) - b.fill!.kg;
+    const b = this.bodies[p.hold], full = KINDS[b.kind].mass + b.cap!, want = Math.min(b.cap!, b.cap! - Math.max(0, full - p.stats.str * 4)) - b.fill!.kg;
     const tub = this.tub(p, b);
     if (tub) {
       // 큰 그릇에서 떠내면 그만큼 줄어든다
@@ -114,6 +126,12 @@ export const work = {
       const n = t.all ? from[k] ?? 0 : Math.min(1, from[k] ?? 0);
       (from[k] = (from[k] ?? 0) - n), (to[k] = (to[k] ?? 0) + n);
     };
+    if (t.toss && p.bag[t.toss] > 0) {
+      // 발 앞으로 던져 떨군다. 도로 끌려오지 않게 떨군 사람을 적어 둔다
+      const [fx, fz] = dirOf(p.yaw), a = (this.dice() - 0.5) * 0.7, dx = fx * Math.cos(a) - fz * Math.sin(a), dz = fx * Math.sin(a) + fz * Math.cos(a);
+      p.bag[t.toss]--;
+      this.loot.push({ id: ++this.drops, kind: t.toss, x: p.x + fx * 0.4, y: p.y + 0.9, z: p.z + fz * 0.4, vx: dx * 4.2, vy: 3, vz: dz * 4.2, t: 0, shy: p.id });
+    }
     if (t.sell) move(p.bag, this.shipped, t.sell);
     if (t.back) move(this.shipped, p.bag, t.back);
     if (t.undo && (this.ordered[t.undo] ?? 0) > 0) this.ordered[t.undo]!--, (this.money += ITEM[t.undo].cost!);
@@ -136,7 +154,7 @@ export const work = {
   offers(this: World, p: Player, want?: Deed, mark: string | null = null, at: [number, number] | null = null): Found {
     if (want === "draw") {
       // 뜨기는 그릇을 든 채로 하는 하나뿐인 일이다
-      const mine = this.bodies[p.hold], tub = mine?.fill && this.tub(p, mine);
+      const mine = p.hold >= 0 ? this.bodies[p.hold] : this.inBag(p), tub = mine?.fill && this.tub(p, mine);
       if (tub) return { key: "draw", v: 0, spot: tub, target: null, place: { kind: "pool", x: tub.x, z: tub.z, r: tub.r }, list: this.canDraw(p) ? [{ deed: "draw", ok: true, target: null, note: "" }] : [] };
       const well = this.springs.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1), q = well ?? this.pool(p);
       return { key: "draw", v: 0, spot: q ?? null, target: null, place: q ? { kind: "pool", x: q.x, z: q.z, r: q.r } : null, list: this.canDraw(p) ? [{ deed: "draw", ok: true, target: null, note: "" }] : [] };
@@ -165,6 +183,8 @@ export const work = {
     };
     const o = (deed: Deed, target: Body | null, ok = true, note = ""): Offer => ({ deed, ok, target, note });
     const wood = FUELS.filter((k) => p.bag[k] > 0), food = RAW.find((k) => p.bag[k] > 0), grip = p.grip, seed = isItem(grip) && !!ITEM[grip].seed && p.bag[grip] > 0, can = grip === "can";
+    // 빈 그릇을 고르고 있으면 뜰 수 있는 곳에서 뜨기가 먼저다
+    const cup = p.hold < 0 ? this.inBag(p) : null, dip = !!cup && !!this.canDraw(p), tub = cup && this.tub(p, cup);
     for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
       if (b.by || b.kind === "grass" || b.foe || Math.abs(b.y - p.y) > 1.1) continue;
       const name = nameOf(b);
@@ -194,26 +214,31 @@ export const work = {
       else if (!b.fixed) {
         // 똑바로 서 있고 얼지도 타지도 않는 그릇이라야 담긴 것을 쓴다
         const pack = this.packable(b), full = !!b.fill && !b.lying && !(b.state.ice! > 0) && b.state.burn <= 0;
-        put(near(b.x, b.z, b.r, 0.8), b, [b.kind === "bench" && o("craft", b), full && b.fill!.kg >= DASH && b.fill!.liquid === "water" && p.can < CAN && o("fill", b, true, `${Math.round(b.fill!.kg)}kg`), grip === "flint" && b.state.burn <= 0 && this.tinder(b) && o("light", b), wet, b.mat === "stone" && o("mine", b), full && b.fill!.liquid === "water" && b.fill!.kg >= 1 && o("wash", b), full && b.fill!.liquid === "oil" && b.fill!.kg >= 0.3 && o("coat", b), pack !== null && b.state.burn <= 0 && o("stow", b, !pack, pack)]);
+        put(near(b.x, b.z, b.r, 0.8), b, [tub === b && dip && o("draw", b), b.kind === "bench" && o("craft", b), full && b.fill!.kg >= DASH && b.fill!.liquid === "water" && p.can < CAN && o("fill", b, true, `${Math.round(b.fill!.kg)}kg`), grip === "flint" && b.state.burn <= 0 && this.tinder(b) && o("light", b), wet, b.mat === "stone" && o("mine", b), full && b.fill!.liquid === "water" && b.fill!.kg >= 1 && o("wash", b), full && b.fill!.liquid === "oil" && b.fill!.kg >= 0.3 && o("coat", b), pack !== null && b.state.burn <= 0 && o("stow", b, !pack, pack)]);
       }
     }
     for (const q of this.places) {
       const v = near(q.x, q.z, q.r, q.kind === "door" ? 0.8 : 1);
-      if (q.kind === "well") put(v, null, [p.can < CAN && o("fill", null), o("wash", null)], q);
+      if (q.kind === "well") put(v, null, [dip && o("draw", null), p.can < CAN && o("fill", null), o("wash", null)], q);
       else {
         const house = this.big.find((b) => nameOf(b) === "house"), gone = !!house && house.gone > 0;
         put(v, house ?? null, [o("sleep", null, !gone, gone ? "집이 타 버렸다" : "")], q);
       }
     }
-    if (!this.places.length) for (const q of this.springs) put(near(q.x, q.z, q.r, 1), null, [p.can < CAN && o("fill", null)]);
+    if (!this.places.length) for (const q of this.springs) put(near(q.x, q.z, q.r, 1), null, [dip && o("draw", null), p.can < CAN && o("fill", null)]);
     // 땅바닥의 물로는 (샘이라도) 씻지 못한다. 씻는 것은 우물과 물이 담긴 그릇이다. 샘에서는 물뿌리개만 채운다
     const pool = this.pool(p);
-    if (pool) put(0.7, null, pool.liquid === "oil" ? [o("coat", null)] : pool.spring ? [p.can < CAN && o("fill", null)] : [], null, pool);
+    if (pool) put(0.7, null, [dip && !tub && o("draw", null), pool.liquid === "oil" ? o("coat", null) : !!pool.spring && p.can < CAN && o("fill", null)], null, pool);
     return found.sort((a, b) => a.v - b.v);
+  },
+  /** 손에 고른 가방 속의 빈 그릇. 아직 꺼내지 않았으므로 셈에만 쓴다. */
+  inBag(this: World, p: Player): Body | null {
+    const kind = isItem(p.grip) && p.bag[p.grip] > 0 ? ITEM[p.grip].place : undefined, q = kind && KINDS[kind];
+    return q?.cap ? ({ ...q, id: -1, kind, fill: { liquid: "water", kg: 0, leak: 0 } } as unknown as Body) : null;
   },
   /** 우물이나 고인 물, 기름에서 그릇을 채울 수 있는가. 채울 액체를 준다. */
   canDraw(this: World, p: Player): Liquid | null {
-    const b = p.hold >= 0 ? this.bodies[p.hold] : null;
+    const b = p.hold >= 0 ? this.bodies[p.hold] : this.inBag(p);
     if (!b?.fill || b.fill.kg > b.cap! - 0.5) return null;
     const tub = this.tub(p, b);
     if (tub) return tub.fill!.liquid;

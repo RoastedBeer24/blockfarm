@@ -1,5 +1,6 @@
 // 게임의 계산. 화면, 시계, 난수를 쓰지 않는다. 같은 입력이면 언제나 같은 결과가 나온다.
 // 나중에 방장의 기기가 이것을 돌리고 결과만 나눈다.
+import { growth, maxHealth, maxStamina, plain, type Stats } from "./growth";
 import { calm, type Matter, throwFar, warm } from "./matter";
 import { type Block, Walls } from "./shape";
 import { type Bag, emptyBag } from "./items";
@@ -19,7 +20,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...combat, ...craft, ...elements, ...farm, ...liquid, ...objects, ...slime, ...sync, ...work };
+const SYSTEMS = { ...combat, ...craft, ...growth, ...elements, ...farm, ...liquid, ...objects, ...slime, ...sync, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -78,12 +79,13 @@ export class World {
       this.thick.set(k, [...(this.thick.get(k) ?? []), t]);
     }
   }
-  join(id: number, x: number, z: number): Player {
+  join(id: number, x: number, z: number, stats: Stats = plain()): Player {
     const p: Player = {
-      id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, strength: 10, still: 0,
+      id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, stats, skills: { farm: 0, gather: 0, fight: 0 }, points: 0, still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
       want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
     };
+    (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
     this.players.push(p);
     return p;
@@ -140,7 +142,7 @@ export class World {
       if (this.clock >= DAY.to) this.dawn("late");
     }
     for (const p of this.players) this.step(p, inputs.get(p.id) ?? IDLE);
-    for (const b of this.solid) b.foe && b.gone <= 0 && this.mind(b, b.foe), this.drift(b);
+    for (const b of this.solid) b.foe && b.gone <= 0 && (b.by ? this.wriggle(b, b.foe) : this.mind(b, b.foe)), this.drift(b);
     for (const q of this.zones) this.stock(q);
     this.scoop();
     for (const f of this.falls) if ((f.t -= TICK) <= 0) f.lying ? this.logs(f) : (this.timber(f), (f.lying = true), (f.t = FALL.lie));
@@ -189,6 +191,7 @@ export class World {
     const early = (p.act === "blow" && !p.air && p.t < m!.from * 0.7) || (p.act === "job" && !p.job!.done);
 
     if (i.trade) this.trade(p, i.trade);
+    if (i.raise) this.raise1(p, i.raise);
     // 베기나 캐기는 끝날 때까지 이어진다. 움직이거나 다른 것을 하면 그친다
     if (p.chore) {
       const b = this.bodies[p.chore.target], stop = b.gone > 0 || !!b.stump !== p.chore.stump || go || held || p.want.roll > 0 || p.want.use > 0 || p.want.jump > 0 || p.act === "hurt" || Math.hypot(b.x - p.x, b.z - p.z) > b.r + 2;
@@ -208,13 +211,13 @@ export class World {
       // 굴러서 몸에 붙은 불을 끈다
       if (p.state.burn > 0) (p.state.burn = 0), this.events.push({ type: "change", what: "player", id: p.id, change: "out" });
       this.events.push({ type: "roll", who: p.id });
-    } else if (p.want.jump > 0 && (!p.air || (p.ledge > 0 && p.vy <= 0)) && loose && !(held && held.mass > p.strength * 2) && this.spend(p, RULES.jump.cost)) {
+    } else if (p.want.jump > 0 && (!p.air || (p.ledge > 0 && p.vy <= 0)) && loose && !(held && held.mass > p.stats.str * 2) && this.spend(p, RULES.jump.cost)) {
       this.end(p);
       p.want.jump = 0;
       p.air = true;
       p.ledge = 0;
       // 무거운 것을 들면 낮게 뛴다
-      p.vy = RULES.jump.up * (held ? 1 - 0.35 * Math.min(1, held.mass / (p.strength * 4)) : 1);
+      p.vy = RULES.jump.up * (held ? 1 - 0.35 * Math.min(1, held.mass / (p.stats.str * 4)) : 1);
       p.airV = go ? (i.run && wish > 0.6 ? RULES.run : RULES.walk) : RULES.walk;
       p.airCombo = 0;
       this.events.push({ type: "jump", who: p.id });
@@ -234,7 +237,7 @@ export class World {
     } else if (p.want.use > 0 && loose && held) {
       if (this.spend(p, Math.min(40, 6 + held.mass * 0.5))) {
         this.begin(p, "throw");
-        p.yaw = i.aim ?? this.lean(p, go ? yawOf(wx, wz) : p.yaw, throwFar(p.strength, held.mass));
+        p.yaw = i.aim ?? this.lean(p, go ? yawOf(wx, wz) : p.yaw, throwFar(p.stats.str, held.mass));
         p.far = i.far ?? Infinity;
         p.pouring = i.pour && (held.fill?.kg ?? 0) > 0;
         this.events.push({ type: "throw", who: p.id });
@@ -293,7 +296,7 @@ export class World {
       const k = Math.max(0, 1 - p.t / 0.22);
       (vx = p.dx * k * 5), (vz = p.dz * k * 5);
     } else {
-      const slow = (held ? 1 - 0.55 * Math.min(1, held.mass / (p.strength * 4)) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null ? 0.55 : 1), v = (p.air ? p.airV : i.run && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
+      const slow = (held ? 1 - 0.55 * Math.min(1, held.mass / (p.stats.str * 4)) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null ? 0.55 : 1), v = (p.air ? p.airV : i.run && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
       // 출발과 멈춤이 뚝뚝 끊기지 않게 잠깐에 걸쳐 바뀐다. 공중에서는 더 둔하다
       const slick = !p.air && this.slippery(p.x, p.z, p.y), k = p.air ? 0.1 : slick ? 0.035 : go ? RULES.gain : RULES.slip;
       (p.gx += (wx * v - p.gx) * k), (p.gz += (wz * v - p.gz) * k);
@@ -347,7 +350,7 @@ export class World {
 
     if (held && p.hold >= 0) this.carry(p, held);
     p.rest = Math.max(0, p.rest - TICK);
-    if (p.rest <= 0) p.stamina = Math.min(RULES.stamina, p.stamina + RULES.regen * TICK);
+    if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * TICK);
   }
   /** 사람이 설 수 있는 자리로 맞춘다. */
   fit(p: Player, x: number, z: number): [number, number] {

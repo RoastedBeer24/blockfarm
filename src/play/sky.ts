@@ -1,5 +1,6 @@
 // 하루의 빛: 시각마다 정해 둔 빛깔 사이를 부드럽게 옮겨 간다.
 import * as THREE from "three";
+import { SUN } from "../render/models";
 
 /** 시각(시), 해나 달의 빛깔과 세기, 하늘빛, 땅에서 되비치는 빛, 그 세기, 배경. */
 type Key = [number, string, number, string, string, number, string];
@@ -14,6 +15,16 @@ const KEYS: Key[] = [
   [21.5, "#8fa8ff", 0.62, "#8894dc", "#5c5aa4", 1.2, "#2f3568"],
   [26, "#8098f0", 0.5, "#7480c8", "#504e96", 1.08, "#232850"],
 ];
+/** 해가 지고 달로 바뀌는 때. 앞뒤로 빛이 잠깐 사그라들어 그림자가 껑충 뛰는 것이 보이지 않는다. */
+const DUSK = 20.2, FADE = 0.6;
+/** 한 번에 옮기는 각도. 이보다 잘게 옮기면 그림자 가장자리가 늘 스멀거리고, 크면 툭툭 끊겨 보인다. */
+const NOTCH = Math.PI / 720;
+/** 그 시각에 해나 달이 있는 쪽. 해는 동쪽(+x)에서 떠 남쪽(+z, 카메라 쪽) 하늘을 돌아 서쪽(-x)으로 진다. */
+export function sunAt(h: number, out: THREE.Vector3): THREE.Vector3 {
+  const day = h < DUSK, k = day ? (h - 6) / (DUSK - 6) : (h - DUSK) / (26 - DUSK), notch = (v: number) => Math.round(v / NOTCH) * NOTCH;
+  const round = notch(day ? Math.PI * (0.02 + 0.96 * k) : Math.PI * (0.2 + 0.45 * k)), tall = notch((day ? 24 + 40 * Math.sin(Math.PI * k) : 38 + 16 * Math.sin(Math.PI * k)) * (Math.PI / 180));
+  return out.set(Math.cos(round) * Math.cos(tall), Math.sin(tall), Math.sin(round) * Math.cos(tall));
+}
 const A = new THREE.Color(), B = new THREE.Color();
 export class Sky {
   /** 빛을 셈하지 않는 재질(물 따위)에 곱할 빛깔. */
@@ -31,6 +42,14 @@ export class Sky {
     mix(1, this.sun.color), mix(3, this.hemi.color), mix(4, this.hemi.groundColor);
     this.sun.intensity = a[2] + (b[2] - a[2]) * k;
     this.hemi.intensity = a[5] + (b[5] - a[5]) * k;
+    sunAt(h, SUN);
+    // 낮게 뜬 해는 땅을 비스듬히 비춰 어두워진다. 아침저녁이 너무 어둡지 않게 조금 메운다
+    const low = (0.87 / SUN.y) ** 0.4;
+    this.sun.intensity *= low;
+    // 바뀌는 동안 사그라든 만큼은 하늘빛이 조금 메운다
+    const dip = Math.min(1, Math.abs(h - DUSK) / FADE);
+    this.hemi.intensity += this.sun.intensity * (1 - dip) * 0.4;
+    this.sun.intensity *= dip;
     mix(6, this.scene.background as THREE.Color);
     (this.scene.fog as THREE.Fog).color.copy(this.scene.background as THREE.Color);
     this.night = Math.max(0, Math.min(1, (h - 18.6) / 2.2));

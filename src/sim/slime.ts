@@ -1,4 +1,5 @@
 // 슬라임. World에 붙는 함수들이다 (world.ts가 모은다).
+import { mod } from "./growth";
 import { calm, soak } from "./matter";
 import { type Liquid, LIQUIDS, POOL } from "./stuff";
 import { type Item, isCrop } from "./items";
@@ -68,15 +69,16 @@ export const slime = {
     f.t += TICK;
     f.cool -= TICK;
     const q = this.zones[f.zone], inside = (x: number, z: number, m = 0) => x > q.x0 - m && x < q.x1 + m && z > q.z0 - m && z < q.z1 + m;
-    let prey: Player | null = null, near = f.alert > 0 ? 11 : 7.5;
+    let prey: Player | null = null, near = Infinity;
     for (const p of this.players) {
       const d = Math.hypot(p.x - b.x, p.z - b.z);
-      if (!p.down && d < near && inside(p.x, p.z, 1.2)) (near = d), (prey = p);
+      // 몸이 가벼운 사람은 늦게 알아챈다
+      if (!p.down && d < near && d < (f.alert > 0 ? 11 : 7.5) - 0.4 * mod(p.stats.dex) && inside(p.x, p.z, 1.2)) (near = d), (prey = p);
     }
     f.prey = prey?.id ?? 0;
     const go = (m: Mood, wait = 0) => ((f.mood = m), (f.t = 0), (f.wait = wait));
-    // 고인 액체에 닿으면 빨아들인다. 웅덩이는 그만큼 줄어든다
-    let pool: Puddle | null = null, dry = 7;
+    // 고인 액체에 닿으면 빨아들인다. 웅덩이는 그만큼 줄어든다. 코앞의 것만 알아챈다
+    let pool: Puddle | null = null, dry = 1.9;
     for (const k of this.puddles) {
       const d = Math.hypot(k.x - b.x, k.z - b.z), l = k.liquid ?? "water";
       if (k.burn! > 0 || k.ice! > 0 || k.r < 0.2) continue;
@@ -84,24 +86,19 @@ export const slime = {
         this.drink(b, f, l, TICK * 0.4);
         k.r = POOL * Math.sqrt(Math.max(0, (k.r / POOL) ** 2 - TICK * 0.12));
       }
-      if (d < dry && inside(k.x, k.z) && (burning ? l === "water" : f.full < 0.35)) (dry = d), (pool = k);
+      if (d - k.r < dry && inside(k.x, k.z) && !burning && f.full < 0.35) (dry = d - k.r), (pool = k);
     }
     const landed = b.vy <= 0 && b.y <= this.under(b.x, b.z, b.y, b) + 1e-3;
     if (f.mood === "idle") {
       if (prey) f.yaw += turnTo(f.yaw, yawOf(prey.x - b.x, prey.z - b.z)) * 0.08;
       if (f.t < f.wait && !burning) return;
-      const wary = glide ? 1.25 : 0.9;
-      if (prey && near < 3.4 && f.cool <= 0 && !burning && !(pool && dry < 1.5) && !this.scorching(prey.x, prey.z, wary - 0.5) && !this.scorching((prey.x + b.x) / 2, (prey.z + b.z) / 2, wary - 0.4)) (f.tx = prey.x), (f.tz = prey.z), go("crouch", 0.62), this.events.push({ type: "crouch", target: b.id });
+      if (prey && near < 3.4 && f.cool <= 0 && !burning) (f.tx = prey.x), (f.tz = prey.z), go("crouch", 0.62), this.events.push({ type: "crouch", target: b.id });
       else {
-        const goal = pool as Puddle | null, home = goal && dry > goal.r * 0.5 && (burning || !prey || dry < near) ? yawOf(goal.x - b.x, goal.z - b.z) : null;
+        const goal = pool as Puddle | null, home = goal && !prey && dry > -goal.r * 0.5 && this.dice() < 0.5 ? yawOf(goal.x - b.x, goal.z - b.z) : null;
         let a = home ?? (burning ? this.dice() * 6.28 : prey ? yawOf(prey.x - b.x, prey.z - b.z) + (near < 2.2 ? 2.2 : (this.dice() - 0.5) * 0.7) : this.dice() * 6.28);
-        // 불을 꺼린다: 뛰어내릴 자리나 가는 길이 뜨거우면 옆으로 돌린다
-        for (const turn of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) {
-          const [ax, az] = dirOf(a + turn);
-          if (this.scorching(b.x + ax * 1.5, b.z + az * 1.5, wary) || this.scorching(b.x + ax * 0.8, b.z + az * 0.8, wary)) continue;
-          a += turn;
-          break;
-        }
+        // 뜨거운 것에 코가 닿을 만하면 움찔해 아무 데로나 튼다. 돌아갈 길을 찾지는 못한다. 제 몸에 불이 붙으면 허둥대기만 한다
+        const [ax, az] = dirOf(a);
+        if (!burning && this.scorching(b.x + ax * 0.8, b.z + az * 0.8, 0.45)) a += (this.dice() < 0.5 ? 1 : -1) * (1.2 + this.dice() * 1.9);
         f.yaw = a;
         go("ready", burning ? 0.06 : glide ? 0.12 : 0.2);
       }
@@ -145,8 +142,22 @@ export const slime = {
     if (t <= 0 || (f.mood === "splat" && f.wait - f.t > t)) return;
     (f.mood = f.mood === "splat" ? "splat" : "stun"), (f.t = 0), (f.wait = t);
   },
+  /** 붙잡힌 몬스터가 버둥거린다. 무거울수록, 잡은 사람의 힘이 약할수록 빨리 빠져나간다. */
+  wriggle(this: World, b: Body, f: Foe): void {
+    const p = this.players.find((q) => q.hold === b.id);
+    (f.mood = "stun"), (f.wait = 9), (f.t += TICK * (0.35 + b.mass / ((p?.stats.str ?? 10) * 4)));
+    if (!p || f.t < 3.2) return;
+    this.free(p, b);
+    (f.t = 0), (f.wait = 0.5), (b.y = p.y + 0.4);
+    [b.x, b.z] = this.walls.settle(p.x - Math.sin(p.yaw) * (RULES.radius + b.r + 0.05), p.z - Math.cos(p.yaw) * (RULES.radius + b.r + 0.05), b.r, b.y, b.h);
+    this.events.push({ type: "wriggle", who: p.id, target: b.id });
+  },
   slay(this: World, b: Body): void {
     if (b.gone > 0) return;
+    const bearer = b.by ? this.players.find((q) => q.hold === b.id) : undefined;
+    if (bearer) this.free(bearer, b);
+    // 곁에서 싸운 모두가 똑같이 배운다
+    for (const p of this.players) if (!p.down && Math.hypot(p.x - b.x, p.z - b.z) < 14) this.gain(p, "fight", 15);
     this.events.push({ type: "slain", target: b.id });
     b.gone = 1e9;
     b.state = calm();

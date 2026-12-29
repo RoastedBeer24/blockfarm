@@ -135,3 +135,9 @@ npm run build           # 타입 검사와 빌드
 - 새 그릇: `KINDS`에 `cap`을 주면 붓기, 뜨기, 채우기, 씻기가 저절로 된다. `tests/vessel.test.ts`에 한 줄 더한다.
 - 재질의 되튐과 끌림은 `NATURE`의 `bounce`, `grip`이다.
 - 새 무기나 연장: `weapons.ts`에 `forge({ mass, … })`로 적는다. 시간과 스태미나는 롱소드(1.6kg)를 휘두를 때의 값으로 적고 무게에 따른 차이는 forge가 매긴다. 이어 하는 일의 휘두르기가 연격과 다르면 `work`에 둔다.
+
+## 능력치와 기술에 쓰임을 더할 때
+- 셈은 `src/sim/growth.ts`의 `mod(점수)`와 `levelOf(경험치)`로 한다. 체력과 스태미나의 끝은 100이 아니라 `maxHealth(p)`, `maxStamina(p)`다.
+- 새 쓰임은 `STATS`나 `SKILLS`의 설명에도 적는다. 인물 탭과 능력 탭이 이 글을 그대로 보인다.
+- 기술이 늘 자리에서 `this.gain(p, "farm", 몫)`을 부른다.
+- 새 몬스터가 미끄러워 잡히지 않는다면 `KINDS`에 `slips: true`를 적는다. 적지 않으면 무게와 근력에 따라 저절로 들린다.

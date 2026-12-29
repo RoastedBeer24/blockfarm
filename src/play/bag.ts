@@ -26,7 +26,7 @@ export class BagView {
   private over = -1;
   private drag: { x: number; y: number; id: number; moved: boolean; el: HTMLElement } | null = null;
   private seen = -1;
-  onTrade: (t: { sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean }) => void = () => {};
+  onTrade: (t: { toss?: Item; sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean }) => void = () => {};
   onPick: () => void = () => {};
   /** 물건의 설명 (hint.ts의 tell). */
   tell: (t: Thing) => { name: string; about: string; facts: [string, string][] } = (t) => ({ name: this.name(t), about: "", facts: [] });
@@ -96,6 +96,9 @@ export class BagView {
       if (!d || e.pointerId !== d.id) return;
       const to = this.slotAt(e.clientX, e.clientY);
       if (ok && d.moved && to >= 0 && to !== this.held) ([this.slots[to], this.slots[this.held]] = [this.slots[this.held], this.slots[to]]), (this.seen = to), this.onPick();
+      // 창 밖에 놓으면 발 앞에 하나 떨군다. 연장은 버리지 않는다
+      const t = ok && d.moved && to < 0 && !document.elementFromPoint(e.clientX, e.clientY)?.closest(".win") ? this.slots[this.held] : null;
+      if (t && !isTool(t)) this.onTrade({ toss: t });
       this.letGo();
     };
     addEventListener("pointerup", end(true));
@@ -168,11 +171,11 @@ export class BagView {
     [...$("#toolbar").children].forEach((b, i) => fill(b as HTMLElement, i));
     if (!this.open) return;
     [...$("#grid").children].forEach((b, i) => fill(b as HTMLElement, i));
-    const ship = this.open === "ship", t = this.seen >= 0 ? this.slots[this.seen] : null, sum = (Object.entries(w.shipped) as [Item, number][]).reduce((a, [k, n]) => a + ITEM[k].price * n, 0);
+    const ship = this.open === "ship", t = this.seen >= 0 ? this.slots[this.seen] : null, sum = (Object.entries(w.shipped) as [Item, number][]).reduce((a, [k, n]) => a + w.worth(k) * n, 0);
     $("#bagname").textContent = ship ? "출하 상자" : "가방";
     $("#tocraft").hidden = ship;
     const q = t && this.tell(t);
-    $("#about").innerHTML = t && q ? `<div class="big">${icon(t as Icon, 2)}<div><b>${q.name}</b><small>${q.about}</small></div></div>${ship ? "" : `<div class="facts">${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}</div>`}` : `<p>${ship ? "넣을 것을 누른다. 자기 전에는 도로 꺼낼 수 있다. 값은 다음 날 아침에 들어온다" : "끌어다 놓아 자리를 바꾼다. 두 번 누르면 지금 고른 툴바 칸으로 온다. 맨 윗줄이 툴바다"}</p>`;
+    $("#about").innerHTML = t && q ? `<div class="big">${icon(t as Icon, 2)}<div><b>${q.name}</b><small>${q.about}</small></div></div>${ship ? "" : `<div class="facts">${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}</div>`}` : `<p>${ship ? "넣을 것을 누른다. 자기 전에는 도로 꺼낼 수 있다. 값은 다음 날 아침에 들어온다" : "끌어다 놓아 자리를 바꾼다. 두 번 누르면 지금 고른 툴바 칸으로 온다. 창 밖으로 끌어 놓으면 하나씩 떨군다. 맨 윗줄이 툴바다"}</p>`;
     $("#ship").hidden = !ship;
     if (ship) {
       const list = (bag: Partial<Bag>, what: string) => (Object.entries(bag) as [Item, number][]).filter(([, n]) => n > 0).map(([k, n]) => `<button data-k="${k}" data-thing="${k}" aria-label="${ITEM[k].name} ${what}">${icon(k as Icon)}${n}</button>`).join("") || "없음";

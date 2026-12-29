@@ -1,4 +1,5 @@
 // 계산이 다루는 것들의 모양과 숫자. 함수는 두지 않는다.
+import type { Skill, Stat, Stats } from "./growth";
 import { type Change, type Matter, soak, type State } from "./matter";
 import { type Block } from "./shape";
 import type { Bag, Item } from "./items";
@@ -60,13 +61,16 @@ export interface Input {
   wield: number | null;
   /** 출하하거나 살 것. */
   /** sell은 상자에 넣고, back은 도로 꺼내고, buy는 씨앗을 주문하고, undo는 주문을 무른다. all이면 있는 대로 모두. */
-  trade: { sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean } | null;
+  /** toss는 하나를 바닥에 내던진다. */
+  trade: { toss?: Item; sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean } | null;
   /** 연장을 바꾼다: 다음(1)이나 앞(-1). */
   swap: number;
   /** 놓을 물건을 돌린 각도. */
   turn?: number;
   /** 만들 것과 그 횟수. */
   craft?: { make: Item; count: number } | null;
+  /** 올릴 능력치. */
+  raise?: Stat | null;
   /** 던질 곳을 고르는 동안 바라볼 쪽. */
   face: number | null;
   /** 겨눈 방향과 거리. 없으면 저절로 겨눈다. */
@@ -86,7 +90,9 @@ export interface Player {
   speed: number;
   /** 걷는 빠르기 (부드럽게 바뀐다). */
   gx: number; gz: number; ledge: number; mercy: number;
-  act: Act; t: number; blow: number; move: Blow | null; weapon: Weapon; strength: number;
+  act: Act; t: number; blow: number; move: Blow | null; weapon: Weapon;
+  /** 능력치와 기술 (growth.ts). points는 아직 쓰지 않은 능력치 점수. */
+  stats: Stats; skills: Record<Skill, number>; points: number;
   /** 맞는 순간의 멈춤. */
   still: number;
   health: number; hurtT: number; stamina: number; rest: number; tired: number;
@@ -132,12 +138,14 @@ interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fi
   cap?: number;
   /** 치면 터지는 수정. */
   gem?: "spark" | "frost";
+  /** 미끄러워 손에 잡히지 않는다. 이것이 없는 몬스터는 힘이 닿으면 들어서 던질 수 있다. */
+  slips?: boolean;
 }
 /** 물건의 성질. 새 물건은 여기에 한 줄 더한다. */
 export const KINDS: Record<Kind, Make> = {
   /** 붙박이: 나무, 울타리, 작물… 성질은 addFixture에서 준다. */
   fixture: { r: 0.4, h: 1, mass: 999, mat: "wood", hp: 40, fixed: true },
-  slime: { r: 0.5, h: 0.78, mass: 30, mat: "gel", hp: 40 },
+  slime: { r: 0.5, h: 0.78, mass: 30, mat: "gel", hp: 40, slips: true },
   dummy: { r: 0.36, h: 1.7, mass: 60, mat: "straw", hp: Infinity, fixed: true },
   grass: { r: 0.2, h: 0.3, mass: 0.1, mat: "grass", hp: 1, fixed: true },
   barrel: { r: 0.36, h: 0.95, mass: 20, mat: "wood", hp: 30, rolls: true },
@@ -160,6 +168,8 @@ export interface Body extends Make {
   still: number; left: number;
   /** 부서지거나 타서 없어진 뒤 돌아올 때까지. 0이면 있다. */
   gone: number;
+  /** 사람이 집어 던져 날아가는 몬스터. 부딪히면 다친다. */
+  hurled?: boolean;
   by: number; thrower: number; fly: number; homeX: number; homeY: number; homeZ: number;
   state: State; ache: number;
   /** 붙박이의 이름과, 막는 모양과, 헤치고 가는 자리. */
@@ -204,7 +214,9 @@ export interface Foe {
 }
 /** 던전 태그가 달린 지역. 몹은 여기서만 나오고 밖으로 쫓아 나오지 않는다. */
 export interface Zone { name: string; x0: number; z0: number; x1: number; z1: number; foe: "slime"; max: number; every: number }
-export interface Loot { id: number; kind: Item; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number }
+export interface Loot { id: number; kind: Item; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number;
+  /** 일부러 떨군 사람. 한 번 물러났다 와야 그 사람에게 도로 끌려온다. */
+  shy?: number }
 /** 헤치고 지나가는 것: 작물과 덤불. slow는 그 안에서 걷는 빠르기의 몫, h는 높이. */
 export interface Thicket { x: number; z: number; r: number; h: number; slow: number; off?: boolean }
 export interface Puddle { id: number; x: number; z: number; r: number; t: number;
@@ -245,6 +257,8 @@ export type Happening =
   | { type: "felled"; target: number; x: number; y: number; z: number; dx: number; dz: number; burnt?: boolean }
   | { type: "timber" | "logs"; x: number; z: number; dx: number; dz: number; coal: number }
   | { type: "pour"; who: number; liquid: Liquid; x: number; z: number; x1: number; z1: number }
+  | { type: "level"; who: number; skill: Skill; level: number }
+  | { type: "wriggle"; who: number; target: number }
   | { type: "plop"; x: number; y: number; z: number; power: number; liquid: Liquid }
   | { type: "drip"; x: number; y: number; z: number; liquid: Liquid }
   | { type: "flare"; x: number; z: number; r: number }
@@ -279,6 +293,7 @@ export const fold = (x: number, z: number) => Math.floor(z) * 1000 + Math.floor(
 /** 저장. fixed는 [없는가, 돌아올 날, 남은 튼튼함], plots는 [칸, 칸, 작물, 자란 정도, 젖었는가], props는 놓인 물건의 자리와 상태다. */
 export interface Save {
   v: 2 | 3; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?][];
+  stats?: Stats; skills?: Record<Skill, number>; points?: number;
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */

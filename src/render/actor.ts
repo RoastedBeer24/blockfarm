@@ -29,7 +29,7 @@ export const toon = (o: THREE.MeshLambertMaterialParameters, even = 0.45, selfle
   const m = new THREE.MeshLambertMaterial(o);
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = dropEdgeOn(evenLight(sh.vertexShader, even));
-    if (selfless) sh.vertexShader = skipOwnShadow(sh.vertexShader, selfless);
+    if (selfless) skipOwnShadow(sh, selfless);
   };
   m.customProgramCacheKey = () => `toon ${even} ${selfless}`;
   return m;

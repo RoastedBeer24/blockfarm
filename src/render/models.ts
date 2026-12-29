@@ -140,13 +140,13 @@ export const dropEdgeOn = (vertexShader: string): string =>
     gl_Position.z = far.z / far.w * gl_Position.w;
   }`);
 
-/** 해가 있는 쪽 (장면의 해와 같아야 한다). */
+/** 해(밤에는 달)가 있는 쪽. 시각에 따라 sky.ts가 제자리에서 바꾸고, 셰이더와 그림자는 모두 이 하나를 본다. */
 export const SUN = new THREE.Vector3(-7, 26, 12).normalize();
 /** 셰이더 조각: 그림자를 재는 자리를 해 쪽으로 k칸 옮겨, 제 몸이 드리운 그림자를 건너뛴다. */
-export const skipOwnShadow = (vertexShader: string, k: number): string => {
-  const s = SUN.clone().multiplyScalar(k);
-  return vertexShader.replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>
+export const skipOwnShadow = (sh: THREE.WebGLProgramParametersWithUniforms, k: number): void => {
+  sh.uniforms.uSunAt = { value: SUN };
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform vec3 uSunAt;").replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-      vDirectionalShadowCoord[ 0 ] += directionalShadowMatrix[ 0 ] * vec4( ${s.x.toFixed(4)}, ${s.y.toFixed(4)}, ${s.z.toFixed(4)}, 0.0 );
+      vDirectionalShadowCoord[ 0 ] += directionalShadowMatrix[ 0 ] * vec4( uSunAt * ${k.toFixed(2)}, 0.0 );
     #endif`);
 };

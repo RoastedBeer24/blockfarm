@@ -694,12 +694,19 @@ describe("슬라임과 액체", () => {
     expect(g.blunt).toBeLessThan(0.45);
     expect(g.fire).toBeGreaterThan(1.8);
   });
-  it("불을 피해 다닌다", () => {
-    const { w, b } = field();
-    for (let i = 0; i < 5; i++) w.add("campfire", 17.5, 11 + i * 2);
-    let burnt = 0;
-    run(w, 60, () => ((burnt += b.state.burn > 0 ? 1 : 0), {}));
-    expect(burnt).toBe(0);
+  it("불이 붙으면 허둥댈 뿐, 물을 찾아가지 않는다", () => {
+    // 물웅덩이를 어느 쪽에 두든 달아나는 길이 같다
+    const go = (x: number) => {
+      const w = make();
+      w.join(1, 3, 3);
+      const b = w.add("slime", 15, 15);
+      w.puddles.push({ id: 7, x, z: 15, r: 1, t: 1e9, liquid: "water", spring: true } as never);
+      b.state.burn = 4;
+      const path: number[] = [];
+      run(w, 1.5, () => (path.push(b.x), {}));
+      return path;
+    };
+    expect(go(19.5)).toEqual(go(10.5));
   });
   it("기름 웅덩이는 불이 닿으면 확 타오른다", () => {
     const w = make();

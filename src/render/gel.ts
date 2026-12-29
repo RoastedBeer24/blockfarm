@@ -28,7 +28,9 @@ export function gelMaterials(look: Gel, id: number, time: { value: number }) {
   const patch = (sh: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(sh.uniforms, { uTime: time, uDeep: hue.deep, uBody: hue.body, uGlow: hue.glow, uMid: { value: look.mid }, uR: { value: new THREE.Vector3(...look.r) }, uSun: { value: SUN } });
     // 면이 픽셀 칸의 경계에 놓이면 칸이 오락가락해 점점이 지글거린다. 그래서 조금 안쪽에서 잰다 (vRest)
-    sh.vertexShader = skipOwnShadow(wobble(sh.vertexShader), 2.2).replace("#include <common>", "#include <common>\nvarying vec3 vRest;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position - normal * 0.012;");
+    sh.vertexShader = wobble(sh.vertexShader);
+    skipOwnShadow(sh, 2.2);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRest;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position - normal * 0.012;");
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>
         varying vec3 vRest;

@@ -1,5 +1,6 @@
 // 사람이 하는 일의 표. 일 하나가 한 줄이다: 이름, 동작, 걸리는 시간, 결과가 나는 때, 다가설 거리, 그리고 결과.
 // 새 일은 여기에 한 줄 더하고, 언제 할 수 있는지는 work.ts의 offers에 적는다. 한 번에 한 일만 하며, 끝나거나 끊기면 남는 것이 없다.
+import { maxHealth } from "./growth";
 import { soak } from "./matter";
 import { RECIPES } from "./craft";
 import { CROPS, type Crop, type Item, ITEM, RAW, FUELS } from "./items";
@@ -7,7 +8,7 @@ import { FLAME_EDGE } from "./stuff";
 import { type Body, type Deed, type Grip, nameOf, type Player } from "./types";
 import type { World } from "./world";
 
-export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 쓰는 물건. */ item?: Item; /** 놓을 물건을 돌린 각도. */ turn?: number; /** 만드는 것의 차례(RECIPES)와, 이어서 더 만들 횟수. */ recipe?: number; more?: number; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
+export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 쓰는 물건. */ item?: Item; /** 놓을 물건을 돌린 각도. */ turn?: number; /** 만드는 것의 차례(RECIPES)와, 이어서 더 만들 횟수. */ recipe?: number; more?: number; /** 만드는 데 걸리는 시간의 몫 (지능). */ pace?: number; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
 export interface JobDef {
   name: string;
   clip?: string; time?: number; at?: number;
@@ -61,7 +62,7 @@ export const JOBS: Record<Deed, JobDef> = {
   eat: { name: "먹기", clip: "eat", time: 0.85, at: 0.5, run: (w, p, _b, j) => {
     if (!(p.bag[j.item!] > 0)) return;
     p.bag[j.item!]--;
-    p.health = Math.min(100, p.health + ITEM[j.item!].food!);
+    p.health = Math.min(maxHealth(p), p.health + ITEM[j.item!].food!);
     w.events.push({ type: "ate", who: p.id, item: j.item!, amount: ITEM[j.item!].food! });
   } },
   ship: { name: "출하하기", clip: "open", time: 0.4, at: 0.22, near: 0.8 },
@@ -74,7 +75,8 @@ export function timing(w: World, j: Job): { clip: string; time: number; at: numb
   if (j.deed === "harvest") return CROPS[nameOf(w.bodies[j.target]) as Crop];
   if (j.deed === "craft") {
     const r = RECIPES[j.recipe!];
-    return { clip: r.at === "fire" ? "cook" : "craft", time: r.time, at: r.time * 0.86 };
+    const time = r.time * (j.pace ?? 1);
+    return { clip: r.at === "fire" ? "cook" : "craft", time, at: time * 0.86 };
   }
   return { clip: d.clip!, time: d.time!, at: d.at! };
 }

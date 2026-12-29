@@ -1,7 +1,8 @@
 // 제작: 재료로 만들고, 만든 것을 놓고, 도로 챙긴다. 불을 붙이고 끄는 것도 여기 있다. World에 붙는 함수들이다.
+import { mod } from "./growth";
 import { type Item, ITEM } from "./items";
 import type { Job } from "./jobs";
-import { calm, NATURE } from "./matter";
+import { calm, canLift, NATURE } from "./matter";
 import { type Bench, type Body, dirOf, type Kind, KINDS, type Player, RULES } from "./types";
 import type { World } from "./world";
 
@@ -57,7 +58,7 @@ export const craft = {
     if (lack) return this.events.push({ type: "lack", who: p.id, need: lack }), false;
     const kind = r.at === "bench" ? "bench" : "campfire", site = r.at === "hand" ? null : this.solid.filter((b) => b.kind === kind && b.gone <= 0 && !b.by && (r.at === "bench" || b.state.burn > 0)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     const [fx, fz] = dirOf(p.yaw);
-    return this.start(p, { deed: "craft", target: site?.id ?? -1, x: site?.x ?? p.x + fx * 0.6, z: site?.z ?? p.z + fz * 0.6, done: false, still: true, item: make, recipe: i, more: Math.max(0, Math.min(count, this.canMake(p, r)) - 1) });
+    return this.start(p, { deed: "craft", target: site?.id ?? -1, x: site?.x ?? p.x + fx * 0.6, z: site?.z ?? p.z + fz * 0.6, done: false, still: true, item: make, recipe: i, pace: 1 - 0.05 * mod(p.stats.int), more: Math.max(0, Math.min(count, this.canMake(p, r)) - 1) });
   },
   /** 하나가 다 되었다. 재료는 이때 줄어든다. 그래서 하다 말아도 잃는 것이 없다. */
   made(this: World, p: Player, j: Job): void {
@@ -117,6 +118,20 @@ export const craft = {
     // 쓰던 것부터 꺼낸다
     if (old) (b.left = old[0]), b.fire && (b.fuel = old[1]);
     this.events.push({ type: "built", target: b.id });
+  },
+  /** 손에 들 만한 세간인가: 한자리에 두는 것(모닥불)이 아니고, 힘이 닿는다. */
+  handy(this: World, p: Player, item: Item): boolean {
+    const q = ITEM[item].place && KINDS[ITEM[item].place!];
+    return !!q && !q.fixed && canLift(p.stats.str, q.mass);
+  },
+  /** 가방의 물건을 꺼내 두 손에 든다. */
+  unpack(this: World, p: Player, item: Item): Body | null {
+    if (!this.handy(p, item) || !(p.bag[item] > 0) || p.hold >= 0 || this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return null;
+    const b = this.build(ITEM[item].place!, p.x, p.z, p.y), old = p.worn[item]?.pop();
+    p.bag[item]--;
+    if (old) (b.left = old[0]), b.fire && (b.fuel = old[1]);
+    this.pickUp(p, b);
+    return b;
   },
   /** 챙길 수 있는 물건인가. 빈 글이면 된다. */
   packable(b: Body): string | null {
