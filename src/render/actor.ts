@@ -268,6 +268,8 @@ export class Actor {
   }
 
   /** 동작 위에 덧대는 자세: 뼈의 이름과 각도(도). 횃불을 앞으로 내미는 팔처럼 무엇을 하든 그대로인 것. */
+  /** 손에 든 것을 자루를 축으로 돌린 각도 (낫을 안쪽으로 벨 때 날을 앞세운다). */
+  twist = 0;
   readonly over = new Map<string, [number, number, number]>();
   private under = new Map<THREE.Bone, THREE.Quaternion>();
   update(dt: number): void {
@@ -280,6 +282,9 @@ export class Actor {
       const b = this.bones.get(n);
       if (b) this.under.set(b, b.quaternion.clone()), b.rotation.set(x * THREE.MathUtils.DEG2RAD, y * THREE.MathUtils.DEG2RAD, z * THREE.MathUtils.DEG2RAD);
     }
+    // 손목을 돌려 쥔다
+    const grip = this.twist ? this.bones.get("held") : undefined;
+    if (grip) this.under.has(grip) || this.under.set(grip, grip.quaternion.clone()), grip.rotateZ(this.twist);
     if (this.glow > 0 && this.skin) this.skin.emissive.setScalar((this.glow = Math.max(0, this.glow - dt * 7)) * 0.2);
     if (this.ember) this.ember.opacity = this.hot * 0.92;
     if (this.ghost) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1);

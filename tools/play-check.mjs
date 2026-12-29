@@ -118,7 +118,7 @@ const pc = async () => {
   await p.keyboard.up("ControlLeft");
   ok("Ctrl을 떼면 설명이 사라진다", await p.waitForFunction(() => document.querySelector("#tip").hidden, null, { timeout: 1500 }).then(() => true, () => false));
   await p.mouse.move(320, 160);
-  // 물이 담긴 항아리는 씻기 같은 할 일이 있다. 끼얹기는 상호작용 단추로 한다
+  // 물이 담긴 항아리는 씻기 같은 할 일이 있다. 붓기는 상호작용 단추로 한다
   await p.evaluate((id) => { const w = window.__play.world.now, m = w.players[0]; Object.assign(w.bodies[id], { x: m.x + 0.9, z: m.z, vx: 0, vz: 0 }), w.fillTo(w.bodies[id], 3, "water"); }, jar);
   await p.waitForTimeout(300);
   await p.mouse.down({ button: "right" });
@@ -133,9 +133,9 @@ const pc = async () => {
   await p.mouse.move(400, 190);
   await p.mouse.down({ button: "right" });
   await p.waitForTimeout(420);
-  ok("물이 든 것을 들고 상호작용을 누르고 있으면 끼얹을 자리가 보인다", (await p.textContent("#offer")).includes("떼면 끼얹는다"), await p.textContent("#offer"));
+  ok("물이 든 것을 들고 상호작용을 누르고 있으면 부을 자리가 보인다", (await p.textContent("#offer")).includes("떼면 붓는다"), await p.textContent("#offer"));
   await p.mouse.up({ button: "right" });
-  ok("떼면 끼얹고 그릇은 손에 남는다", await p.waitForFunction((id) => window.__play.world.now.bodies[id].fill.kg < 0.5 && window.__play.world.now.players[0].hold === id, jar, { timeout: 1500 }).then(() => true, () => false));
+  ok("떼면 붓고 그릇은 손에 남는다", await p.waitForFunction((id) => window.__play.world.now.bodies[id].fill.kg < 0.5 && window.__play.world.now.players[0].hold === id, jar, { timeout: 1500 }).then(() => true, () => false));
   await p.waitForTimeout(700);
   await p.keyboard.press("KeyG", { delay: 50 });
   await hold(false);

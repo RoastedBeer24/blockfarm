@@ -58,8 +58,8 @@ export interface Infusion {
   about: string;
 }
 export const LIQUIDS: Record<Liquid, { name: string; keep: number; into: Infusion }> = {
-  water: { name: "물", keep: 14, into: { name: "물먹은", guard: { slash: 0.2, pierce: 0.4, blunt: 0.65, fire: 0.3 }, life: 25, pace: 0.85, wide: 0.4, keep: 60, about: "물을 머금어 크고 튼튼하며 불이 붙지 않는다" } },
-  oil: { name: "기름", keep: 90, into: { name: "기름진", guard: { slash: 0.14, pierce: 0.3, blunt: 0.22, fire: 2.4 }, life: 0, pace: 1.35, wide: 0, glide: true, keep: 80, about: "기름을 머금어 미끄러지고, 타격이 헛돈다. 대신 불에 몹시 약하다" } },
+  water: { name: "물", keep: 14, into: { name: "물", guard: { slash: 0.2, pierce: 0.4, blunt: 0.65, fire: 0.3 }, life: 25, pace: 0.85, wide: 0.4, keep: 60, about: "물을 흡수해 크고 튼튼하며 불이 붙지 않는다" } },
+  oil: { name: "기름", keep: 90, into: { name: "기름", guard: { slash: 0.14, pierce: 0.3, blunt: 0.22, fire: 2.4 }, life: 0, pace: 1.35, wide: 0, glide: true, keep: 80, about: "기름을 흡수해 미끄러지고, 타격이 잘 통하지 않는다. 대신 불에 매우 약하다" } },
 };
 /** 이만한 무게(kg)를 쏟으면 넓이가 POOL칸이 된다. */
 export const POUR = 24;

@@ -759,13 +759,16 @@ export const wears: ModelDef[] = [
     h.add("held", [3.7, G - 0.9, -17], [4.5, G + 0.9, -14.8], blade);
     h.add("held", [3.4, G - 0.7, -4.4], [4.8, G + 0.7, -3.2], mat(D.eye, { lift: 0.2 }));
   }),
+  // 낫: 자루 끝에서 앞으로 나간 날이 초승달로 휘어 아래로 든다. 날(안쪽)이 몸과 땅을 본다
   make("held-sickle", (h) => {
-    const G = 9.3;
-    h.add("held", [3.6, G - 0.5, -3], [4.6, G + 0.5, 3], wood(from("#a9744c")));
-    h.add("held", [3.8, G - 0.8, -6.4], [4.4, G + 0.8, -2.8], mat(steel));
-    h.add("held", [3.8, G - 0.7, -8], [4.4, G + 2.4, -6.2], mat(steel, { lift: 0.1 }));
-    h.add("held", [3.8, G + 2, -7.4], [4.4, G + 5, -5.8], mat(steel, { lift: 0.2 }));
-    h.add("held", [3.5, G - 0.7, 2.6], [4.7, G + 0.7, 3.8], accent);
+    const G = 9.3, R = 4.1, cy = G - 0.8 * R, cz = -3.4 - 0.6 * R, n = 7, from0 = 127, to0 = -78;
+    h.add("held", [3.55, G - 0.55, -3.2], [4.65, G + 0.55, 3.2], wood(from("#a9744c")));
+    h.add("held", [3.4, G - 0.75, -4.2], [4.8, G + 0.75, -2.9], accent);
+    h.add("held", [3.45, G - 0.75, 2.8], [4.75, G + 0.75, 3.9], accent);
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, a = ((from0 + (to0 - from0) * u) * Math.PI) / 180, y = cy + R * Math.sin(a), z = cz - R * Math.cos(a), long = ((R * (from0 - to0) * Math.PI) / 180 / n) * 0.5 + 0.42, wide = i === n - 1 ? 0.45 : 0.95 - 0.35 * Math.abs(u - 0.4);
+      h.add("held", [3.8, y - wide, z - long], [4.4, y + wide, z + long], mat(steel, { lift: 0.05 + 0.2 * u }), [(a * 180) / Math.PI - 90, 0, 0], [4.1, y, z]);
+    }
   }),
   make("held-axe", (h) => {
     const G = 9.3;

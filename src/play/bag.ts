@@ -7,7 +7,7 @@ import { type Icon, icon } from "./ui";
 export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can";
 export type Thing = Tool | Item;
 export const TOOLS: Record<Tool, [string, string]> = {
-  sword: ["롱소드", "싸움에 쓴다. 나무나 바위에는 잘 안 듣는다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무와 나무로 된 것에 세 배로 잘 듣는다"], pick: ["곡괭이", "바위와 흙을 구운 것에 세 배로 잘 듣는다"], sickle: ["낫", "다 자란 양배추와 해바라기를 벤다. 풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 일군다. 빈 밭에 다시 쓰면 도로 메운다"], can: ["물뿌리개", "가리킨 곳에 물을 뿌린다. 빈 그릇도 채운다. 우물이나 샘에서 채운다"],
+  sword: ["롱소드", "싸움에 쓴다. 나무나 바위에는 효과가 적다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무와 나무로 된 물건에 3배의 피해를 준다"], pick: ["곡괭이", "바위와 도자기에 3배의 피해를 준다"], sickle: ["낫", "다 자란 양배추와 해바라기를 수확한다. 풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 밭으로 만든다. 빈 밭에 다시 쓰면 원래 땅으로 되돌린다"], can: ["물뿌리개", "가리킨 곳에 물을 뿌린다. 빈 그릇도 채운다. 우물이나 샘에서 채운다"],
 };
 export const isTool = (t: Thing | null): t is Tool => !!t && t in TOOLS;
 export const ROW = 12, SIZE = 36;
@@ -175,14 +175,14 @@ export class BagView {
     $("#bagname").textContent = ship ? "출하 상자" : "가방";
     $("#tocraft").hidden = ship;
     const q = t && this.tell(t);
-    $("#about").innerHTML = t && q ? `<div class="big">${icon(t as Icon, 2)}<div><b>${q.name}</b><small>${q.about}</small></div></div>${ship ? "" : `<div class="facts">${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}</div>`}` : `<p>${ship ? "넣을 것을 누른다. 자기 전에는 도로 꺼낼 수 있다. 값은 다음 날 아침에 들어온다" : "끌어다 놓아 자리를 바꾼다. 두 번 누르면 지금 고른 툴바 칸으로 온다. 창 밖으로 끌어 놓으면 하나씩 떨군다. 맨 윗줄이 툴바다"}</p>`;
+    $("#about").innerHTML = t && q ? `<div class="big">${icon(t as Icon, 2)}<div><b>${q.name}</b><small>${q.about}</small></div></div>${ship ? "" : `<div class="facts">${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}</div>`}` : `<p>${ship ? "넣을 것을 누른다. 자기 전에는 다시 꺼낼 수 있다. 돈은 다음 날 아침에 들어온다" : "끌어다 놓아 자리를 바꾼다. 두 번 누르면 지금 고른 툴바 칸으로 온다. 창 밖으로 끌어 놓으면 하나씩 버린다. 맨 윗줄이 툴바다"}</p>`;
     $("#ship").hidden = !ship;
     if (ship) {
       const list = (bag: Partial<Bag>, what: string) => (Object.entries(bag) as [Item, number][]).filter(([, n]) => n > 0).map(([k, n]) => `<button data-k="${k}" data-thing="${k}" aria-label="${ITEM[k].name} ${what}">${icon(k as Icon)}${n}</button>`).join("") || "없음";
       $("#sum").textContent = `상자에 든 것 ${sum}골드`;
       $("#bulk").textContent = this.bulk ? "한 번에 모두" : "한 번에 하나";
-      $("#inbox").innerHTML = list(w.shipped, "도로 꺼내기");
-      $("#coming").innerHTML = list(w.ordered, "주문 무르기");
+      $("#inbox").innerHTML = list(w.shipped, "다시 꺼내기");
+      $("#coming").innerHTML = list(w.ordered, "주문 취소");
     }
     for (const b of $("#buy").children) (b as HTMLButtonElement).disabled = w.money < ITEM[(b as HTMLElement).dataset.k as Item].cost!;
   }

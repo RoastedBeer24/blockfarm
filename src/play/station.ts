@@ -35,6 +35,6 @@ export class Station {
     this.last = key;
     $("#station .win").innerHTML = `<header><h2>${q.name}</h2><button data-close>닫기</button></header><p>${lit > 0 ? `${Math.ceil(lit)}초쯤 더 탄다` : `꺼져 있다. 땔감 ${Math.ceil(q.target.fuel ?? 0)}초치`}</p>`
       + `<div class="tabs">${q.tabs.map((t) => `<button data-tab="${t}" class="${t === q.tab ? "on" : ""}">${icon(t as Icon)}${JOBS[t].name}</button>`).join("")}</div>`
-      + (have.length ? have.map((k) => `<button class="use" data-item="${k}">${icon(k as Icon)}<span>${ITEM[k].name}<small>${p.bag[k]}개 있다</small></span><i class="to">→</i>${RESULT[q.tab]?.(k) ?? ""}</button>`).join("") : `<p>${q.tab === "cook" ? "구울 것이 없다. 거둔 작물이나 사과를 가져온다" : "넣을 것이 없다. 널빤지, 숯, 짚이 땔감이 된다"}</p>`);
+      + (have.length ? have.map((k) => `<button class="use" data-item="${k}">${icon(k as Icon)}<span>${ITEM[k].name}<small>${p.bag[k]}개 있다</small></span><i class="to">→</i>${RESULT[q.tab]?.(k) ?? ""}</button>`).join("") : `<p>${q.tab === "cook" ? "구울 것이 없다. 수확한 작물이나 사과가 필요하다" : "넣을 것이 없다. 판자, 숯, 짚을 땔감으로 쓸 수 있다"}</p>`);
   }
 }

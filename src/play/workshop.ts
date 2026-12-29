@@ -5,7 +5,7 @@ import type { Bench, World } from "../sim/world";
 import { type Icon, icon } from "./ui";
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
-const WHERE: Record<Bench, [string, string]> = { hand: ["손으로 만들기", ""], bench: ["작업대", "작업대 곁에서 만든다"], fire: ["모닥불", "타고 있는 모닥불 곁에서 만든다"] };
+const WHERE: Record<Bench, [string, string]> = { hand: ["손으로 만들기", ""], bench: ["작업대", "작업대 근처에서 만든다"], fire: ["모닥불", "타고 있는 모닥불 근처에서 만든다"] };
 export class Workshop {
   /** 어디서 만드는 중인가. hand는 가방 창의 탭이고, 나머지는 그 자리의 창이다. */
   at: Bench | null = null;

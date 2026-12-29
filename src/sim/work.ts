@@ -173,7 +173,7 @@ export const work = {
     }
     if (want === "till") {
       const [x, z] = this.ahead(p, at);
-      return { key: "till", v: 0, spot: { x, z, r: 0.5 }, target: null, place: { kind: "soil", x, z, r: 0.5 }, list: [{ deed: "till", ok: this.canTill(x, z), target: null, note: "여기는 일굴 수 없다" }] };
+      return { key: "till", v: 0, spot: { x, z, r: 0.5 }, target: null, place: { kind: "soil", x, z, r: 0.5 }, list: [{ deed: "till", ok: this.canTill(x, z), target: null, note: "여기는 밭으로 만들 수 없다" }] };
     }
     const all = this.targets(p), found = mark && all.some((q) => q.key === mark) ? all.filter((q) => q.key === mark) : all;
     const best = want ? found.find((q) => q.list.some((k) => k.deed === want && k.ok)) ?? found.find((q) => q.list.some((k) => k.deed === want)) : found[0];
@@ -206,7 +206,7 @@ export const work = {
         else if ((b.grown ?? 1) >= 1) {
           // 베어 거두는 작물(양배추, 해바라기)은 낫을 들어야 한다. 뽑거나 따는 것은 무엇을 들고 있든 된다
           const ok = reap || !CROPS[name].sickle;
-          put(v + (ok ? 0 : 0.5), b, [o("harvest", b, ok, ok ? "" : "낫을 들고 벤다")]);
+          put(v + (ok ? 0 : 0.5), b, [o("harvest", b, ok, ok ? "" : "낫을 들어야 수확할 수 있다")]);
         }
         // 물까지 준 것은 볼일이 없으니 뒤로 물린다
         else put(v + (dry ? 0.05 : 1.5), b, [dry]);

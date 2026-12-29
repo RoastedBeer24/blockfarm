@@ -22,7 +22,7 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
       const q = WEAPONS[n], hits = [...new Set(q.blows.map((b) => KIND[b.kind]))].join(", ");
       facts.push(["피해", `${hits} ${[...new Set(q.blows.map((b) => b.power))].join(", ")}`]);
       const one = q.blows[0], pace = one.free;
-      facts.push(["무게", `${q.mass}kg`], ["빠르기", `${pace < 0.45 ? "빠르다" : pace < 0.6 ? "보통" : pace < 0.72 ? "느리다" : "몹시 느리다"} (1초에 ${(1 / pace).toFixed(1)}번)`], ["스태미나", `한 번에 ${one.cost}`]);
+      facts.push(["무게", `${q.mass}kg`], ["공격 속도", `${pace < 0.45 ? "빠르다" : pace < 0.6 ? "보통" : pace < 0.72 ? "느리다" : "매우 느리다"} (1초에 ${(1 / pace).toFixed(1)}번)`], ["스태미나", `한 번에 ${one.cost}`]);
       for (const [m, k] of Object.entries(q.bite ?? {})) facts.push([MAT[m] ?? m, `${k}배`]);
       const s = p.blades[n];
       if (s.burn > 0) facts.push(["상태", "날이 불타고 있다"]);
@@ -38,12 +38,12 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
   if (d.fuel) facts.push(["땔감", span(d.fuel)]);
   if (d.seed) {
     const c = CROPS[d.seed];
-    facts.push(["자라는 데", `${c.days}일${c.again ? `, 그 뒤 ${c.again}일마다` : ""}`], ["주문", `${d.cost}골드`]);
+    facts.push(["성장 기간", `${c.days}일${c.again ? `, 그 뒤 ${c.again}일마다` : ""}`], ["주문", `${d.cost}골드`]);
   }
   if (d.place) facts.push(["쓰기", "땅을 가리켜 놓는다"]);
-  if (p.worn[t]?.length) facts.push(["쓰던 것", `${p.worn[t]!.length}개`]);
+  if (p.worn[t]?.length) facts.push(["사용하던 것", `${p.worn[t]!.length}개`]);
   if (used.length) facts.push(["재료", used.join(", ")]);
-  facts.push(["값", `${d.price}골드`]);
+  facts.push(["가격", `${d.price}골드`]);
   return { name: d.name, about: d.about, facts };
 }
 export class Hint {

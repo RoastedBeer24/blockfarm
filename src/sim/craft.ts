@@ -54,7 +54,7 @@ export const craft = {
   craft(this: World, p: Player, make: Item, count: number): boolean {
     const i = RECIPES.findIndex((r) => r.make === make), r = RECIPES[i];
     if (!r) return false;
-    const lack = !this.benches(p).has(r.at) ? (r.at === "bench" ? "작업대 곁에서 만든다" : "타고 있는 모닥불 곁에서 만든다") : this.canMake(p, r) < 1 ? "재료가 모자라다" : "";
+    const lack = !this.benches(p).has(r.at) ? (r.at === "bench" ? "작업대 근처에서 만든다" : "타고 있는 모닥불 근처에서 만든다") : this.canMake(p, r) < 1 ? "재료가 부족하다" : "";
     if (lack) return this.events.push({ type: "lack", who: p.id, need: lack }), false;
     const kind = r.at === "bench" ? "bench" : "campfire", site = r.at === "hand" ? null : this.solid.filter((b) => b.kind === kind && b.gone <= 0 && !b.by && (r.at === "bench" || b.state.burn > 0)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     const [fx, fz] = dirOf(p.yaw);
@@ -87,11 +87,11 @@ export const craft = {
     if (base) (x = base.x), (z = base.z), (y = base.y + base.h);
     const out = (note: string) => ({ x, y, z, r: q.r, ok: !note, note });
     const [sx, sz] = this.walls.settle(x, z, q.r, y, q.h);
-    if (Math.hypot(sx - x, sz - z) > 0.02 || (!base && Math.abs(y - p.y) > 0.6)) return out("벽이나 붙박이에 걸린다");
+    if (Math.hypot(sx - x, sz - z) > 0.02 || (!base && Math.abs(y - p.y) > 0.6)) return out("벽이나 구조물에 막힌다");
     if (base && (q.r > base.r + 0.02 || y + q.h > p.y + 2.3)) return out(q.r > base.r + 0.02 ? "올려놓기에는 너무 크다" : "손이 닿지 않는다");
     if (this.solid.some((o) => o !== base && o.gone <= 0 && !o.by && o.y < y + q.h && o.y + o.h > y - 0.05 && Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("다른 물건이 있다");
     if (!base && this.plots.some((o) => Math.abs(o.x - x) < 0.5 + q.r * 0.7 && Math.abs(o.z - z) < 0.5 + q.r * 0.7)) return out("밭 위에는 놓지 않는다");
-    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + q.r && (o.gone <= 0 || (o.gone > 1e8 && o.mat !== "tree"))) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "붙박이에 걸린다");
+    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + q.r && (o.gone <= 0 || (o.gone > 1e8 && o.mat !== "tree"))) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "구조물에 막힌다");
     if (this.puddles.some((o) => o.spring && Math.hypot(o.x - x, o.z - z) < o.spring + q.r)) return out("물 위에는 놓을 수 없다");
     if (this.places.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("여기는 비워 둔다");
     if (this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return out("놓은 것이 너무 많다");
@@ -137,8 +137,8 @@ export const craft = {
   /** 챙길 수 있는 물건인가. 빈 글이면 된다. */
   packable(b: Body): string | null {
     if (!PACK[b.kind]) return null;
-    if (b.state.burn > 0) return b.fire ? "불을 꺼야 챙길 수 있다" : "타고 있다";
-    return (b.fill?.kg ?? 0) > 0.5 ? "비워야 챙길 수 있다" : "";
+    if (b.state.burn > 0) return b.fire ? "불을 꺼야 가방에 넣을 수 있다" : "타고 있다";
+    return (b.fill?.kg ?? 0) > 0.5 ? "비워야 가방에 넣을 수 있다" : "";
   },
   stow(this: World, p: Player, b: Body): void {
     if (b.gone > 0 || b.by || this.packable(b) !== "") return;

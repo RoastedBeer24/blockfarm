@@ -42,7 +42,7 @@ type Screen = "" | "title" | "pause" | "save" | "load" | "new" | "look" | "optio
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const safeText = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const button = (act: string, i: Icon, text: string, more = "") => `<button data-act="${act}" ${more}>${icon(i)}<span>${text}</span></button>`;
-const when = (t: number) => (t > 1e6 ? new Date(t).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "옛 판의 저장");
+const when = (t: number) => (t > 1e6 ? new Date(t).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "이전 버전의 저장");
 
 export class Menu {
   screen: Screen = "";
@@ -148,7 +148,7 @@ export class Menu {
       if (slot === JOIN) return this.draw(), (this.note = "방을 찾는 중"), h.join(), this.draw();
       this.enter(() => h.start(slot));
     } else if (a === "swap") {
-      // 바로 위나 아래 점수를 가진 능력과 맞바꾼다. 여섯 점수는 늘 그대로다
+      // 바로 위나 아래 점수를 가진 능력과 교환한다. 여섯 점수는 늘 그대로다
       const k = d.k as Stat, l = [...new Set(Object.values(h.stats))].sort((x, y) => x - y), to = l[l.indexOf(h.stats[k]) + +d.by!], other = STATS.find(([q]) => h.stats[q] === to)?.[0];
       if (other) (h.stats[other] = h.stats[k]), (h.stats[k] = to), (this.set = true), this.draw();
     } else if (a === "tab") {
@@ -269,7 +269,7 @@ export class Menu {
       const room = h.room(), mates = h.mates();
       html = `<h2>멈춤</h2><nav>${button("resume", "play", "계속하기")}${room === "guest" ? "" : button("go", "save", "저장하기", 'data-to="save"') + (latest() >= 0 && !room ? button("go", "load", "불러오기", 'data-to="load"') : "") + button("room", "home", room ? `방 닫기<small>${mates.length ? `함께: ${mates.map(safeText).join(", ")}` : "이 브라우저의 다른 창에서 함께하기를 누른다"}</small>` : "방 열기<small>이 브라우저의 다른 창과 함께한다</small>")}${button("go", "shirt", "꾸미기", 'data-to="look"')}${button("go", "gear", "설정", 'data-to="options"')}${button("go", "keys", "조작", 'data-to="keys"')}${button("title", "home", this.sure === "title" ? "한 번 더 누르면 나간다" : "메인 화면으로")}</nav>${room ? "<p>함께하는 동안에는 세상이 멈추지 않는다</p>" : ""}`;
     } else if (s === "save" || s === "load" || s === "new") {
-      html = head(s === "save" ? "저장하기" : s === "load" ? "불러오기" : "어느 칸에 시작할까") + (s === "load" && peek(AUTO) ? this.card(AUTO, peek(AUTO)) : "") + Array.from({ length: SLOTS_N }, (_, i) => this.card(i, peek(i))).join("") + note + lost + (s === "save" ? `<p>잠자리에 들면 하던 칸에 저장된다. 하던 것은 1분마다, 그리고 창을 닫을 때 자동 칸에 따로 저장된다</p>` : "");
+      html = head(s === "save" ? "저장하기" : s === "load" ? "불러오기" : "어느 칸에 시작할까") + (s === "load" && peek(AUTO) ? this.card(AUTO, peek(AUTO)) : "") + Array.from({ length: SLOTS_N }, (_, i) => this.card(i, peek(i))).join("") + note + lost + (s === "save" ? `<p>잠을 자면 하던 칸에 저장된다. 하던 것은 1분마다, 그리고 창을 닫을 때 자동 칸에 따로 저장된다</p>` : "");
     } else if (s === "options") {
       const flag = (k: "shake" | "shadow" | "help", t: string) => `<div class="row"><span>${t}</span><button data-act="flag" data-k="${k}" aria-pressed="${options[k]}">${options[k] ? "켬" : "끔"}</button></div>`;
       html = head("설정") + `<label class="row"><span>소리 크기</span><input type="range" min="0" max="1" step="0.05" value="${options.volume}" data-set="volume"></label>`
@@ -280,7 +280,7 @@ export class Menu {
         const on = this.wait?.action === a && this.wait.at === at;
         return `<button data-act="bind" data-k="${a}" data-at="${at}" class="${on ? "on" : ""}">${on ? "누르기" : keyName(options.bind[a][at]) || "없음"}</button>`;
       };
-      html = head("조작") + `<p>칸을 누르고 새 키나 마우스 단추를 누른다. Esc는 그만두기</p>${note}<div class="binds">${ACTIONS.map(([a, t]) => `<div class="row"><span>${t}</span>${cell(a, 0)}${cell(a, 1)}</div>`).join("")}</div>${button("unbind", "back", this.sure === "unbind" ? "한 번 더 누르면 되돌린다" : "처음대로")}`;
+      html = head("조작") + `<p>칸을 누르고 새 키나 마우스 버튼를 누른다. Esc는 그만두기</p>${note}<div class="binds">${ACTIONS.map(([a, t]) => `<div class="row"><span>${t}</span>${cell(a, 0)}${cell(a, 1)}</div>`).join("")}</div>${button("unbind", "back", this.sure === "unbind" ? "한 번 더 누르면 되돌린다" : "처음대로")}`;
     } else if (s === "look") {
       const l = h.look, able = this.tab === ABLE, tab = TABS.find((q) => q.id === this.tab) ?? TABS[0], slot = SLOTS.find((q) => q.slot === this.slot)!;
       const swatches = (list: readonly string[]) => list.map((ch) => {
@@ -290,7 +290,7 @@ export class Menu {
       const tile = (act: string, more: string, shot: string, name: string, on: boolean) => `<button class="tile${on ? " on" : ""}" data-act="${act}" ${more} aria-pressed="${on}"><img alt="" data-shot="${shot}"><span>${name}</span></button>`;
       const chips = (act: string, list: [string, string][], now: string) => list.map(([k, n]) => `<button data-act="${act}" data-k="${k}" class="${k === now ? "on" : ""}" aria-pressed="${k === now}">${n}</button>`).join("");
       html = `<header><h2>${this.fresh === JOIN ? "함께할 모습" : this.fresh >= 0 ? "새 모험가" : "꾸미기"}</h2>${able ? "" : button("dice", "dice", tab.id === "preset" ? "모두 섞기" : `${tab.name} 섞기`)}</header><div class="tabs">${chips("tab", [...TABS.map((t) => [t.id, t.name] as [string, string]), ...(this.fresh >= 0 ? [[ABLE, "능력"] as [string, string]] : [])], this.tab)}</div>`;
-      if (able) html += `<p>여섯 점수를 나눠 갖는다. +와 -를 누르면 그 점수를 가진 능력과 맞바꾼다</p><div class="stats">${STATS.map(([k, n, about]) => `<div><b>${n}</b><button data-act="swap" data-k="${k}" data-by="-1" aria-label="${n} 낮추기" ${h.stats[k] <= Math.min(...Object.values(h.stats)) ? "disabled" : ""}>-</button><i>${h.stats[k]}</i><button data-act="swap" data-k="${k}" data-by="1" aria-label="${n} 높이기" ${h.stats[k] >= Math.max(...Object.values(h.stats)) ? "disabled" : ""}>+</button><u>${signed(mod(h.stats[k]))}</u><small>${about}</small></div>`).join("")}</div>`;
+      if (able) html += `<p>여섯 점수를 능력마다 하나씩 나눈다. +와 -를 누르면 그 점수를 가진 능력과 교환한다</p><div class="stats">${STATS.map(([k, n, about]) => `<div><b>${n}</b><button data-act="swap" data-k="${k}" data-by="-1" aria-label="${n} 낮추기" ${h.stats[k] <= Math.min(...Object.values(h.stats)) ? "disabled" : ""}>-</button><i>${h.stats[k]}</i><button data-act="swap" data-k="${k}" data-by="1" aria-label="${n} 높이기" ${h.stats[k] >= Math.max(...Object.values(h.stats)) ? "disabled" : ""}>+</button><u>${signed(mod(h.stats[k]))}</u><small>${about}</small></div>`).join("")}</div>`;
       else if (tab.id === "preset") html += `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="${PRESETS[this.model].name}" data-set="name"></label><div class="grid">${PRESETS.map((q, i) => tile("preset", `data-i="${i}"`, String(i), q.name, false)).join("")}</div>`;
       else if (tab.id === "body") html += `<label class="row"><span>키</span><input type="range" min="${SIZE[0]}" max="${SIZE[1]}" step="0.01" value="${l.size}" data-set="size"></label>${swatches(["skin"])}`;
       else html += `<div class="subs">${chips("sub", tab.slots.map((k) => [k, SLOTS.find((q) => q.slot === k)!.name]), this.slot)}</div>${swatches(slot.colors)}${slot.slot === "bang" && BARE.has(l.parts.hair) ? "<p>지금 고른 뒷머리는 이마가 드러나 앞머리가 보이지 않는다</p>" : ""}<div class="grid">${slot.items.map(([k, n]) => tile("part", `data-slot="${slot.slot}" data-k="${k}"`, k, n, l.parts[slot.slot] === k)).join("")}</div>`;

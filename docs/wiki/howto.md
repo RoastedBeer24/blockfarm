@@ -21,7 +21,7 @@ node tools/play-shot.mjs open      # 정해진 입력으로 돌리며 찍는다 
 ```
 npm run model -- hair   # 이름에 hair가 들어간 모델을 Blockbench로 뽑는다 (빼면 전부, 30초쯤)
 npm run shot -- hero    # 장면을 찍는다 (records/shots). SHOT_SCALE=2면 선명하게
-node tools/flicker.mjs hat extra   # 깜빡임. 이름을 주면 그 묶음만 (preset top hair scene wear extra hat)
+node tools/flicker.mjs hat extra   # 깜빡임. 이름을 주면 그 묶음만 (preset top hair scene wear extra hat new face held). 한꺼번에 돌리면 느리니 두세 묶음씩 나눈다
 node tools/check.mjs    # 빌드한 시안의 단추를 모두 눌러 오류를 본다
 npm run build           # 타입 검사와 빌드
 ```
