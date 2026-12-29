@@ -3,6 +3,7 @@ import { maxHealth, mod } from "./growth";
 import { calm, type Change, chill, NATURE, pass, smear, soak, warm } from "./matter";
 import { BREEZE, BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Item, isCrop } from "./items";
+import { spread, weigh } from "./liquid";
 import { WOODS } from "./woods";
 import { type Body, nameOf, level, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
 import type { World } from "./world";
@@ -230,7 +231,7 @@ export const elements = {
         if (k && !shut(f, b.x, b.z, b.y, b.r)) this.feed(b, (b.kind === "grass" ? dt : t) * k);
       }
       for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y > (q.y ?? 0) - 0.3 && f.y < (q.y ?? 0) + 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05) this.flare(q);
-      if (f.low) for (const q of this.puddles) if (q.liquid !== "oil" && !q.spring && !(q.ice! > 0) && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r * 0.6 + f.r + 0.35) q.t -= dt * 2;
+      if (f.low) for (const q of this.puddles) if (q.liquid !== "oil" && !q.spring && !(q.ice! > 0) && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r * 0.6 + f.r + 0.35) q.r = spread(Math.max(0, weigh(q.r) - dt * 0.4));
       for (const q of this.puddles) if (q.ice! > 0 && f.low && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.2) q.ice! -= dt * 5;
       // 닿지 않아도 불 곁의 온기에 젖은 것이 빨리 마른다
       if (f.r > 0.1 && me.kind !== "grass") {

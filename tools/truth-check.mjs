@@ -104,7 +104,7 @@ const out = await p.evaluate(async (seed) => {
         deed: what === 12 ? ["harvest", "chop", "clear", "mine", "shake"][dice(5)] : what === 13 ? "place" : what === 14 ? ["cook", "stoke", "wash", "draw", "fill", "coat", "light", "snuff", "stow"][dice(9)] : null };
     }, (i) => i > hz / 20 && check());
     await new Promise((q) => setTimeout(q, 60));
-    grass("놀 때", 0), g.draw(1, 1), g.draw(1, 1);
+    g.draw(1, 1), g.draw(1, 1), grass("놀 때", 0);
   }
   // ---- 이어받기: 세상을 통째로 받은 손님, 불러온 저장, 밤이 지난 아침도 계산과 같은 모습이다
   bare.clear(), place(25, 25);

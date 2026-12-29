@@ -16,8 +16,18 @@ uniform vec4 uRip[${RIPPLES}];
 uniform vec3 uSun, uTint;
 uniform sampler2D uField, uHigh, uDamp;
 uniform vec2 uLand;
+uniform vec3 uRound[8];
+uniform int uCount;
+uniform float uShore;
 varying vec2 vAt;
 ${NOISE}
+// 연못의 물가까지의 거리 (sim/pond.ts와 같은 모양). p.y는 화면의 위쪽이다
+float edge(vec2 p) {
+  if (uCount == 0) return 9.0;
+  float s = 0.0;
+  for (int i = 0; i < 8; i++) if (i < uCount) s += exp(-(length(uRound[i].xy - vec2(p.x, -p.y)) - uRound[i].z) / 0.55);
+  return -0.55 * log(max(s, 1e-9));
+}
 // 물이 지나가거나 마른 자리의 젖은 흙. 가장자리는 점점이 옅어진다
 vec4 damp(vec2 p) {
   vec2 d = texture2D(uDamp, vec2(p.x, -p.y) / vec2(${LAND[0]}.0, ${LAND[1]}.0)).rg;
@@ -38,6 +48,10 @@ void main() {
   if (uLand.x > 0.0 && texture2D(uHigh, vec2(p.x, -p.y) / uLand).r < 0.5) discard;
   vec4 f = texture2D(uField, (p - uAt) / ${SPAN.toFixed(1)} + 0.5);
   vec4 soaked = damp(p);
+  // 연못에 든 물은 연못이 된다. 젖은 흙의 자국도 물 위에는 없다
+  float shore = edge(p);
+  if (shore < -0.16) soaked = vec4(0.0);
+  if (uShore > 0.5) f.r *= smoothstep(-0.34, -0.12, shore);
   if (f.r + f.g + f.b < 0.2) { if (soaked.a < 0.01) discard; gl_FragColor = soaked; return; }
   float ruffle = (noise(p * 2.3 + 7.0) - 0.5) * 0.13 + 0.012 * sin(uTime * 1.7 + p.x * 3.0 + p.y * 2.0);
   // 기름은 물 위에 뜬다
@@ -114,7 +128,7 @@ export class Pools {
   /** 덩이마다 언 정도 (0..1). 얼 때는 가운데서 번져 나가고, 녹을 때는 가장자리부터 줄어든다. */
   private iced = new Map<number, number>();
   /** y는 물이 놓이는 땅의 높이, high는 높은 땅의 지도(칸마다 하나). 낮은 땅이면 주지 않는다. */
-  constructor(readonly y = 0, high?: { w: number; h: number; at: (x: number, z: number) => boolean }) {
+  constructor(readonly y = 0, high?: { w: number; h: number; at: (x: number, z: number) => boolean }, pond: { x: number; z: number; r: number }[] = []) {
     const map = new THREE.DataTexture(Uint8Array.from({ length: (high?.w ?? 1) * (high?.h ?? 1) }, (_, i) => (high?.at((i % high.w) + 0.5, Math.floor(i / high.w) + 0.5) ? 255 : 0)), high?.w ?? 1, high?.h ?? 1, THREE.RedFormat);
     map.needsUpdate = true;
     this.damp.magFilter = this.damp.minFilter = THREE.LinearFilter;
@@ -131,22 +145,22 @@ export class Pools {
     this.stage.add(this.blobs);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(SPAN, SPAN), new THREE.ShaderMaterial({
       vertexShader: "varying vec2 vAt; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = vec2(w.x, -w.z); gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: SURFACE, transparent: true, depthWrite: false,
-      uniforms: { uTime: { value: 0 }, uAt: { value: new THREE.Vector2() }, uField: { value: this.field.texture }, uHigh: { value: map }, uDamp: { value: this.damp }, uLand: { value: new THREE.Vector2(high?.w ?? 0, high?.h ?? 0) }, uSun: { value: SUN }, uTint: TINT, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } },
+      uniforms: { uShore: { value: 1 }, uCount: { value: Math.min(8, pond.length) }, uRound: { value: Array.from({ length: 8 }, (_, i) => new THREE.Vector3(pond[i]?.x ?? 0, pond[i]?.z ?? 0, pond[i]?.r ?? 0)) }, uTime: { value: 0 }, uAt: { value: new THREE.Vector2() }, uField: { value: this.field.texture }, uHigh: { value: map }, uDamp: { value: this.damp }, uLand: { value: new THREE.Vector2(high?.w ?? 0, high?.h ?? 0) }, uSun: { value: SUN }, uTint: TINT, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } },
     }));
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.renderOrder = 4;
     this.mesh.frustumCulled = false;
   }
-  /** 젖은 자국: 고인 데마다 찍고, 물은 스무 남은 초, 기름은 한참에 걸쳐 바랜다. */
+  /** 젖은 자국: 고인 데마다 찍고, 물은 1분쯤, 기름은 한참에 걸쳐 바랜다. */
   private soak(list: Puddle[], dt: number): void {
     if ((this.wait -= dt) > 0 || dt <= 0) return;
     this.wait = 0.125;
-    const w = LAND[0] * DOTS, h = LAND[1] * DOTS, m = this.marks, slow = this.beat++ % 4 === 0 ? 1 : 0;
+    const w = LAND[0] * DOTS, h = LAND[1] * DOTS, m = this.marks, slow = this.beat++ % 4 === 0 ? 1 : 0, fade = this.beat % 5 < 2;
     const here = list.filter((q) => Math.abs((q.y ?? 0) - this.y) < 0.5 && !(q.ice! > 0));
     if (!this.moist && !here.length) return;
     let left = here.length > 0;
     if (this.moist) for (let i = 0; i < m.length; i += 2) {
-      if (m[i]) (m[i] = m[i] > 1 ? m[i] - 1 : 0), (left = true);
+      if (m[i] && fade) (m[i] -= 1), (left = true);
       if (slow && m[i + 1]) (m[i + 1] -= 1), (left = true);
     }
     for (const q of here) {
@@ -163,6 +177,8 @@ export class Pools {
     this.damp.needsUpdate = true;
     this.moist = false;
   }
+  /** 연못이 얼지 않아 웅덩이의 물이 이어지는가. */
+  set shore(on: boolean) { this.mesh.material.uniforms.uShore.value = on ? 1 : 0; }
   /** 물결 하나. */
   ripple(x: number, z: number, power = 1): void {
     this.mesh.material.uniforms.uRip.value[this.next++ % RIPPLES].set(x, -z, 0, power);

@@ -26,10 +26,17 @@ export const liquid = {
       if (!q.spring) (q.vx = (dx / d) * 3), (q.vz = (dz / d) * 3), (q.r = Math.min(3, q.r * (1 + 0.25 * Math.min(1, kg / 6))));
       if (kg > 4 || this.n % 8 === 0) this.events.push({ type: "flare", x: q.x, z: q.z, r: q.r });
     }
+    // 연못에 떨어진 물은 그 자리에서 물결이 되어 퍼진다
+    if (liquid === "water" && this.brim(x, z, y) < 0) {
+      this.events.push({ type: "join", x, y, z, kg });
+      this.drench(x, z, Math.min(area, 0.26 + kg * 0.06), liquid, 0, fall);
+      return;
+    }
     const near = kg < 1 ? this.puddles.find((q) => !q.spring && !(q.ice! > 0) && level(q, y) && kind(q) === liquid && weigh(q.r) < DROP * 1.6 && Math.hypot(q.x - x, q.z - z) < q.r) : undefined;
     if (near) {
       // 조금 부은 것은 있던 덩이에 섞인다
       const was = weigh(near.r), k = kg / (was + kg);
+      if (kg > 0.15) this.events.push({ type: "join", x, y, z, kg, pool: true });
       (near.x += (x - near.x) * k), (near.z += (z - near.z) * k), (near.r = spread(was + kg)), (near.t = Math.max(near.t, LIQUIDS[liquid].keep)), (near.vx = (near.vx ?? 0) * (1 - k) + vx * k), (near.vz = (near.vz ?? 0) * (1 - k) + vz * k);
     } else {
       const n = Math.min(12, Math.max(1, Math.round(kg / DROP))), r = spread(kg / n);
@@ -63,6 +70,34 @@ export const liquid = {
       } else if (kg > 1e-6) this.spill(x, z, kg, s.liquid, s.fx * 2, s.fz * 2, DEPTH.fall);
     }
     this.streams = this.streams.filter((s) => s.t < LAG + RUN);
+  },
+  /**
+   * 물이 스미고 마른다. 이어진 웅덩이의 양이 많을수록 깊어 오래 간다: 1kg은 40초, 8kg은 2분, 24kg은 4분쯤.
+   * 가장자리의 얇은 데부터 줄어들고, 비가 오거나 얼어붙는 추위에는 마르지 않는다.
+   */
+  dry(this: World, dt: number): void {
+    const loose = this.puddles.filter((q) => !q.spring && kind(q) === "water" && !(q.ice! > 0));
+    if (!loose.length) return;
+    const pace = this.drying();
+    const herd = loose.map((_, i) => i), top = (i: number): number => { while (herd[i] !== i) i = herd[i] = herd[herd[i]]; return i; };
+    for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) if (level(loose[i], loose[j].y ?? 0) && Math.hypot(loose[i].x - loose[j].x, loose[i].z - loose[j].z) < (loose[i].r + loose[j].r) * 0.9) herd[top(i)] = top(j);
+    const mass = new Map<number, number>();
+    loose.forEach((q, i) => mass.set(top(i), (mass.get(top(i)) ?? 0) + weigh(q.r)));
+    loose.forEach((q, i) => {
+      const m = weigh(q.r), all = mass.get(top(i))!;
+      // 다 줄어든 끄트머리가 오래 버티지 않게 한다
+      q.r = spread(Math.max(0, m - (m * Math.max(0.6, all) ** -0.55 * 0.028 + 0.0008) * pace * dt));
+    });
+  },
+  /** 마르는 빠르기. 보통 날이 1이다. */
+  drying(this: World): number {
+    if (!this.seasons) return 1;
+    if (this.pouring > 0.1 || this.snow > 0.3) return 0;
+    return (1 + this.force("heat")) * (1 + 0.5 * this.force("wind"));
+  },
+  /** 그 자리의 물이 이어질 연못이 있는가 (얼지 않은 물). 음수면 연못 안이다. */
+  brim(this: World, x: number, z: number, y = 0): number {
+    return this.pond && y < 0.3 && this.ice <= 0.05 ? this.pond.edge(x, z) + 0.2 : 9;
   },
   /** 너무 많아지면 가까운 것끼리 합친다. */
   huddle(this: World): void {
@@ -139,7 +174,9 @@ export const liquid = {
       if (a.spring || b.spring) {
         // 샘에 닿은 같은 것은 샘으로 흘러들고, 다른 것은 그 위에 떠 있는다
         const s = a.spring ? a : b, q = a.spring ? b : a, k = a.spring ? -1 : 1;
-        if (same && !(q.ice! > 0)) d < s.r - q.r * 0.3 ? (q.t = Math.min(q.t, 0.02)) : push(q, ux * k * 3, uz * k * 3);
+        // 연못은 이어진 물가의 모양으로 따로 본다
+        if (same && s.pond) continue;
+        if (same && !(q.ice! > 0)) d < s.r - q.r * 0.3 ? (q.t = 0) : push(q, ux * k * 3, uz * k * 3);
         continue;
       }
       const m = weigh(a.r) + 0.1, n = weigh(b.r) + 0.1, fa = n / (m + n), fb = m / (m + n);
@@ -176,6 +213,15 @@ export const liquid = {
       // 턱 가까이에서는 낮은 쪽으로 끌려 넘친다
       const y = q.y ?? 0;
       if (y > 0 && !(q.ice! > 0)) for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.walls.land(q.x + ux * q.r * 0.9, q.z + uz * q.r * 0.9) < y) push(q, ux * 4, uz * 4);
+      // 물가에 닿은 물은 비탈을 따라 미끄러져 들어가 연못이 된다
+      if (this.pond && kind(q) === "water" && !(q.ice! > 0)) {
+        const e = this.brim(q.x, q.z, y);
+        if (e < q.r * 0.8) {
+          const [ux, uz] = this.pond.out(q.x, q.z), m = weigh(q.r), gone = Math.min(m, dt * (0.4 + m * 3.2) * (e < 0 ? 1 - e * 8 : 1 - e / (q.r * 0.8 + 1e-6)));
+          push(q, -ux * 3.5, -uz * 3.5), (q.r = spread(m - gone));
+          if ((this.n + q.id) % 12 === 0) this.events.push({ type: "join", x: q.x - ux * Math.max(0, e + 0.15), y, z: q.z - uz * Math.max(0, e + 0.15), kg: gone * 12 });
+        }
+      }
       let vx = q.vx ?? 0, vz = q.vz ?? 0;
       const v = Math.hypot(vx, vz);
       if (v < 0.015) {

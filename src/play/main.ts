@@ -51,7 +51,7 @@ import "./play.css";
 dressUi();
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const { renderer, scene, camera, follow, sun, hemi } = makeStage($("#view") as HTMLCanvasElement);
-const farm = new Farm(true), plants = new Plants(MAX_PLOTS), felling = new Felling(), pools = new Pools(), above = new Pools(RISE, { w: W, h: H, at: (x, z) => high(x, z) > 0 }), fx = new Fx(), weather = new Weather(), sound = new Sound();
+const farm = new Farm(true), plants = new Plants(MAX_PLOTS), felling = new Felling(), pools = new Pools(0, undefined, MAP.pond?.rounds), above = new Pools(RISE, { w: W, h: H, at: (x, z) => high(x, z) > 0 }), fx = new Fx(), weather = new Weather(), sound = new Sound();
 scene.add(farm.group, plants.group, felling.group, pools.mesh, above.mesh, fx.group, weather.group);
 const sky = new Sky(scene, sun, hemi), bag = new BagView();
 TINT.value = sky.tint.value;
@@ -685,6 +685,9 @@ let build: () => World;
 /** 그 높이의 웅덩이에 물결을 일으킨다. */
 const ripple = (x: number, y: number, z: number, power: number) => (y > RISE / 2 ? above : pools).ripple(x, z, power), rippleAt = (x: number, y: number, z: number, power: number) => (POND?.wet(x, z) ? pondView!.ripple(x, z, power) : ripple(x, y, z, power));
 
+/** 연못에 손이나 그릇을 담근 자리의 물결. */
+const dabble = (x: number, z: number): void => { if (POND && POND.edge(x, z) < 0.2) for (let i = 0; i < 3; i++) rippleAt(x + Math.cos(i * 2.1) * 0.2 * i, 0, z + Math.sin(i * 2.1) * 0.2 * i, 1.6 - i * 0.3); };
+
 // ---- 저장과 시작
 const host = {
   look: look0, name: PRESETS[0].name, slot: -1, stats: plain(),
@@ -1053,6 +1056,15 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "swap") {
       sound.lift(), muted || void dress();
     } else if (e.type === "pour") sound.splash();
+    else if (e.type === "join") {
+      // 많을수록 물결이 크다. 물뿌리개처럼 여러 갈래로 떨어지면 잔물결이 여럿 인다
+      rippleAt(e.x, e.y, e.z, Math.min(3.2, 0.7 + e.kg * 0.55));
+      if (!e.pool && e.kg > 0.3) {
+        fx.plop(e.x, POND?.wet(e.x, e.z) ? -0.1 : e.y, e.z, Math.min(3, 0.6 + e.kg * 0.35));
+        for (let i = 0; i < 3; i++) rippleAt(e.x + Math.cos(i * 2.1) * 0.34, e.y, e.z + Math.sin(i * 2.1) * 0.34, 0.8);
+        Math.hypot(e.x - p.x, e.z - p.z) < 9 && (e.kg > 2 ? sound.splash() : sound.drip());
+      }
+    }
     else if (e.type === "plop") fx.plop(e.x, e.y, e.z, e.power, e.liquid === "oil"), rippleAt(e.x, e.y, e.z, 1.2 + e.power * 0.4), Math.hypot(e.x - p.x, e.z - p.z) < 9 && (e.power > 1.2 ? sound.splash() : sound.drip());
     else if (e.type === "drip") fx.drip(e.x, e.y + 0.9, e.z, 5, 0.9, 1, e.liquid === "oil");
     else if (e.type === "flare") {
@@ -1326,11 +1338,11 @@ function jobDone(deed: keyof typeof JOBS, target: number, w: World, p: Player): 
     else if (c.clip === "fish") sound.splash(), fx.drip(b.x, 0.4, b.z, 12, 0.8);
     else fx.leaves(b.x, c.form === "tree" ? 2 : c.h * 0.7, b.z, c.form === "tree" ? 18 : 8, ["#63b257", "#8cc653", c.sort === "flower" ? "#f7b0d0" : "#9fd76c"]);
     if (!c.many && c.form !== "tree" && !b.giant) number(b.x, b.z, "+1", "heal", 0.2);
-  } else if (deed === "fill") sound.splash(), fx.drip(fx0, 0.9, fz0, 12, 0.8), say(p.can >= CAN ? "물뿌리개를 가득 채웠다" : `물뿌리개에 ${p.can}번 뿌릴 물을 담았다`);
+  } else if (deed === "fill") sound.splash(), dabble(fx0, fz0), fx.drip(fx0, 0.9, fz0, 12, 0.8), say(p.can >= CAN ? "물뿌리개를 가득 채웠다" : `물뿌리개에 ${p.can}번 뿌릴 물을 담았다`);
   else if (deed === "draw") {
     const oil = w.bodies[p.hold]?.fill?.liquid === "oil";
     sound.splash(), fx.drip(fx0, 0.8, fz0, 18, 1, 1, oil);
-  } else if (deed === "wash") sound.splash(), fx.drip(p.x, p.y + 1.6, p.z, 16, 0.9);
+  } else if (deed === "wash") sound.splash(), dabble(fx0, fz0), fx.drip(p.x, p.y + 1.6, p.z, 16, 0.9);
   else if (deed === "ship") sound.work(), muted || bag.show("ship");
   else if (deed === "open") sound.work(), peeked.set(target, performance.now() + 1400), muted || bag.show("chest", target);
   else if (deed === "read") sound.lift(), say(told(w, w.bodies[p.job?.target ?? -1] ?? null), 6);
@@ -1998,6 +2010,7 @@ function draw(dt: number, k: number): void {
   pondView?.draw(frozen() ? 0 : dt, w.ice, w.holes, w.force("rain", "storm"));
   weather.draw(w, frozen() ? 0 : dt, view.x, view.z, fx.land);
   WIND.value.y = 1 + Math.max(w.force("wind") * 1.5, w.force("blizzard") * 1.8, w.force("storm") * 0.8);
+  pools.shore = w.ice <= 0.05;
   above.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
   pools.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
   for (const [n, v] of growing) {

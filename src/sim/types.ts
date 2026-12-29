@@ -286,6 +286,8 @@ export type Happening =
   | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][] }
   | { type: "late" }
   | { type: "till"; target: number; x: number; z: number; on: boolean }
+  /** 물이 물에 닿았다: 연못에 떨어지거나 흘러들고, pool이면 웅덩이에 더 부어졌다. */
+  | { type: "join"; x: number; y: number; z: number; kg: number; pool?: boolean }
   | { type: "cascade"; x: number; z: number; x1: number; z1: number; liquid: Liquid }
   | { type: "made"; who: number; item: Item; amount: number }
   | { type: "built"; target: number }

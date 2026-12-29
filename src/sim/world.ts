@@ -175,8 +175,9 @@ export class World {
     for (const p of this.players) this.feel(p);
     this.stream();
     this.flow();
-    // 얇게 떨어져 나간 물부터 마른다
-    this.puddles = this.puddles.filter((q) => (q.t -= TICK * (q.r < 0.36 && q.liquid !== "oil" && !q.spring ? 1.6 : 1)) > 0);
+    // 물은 때가 되면 사라지는 것이 아니라 조금씩 줄어든다 (dry). 기름은 마르지 않고 오래 뒤에 스민다
+    if (this.n % 30 === 0) this.dry(TICK * 30);
+    this.puddles = this.puddles.filter((q) => (q.liquid !== "oil" ? q.t : (q.t -= TICK)) > 0);
     // 불과 물은 1초에 열 번 번진다
     if (this.n % 6 === 0) this.skies(TICK * 6), this.spread(TICK * 6);
     for (const p of this.players) this.skate(p);
