@@ -43,7 +43,7 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
   if (d.place) facts.push(["쓰기", "땅을 가리켜 놓는다"]);
   if (p.worn[t]?.length) facts.push(["사용하던 것", `${p.worn[t]!.length}개`]);
   if (used.length) facts.push(["재료", used.join(", ")]);
-  facts.push(["가격", `${d.price}골드`]);
+  facts.push(["가격", `${w.worth(t)}골드`]);
   return { name: d.name, about: d.about, facts };
 }
 export class Hint {

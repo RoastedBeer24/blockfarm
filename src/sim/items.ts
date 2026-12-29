@@ -18,10 +18,10 @@ export interface ItemDef {
 const item = <T extends Record<string, ItemDef>>(t: T): { [K in keyof T]: ItemDef } => t;
 export type Crop = "carrot" | "tomato" | "cabbage" | "sunflower";
 export const ITEM = item({
-  seedCarrot: { name: "당근 씨앗", price: 8, cost: 20, seed: "carrot", about: "3일이면 자란다" },
-  seedTomato: { name: "토마토 씨앗", price: 20, cost: 50, seed: "tomato", about: "5일이면 자라고, 수확한 뒤에도 2일마다 다시 열린다" },
-  seedCabbage: { name: "양배추 씨앗", price: 14, cost: 35, seed: "cabbage", about: "4일이면 자란다" },
-  seedSunflower: { name: "해바라기 씨앗", price: 12, cost: 30, seed: "sunflower", about: "4일이면 자란다" },
+  seedCarrot: { name: "당근 씨앗", price: 8, cost: 20, seed: "carrot", about: "물을 주면 3일 만에 다 자란다" },
+  seedTomato: { name: "토마토 씨앗", price: 20, cost: 50, seed: "tomato", about: "물을 주면 5일 만에 다 자라고, 수확한 뒤에도 2일마다 다시 열린다" },
+  seedCabbage: { name: "양배추 씨앗", price: 14, cost: 35, seed: "cabbage", about: "물을 주면 4일 만에 다 자란다" },
+  seedSunflower: { name: "해바라기 씨앗", price: 12, cost: 30, seed: "sunflower", about: "물을 주면 4일 만에 다 자란다" },
   carrot: { name: "당근", price: 35, food: 12, raw: true, about: "갓 뽑은 당근" },
   tomato: { name: "토마토", price: 40, food: 10, raw: true, about: "잘 익은 토마토" },
   cabbage: { name: "양배추", price: 60, food: 14, raw: true, about: "묵직한 양배추" },

@@ -1,4 +1,5 @@
 // 일: 앞의 것을 알아보고, 도구로 일하고, 거두고 심고, 먹고 판다. World에 붙는 함수들이다 (world.ts가 모은다).
+import { maxHealth } from "./growth";
 import { type Bag, CROPS, FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./items";
 import { fits, isItem, type Job, JOBS, supply } from "./jobs";
 import { CAN, DASH, type Liquid, POOL, POUR } from "./stuff";
@@ -13,7 +14,10 @@ export const work = {
   },
   eat(this: World, p: Player, what: Item | true): boolean {
     const k = what === true ? MEALS.find((q) => p.bag[q] > 0) : ITEM[what].food && p.bag[what] > 0 ? what : undefined;
-    if (!k || p.health >= 100) return false;
+    if (!k || p.health >= maxHealth(p)) {
+      this.events.push({ type: "lack", who: p.id, need: k ? "체력이 이미 가득하다" : "먹을 것이 없다" });
+      return false;
+    }
     return this.start(p, { deed: "eat", target: -1, x: p.x, z: p.z, done: false, item: k });
   },
   /** 기억해 둔 일을 할 수 있으면 시작한다. */
