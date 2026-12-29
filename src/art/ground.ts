@@ -54,6 +54,43 @@ export const paintPlot = (cx: number, cy: number, has: (x: number, y: number) =>
   return paint(n, n, 0, 0, (p) => p.shade(0, 0, n, n, (sx, sy) => soilAt(cx * TILE - BRIM + Math.floor(sx), cy * TILE - BRIM + Math.floor(sy), has, wet)));
 };
 
+const SLAB = ramp(["#6f7183", "#888a9c", "#a2a3b2", "#b9bac6", "#d0d1da"]);
+const GRIT = ramp(["#8d8073", "#a09283", "#b0a292", "#bfb1a0", "#cdc1b1"]);
+/** 깐 길의 한 픽셀. 돌길은 모양이 다른 판돌이 맞물리고, 자갈길은 잔돌이 흩어져 있다. 이웃한 길끼리는 이어진다. */
+function floorPixel(x: number, y: number, kind: "pave" | "gravel", at: (cx: number, cy: number) => string | undefined): number {
+  const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), me = at(cx, cy) === kind;
+  let d = 20;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    if (!!at(cx + i, cy + j) === me) continue;
+    const ex = i < 0 ? x - cx * TILE : i > 0 ? (cx + 1) * TILE - x : 0, ey = j < 0 ? y - cy * TILE : j > 0 ? (cy + 1) * TILE - y : 0;
+    d = Math.min(d, Math.hypot(ex, ey));
+  }
+  if (!me) return 0;
+  const e = d + noise2(x / 9, y / 9, 71) * 2.2 + noise2(x / 3, y / 3, 72) * 1;
+  if (e < 1.2) return 0;
+  if (kind === "gravel") {
+    if (e < 2.6) return GRIT[0];
+    const bx = Math.floor(x / 4), by = Math.floor((y + (bx % 2) * 2) / 4), u = x - bx * 4 - 1.5, v = y + (bx % 2) * 2 - by * 4 - 1.5, k = rnd(bx, by, 73);
+    if (k < 0.62 && u * u + v * v < 2.6 + k * 2) return step(GRIT, (k < 0.2 ? 3.4 : 2.6) + (v < 0 ? 0.4 : v > 1 ? -0.8 : 0));
+    return step(GRIT, 1.6 + noise2(x / 12, y / 12, 74) * 0.7);
+  }
+  // 판돌: 가까운 씨앗점 둘의 거리 차로 틈을 낸다
+  const S = 13, gx = Math.floor(x / S), gy = Math.floor(y / S);
+  let a = 1e9, b = 1e9, id = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const px = (gx + i + 0.18 + rnd(gx + i, gy + j, 75) * 0.64) * S, py = (gy + j + 0.18 + rnd(gx + i, gy + j, 76) * 0.64) * S, q = Math.hypot(px - x, (py - y) * 1.1);
+    if (q < a) (b = a), (a = q), (id = rnd(gx + i, gy + j, 77));
+    else if (q < b) b = q;
+  }
+  if (b - a < 1.5) return e < 3 ? 0 : SOIL[1];
+  return step(SLAB, 1.7 + id * 1.7 + (b - a < 2.8 ? -0.8 : 0) + noise2(x / 5, y / 5, 78) * 0.5);
+}
+/** 길 한 칸의 그림. */
+export const paintFloor = (cx: number, cy: number, kind: "pave" | "gravel", at: (cx: number, cy: number) => string | undefined): Pix => {
+  const n = TILE + BRIM * 2;
+  return paint(n, n, 0, 0, (p) => p.shade(0, 0, n, n, (sx, sy) => floorPixel(cx * TILE - BRIM + Math.floor(sx), cy * TILE - BRIM + Math.floor(sy), kind, at)));
+};
+
 export function paintGround(land: Land): Pix {
   const tilled = new Set(land.field.map(([x, y]) => x + "," + y)), has = (x: number, y: number) => tilled.has(x + "," + y);
   // 길과 못은 가까운 칸에서만 픽셀마다 잰다

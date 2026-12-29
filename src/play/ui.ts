@@ -63,7 +63,7 @@ const packet = (p: Painter, hue: string) => {
   p.rect(-1, -5, 2, 3, LEAF);
   for (const [x, y] of [[-4, 8], [0, 9], [4, 8]]) p.circle(x, y, 1, WOOD2);
 };
-type Drawn = "w-sun" | "w-rain" | "w-storm" | "w-wind" | "w-heat" | "w-snow" | "w-blizzard" | "undo" | "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "open" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "fiber" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "stow" | "uproot" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
+type Drawn = "w-sun" | "w-rain" | "w-storm" | "w-wind" | "w-heat" | "w-snow" | "w-blizzard" | "undo" | "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "open" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "fiber" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "lay" | "swing" | "stow" | "uproot" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
 export type Icon = Drawn | Item;
 const cloudy = (p: Painter, tone = WHITE, low = c("#c3cbe0")) => (p.circle(-4, -2, 4.6, tone), p.circle(3, -3, 5.6, tone), p.rect(-9, -2, 18, 5, tone), p.rect(-9, 1, 18, 2, low));
 const DRAW: Record<Drawn, (p: Painter) => void> = {
@@ -153,6 +153,8 @@ const DRAW: Record<Drawn, (p: Painter) => void> = {
   till: (p) => DRAW.hoe(p),
   raze: (p) => (DRAW.pick(p), p.circle(-6, 9, 2.4, WOOD2), p.circle(6, 9, 2.8, WOOD2)),
   craft: (p) => (p.beam(-8, 9, 3, -3, 3.2, WOOD), p.beam(-3, -8, 8, 3, 6, STEEL2), p.beam(-3, -9, 8, 2, 2, STEEL)),
+  lay: (p) => { for (const x of [-7, 0, 7]) p.rect(x - 1.5, -6, 3, 13, WOOD); p.rect(-10, -3, 20, 2.6, PALE), p.rect(-10, 2, 20, 2.6, PALE); },
+  swing: (p) => (p.rect(-9, -8, 3, 17, WOOD), p.rect(6, -8, 3, 17, WOOD), p.poly([[-6, -5], [3, -8], [3, 6], [-6, 6]], PALE), p.rect(0, -1, 2, 2, GOLD)),
   place: (p) => (p.rect(-9, 7, 18, 3, LEAF), box(p, 0, 2, 5), arrow(p, 0, -8, 0, 1, 3, GOLD)),
   stow: (p) => (DRAW.bag(p), arrow(p, 0, -9, 0, 1, 3, GOLD)),
   light: (p) => (p.circle(-5, 5, 4.6, c("#8a8898")), p.circle(4, 6, 4, c("#a7a6b8")), p.tri(0, -11, 5, 1, -5, 1, c("#f5792a")), p.circle(0, -1, 2.6, c("#ffe27a"))),

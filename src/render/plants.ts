@@ -1,6 +1,7 @@
 // 밭과 작물 그리기: 일군 칸이 늘고 줄어도 되게, 칸마다 땅 그림을 따로 칠하고 작물은 종류별로 모아 그린다.
 import * as THREE from "three";
-import { BRIM, paintPlot, TILE } from "../art/ground";
+import { BRIM, paintFloor, paintPlot, TILE } from "../art/ground";
+import { type Floor, MOST_FLOORS, MOST_TILES } from "../sim/tiles";
 import { TINT } from "../play/water";
 import { type Bed, type Crop, CROPS, type Form } from "../sim/crops";
 import { scatter, type Stand } from "./actor";
@@ -23,18 +24,14 @@ export function stageOf(crop: Crop, g: number): { model: string; size: number; b
 export const SEAT: Record<Bed, [number, number]> = { soil: [0, 1], paddy: [0.02, 1], shore: [-0.24, 1], log: [0.37, 1], tree: [0, 1], pot: [0.45, 0.86] };
 /** 그릴 작물 한 포기. gone이 -1이면 열매만 없다. */
 export interface Sprig { model: string; x: number; z: number; turn: number; size: number; tx: number; tz: number; lift: number; char: number; gone: number }
-export class Plants {
-  readonly group = new THREE.Group();
-  /** 모델마다 한 벌. 처음 필요할 때 만든다. */
-  private stands = new Map<string, Stand | null>();
-  private water: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+/** 땅에 까는 그림: 칸마다 따로 칠해 한 장에 모아 둔다. 달라진 칸만 다시 칠한다. */
+export class Sheet {
+  readonly soil: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
   private data: Uint8Array<ArrayBuffer>;
   private map: THREE.DataTexture;
-  private soil: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
-  /** 칸마다 마지막으로 칠한 모습. 달라진 것만 다시 칠한다. */
   private drawn: string[] = [];
   private rows: number;
-  constructor(private max: number) {
+  constructor(private max: number, private y: number, lift: number) {
     this.rows = Math.ceil(max / COLS);
     this.data = new Uint8Array(COLS * CELL * this.rows * CELL * 4);
     this.map = new THREE.DataTexture(this.data, COLS * CELL, this.rows * CELL);
@@ -48,10 +45,43 @@ export class Plants {
     for (let i = 0; i < n; i++) up[i * 3 + 1] = 1;
     g.setAttribute("normal", new THREE.BufferAttribute(up, 3));
     g.setDrawRange(0, 0);
-    this.soil = new THREE.Mesh(g, seasonal(new THREE.MeshLambertMaterial({ map: this.map, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), "ground", false));
+    this.soil = new THREE.Mesh(g, seasonal(new THREE.MeshLambertMaterial({ map: this.map, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -lift, polygonOffsetUnits: -4 * lift }), "ground", false));
     this.soil.receiveShadow = true;
     this.soil.frustumCulled = false;
-    this.group.add(this.soil);
+  }
+  /** 칸마다 열쇠(둘레까지 담은 모습)와 칠하는 법. */
+  draw(cells: { cx: number; cz: number; key: string; paint: () => { data: ArrayLike<number> & { subarray(a: number, b: number): ArrayLike<number> } } }[]): void {
+    let fresh = false;
+    cells.slice(0, this.max).forEach(({ cx, cz, key, paint }, i) => {
+      if (this.drawn[i] === key) return;
+      this.drawn[i] = key;
+      fresh = true;
+      const pix = paint(), ox = (i % COLS) * CELL, oy = Math.floor(i / COLS) * CELL, W = COLS * CELL;
+      for (let y = 0; y < CELL; y++) this.data.set(pix.data.subarray(y * CELL * 4, (y + 1) * CELL * 4), ((oy + y) * W + ox) * 4);
+      const m = BRIM / TILE, H = this.rows * CELL, pos = this.soil.geometry.attributes.position as THREE.BufferAttribute, uv = this.soil.geometry.attributes.uv as THREE.BufferAttribute;
+      const c = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]];
+      c.forEach(([u, v], q) => {
+        pos.setXYZ(i * 6 + q, cx - m + u * (1 + m * 2), this.y, cz - m + v * (1 + m * 2));
+        uv.setXY(i * 6 + q, (ox + 0.02 + u * (CELL - 0.04)) / W, (oy + 0.02 + v * (CELL - 0.04)) / H);
+      });
+      pos.needsUpdate = uv.needsUpdate = true;
+    });
+    this.drawn.length = Math.min(this.drawn.length, cells.length);
+    this.soil.geometry.setDrawRange(0, Math.min(cells.length, this.max) * 6);
+    if (fresh) this.map.needsUpdate = true;
+  }
+}
+export class Plants {
+  readonly group = new THREE.Group();
+  /** 모델마다 한 벌. 처음 필요할 때 만든다. */
+  private stands = new Map<string, Stand | null>();
+  private water: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private sheet: Sheet;
+  private road: Sheet;
+  constructor(private max: number) {
+    this.sheet = new Sheet(max, 0.004, 1);
+    this.road = new Sheet(MOST_FLOORS, 0.008, 1.5);
+    this.group.add(this.sheet.soil, this.road.soil);
     this.water = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: { uTime: { value: 0 }, uIce: { value: 0 }, uRain: { value: 0 }, uTint: TINT },
       vertexShader: "varying vec2 vAt; void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vAt = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }",
@@ -77,7 +107,7 @@ export class Plants {
   async need(name: string): Promise<void> {
     if (this.stands.has(name)) return;
     this.stands.set(name, null);
-    const spare = Array.from({ length: name === "bed-rim" ? this.max * 2 : this.max }, () => [0, -50, 0, 0, 0.0001] as [number, number, number, number, number]), crop = name.replace(/^crop-|-mid$/g, "") as Crop, form = CROPS[crop]?.form;
+    const spare = Array.from({ length: /^bed-(rail|dike|gate)/.test(name) ? MOST_TILES * (name.includes("arm") ? 2 : 1) : name === "bed-rim" ? this.max * 2 : this.max }, () => [0, -50, 0, 0, 0.0001] as [number, number, number, number, number]), crop = name.replace(/^crop-|-mid$/g, "") as Crop, form = CROPS[crop]?.form;
     // 단단한 것은 사람이 지나가도 휘지 않는다
     const s = await scatter(name, spare, true, !name.startsWith("bed-") && form !== "tree" && form !== "shrub" && form !== "vine" && form !== "mush", { stump: 0 });
     for (const m of s.meshes) (m.count = 0), (m.frustumCulled = false);
@@ -92,27 +122,26 @@ export class Plants {
   /** 땅: 칸의 자리와 젖었는지. */
   ground(plots: { x: number; z: number; moist: boolean }[]): void {
     const at = new Map(plots.map((p) => [`${Math.floor(p.x)},${Math.floor(p.z)}`, p])), has = (x: number, y: number) => at.has(`${x},${y}`), wet = (x: number, y: number) => !!at.get(`${Math.floor(x)},${Math.floor(y)}`)?.moist;
-    let fresh = false;
-    plots.slice(0, this.max).forEach((p, i) => {
+    this.sheet.draw(plots.map((p) => {
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
       let key = `${cx},${cz}`;
       for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) key += has(cx + k, cz + j) ? (at.get(`${cx + k},${cz + j}`)!.moist ? 2 : 1) : 0;
-      if (this.drawn[i] === key) return;
-      this.drawn[i] = key;
-      fresh = true;
-      const pix = paintPlot(cx, cz, has, wet), ox = (i % COLS) * CELL, oy = Math.floor(i / COLS) * CELL, W = COLS * CELL;
-      for (let y = 0; y < CELL; y++) this.data.set(pix.data.subarray(y * CELL * 4, (y + 1) * CELL * 4), ((oy + y) * W + ox) * 4);
-      const m = BRIM / TILE, H = this.rows * CELL, pos = this.soil.geometry.attributes.position as THREE.BufferAttribute, uv = this.soil.geometry.attributes.uv as THREE.BufferAttribute;
-      const c = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]];
-      c.forEach(([u, v], q) => {
-        pos.setXYZ(i * 6 + q, cx - m + u * (1 + m * 2), 0.004, cz - m + v * (1 + m * 2));
-        uv.setXY(i * 6 + q, (ox + 0.02 + u * (CELL - 0.04)) / W, (oy + 0.02 + v * (CELL - 0.04)) / H);
-      });
-      pos.needsUpdate = uv.needsUpdate = true;
-    });
-    this.drawn.length = Math.min(this.drawn.length, plots.length);
-    this.soil.geometry.setDrawRange(0, Math.min(plots.length, this.max) * 6);
-    if (fresh) this.map.needsUpdate = true;
+      return { cx, cz, key, paint: () => paintPlot(cx, cz, has, wet) };
+    }));
+  }
+  private paved: unknown = null;
+  private pavedN = -1;
+  /** 깐 길. 목록이 달라졌을 때만 다시 본다. */
+  pave(floors: Record<string, Floor>, stamp: number): void {
+    if (this.paved === floors && this.pavedN === stamp) return;
+    (this.paved = floors), (this.pavedN = stamp);
+    const at = (x: number, z: number) => floors[`${x},${z}`];
+    this.road.draw(Object.entries(floors).map(([k, kind]) => {
+      const [cx, cz] = k.split(",").map(Number);
+      let key = k + kind;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) key += at(cx + i, cz + j)?.[0] ?? "-";
+      return { cx, cz, key, paint: () => paintFloor(cx, cz, kind, at) };
+    }));
   }
   /** 논물: 칸마다 한 장. 이웃한 칸은 이어져 보인다. */
   flood(cells: { x: number; z: number }[], dt: number, ice: number, rain: number): void {

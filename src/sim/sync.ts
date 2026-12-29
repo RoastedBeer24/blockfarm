@@ -3,10 +3,11 @@
 import type { Block } from "./shape";
 import { isCrop } from "./items";
 import type { Body, Player } from "./types";
+import { isTile, TILES } from "./tiles";
 import { type Blow, TOOLS } from "./weapons";
 import type { World } from "./world";
 
-const FLAT = ["day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "orders", "book", "luck", "forced", "ice", "holes", "snow", "pouring", "thunder", "gust", "parched", "loot", "puddles", "streams", "zones", "falls", "flames"] as const;
+const FLAT = ["day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "orders", "book", "luck", "forced", "ice", "holes", "floors", "floorsN", "snow", "pouring", "thunder", "gust", "parched", "loot", "puddles", "streams", "zones", "falls", "flames"] as const;
 type Edge = Pick<Block, "off" | "hi" | "full">;
 /** 세상을 옮겨 적은 것. 그대로 보내거나(structuredClone) 다른 세상에 덮어쓸 수 있다. */
 export interface Snapshot { flat: Record<string, unknown>; players: Player[]; bodies: (Omit<Body, "fix" | "shape"> & { fix?: { name: string; edges: Edge[]; soft?: { r: number; h: number; slow: number; off?: boolean } }; shape?: Edge[] })[]; plots: number[]; busy: number[] }
@@ -51,7 +52,7 @@ export const sync = {
   restoreAll(this: World, s: Snapshot): void {
     const q = structuredClone(s);
     q.bodies.forEach((o, i) => {
-      const { fix, shape, ...plain } = o, b = this.bodies[i] ?? (fix && isCrop(fix.name) ? this.addPlot(o.x, o.z, o.bed) : this.add(o.kind, o.x, o.z, o.y));
+      const { fix, shape, ...plain } = o, b = this.bodies[i] ?? (fix && isCrop(fix.name) ? this.addPlot(o.x, o.z, o.bed) : fix && fix.name in TILES ? this.setTile(fix.name, o.x, o.z, o.wood, o.turn) : this.add(o.kind, o.x, o.z, o.y));
       if (b.id !== i) throw new Error(`몸의 차례가 어긋난다: ${i} ${o.kind}`);
       for (const k of Object.keys(b) as (keyof Body)[]) if (k !== "fix" && k !== "shape" && !(k in plain)) delete b[k];
       Object.assign(b, plain);
@@ -64,6 +65,7 @@ export const sync = {
     });
     Object.assign(this, q.flat);
     this.plots = q.plots.map((i) => this.bodies[i]);
+    this.tiles = this.bodies.filter(isTile);
     this.busy = new Set(q.busy.map((i) => this.bodies[i]));
     this.players = q.players;
     for (const p of this.players) {
@@ -79,7 +81,7 @@ export const sync = {
       const n = Math.round(v * 1e5) | 0;
       h = Math.imul(h ^ (n & 0xffff), 16777619), (h = Math.imul(h ^ (n >>> 16), 16777619));
     };
-    [this.n, this.seed, this.clock, this.money, this.puddles.length, this.loot.length].forEach(put);
+    [this.n, this.seed, this.clock, this.money, this.puddles.length, this.loot.length, Object.keys(this.floors).length].forEach(put);
     for (const p of this.players) [p.id, p.x, p.y, p.z, p.health, p.hold, p.stamina].forEach(put);
     for (const b of this.bodies) if (b.kind !== "grass" || b.gone > 0 || b.state.burn > 0) [b.id, b.x, b.y, b.z, b.left === Infinity ? 0 : b.left, b.gone > 1e8 ? 1 : b.gone, b.state.burn].forEach(put), b.store && Object.values(b.store).forEach(put);
     for (const q of this.puddles) [q.x, q.z, q.r].forEach(put);

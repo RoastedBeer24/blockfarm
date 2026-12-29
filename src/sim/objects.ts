@@ -8,6 +8,7 @@ import { type Crop, CROPS, type Item, ITEM, isCrop } from "./items";
 import { isItem } from "./jobs";
 import type { Liquid } from "./stuff";
 import { type Body, dirOf, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
+import { isTile } from "./tiles";
 import type { World } from "./world";
 export const objects = {
   /** 날거나 구르던 것이 붙박이에 부딪힌다. 막는 벽마다 그 주인을 찾아 상하게 한다. */
@@ -73,6 +74,8 @@ export const objects = {
       const stays = b.fix.stump && b.mat !== "tree" && how === "ash";
       for (const q of b.fix.blocks) if (!stays) q.off = true;
       if (b.fix.thicket) b.fix.thicket.off = true;
+      // 이어져 있던 이웃은 팔을 거둔다
+      if (isTile(b)) this.link(b.x, b.z);
     }
     if (how === "broke" || how === "ash") for (const it of leave?.[how] ?? []) this.drop(it === "plank" ? inWood("plank", b.wood) : it, b.x, b.z, b.y);
     if (how === "broke" && nameOf(b) === "branch" && b.fix && this.dice() < 0.5) this.drop("stick", b.x, b.z, b.y);
@@ -111,6 +114,8 @@ export const objects = {
     let best: Body | null = null, score = 1.25;
     for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
       if (!this.graspable(b) || Math.abs(b.y - p.y) > 0.9) continue;
+      // 지은 것은 똑바로 바라볼 때만 잡힌다
+      if (isTile(b) && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) > 0.7) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) - b.r, s = d + Math.abs(turnTo(p.yaw, yawOf(dx, dz))) * 0.22;
       if (d < 0.8 && s < score && this.within(p, b.x, b.z, b.r, b.y)) (score = s), (best = b);
     }
@@ -459,6 +464,7 @@ export const objects = {
   back(this: World, b: Body): void {
     if (b.gone > 1e8 || (b.gone -= TICK) > 0) return;
     // 만든 것이 놓인 자리와 불가에는 풀이 돋지 않는다
+    if (b.kind === "grass" && this.covered(b.x, b.z)) return void (b.gone = 9);
     if (b.kind === "grass" && this.solid.some((o) => o.made && o.gone <= 0 && !o.by && Math.hypot(o.x - b.x, o.z - b.z) < o.r + (o.fire ? 0.75 : 0.1))) return void (b.gone = 6);
     // 놓인 물건은 처음 자리로 돌아온다. 누가 그 자리에 서 있으면 기다린다
     if (!b.fix && b.kind !== "grass") (b.x = b.homeX), (b.y = b.homeY), (b.z = b.homeZ);

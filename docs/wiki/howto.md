@@ -5,6 +5,7 @@
 ```
 npm run dev                        # 개발 서버. /play.html이 게임, /는 그림 시안 보기
 npm test                           # 계산 시험 (src/sim)
+node tools/build-check.mjs         # 짓기를 진짜 마우스로 해 본다
 node tools/guide-check.mjs         # 처음 안내와 달력을 끝까지 해 본다 (폴더를 적으면 사진도 남긴다)
 npx tsx tools/fuzz.ts 1 60          # 마구 조작하며 말이 안 되는 상태를 찾는다 (씨앗, 판수). 끝에 []가 나오면 깨끗하다
 node tools/play-check.mjs          # 빌드한 시험판을 키보드와 마우스로 눌러 본다. 겹침과 깜빡임도 잰다
@@ -17,6 +18,7 @@ node tools/play-shot.mjs open      # 정해진 입력으로 돌리며 찍는다 
 - 막는 자리는 모델의 블록에서 나온다 (`Walls`). 0.26칸보다 낮으면 걸어 오르고, 키(1.88칸)보다 높으면 밑으로 지나간다. 머리 높이까지 올라오는 것은 몸이 아니라 머리 굵기로 막는다. 나무의 잎은 막지 않는다.
 - 헤치고 가는 것은 `farm.ts`의 `SOFT`에 둘레와 빠르기를 적는다. 사람 곁에서 눕는 것은 `actor.ts`의 `bend`가 한다.
 - 땅에 있는 것을 들 수 있게 하려면 `KINDS`에 무게 한 줄, `sim/hoist.ts`의 `LOOSE`에 한 줄을 더한다. 박혀 있으면 `rooted`, 부서져도 돌아와야 하면 `LASTING`, 가방에 들어가면 `PICKED`에도 적는다. `grip-check`, `deeds-check`, `farm-check`의 목록에도 넣는다.
+- 칸에 맞춰 짓는 것: `sim/tiles.ts`의 `TILES` 한 줄, `items.ts`에 물건(`tile` 또는 `floor`), `craft.ts`에 만드는 법, 모델 `bed-이름`과 팔 `bed-이름arm`(+X로 반 칸), 가방 모습 `loot-이름`. 벽은 `blocksOf`가 만든다.
 - 추위, 더위, 마르기, 얼기의 숫자는 `sim/climate.ts`에만 적는다. 날씨 이름으로 갈라 적지 말고 `air()`나 `warmth()`의 온도로 정한다.
 - 물건의 성질(무게, 재질, 체력)은 `world.ts`의 `KINDS`, 재질의 규칙은 `matter.ts`의 `NATURE`에 한 줄씩 적는다. 불, 물, 무게를 물건마다 따로 짜지 않는다.
 - 시험판에 물건을 놓는 자리는 `src/play/main.ts`의 `YARD`.

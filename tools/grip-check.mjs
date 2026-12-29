@@ -186,7 +186,7 @@ const rows = await p.evaluate(async ([only, who]) => {
   await act("먹기", 0, () => (reset(), (me.health = 40)), 65, once({ eat: "apple" }));
   await act("팻말 읽기", 0, by(() => fix("sign"), 0.2), 40, once({ deed: "read" }));
   // 가방의 것을 손에 든 채로
-  for (const k of ["torch", "pail", "jar", "crate", "chest", "saw", "trunk", "trunkPine", "benchCherry", "stick", "kebab", "bench", "campfire", "tub", "apple", "seedCarrot", "plank"]) {
+  for (const k of ["torch", "pail", "jar", "crate", "chest", "saw", "trunk", "trunkPine", "benchCherry", "stick", "kebab", "bench", "campfire", "tub", "apple", "seedCarrot", "plank", "rail", "gatePine", "dike", "lamp", "pave", "gravel", "fiber"]) {
     for (const [n, f] of [["서 있기", {}], ["걷기", { mx: 1 }], ["달리기", { mx: 1, run: true }]]) await act(`${k} 들고 ${n}`, 0, () => { reset(); g.bag.slots[5] = k; g.bag.pick(5); }, 60, () => ({ wield: null, item: k, ...f }));
     g.bag.pick(0);
   }
@@ -205,6 +205,8 @@ const rows = await p.evaluate(async ([only, who]) => {
   for (const n of ["bush", "sign", "rock"]) await act(`붙박이 ${n} 뽑기`, 0, by(() => ((me.stats.str = 20), fix(n)), 0.1), 80, once({ grab: true }));
   await act("바위 끌기", 0, () => { reset(), (me.stats.str = 10); const q = lay("rock", 26.4); me.x = q.x - q.r - 0.36, me.yaw = -Math.PI / 2; }, 100, (i) => (i === 0 ? { grab: true } : { mx: i < 60 ? -1 : 0.4, mz: i < 60 ? 0 : 1 }));
   (me.tow = null), (me.stats.str = 10);
+  for (const k of ["rail", "gate", "dike", "lamp", "pave"]) await act(`${k} 칸에 놓기`, 0, () => { reset(17, 24); for (const o of w.tiles) o.gone = 1e9; (w.floors = {}); g.bag.slots[5] = k, g.bag.pick(5); }, 50, (i) => ({ wield: null, item: k, deed: i === 0 ? "lay" : null, at: [17.5, 22.5] }));
+  g.bag.pick(0);
   for (const k of ["torch", "pail", "crate"]) await act(`${k} 놓기`, 0, () => reset(17, 24), 50, (i) => ({ item: k, deed: i === 0 ? "place" : null, at: [17, 23.1] }));
   for (const r of g.shop.recipes) await act(`만들기 ${r.make}`, 0, () => { reset(17, 24); for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest"); w.build("bench", 18.2, 24), w.build("saw", 17, 22.8), (w.build("campfire", 15.7, 24).state.burn = 200); }, 100, once({ craft: { make: r.make, count: 1 } }));
   // 아무렇게나: 도구와 물건을 바꿔 가며 치고 뛰고 구르고 줍는다. 섞이는 순서에서만 생기는 어긋남을 찾는다

@@ -6,6 +6,7 @@ import { fits, HOE, isItem, type Job, JOBS, supply } from "./jobs";
 import { CAN, DASH, type Liquid, POOL, POUR } from "./stuff";
 import { type Body, type Deed, dirOf, type Found, type Input, isBrush, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
 import { TOOLS } from "./weapons";
+import { HAND, isTile } from "./tiles";
 import type { World } from "./world";
 export const work = {
   equip(this: World, p: Player, i: number): void {
@@ -58,9 +59,15 @@ export const work = {
       if (!q.ok) return this.events.push({ type: "lack", who: p.id, need: q.note }), false;
       return this.start(p, { deed, target: -1, x: q.x, z: q.z, done: false, still: true, item, turn: p.later.turn });
     }
+    if (deed === "lay") {
+      const k = this.layable(p);
+      if (!k || !at) return false;
+      if (Math.hypot(at[0] - p.x, at[1] - p.z) > HAND) return this.events.push({ type: "lack", who: p.id, need: "너무 멀다" }), false;
+      return this.start(p, { deed, target: -1, x: at[0], z: at[1], to: p.later.to ?? null, done: false, still: true, item: k, turn: p.later.turn });
+    }
     if (deed === "raze") {
       const [x, z] = this.ahead(p, at);
-      if (!this.plotAt(x, z)) return false;
+      if (!this.plotAt(x, z) && !this.floorAt(x, z)) return false;
       return this.start(p, { deed, target: -1, x, z, done: false, still: true });
     }
     if (deed === "light" && !mark) {
@@ -228,6 +235,10 @@ export const work = {
         continue;
       }
       if (b.gone > 0) continue;
+      if (isTile(b)) {
+        if (name === "gate") put(near(b.x, b.z, 0.2, 0.95), b, [o("swing", b, b.state.burn <= 0, "타고 있다")]);
+        continue;
+      }
       // 물뿌리개를 들고 있으면 그릇에 붓고 불을 끈다
       const wet = can && (this.vesselAt(b.x, b.z) === b || (b.state.burn > 0 && b.r < 1)) && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
       if (b.kind === "campfire" || b.kind === "torch") {

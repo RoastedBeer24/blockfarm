@@ -1,0 +1,178 @@
+// 짓기: 칸에 맞춰 놓는 것(울타리, 문, 돌담, 등불 기둥)과 바닥에 까는 길. World에 붙는 함수들이다 (docs/build.md).
+// 서 있는 것은 밭처럼 칸마다 몸이 하나씩 있어 불, 물, 부서짐의 규칙을 그대로 따르고, 길은 칸의 목록(floors)뿐이다.
+// 새로 지을 것은 TILES에 한 줄, items.ts에 물건 한 줄(tile), craft.ts에 만드는 법 한 줄, 모델 한 벌이면 된다.
+import { isItem } from "./jobs";
+import { inWood, type Wood, WOODS } from "./woods";
+import { type Item, ITEM } from "./items";
+import { calm, type Matter } from "./matter";
+import type { Block } from "./shape";
+import { type Body, fold, type Player } from "./types";
+import type { World } from "./world";
+
+export interface TileDef {
+  /** 가방의 물건 이름 (나무마다 다르면 꼬리가 붙는다). */
+  item: "rail" | "gate" | "dike" | "lamp";
+  mat: Matter; hp: number; mass: number; h: number;
+  /** 가운데 기둥과 이웃으로 뻗는 팔의 두께(반). 0이면 팔이 없다. */
+  post: number; arm: number;
+}
+export const TILES: Record<string, TileDef> = {
+  rail: { item: "rail", mat: "wood", hp: 30, mass: 6, h: 0.88, post: 0.12, arm: 0.07 },
+  gate: { item: "gate", mat: "wood", hp: 34, mass: 9, h: 0.9, post: 0.08, arm: 0.07 },
+  dike: { item: "dike", mat: "stone", hp: 130, mass: 16, h: 0.8, post: 0.25, arm: 0.21 },
+  lamp: { item: "lamp", mat: "wood", hp: 28, mass: 9, h: 1.7, post: 0.1, arm: 0 },
+};
+export type Floor = "pave" | "gravel";
+/** 길 위에서 빨라지는 몫. */
+export const BRISK = 1.12;
+/** 한 번에 놓는 수, 농장에 둘 수 있는 수, 처음 칸까지 닿는 거리. */
+export const LINE = 16, FIELD = 36, MOST_TILES = 700, MOST_FLOORS = 1200, HAND = 6;
+/** 북, 동, 남, 서. 벽의 차례도 이 차례다 (0은 기둥). */
+export const SIDES: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const rect = (x0: number, z0: number, x1: number, z1: number, hi: number): Block => ({ p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], lo: 0, hi, off: true });
+/** 그 칸의 벽들. 문은 [가로 문짝, 세로 문짝, 가로 기둥 둘, 세로 기둥 둘]이다. */
+const blocksOf = (name: string, x: number, z: number): Block[] => {
+  const { post: r, arm: a, h } = TILES[name], bar = (dx: number, dz: number, w: number, d: number) => rect(x + dx - w, z + dz - d, x + dx + w, z + dz + d, h);
+  if (name === "gate") return [bar(0, 0, 0.42, a), bar(0, 0, a, 0.42), bar(-0.44, 0, 0.06, r), bar(0.44, 0, 0.06, r), bar(0, -0.44, r, 0.06), bar(0, 0.44, r, 0.06)];
+  return [bar(0, 0, r, r), ...(a ? SIDES.map(([dx, dz]) => bar(dx * 0.25, dz * 0.25, dx ? 0.25 : a, dz ? 0.25 : a)) : [])];
+};
+const cell = (v: number): number => Math.floor(v) + 0.5;
+export const isTile = (b: Body): boolean => !!b.fix && b.fix.name in TILES;
+/** 그것을 챙기면 되는 물건. */
+export const tileItem = (b: Body): Item => (b.fix!.name === "dike" ? "dike" : b.fix!.name === "lamp" ? "lamp" : inWood(b.fix!.name as "rail" | "gate", b.wood));
+export const tiles = {
+  /** 그 칸에 서 있는 것. */
+  tileAt(this: World, x: number, z: number): Body | undefined {
+    return this.lawn.get(fold(x, z))?.find((b) => b.gone <= 0 && isTile(b));
+  },
+  floorAt(this: World, x: number, z: number): Floor | undefined {
+    return this.floors[`${Math.floor(x)},${Math.floor(z)}`];
+  },
+  /** 끌어 고른 칸들. 서 있는 것은 긴 쪽으로 한 줄, 길은 네모로 채운다. */
+  cellsOf(k: Item, from: [number, number], to: [number, number] | null): [number, number][] {
+    const [x0, z0] = from.map(cell), [x1, z1] = (to ?? from).map(cell), dx = x1 - x0, dz = z1 - z0, sx = Math.sign(dx), sz = Math.sign(dz), out: [number, number][] = [];
+    if (ITEM[k].floor) {
+      for (let j = 0; j <= Math.abs(dz); j++) for (let i = 0; i <= Math.abs(dx); i++) if (out.length < FIELD) out.push([x0 + i * sx, z0 + j * sz]);
+      return out;
+    }
+    const wide = Math.abs(dx) >= Math.abs(dz), n = Math.min(LINE - 1, Math.max(Math.abs(dx), Math.abs(dz)));
+    for (let i = 0; i <= n; i++) out.push(wide ? [x0 + i * sx, z0] : [x0, z0 + i * sz]);
+    return out;
+  },
+  /** 그 칸에 놓을 수 있는가. 빈 글이면 된다. */
+  canLay(this: World, k: Item, cx: number, cz: number): string {
+    const floor = !!ITEM[k].floor;
+    if (cx < 1 || cz < 1 || cx > this.wide - 1 || cz > this.deep - 1 || this.beyond(cx, cz) || this.walls.land(cx, cz) > 0) return "농장 안에만 놓는다";
+    if (this.pond && this.pond.edge(cx, cz) < 0.45) return "연못에는 놓을 수 없다";
+    if (this.puddles.some((q) => q.spring && !q.pond && Math.hypot(q.x - cx, q.z - cz) < q.spring + 0.5)) return "물 위에는 놓을 수 없다";
+    if (this.plotAt(cx, cz)) return "밭 위에는 놓지 않는다";
+    if (floor ? this.floorAt(cx, cz) === ITEM[k].floor : this.tileAt(cx, cz)) return "이미 놓여 있다";
+    if (this.places.some((q) => Math.hypot(q.x - cx, q.z - cz) < q.r + (floor ? 0.1 : 0.5))) return "여기는 비워 둔다";
+    const [bx, bz] = this.walls.settle(cx, cz, floor ? 0.3 : 0.4, 0, 0.8);
+    const reach = floor ? 0.4 : 0.42;
+    if (!(floor && this.tileAt(cx, cz)) && Math.hypot(bx - cx, bz - cz) > 0.02 && !this.near4(cx, cz, bx, bz)) return "구조물에 막힌다";
+    for (const o of this.around(cx, cz, 2)) if (o.fix && !isTile(o) && !this.plots.includes(o) && o.gone <= 0 && Math.abs(o.x - cx) < o.r * 0.7 + reach && Math.abs(o.z - cz) < o.r * 0.7 + reach) return "먼저 치워야 한다";
+    if (!floor) {
+      if (this.solid.some((o) => o.gone <= 0 && !o.by && o.y < 0.8 && Math.abs(o.x - cx) < o.r + 0.3 && Math.abs(o.z - cz) < o.r + 0.3)) return "다른 물건이 있다";
+      if (this.players.some((p) => p.y < 0.8 && Math.abs(p.x - cx) < 0.62 && Math.abs(p.z - cz) < 0.62)) return "사람이 서 있다";
+      if (this.tiles.filter((b) => b.gone <= 0).length >= MOST_TILES) return "너무 많이 놓았다";
+    } else if (Object.keys(this.floors).length >= MOST_FLOORS) return "너무 많이 깔았다";
+    return "";
+  },
+  /** 막는 것이 이웃한 울타리의 끝뿐인가. 그것과는 이어지므로 막히는 것이 아니다. */
+  near4(this: World, cx: number, cz: number, bx: number, bz: number): boolean {
+    return Math.hypot(bx - cx, bz - cz) < 0.45 && SIDES.some(([dx, dz]) => !!this.tileAt(cx + dx, cz + dz));
+  },
+  /** 한 칸에 세운다. 전에 그 자리에 있던 몸이 있으면 도로 쓴다. */
+  setTile(this: World, name: string, cx: number, cz: number, wood?: Wood, turn = 0): Body {
+    const d = TILES[name], q = WOODS[wood ?? "oak"];
+    let b = this.tiles.find((o) => o.gone > 0 && o.x === cx && o.z === cz && o.fix!.name === name);
+    if (!b) {
+      const blocks = blocksOf(name, cx, cz);
+      for (const o of blocks) this.walls.add(o);
+      b = this.addFixture(cx, cz, 0, Math.max(0.2, d.post), d.h, d.mat, d.hp, { name, blocks, once: true, ...(d.mat === "wood" && d.arm > 0 && { wide: 0.32 }) });
+      this.tiles.push(b);
+    }
+    Object.assign(b, { gone: 0, until: undefined, state: calm(), ache: 0, mass: d.mass * (wood ? q.mass : 1), hp: Math.round(d.hp * (wood ? q.hard : 1)), turn, open: false });
+    b.left = b.hp;
+    wood ? (b.wood = wood) : delete b.wood;
+    this.link(cx, cz);
+    return b;
+  },
+  /** 그 칸과 이웃 넷의 팔을 맞춘다. 문은 이웃을 보고 가로인지 세로인지 정한다. */
+  link(this: World, cx: number, cz: number): void {
+    for (const [dx, dz] of [[0, 0], ...SIDES]) {
+      const b = this.tileAt(cx + dx, cz + dz);
+      if (!b) continue;
+      const on = SIDES.map(([i, j]) => { const o = this.tileAt(b.x + i, b.z + j); return !!o && TILES[o.fix!.name].arm > 0; }), l = b.fix!.blocks;
+      if (b.fix!.name === "gate") {
+        if ((on[1] || on[3]) && !(on[0] || on[2])) b.turn = 0;
+        else if ((on[0] || on[2]) && !(on[1] || on[3])) b.turn = 1;
+        const up = b.turn === 1;
+        l.forEach((q, i) => (q.off = i === 0 ? up || !!b.open : i === 1 ? !up || !!b.open : i < 4 ? up : !up));
+      } else (l[0].off = false), on.forEach((v, i) => l[i + 1] && (l[i + 1].off = !v));
+    }
+  },
+  /** 고른 칸들에 놓는다. 막힌 칸은 건너뛴다. */
+  layTiles(this: World, p: Player, k: Item, from: [number, number], to: [number, number] | null, turn: number): void {
+    const cells: [number, number][] = [], floor = ITEM[k].floor;
+    let why = "";
+    for (const [x, z] of this.cellsOf(k, from, to)) {
+      if (p.bag[k] <= 0) break;
+      const no = this.canLay(k, x, z);
+      if (no) { why ||= no; continue; }
+      const old = this.floorAt(x, z);
+      if (floor) {
+        // 다른 길 위에 깔면 있던 것은 가방으로 돌아온다
+        if (old) p.bag[old]++;
+        this.floors[`${Math.floor(x)},${Math.floor(z)}`] = floor;
+        this.floorsN++;
+      } else {
+        const b = this.setTile(ITEM[k].tile!, x, z, ITEM[k].wood, Math.round(Math.abs(turn) / (Math.PI / 2)) % 2), worn = p.worn[k]?.pop();
+        if (worn) b.left = Math.min(b.hp, worn[0]);
+      }
+      for (const g of this.around(x, z, 1)) if (g.kind === "grass" && g.gone <= 0 && Math.abs(g.x - x) < (floor ? 0.54 : 0.3) && Math.abs(g.z - z) < (floor ? 0.54 : 0.3)) this.lose(g, "cut");
+      p.bag[k]--, cells.push([x, z]);
+    }
+    if (!cells.length) return void this.events.push({ type: "lack", who: p.id, need: why || "가진 것이 없다" });
+    for (const q of this.players) [q.x, q.z] = this.fit(q, q.x, q.z);
+    this.events.push({ type: "laid", who: p.id, item: k, cells });
+  },
+  /** 길을 걷어 낸다. */
+  liftFloor(this: World, p: Player, x: number, z: number): void {
+    const k = this.floorAt(x, z);
+    if (!k) return;
+    this.floorsN++;
+    delete this.floors[`${Math.floor(x)},${Math.floor(z)}`];
+    p.bag[k]++;
+    this.events.push({ type: "got", who: p.id, loot: k });
+  },
+  /** 뽑아서 가방에 넣는다. */
+  pullTile(this: World, p: Player, b: Body): void {
+    if (b.gone > 0 || b.state.burn > 0) return;
+    const k = tileItem(b);
+    if (b.left < b.hp) (p.worn[k] ??= []).push([b.left, 0]);
+    p.bag[k]++;
+    this.lose(b, "harvest");
+    this.events.push({ type: "stowed", who: p.id, target: b.id });
+  },
+  /** 문을 여닫는다. 사이에 무엇이 있으면 닫지 않는다. */
+  swing(this: World, p: Player, b: Body): void {
+    if (b.gone > 0 || b.fix?.name !== "gate") return;
+    const up = b.turn === 1, block = (o: { x: number; z: number; y: number }, r: number) => o.y < 0.9 && Math.abs(o.x - b.x) < (up ? 0.09 : 0.42) + r && Math.abs(o.z - b.z) < (up ? 0.42 : 0.09) + r;
+    if (b.open && (this.players.some((q) => block(q, 0.3)) || this.solid.some((o) => o.gone <= 0 && !o.by && block(o, o.r)))) return void this.events.push({ type: "lack", who: p.id, need: "문 사이가 막혀 있다" });
+    b.open = !b.open;
+    this.link(b.x, b.z);
+    this.events.push({ type: "swung", target: b.id, open: b.open, x: b.x, z: b.z });
+  },
+  /** 풀이 돋지 않는 자리인가: 길이 깔렸거나 기둥이 섰다. */
+  covered(this: World, x: number, z: number): boolean {
+    if (this.floorAt(x, z)) return true;
+    const b = this.tileAt(x, z);
+    return !!b && Math.abs(b.x - x) < 0.3 && Math.abs(b.z - z) < 0.3;
+  },
+  /** 손에 든 것이 칸에 맞춰 놓는 것인가. */
+  layable(p: Player): Item | null {
+    return isItem(p.grip) && (ITEM[p.grip].tile || ITEM[p.grip].floor) && p.bag[p.grip] > 0 ? p.grip : null;
+  },
+};

@@ -3,6 +3,7 @@
 import { isCrop, type Item, ITEM } from "./items";
 import { canLift, impact, NATURE } from "./matter";
 import { type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
+import { isTile } from "./tiles";
 import type { World } from "./world";
 
 /** 붙박이의 이름마다 들었을 때의 물건. rooted는 박혀 있어 먼저 뽑아야 하는 것이다. */
@@ -27,6 +28,7 @@ export const hoist = {
   /** 들려고 할 때의 무게. 붙박이도 셈한다. */
   heft(b: Body): number {
     if (b.giant) return KINDS.giant.mass;
+    if (isTile(b)) return b.mass;
     const q = b.fix && LOOSE[b.fix.name];
     return q ? KINDS[q.kind].mass * heavier(b.fix!.size) : b.mass;
   },
@@ -34,6 +36,7 @@ export const hoist = {
   graspable(this: World, b: Body): boolean {
     if (b.gone > 0 || b.by) return false;
     if (b.giant) return true;
+    if (isTile(b)) return b.state.burn <= 0;
     if (b.fix) return !!LOOSE[b.fix.name] && b.state.burn <= 0;
     // 타고 있는 모닥불은 뜨거워 들지 못한다
     return (!b.fixed || (b.kind === "campfire" && b.state.burn <= 0)) && !b.slips;
@@ -41,7 +44,7 @@ export const hoist = {
   /** 이 사람이 이것을 어떻게 다룰 수 있는가. */
   grasp(this: World, p: Player, b: Body): "lift" | "pull" | "haul" | "" {
     if (!this.graspable(b)) return "";
-    const kg = this.heft(b), rooted = !!b.fix && !!LOOSE[b.fix.name]?.rooted;
+    const kg = this.heft(b), rooted = !!b.fix && (isTile(b) || !!LOOSE[b.fix.name]?.rooted);
     if (canLift(p.stats.str, kg * (rooted ? ROOT : 1))) return rooted ? "pull" : "lift";
     return !rooted && !b.foe && kg <= p.stats.str * HAUL ? "haul" : "";
   },

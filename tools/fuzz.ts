@@ -7,7 +7,8 @@ import { packOf, RECIPES } from "../src/sim/craft";
 import { WOODS } from "../src/sim/woods";
 import { maxStamina, statsOf } from "../src/sim/growth";
 const seed0=+process.argv[2], N=+process.argv[3]; if(!(N>0)) throw new Error("씨앗과 판수를 적는다: fuzz.ts 1 40"); const bad=new Map<string,number>(); const note=(k:string)=>bad.set(k,(bad.get(k)??0)+1);
-const DEEDS=["harvest","plant","stoke","wash","draw","cook","coat","chop","mine","clear","shake","water","fill","ship","till","raze","place","stow","light","snuff","craft","sleep"] as any[];
+const LAY=ALL.filter(k=>ITEM[k].tile||ITEM[k].floor);
+const DEEDS=["harvest","plant","stoke","wash","draw","cook","coat","chop","mine","clear","shake","water","fill","ship","till","raze","place","stow","light","snuff","craft","sleep","lay","lay","swing"] as any[];
 const t0=Date.now(); let slowest=0;
 for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
   let r=s*7919+13; const R=()=>((r=(r*48271)%2147483647),r/2147483647), I=(n:number)=>Math.floor(R()*n);
@@ -31,6 +32,7 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
     if(n%20===0) had=Object.fromEntries(KIN.map(k=>[k,tally(k)])), day=W.day;
     i.pour=R()<.5; i.far=R()*6; i.aim=R()*6.28; i.at=[p.x+R()*3-1.5,p.z+R()*3-1.5];
     if(i.deed==="place")i.item=ALL.filter(k=>ITEM[k].place)[I(6)];
+    if(i.deed==="lay"){i.item=LAY[I(LAY.length)]; i.to=[p.x+R()*8-4,p.z+R()*8-4];}
     const a=performance.now(); try{W.tick(new Map([[1,i]]));}catch(e:any){note("예외 "+e.message+" "+(e.stack?.split("\n")[1]??""));break;} const dt=performance.now()-a; if(n>30&&dt>slowest)slowest=dt;
     if(n%20===19&&W.day===day&&!W.events.some((e:any)=>e.type==="made"||e.type==="logs"||e.type==="broke")) for(const k of KIN) if(tally(k)>had[k]&&!made) note("복제 "+k);
     made=n%20===19?false:made||W.events.some((e:any)=>e.type==="made"||e.type==="grow"||e.type==="logs"||e.type==="felled"||e.type==="broke"||e.type==="lightning");
@@ -45,9 +47,10 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
       if(b.fill&&(b.fill.kg<-1e-6||b.fill.kg>b.cap+1e-6||Math.abs(b.mass-KINDS[b.kind as "jar"].mass*WOODS[(b.wood??"oak") as "oak"].mass-b.fill.kg)>1e-6))note("담긴 양 "+b.kind+" "+b.fill.kg.toFixed(2));
       if(b.y<-0.01||b.y>12)note("높이 "+b.kind+" "+b.y.toFixed(1));
       if(b.y>0.05&&!b.by&&!b.vy&&!b.vx&&!b.vz&&!b.foe&&!(b.still>0)&&!(b.fly>0)&&W.under(b.x,b.z,b.y,b)<b.y-0.05)note("떠 있음 "+b.kind); }
+    for(const b of W.tiles) if(b.gone<=0&&(W.tileAt(b.x,b.z)!==b||b.fix.blocks.every((q:any)=>q.off))&&!(b.fix.name==="gate"&&b.open)) note("지은 것 어긋남 "+b.fix.name);
     for(const l of W.loot)if(!Number.isFinite(l.x+l.y+l.z)||l.y<-0.01)note("전리품");
     if(W.puddles.length>140)note("웅덩이 많음"); for(const q of W.puddles)if(!Number.isFinite(q.x+q.z+q.r+q.t+(q.ice??0)+(q.cold??0)))note("웅덩이 숫자");
-    if(n%600===590){ const a=(Object.values(V).find(v=>typeof v==="function") as any)(), O=a.w??a; if(!O.players.length)O.join(1,15,15); sow(O); try{O.load(JSON.parse(JSON.stringify(W.save()))); const x=W.rooted().map((b:any)=>[b.gone>0,b.gone<=0&&!!b.stump,b.gone<=0&&!!b.burnt].join()).join("|"),y=O.rooted().map((b:any)=>[b.gone>0,b.gone<=0&&!!b.stump,b.gone<=0&&!!b.burnt].join()).join("|"); if(x!==y)note("저장 붙박이"); }catch(e:any){note("저장 "+e.message+(e.stack?.split("\n")[1]??""));} }
+    if(n%600===590){ const a=(Object.values(V).find(v=>typeof v==="function") as any)(), O=a.w??a; if(!O.players.length)O.join(1,15,15); sow(O); try{O.load(JSON.parse(JSON.stringify(W.save()))); const x=W.rooted().map((b:any)=>[b.gone>0,b.gone<=0&&!!b.stump,b.gone<=0&&!!b.burnt].join()).join("|"),y=O.rooted().map((b:any)=>[b.gone>0,b.gone<=0&&!!b.stump,b.gone<=0&&!!b.burnt].join()).join("|"); if(x!==y)note("저장 붙박이"); if(JSON.stringify([W.save().tiles,W.floors])!==JSON.stringify([O.save().tiles,O.floors])) note("저장 짓기"); }catch(e:any){note("저장 "+e.message+(e.stack?.split("\n")[1]??""));} }
   }
 }
 console.log(seed0,((Date.now()-t0)/1000).toFixed(0)+"초","가장 느린 틱",slowest.toFixed(1)+"ms",JSON.stringify([...bad],null,0));

@@ -2,6 +2,7 @@
 import { type Bed, type Crop, type CropDef, CROPS, fed, isCrop, type Seed, worthOf } from "./crops";
 import type { Kind } from "./types";
 import { inWood, WOOD_KEYS, type Wood, type Wooden, WOODS } from "./woods";
+import type { Floor } from "./tiles";
 export { type Crop, type CropDef, CROPS, isCrop };
 
 export interface ItemDef {
@@ -17,6 +18,8 @@ export interface ItemDef {
   place?: Kind;
   /** 놓으면 작물을 심는 자리가 된다. */
   bed?: Bed;
+  /** 칸에 맞춰 놓는 것의 이름(tiles.ts의 TILES)과, 바닥에 까는 길. */
+  tile?: string; floor?: Floor;
   /** 무슨 나무인가와, 나무를 뺀 물건의 이름. */
   wood?: Wood; base?: WoodenBase;
   /** 심으면 자라는 작물과, 주문할 때의 값. */
@@ -42,6 +45,10 @@ const GOODS = item({
   flint: { name: "부싯돌", price: 8, about: "모닥불, 횃불, 마른 풀과 짚, 기름에 불을 붙인다. 닳지 않는다" },
   torch: { name: "횃불", price: 6, place: "torch", about: "땅에 놓고 불을 붙인다. 끄면 남은 만큼 다시 쓴다" },
   campfire: { name: "모닥불", price: 14, place: "campfire", about: "땅에 놓고 불을 붙인다. 굽고, 숯을 만든다. 땔감을 넣으면 오래 간다" },
+  dike: { name: "낮은 돌담", price: 8, tile: "dike", about: "칸에 맞춰 놓고, 끌면 한 줄로 놓는다. 타지 않고 튼튼하며 물도 막는다" },
+  lamp: { name: "등불 기둥", price: 18, tile: "lamp", about: "밤이 되면 저절로 켜져 둘레를 밝힌다. 비에 꺼지지 않는다" },
+  pave: { name: "돌길", price: 3, floor: "pave", about: "바닥에 깐다. 끌면 넓게 깔린다. 풀이 나지 않아 불이 건너오지 못하고, 걸음이 조금 빨라진다" },
+  gravel: { name: "자갈길", price: 1, floor: "gravel", about: "돌 하나로 넉넉히 깐다. 돌길처럼 풀이 나지 않고 걸음이 조금 빨라진다" },
   saw: { name: "톱질대", price: 24, place: "saw", about: "가까이 서면 통나무를 켜서 판자로 만들 수 있다" },
   tub: { name: "큰 통", price: 28, place: "water", about: "참나무로만 만든다. 물이나 기름을 24kg까지 담는다" },
   jar: { name: "항아리", price: 10, place: "jar", about: "담아서 던지면 깨지며 쏟아진다" },
@@ -56,6 +63,8 @@ const WOODEN = item({
   bench: { name: "작업대", price: 30, place: "bench", about: "가까이 서면 나무로 된 물건을 만들 수 있다" },
   crate: { name: "상자", price: 15, place: "crate", about: "쌓거나 밟고 올라설 수 있다" },
   chest: { name: "보관 상자", price: 34, place: "chest", about: "가방의 물건을 넣어 둔다. 마흔여덟 칸이고, 한 칸에 같은 것이 몇 개든 들어간다" },
+  rail: { name: "울타리", price: 4, fuel: 60, tile: "rail", about: "칸에 맞춰 놓고, 끌면 한 줄로 놓는다. 이웃한 것끼리 이어진다" },
+  gate: { name: "울타리 문", price: 10, fuel: 80, tile: "gate", about: "울타리 사이에 놓는다. 여닫을 수 있다" },
   pail: { name: "양동이", price: 12, place: "pail", about: "물이나 기름을 담아 옮긴다" },
 });
 export type WoodenBase = keyof typeof WOODEN;

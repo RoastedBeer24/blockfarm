@@ -9,6 +9,7 @@ import type { Block } from "./shape";
 import { LASTING } from "./hoist";
 import { CAN, DASH, DAY, type Liquid } from "./stuff";
 import { type Body, fold, nameOf, type Night, type Player, RULES, type Save, TICK } from "./types";
+import { isTile, TILES } from "./tiles";
 import type { World } from "./world";
 
 export const MAX_PLOTS = 400;
@@ -27,7 +28,7 @@ export const farm = {
   canTill(this: World, x: number, z: number): boolean {
     const old = this.plotAt(x, z), cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
     if (old) return old.gone > 0;
-    if (!this.tillable(cx, cz) || this.plots.length >= MAX_PLOTS) return false;
+    if (!this.tillable(cx, cz) || this.floorAt(cx, cz) || this.plots.length >= MAX_PLOTS) return false;
     for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !b.fix.once && (b.until ?? 0) < 1e8 && !isCrop(b.fix.name) && b.mat !== "tree")) && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
     return !this.puddles.some((q) => q.spring && Math.hypot(q.x - cx, q.z - cz) < q.spring + 0.6);
   },
@@ -278,7 +279,7 @@ export const farm = {
     const p = this.players[0], n3 = (v: number) => Math.round(v * 1000) / 1000;
     const now = this.n * TICK, still = (s: Body["state"]) => !Object.values(s).some((v) => v > 0);
     const states: Save["states"] = [];
-    for (const [key, list] of [["r", this.rooted()], ["p", this.plots], ["l", this.loose()]] as const) list.forEach((b, i) => {
+    for (const [key, list] of [["r", this.rooted()], ["p", this.plots], ["l", this.loose()], ["t", this.tiles.filter((b) => b.gone <= 0)]] as const) list.forEach((b, i) => {
       const cool = Math.max(0, (b.cool ?? 0) - now);
       if (b.gone <= 0 && (cool > 0 || !still(b.state))) states.push([key, i, still(b.state) ? null : { ...b.state }, n3(cool)]);
     });
@@ -292,6 +293,7 @@ export const farm = {
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0), b.bed]),
       made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left, fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }) })),
+      tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0]), floors: { ...this.floors },
       worn: agedOf(p.worn), book: { ...this.book },
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
       props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: b.by ? 0 : n3(b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying })),
@@ -299,7 +301,7 @@ export const farm = {
   },
   rooted(this: World): Body[] {
     const plots = new Set(this.plots);
-    return this.bodies.filter((b) => b.fix && !plots.has(b) && !isCrop(b.fix.name));
+    return this.bodies.filter((b) => b.fix && !plots.has(b) && !isCrop(b.fix.name) && !isTile(b));
   },
   loose(this: World): Body[] {
     return this.bodies.filter((b) => !b.fix && !b.foe && b.kind !== "grass" && !b.made);
@@ -343,6 +345,12 @@ export const farm = {
       (b.moist = !!(moist! & 1)), (b.dead = !!(moist! & 2) && b.gone <= 0), (b.giant = !!(moist! & 4) && b.gone <= 0);
       if (b.giant && b.fix!.thicket) (b.h = 1.3), Object.assign(b.fix!.thicket, { r: 1.1, slow: 0.3, h: 1.3 });
     }
+    for (const [name, x, z, left, wood, turn, open] of q.tiles ?? []) if (name in TILES) {
+      const b = this.setTile(name, x + 0.5, z + 0.5, wood || undefined, turn);
+      (b.left = left || b.hp), (b.open = !!open), this.link(b.x, b.z);
+    }
+    (this.floors = { ...q.floors }), this.floorsN++;
+    for (const g of this.bodies) if (g.kind === "grass" && this.covered(g.x, g.z)) this.lose(g, "harvest");
     const loose = this.loose();
     if (q.props?.length === loose.length) loose.forEach((b, i) => {
       const o = q.props![i];
@@ -367,7 +375,7 @@ export const farm = {
     if (q.who) Object.assign(p, back(q.who)), (p.y = this.walls.floor(p.x, p.z, Math.max(q.who.y ?? 0, this.walls.land(p.x, p.z)))), this.clear(p);
     if (q.body) Object.assign(p.state, q.body);
     q.blades?.forEach((s, i) => p.blades[i] && Object.assign(p.blades[i], s));
-    const lists = { r: this.rooted(), p: this.plots, l: q.props?.length === loose.length ? loose : [] };
+    const lists = { r: this.rooted(), p: this.plots, l: q.props?.length === loose.length ? loose : [], t: this.tiles.filter((b) => b.gone <= 0) };
     for (const [key, i, state, cool] of states) {
       const b = lists[key][i];
       if (!b || b.gone > 0) continue;

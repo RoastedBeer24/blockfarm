@@ -6,9 +6,10 @@ import { RECIPES } from "./craft";
 import { CROPS, type Crop, type Item, ITEM, RAW, FUELS } from "./items";
 import { FLAME_EDGE } from "./stuff";
 import { type Body, type Deed, type Grip, nameOf, type Player } from "./types";
+import { isTile } from "./tiles";
 import type { World } from "./world";
 
-export interface Job { deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 이 일만 따로 정한 설 자리. */ near?: number; /** 쓰는 물건. */ item?: Item; /** 놓을 물건을 돌린 각도. */ turn?: number; /** 만드는 것의 차례(RECIPES)와, 이어서 더 만들 횟수. */ recipe?: number; more?: number; /** 만드는 데 걸리는 시간의 몫 (지능). */ pace?: number; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number }
+export interface Job { /** 칸에 맞춰 놓는 끝 칸. */ to?: [number, number] | null;  deed: Deed; target: number; /** 일하는 자리. */ x: number; z: number; done: boolean; /** 옮겨 서지 않고 선 자리에서 한다. */ still?: boolean; /** 이 일만 따로 정한 설 자리. */ near?: number; /** 쓰는 물건. */ item?: Item; /** 놓을 물건을 돌린 각도. */ turn?: number; /** 만드는 것의 차례(RECIPES)와, 이어서 더 만들 횟수. */ recipe?: number; more?: number; /** 만드는 데 걸리는 시간의 몫 (지능). */ pace?: number; /** 잠깐 꺼낸 연장 대신 들고 있던 것. */ back?: number}
 export interface JobDef {
   name: string;
   clip?: string; time?: number; at?: number;
@@ -36,11 +37,13 @@ export const JOBS: Record<Deed, JobDef> = {
   plant: { name: "심기", clip: "sow", time: 0.9, at: 0.5, near: 0.62, run: (w, p, _b, j) => w.sow(p, j.x, j.z, j.item!) },
   water: { name: "물 주기", needs: "can", clip: "water", time: 0.75, at: 0.35, near: 0.72, run: (w, p, _b, j) => w.sprinkle(p, j.x, j.z) },
   till: { name: "밭 갈기", clip: "hoe", time: 0.72, at: 0.34, tool: HOE, run: (w, _p, _b, j) => w.till(j.x, j.z) },
-  raze: { name: "밭 없애기", needs: 2, clip: "hoe", time: 0.85, at: 0.4, run: (w, _p, _b, j) => w.raze(j.x, j.z) },
+  raze: { name: "밭 없애기", needs: 2, clip: "hoe", time: 0.85, at: 0.4, run: (w, p, _b, j) => (w.plotAt(j.x, j.z) ? w.raze(j.x, j.z) : w.liftFloor(p, j.x, j.z)) },
   craft: { name: "만들기", run: (w, p, _b, j) => w.made(p, j) },
   place: { name: "놓기", clip: "sow", time: 0.62, at: 0.3, run: (w, p, _b, j) => w.place(p, j) },
   stow: { name: "가방에 넣기", clip: "sow", time: 0.62, at: 0.3, near: 0.8, run: (w, p, b) => w.stow(p, b!) },
-  uproot: { name: "뽑기", clip: "pull", time: 0.95, at: 0.62, near: 0.72, run: (w, p, b) => b && w.graspable(b) && w.hoistUp(p, w.loosen(b)) },
+  uproot: { name: "뽑기", clip: "pull", time: 0.95, at: 0.62, near: 0.72, run: (w, p, b) => b && w.graspable(b) && (isTile(b) ? w.pullTile(p, b) : w.hoistUp(p, w.loosen(b))) },
+  lay: { name: "놓기", clip: "sow", time: 0.62, at: 0.3, run: (w, p, _b, j) => w.layTiles(p, j.item!, [j.x, j.z], j.to ?? null, j.turn ?? 0) },
+  swing: { name: "문 여닫기", clip: "open", time: 0.4, at: 0.22, near: 0.75, run: (w, p, b) => b && w.swing(p, b) },
   light: { name: "불 붙이기", clip: "coat", time: 0.8, at: 0.5, near: 0.85, run: (w, p, b, j) => void w.events.push({ type: "spark", who: p.id, x: j.x, z: j.z, ok: w.strikeFire(j.x, j.z, b) }) },
   snuff: { name: "불 끄기", clip: "toss", time: 0.7, at: 0.36, near: 0.95, run: (w, _p, b) => w.snuff(b!) },
   shake: { name: "흔들기", clip: "shove", time: 0.5, at: 0.19, near: 0.85, run: (w, p, b) => w.shake(b!, -Math.sin(p.yaw), -Math.cos(p.yaw), p.y) },

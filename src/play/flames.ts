@@ -8,7 +8,7 @@ import { pixelTexture } from "../render/models";
 import { BREEZE } from "../sim/stuff";
 
 /** 타는 자리 하나. key가 같으면 옮겨 가도 같은 불이다. 적지 않으면 자리로 가린다 (움직이지 않는 것). */
-export interface Fire { x: number; y: number; z: number; s: number;
+export interface Fire { /** 등불. 타닥거리지 않는다. */ lamp?: boolean; x: number; y: number; z: number; s: number;
   key?: string;
   /** 퍼진 정도: 1보다 크면 낮고 넓게, 작으면 가늘고 높게 탄다. */
   wide?: number }

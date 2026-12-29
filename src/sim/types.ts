@@ -7,6 +7,7 @@ import type { Bag, Item } from "./items";
 import type { Job } from "./jobs";
 import type { Liquid } from "./stuff";
 import type { Wood } from "./woods";
+import type { Floor } from "./tiles";
 import { type Blow, type Hurt, type Weapon } from "./weapons";
 
 /** 손에 든 것: 물건, 물뿌리개, 빈손. null이면 연장(tool)을 들고 있다. */
@@ -70,6 +71,8 @@ export interface Input {
     box?: number; put?: Item; take?: Item; same?: boolean; empty?: boolean } | null;
   /** 연장을 바꾼다: 다음(1)이나 앞(-1). */
   swap: number;
+  /** 칸에 맞춰 놓을 때 끌어 간 끝. at에서 여기까지 놓는다. */
+  to?: [number, number] | null;
   /** 놓을 물건을 돌린 각도. */
   turn?: number;
   /** 만들 것과 그 횟수. */
@@ -83,7 +86,7 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "uproot" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
+export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "uproot" | "lay" | "swing" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
 /** 만드는 자리: 맨손, 톱질대, 작업대, 불가. */
 export type Bench = "hand" | "saw" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
@@ -127,7 +130,7 @@ export interface Player {
   chore: { target: number; back: number; /** 밑동을 캐는 중인가. */ stump: boolean } | null;
   /** 하고 있는 일. 끝나거나 끊기면 비운다 (jobs.ts). */
   job: Job | null;
-  later: { deed: Deed | null; item: Grip; mark: string | null; at: [number, number] | null; turn?: number; swap: number; t: number };
+  later: { deed: Deed | null; item: Grip; mark: string | null; at: [number, number] | null; to?: [number, number] | null; turn?: number; swap: number; t: number };
   /** 지금 손에 들고 있는 물건과, 들려고 고른 대상. */
   grip: Grip; mark: string | null;
   /** 잠자리에 들어 다른 사람을 기다린다. 쓰러져 아침을 기다린다. */
@@ -207,6 +210,8 @@ export interface Body extends Make {
   made?: boolean;
   /** 놓을 때 돌린 각도. */
   turn?: number;
+  /** 열려 있는 문. */
+  open?: boolean;
   /** 담긴 것과 그 무게(kg). leak은 흘러넘친 만큼. */
   fill?: { liquid: Liquid; kg: number; leak: number };
   /** 모습의 이름(돌의 두 가지, 큰 작물, 쥔 물건)과 크기. */
@@ -292,6 +297,8 @@ export type Happening =
   | { type: "join"; x: number; y: number; z: number; kg: number; pool?: boolean }
   | { type: "freeze"; x: number; y: number; z: number }
   | { type: "feel"; who: number; what: "cold" | "hot" }
+  | { type: "laid"; who: number; item: Item; cells: [number, number][] }
+  | { type: "swung"; target: number; open: boolean; x: number; z: number }
   | { type: "cascade"; x: number; z: number; x1: number; z1: number; liquid: Liquid }
   | { type: "made"; who: number; item: Item; amount: number }
   | { type: "built"; target: number }
@@ -363,10 +370,12 @@ export interface Save {
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */
   made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State; wood?: Wood; form?: string; size?: number; store?: Partial<Bag>; worn?: Player["worn"] }[];
   worn?: Player["worn"];
+  /** 칸에 맞춰 지은 것 [이름, 칸, 칸, 남은 튼튼함, 나무, 가로세로, 열렸는가]와 깐 길. */
+  tiles?: [string, number, number, number, (Wood | 0)?, number?, number?][]; floors?: Record<string, Floor>;
   /** 도감: 작물마다 거둔 수. */
   book?: Partial<Record<Crop, number>>;
   /** 몸과 연장마다의 상태(불, 물, 기름, 얼음), 물건과 붙박이와 밭의 상태 [무리, 차례, 상태, 다시 찰 때까지], 떨어진 것, 웅덩이. */
-  body?: State; blades?: State[]; states?: ["r" | "p" | "l", number, State | null, number][];
+  body?: State; blades?: State[]; states?: ["r" | "p" | "l" | "t", number, State | null, number][];
   loot?: [Item, number, number, ([number, number] | null)?, number?][]; puddles?: Omit<Puddle, "id">[];
 }
 /** 앞에 있는 것 하나와 그것으로 할 수 있는 일. key는 골라 둘 때의 열쇠, spot은 표시할 자리. */

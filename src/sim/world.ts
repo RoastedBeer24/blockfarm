@@ -22,11 +22,12 @@ import { chest } from "./chest";
 import { craft, RECIPES } from "./craft";
 import { hoist, STANDS } from "./hoist";
 import { sync } from "./sync";
+import { BRISK, type Floor, tiles } from "./tiles";
 import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...objects, ...season, ...slime, ...sync, ...work };
+const SYSTEMS = { ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...objects, ...season, ...slime, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -81,6 +82,8 @@ export class World {
   big: Body[] = [];
   /** 풀은 많고 움직이지 않으므로 칸마다 나눠 담는다. */
   lawn = new Map<number, Body[]>();
+  /** 칸에 맞춰 지은 것들 (없어진 것도 남아 있다가 도로 쓰인다)과, 깐 길. */
+  tiles: Body[] = []; floors: Record<string, Floor> = {}; floorsN = 0;
   /** 풀이 아닌 것. */
   solid: Body[] = [];
   /** 시간이 흐르면 달라지는 풀 (타거나, 젖었거나, 다시 자라는). */
@@ -194,7 +197,7 @@ export class World {
     if (i.grab) p.mark = i.mark;
     for (const k of ["use", "roll", "jump", "shove", "grab"] as const) p.want[k] = i[k] ? RULES.buffer : Math.max(0, p.want[k] - TICK);
     p.want.skill = i.skill >= 0 ? ((p.pick = i.skill), RULES.buffer) : Math.max(0, p.want.skill - TICK);
-    if (i.deed || i.swap) p.later = { deed: i.deed, item: i.item, mark: i.mark, at: i.at, turn: i.turn, swap: i.swap, t: RULES.buffer + 0.2 };
+    if (i.deed || i.swap) p.later = { deed: i.deed, item: i.item, mark: i.mark, at: i.at, to: i.to, turn: i.turn, swap: i.swap, t: RULES.buffer + 0.2 };
     else if ((p.later.t -= TICK) <= 0) (p.later.deed = null), (p.later.swap = 0);
     if (p.still > 0) return void (p.still -= TICK);
     p.t += TICK;
@@ -343,7 +346,7 @@ export class World {
       const k = Math.max(0, 1 - p.t / 0.22);
       (vx = p.dx * k * 5), (vz = p.dz * k * 5);
     } else {
-      const slow = (held ? 1 - (this.strain(p, held) > 0.9 ? 0.72 : 0.55 * this.strain(p, held)) : p.tow ? this.effort(p) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null ? 0.55 : 1) * (1 - 0.18 * this.force("blizzard")), v = (p.air ? p.airV : i.run && !p.tow && !(held && this.strain(p, held) > 0.5) && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
+      const slow = (held ? 1 - (this.strain(p, held) > 0.9 ? 0.72 : 0.55 * this.strain(p, held)) : p.tow ? this.effort(p) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null ? 0.55 : 1) * (1 - 0.18 * this.force("blizzard")) * (!p.air && p.y < 0.1 && this.floorAt(p.x, p.z) ? BRISK : 1), v = (p.air ? p.airV : i.run && !p.tow && !(held && this.strain(p, held) > 0.5) && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
       // 출발과 멈춤이 뚝뚝 끊기지 않게 잠깐에 걸쳐 바뀐다. 공중에서는 더 둔하다
       const slick = !p.air && this.slippery(p.x, p.z, p.y), k = p.air ? 0.1 : slick ? 0.035 : go ? RULES.gain : RULES.slip;
       (p.gx += (wx * v - p.gx) * k), (p.gz += (wz * v - p.gz) * k);

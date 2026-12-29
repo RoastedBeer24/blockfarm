@@ -19,6 +19,7 @@ export const LEAVE: Record<string, Leave> = {
   "stone-0": { broke: ["stone"] }, "stone-1": { broke: ["stone"] }, branch: { broke: ["stick"], ash: ["coal"] }, mailbox: { broke: ["plank"], ash: ["coal"] },
   rock: { broke: ["stone", "stone", "stone", "stone"], days: 2 }, boulder: { broke: ["stone", "stone"] },
   bin: { broke: ["plank", "plank"], ash: ["coal"] },
+  rail: { broke: ["stick"], ash: ["coal"] }, gate: { broke: ["plank"], ash: ["coal"] }, lamp: { broke: ["plank"], ash: ["coal"] }, dike: { broke: ["stone"] },
 barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", "plank"], ash: ["coal"] }, oil: { broke: ["plank", "plank"], ash: ["coal"] },
   pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { ash: ["coal"] }, bench: { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },
   chest: { broke: ["plank", "plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },
@@ -31,6 +32,7 @@ barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", 
 export const BURN: Record<string, { last: number; tough?: number }> = {
   grass: { last: 2.5 }, carrot: { last: 5, tough: 2.2 }, tomato: { last: 9, tough: 1.8 }, cabbage: { last: 8, tough: 3.5 }, sunflower: { last: 8, tough: 1.5 }, bush: { last: 13, tough: 1.4 }, "weed-0": { last: 4 }, reed: { last: 6, tough: 1.4 }, lily: { last: 4, tough: 60 }, "weed-1": { last: 4 }, branch: { last: 14, tough: 0.8 }, mailbox: { last: 16, tough: 1.2 },
   scarecrow: { last: 10 }, dummy: { last: 14 },
+  rail: { last: 24, tough: 1.3 }, gate: { last: 24, tough: 1.3 }, lamp: { last: 20, tough: 1.4 },
   sign: { last: 16, tough: 1.2 }, pail: { last: 13 }, post: { last: 22, tough: 1.5 }, crate: { last: 22, tough: 1.1 }, fence: { last: 26, tough: 1.4 }, bench: { last: 38, tough: 1.4 }, chest: { last: 38, tough: 1.6 }, log: { last: 55, tough: 1.7 }, saw: { last: 38, tough: 1.6 }, barrel: { last: 32, tough: 1.1 }, water: { last: 32 }, oil: { last: 32 }, bin: { last: 42, tough: 1.8 },
   "tree-0": { last: 60, tough: 2 }, "tree-1": { last: 50, tough: 2 }, "tree-blossom": { last: 45, tough: 1.8 }, house: { last: 120, tough: 3.5 },
 };

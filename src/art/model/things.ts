@@ -588,6 +588,72 @@ export const things: ModelDef[] = [
     h.add("root", [-0.45, -1, -0.45], [0.45, 7, 0.45], wood(C.wood));
     h.add("root", [-1.1, 5.6, -2.2], [1.1, 7.8, 2.2], mat(C.iron, { lift: 0.1 }));
   }),
+  // ---- 짓기: 칸의 가운데에 기둥, 이웃 쪽으로 팔(+X로 반 칸). 화면이 이웃을 보고 돌려 붙인다
+  ...inWoods("bed-rail", (P) => (h) => {
+    h.add("root", [-1.8, 0, -1.8], [1.8, 13, 1.8], wood(P.wood));
+    h.add("root", [-2.2, 12.6, -2.2], [2.2, 14, 2.2], wood(P.pale, 0.1));
+  }),
+  ...inWoods("bed-railarm", (P) => (h) => {
+    h.add("root", [1.7, 8.6, -0.9], [8, 10.8, 0.9], wood(P.pale));
+    h.add("root", [1.7, 3.8, -0.9], [8, 6, 0.9], wood(P.pale));
+  }),
+  ...inWoods("bed-gatepost", (P) => (h) => {
+    for (const s of [-1, 1]) h.add("root", [s * 7.05 - 0.95, 0, -1.3], [s * 7.05 + 0.95, 14.6, 1.3], wood(P.wood)), h.add("root", [s * 6.95 - 1.05, 14.4, -1.6], [s * 6.95 + 1.05, 15.6, 1.6], wood(P.pale, 0.1));
+  }),
+  // 문짝은 경첩(x = 0)에서 +X로 뻗는다
+  ...inWoods("bed-gateleaf", (P) => (h) => {
+    for (const y of [2.6, 7, 11.2]) h.add("root", [0.5, y, -0.6], [11.6, y + 1.9, 0.6], wood(P.pale));
+    for (const x of [0.3, 10]) h.add("root", [x, 1.8, -0.85], [x + 1.7, 13.8, 0.85], wood(P.wood, 0.05));
+    h.bar("root", [2.2, 3.4, 0.9], [9.8, 11.8, 0.9], 1.5, 0.5, wood(P.wood, 0.12));
+    h.add("root", [10.2, 7.2, 0.8], [11.4, 8.6, 1.6], mat(C.iron, { lift: 0.1 }));
+  }),
+  ...(() => {
+    const dry: Paint = (t) => (hash(Math.floor(t.x / 2), Math.floor(t.y / 2), Math.floor(t.z / 2)) < (t.ny > 0.5 ? 0.22 : 0.05) ? pick(C.leaf, cel(t, { low: 3 }) - 0.1) : rock(t));
+    return [
+      make("bed-dike", (h) => {
+        h.add("root", [-3.9, 0, -3.9], [3.9, 4.7, 3.9], dry), h.add("root", [-3.6, 4.7, -3.7], [3.7, 9, 3.6], dry, [0, 6, 0]), h.add("root", [-4.1, 9, -4.1], [4.1, 12.8, 4.1], dry);
+      }),
+      make("bed-dikearm", (h) => {
+        h.add("root", [3.5, 0, -3.3], [8, 4.4, 3.2], dry), h.add("root", [3.3, 4.6, -3], [8, 8.4, 3.1], dry), h.add("root", [3.7, 8.6, -3.5], [8, 11.9, 3.5], dry);
+      }),
+    ];
+  })(),
+  make("bed-lamp", (h) => {
+    h.add("root", [-2.4, 0, -2.4], [2.4, 2.2, 2.4], rock);
+    h.add("root", [-1.2, 2, -1.2], [1.2, 24.6, 1.2], wood(C.wood));
+    h.bar("root", [0, 22.6, 0], [6.6, 25, 0], 1.5, 1.5, wood(C.wood, 0.05));
+    h.bar("root", [0.4, 18, 0], [4.4, 23.4, 0], 1.1, 1.1, wood(C.wood));
+    // 매달린 등: 쇠틀 안에 불빛
+    const iron = mat(C.iron, { lift: 0.05 });
+    h.add("root", [5.6, 22.6, -0.4], [6.4, 24.4, 0.4], iron), h.add("root", [4, 21.4, -2], [8, 22.8, 2], iron), h.add("root", [4.2, 15.6, -1.8], [7.8, 16.6, 1.8], iron);
+    for (const x of [4.3, 7.1]) for (const z of [-1.7, 1.1]) h.add("root", [x, 16.6, z], [x + 0.6, 21.4, z + 0.6], iron);
+    h.add("root", [4.8, 16.6, -1.2], [7.2, 21.3, 1.2], (t) => pick(C.gold, 0.7 + (t.y - 16) * 0.06));
+  }),
+  // 가방에 든 모습
+  ...inWoods("loot-rail", (P) => (h) => {
+    for (const x of [-5, 0, 5]) h.add("root", [x - 0.8, 0, -0.8], [x + 0.8, 7.4, 0.8], wood(P.wood));
+    for (const y of [1.8, 4.8]) h.add("root", [-6.2, y, -0.45], [6.2, y + 1.3, 0.45], wood(P.pale));
+  }),
+  ...inWoods("loot-gate", (P) => (h) => {
+    for (const s of [-1, 1]) h.add("root", [s * 5.4 - 0.7, 0, -0.8], [s * 5.4 + 0.7, 8.4, 0.8], wood(P.wood));
+    for (const y of [1.4, 3.8, 6.2]) h.add("root", [-4.6, y, -0.4], [4.6, y + 1.2, 0.4], wood(P.pale));
+    h.bar("root", [-4, 1.8, 0.6], [4, 7, 0.6], 1, 0.4, wood(P.wood, 0.12));
+  }),
+  make("loot-dike", (h) => {
+    h.add("root", [-5.6, 0, -2], [-0.2, 2.6, 2], rock), h.add("root", [0.1, 0, -2.1], [5.6, 2.5, 2], rock), h.add("root", [-3.4, 2.7, -1.8], [2.6, 5.1, 1.8], rock), h.add("root", [-5.5, 2.7, -1.7], [-3.6, 4.9, 1.7], rock), h.add("root", [2.8, 2.7, -1.8], [5.5, 5, 1.7], rock), h.add("root", [-5.9, 5.2, -2.3], [5.9, 6.8, 2.3], rock);
+  }),
+  make("loot-lamp", (h) => {
+    const iron = mat(C.iron, { lift: 0.05 });
+    h.add("root", [-2.6, 7.2, -2.6], [2.6, 8.6, 2.6], iron), h.add("root", [-1.2, 8.6, -1.2], [1.2, 9.6, 1.2], iron), h.add("root", [-2.6, 0, -2.6], [2.6, 1.2, 2.6], iron);
+    for (const x of [-2.4, 1.7]) for (const z of [-2.4, 1.7]) h.add("root", [x, 1.2, z], [x + 0.7, 7.2, z + 0.7], iron);
+    h.add("root", [-1.6, 1.2, -1.6], [1.6, 7.1, 1.6], (t) => pick(C.gold, 0.6 + t.y * 0.05));
+  }),
+  make("loot-pave", (h) => {
+    h.add("root", [-4.6, 0, -4], [0.4, 1.5, 0.6], rock), h.add("root", [0.8, 0, -3.8], [4.6, 1.3, 1.6], rock), h.add("root", [-4.4, 0, 1], [-1, 1.4, 4.2], rock), h.add("root", [-0.6, 0, 2], [4.4, 1.6, 4.4], rock);
+  }),
+  make("loot-gravel", (h) => {
+    for (let i = 0; i < 13; i++) { const a = i * 2.4, r = Math.sqrt(i) * 1.15, s = 0.9 + hash(i, 3) * 0.6; h.add("root", [Math.cos(a) * r - s, i < 4 ? 1 : 0, Math.sin(a) * r - s], [Math.cos(a) * r + s, (i < 4 ? 1 : 0) + s * 1.5, Math.sin(a) * r + s], (t) => pick(i % 3 ? C.stone : C.pale, cel(t)), [0, i * 40, 0]); }
+  }),
   make("loot-fiber", (h) => {
     // 질긴 풀잎 한 다발: 가운데를 풀로 묶고, 잎 끝이 옆으로 휘어 늘어진다
     const blade = (dark: boolean): Paint => (t) => pick(dark ? C.leaf : C.moss, 0.25 + t.y * 0.07 + hash(Math.floor(t.x * 2), Math.floor(t.z * 2)) * 0.2);

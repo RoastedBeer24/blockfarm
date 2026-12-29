@@ -1,0 +1,85 @@
+// 짓기를 진짜 마우스와 키보드로 해 본다 (먼저 빌드한다). 40초쯤 걸린다: 끌어서 놓기, 막힘, 문, 뽑기, 길, 저장, 깜빡임.
+//   node tools/build-check.mjs
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const PORT = process.env.PORT ?? "4190", server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--port", PORT, "--strictPort"], { stdio: "ignore" });
+process.on("exit", () => server.kill());
+for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
+const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 720, height: 480 } });
+let bad = 0;
+const errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, on ? "" : JSON.stringify(more)), on || bad++), T = (ms) => p.waitForTimeout(ms);
+p.on("pageerror", (e) => errs.push(e.message)), p.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 160)));
+await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+await p.evaluate(() => {
+  const g = window.__play;
+  g.begin();
+  const w = g.world.now, q = w.me;
+  (w.forced = "sun"), (w.clock = 720), (w.flowing = false), (g.dist = 15);
+  for (const o of w.bodies) if (o.fix && Math.hypot(o.x - 23, o.z - 24) < 8 && o.gone <= 0) w.lose(o, "harvest"), (o.until = 1e9);
+  (w.loot = []), Object.assign(q, { x: 22.5, z: 24.5, y: 0 });
+  Object.assign(q.bag, { rail: 9, railCherry: 6, gate: 2, dike: 9, lamp: 2, pave: 30, gravel: 30 });
+  const V = g.scene.position.constructor;
+  window.at = (x, z) => { const v = new V(x, 0, z).project(g.camera); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight]; };
+  window.sel = (k) => ((g.bag.slots[5] = k), g.bag.pick(5));
+  window.sum = () => { const w = g.world.now; return { n: w.tiles.filter((b) => b.gone <= 0).length, f: Object.keys(w.floors).length, rail: w.me.bag.rail, x: w.me.x, z: w.me.z }; };
+});
+await T(1500);
+const drag = async (k, a, c) => {
+  await p.evaluate((k) => window.sel(k), k), await T(250);
+  const A = await p.evaluate((a) => window.at(...a), a), C = await p.evaluate((a) => window.at(...a), c);
+  await p.mouse.move(...A), await T(150), await p.mouse.down(), await T(200), await p.mouse.move(...C, { steps: 4 }), await T(250), await p.mouse.up(), await T(1300);
+}, sum = () => p.evaluate(() => window.sum());
+await drag("rail", [18.5, 21.5], [26.5, 21.5]);
+let s = await sum();
+ok("끌면 울타리 아홉이 한 줄로 놓인다", s.n === 9 && s.rail === 0, s);
+await drag("pave", [20.5, 25.5], [22.5, 26.5]);
+s = await sum(), ok("돌길이 네모로 깔린다", s.f === 6, s);
+await drag("gate", [24.5, 23.5], [24.5, 23.5]), await drag("dike", [25.5, 23.5], [27.5, 23.5]);
+s = await sum(), ok("문과 돌담이 놓인다", s.n === 13, s);
+// 문은 F로 열린다
+const stand = (x, z, yaw) => p.evaluate(([x, z, yaw]) => Object.assign(window.__play.world.now.me, { x, z, yaw, gx: 0, gz: 0 }), [x, z, yaw]), gate = () => p.evaluate(() => window.__play.world.now.tileAt(24.5, 23.5)?.open);
+await p.evaluate(() => window.__play.bag.pick(0)), await stand(24.5, 24.2, 0), await T(500);
+ok("문 앞에 안내가 뜬다", (await p.textContent("#focus")).includes("문 여닫기"), await p.textContent("#focus"));
+await p.keyboard.press("KeyF", { delay: 40 }), await T(900);
+ok("F로 문을 연다", await gate(), await gate());
+// G로 뽑아 가방에 넣는다
+await stand(22.5, 22.2, 0), await T(500);
+ok("뽑는다는 안내가 뜬다", (await p.textContent("#grabtag")).includes("뽑아서"), await p.textContent("#grabtag"));
+await p.keyboard.press("KeyG", { delay: 40 }), await T(1700);
+s = await sum(), ok("G로 뽑으면 가방에 들어온다", s.rail === 1 && s.n === 12, s);
+// 곡괭이로 길을 걷는다
+await p.evaluate(() => window.sel("pick")), await stand(21.5, 24.7, Math.PI), await T(700);
+const on = await p.evaluate(() => window.at(21.5, 25.5));
+await p.mouse.move(...on), await T(200), await p.mouse.click(...on, { delay: 60 }), await T(1500);
+s = await sum(), ok("곡괭이로 길을 걷어 낸다", s.f === 5, s);
+const same = await p.evaluate(() => { const g = window.__play, look = () => JSON.stringify([g.world.now.save().tiles, g.world.now.save().floors]), a = look(); g.host.save(0), g.host.load(0); return a === look(); });
+ok("저장하고 불러와도 그대로다", same);
+// 겹친 면: 가까운 데서 모든 조각과 나무를 붙여 놓고 잰다
+const flick = await p.evaluate(async () => {
+  const g = window.__play, w = g.world.now, m = w.me, out = [], gl = g.renderer.getContext(), c = gl.canvas, near = g.camera.near;
+  g.hold(true), Object.assign(m, { x: 22.5, z: 25.4 }), (g.dist = 8);
+  for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");
+  for (const k of ["rail", "railPine", "railCherry", "gate", "gatePine", "gateCherry", "dike", "lamp", "pave", "gravel"]) m.bag[k] = 99;
+  const grab = (k) => { (g.camera.near = near * k), g.camera.updateProjectionMatrix(), g.renderer.render(g.scene, g.camera); const d = new Uint8Array(c.width * c.height * 4); gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, d); return d; };
+  const sets = [["rail", "gate", "pave"], ["railPine", "gatePine", "gravel"], ["railCherry", "gateCherry", "pave"], ["dike", "gate", "gravel"]];
+  for (const [rail, door, road] of sets) for (const open of [false, true]) {
+    for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");
+    w.floors = {}, w.floorsN++;
+    w.layTiles(m, road, [21.5, 23.5], [24.5, 26.5], 0), w.layTiles(m, rail, [20.5, 22.5], [21.5, 22.5], 0), w.layTiles(m, door, [22.5, 22.5], null, 0), w.layTiles(m, rail, [23.5, 22.5], [25.5, 22.5], 0), w.layTiles(m, rail, [20.5, 23.5], [20.5, 26.5], 0), w.layTiles(m, "lamp", [24.5, 24.5], null, 0);
+    // 계산 밖에서 놓았으므로 베인 풀을 화면에서도 걷는다
+    g.farm.wild.forEach((_, n) => w.bodies[g.props.length + n].gone > 0 && g.farm.grow(n, 0));
+    if (open) w.swing(m, w.tileAt(22.5, 22.5));
+    for (let i = 0; i < 9; i++) g.draw(0.12, 1), await new Promise((r) => setTimeout(r, 60));
+    grab(1);
+    const a = grab(1), d = grab(0.7);
+    let k = 0;
+    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - d[i]) + Math.abs(a[i + 1] - d[i + 1]) + Math.abs(a[i + 2] - d[i + 2]) > 24) k++;
+    out.push(k);
+  }
+  return out;
+});
+ok("깜빡임이 없다", flick.every((n) => n <= 20), flick), console.log("  ", JSON.stringify(flick));
+ok("오류 없음", !errs.length, errs.slice(0, 4));
+await b.close();
+process.exit(bad ? 1 : 0);

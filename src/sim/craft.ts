@@ -32,11 +32,17 @@ export const RECIPES: Recipe[] = [
   { make: "paddy", n: 4, needs: { stone: 2, "#fiber": 1 }, at: "hand", time: 0.9 },
   { make: "log", needs: { "#trunk": 1 }, at: "hand", time: 1.1 },
   { make: "pot", needs: { stone: 3 }, at: "hand", time: 1.1 },
+  { make: "dike", n: 2, needs: { stone: 3 }, at: "hand", time: 1.1 },
+  { make: "pave", n: 2, needs: { stone: 1 }, at: "hand", time: 0.8 },
+  { make: "gravel", n: 4, needs: { stone: 1 }, at: "hand", time: 0.8 },
   // 톱질대에서 켠다
   ...each((w) => ({ make: inWood("plank", w), n: 3, needs: { [inWood("trunk", w)]: 1 }, at: "saw", time: 1.9 })),
   ...each((w) => ({ make: inWood("crate", w), needs: { [inWood("plank", w)]: 4 }, at: "bench", time: 1.2 })),
   ...each((w) => ({ make: inWood("chest", w), needs: { [inWood("plank", w)]: 10, stone: 1 }, at: "bench", time: 1.8 })),
   ...each((w) => ({ make: inWood("pail", w), needs: { [inWood("plank", w)]: 2, rope: 1 }, at: "bench", time: 1.2 })),
+  ...each((w) => ({ make: inWood("rail", w), n: 4, needs: { [inWood("plank", w)]: 2, stick: 1 }, at: "hand", time: 1 })),
+  ...each((w) => ({ make: inWood("gate", w), needs: { [inWood("plank", w)]: 3, rope: 1 }, at: "bench", time: 1.2 })),
+  { make: "lamp", needs: { "#plank": 2, torch: 1, stone: 1 }, at: "bench", time: 1.4 },
   // 물이 새지 않게 단단한 참나무만 쓴다
   { make: "tub", needs: { plank: 6, rope: 2 }, at: "bench", time: 1.6 },
   { make: "kebab", needs: { skewer: 1, "#veg": 3 }, at: "fire", time: 1.8 },
