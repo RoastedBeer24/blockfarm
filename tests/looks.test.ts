@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { GEAR, PRESETS, TABS, upgrade } from "../src/looks";
 it("머리에 쓰는 것은 꾸미기에 없고, 옛 저장의 모자는 벗겨진다", () => {
   expect(TABS.flatMap((t) => t.slots).some((s) => GEAR.has(s))).toBe(false);
@@ -46,4 +46,12 @@ it("내 차림은 담은 그대로 돌아오고, 담은 뒤에 바꿔도 섞이�
   keepOutfits([l]);
   l.parts.hand = "", l.colors.hair = "#000000";
   expect(outfits()).toEqual([PRESETS[13].look].map((q) => ({ ...q, parts: q.parts })));
+});
+describe("망가진 모습", () => {
+  it("색이 아닌 색, 수가 아닌 키, 글자가 아닌 부품은 처음 값으로 한다", () => {
+    const l = upgrade({ parts: { hair: 5, top: null, bang: "bang-short" }, colors: { hair: "red;x", top: 7, skin: "#ffe6d4" }, size: "크게", build: null, pose: 3 } as never);
+    expect([l.size, l.build, l.pose, l.colors.skin]).toEqual([1, 1, "idle", "#ffe6d4"]);
+    for (const c of Object.values(l.colors)) expect(c).toMatch(/^#[0-9a-f]{6}$/i);
+    for (const k of Object.values(l.parts)) expect(typeof k).toBe("string");
+  });
 });

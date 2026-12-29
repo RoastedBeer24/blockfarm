@@ -174,7 +174,7 @@ function look(dt: number, x: number, z: number, y = 0): void {
 function size(): void {
   renderer.setPixelRatio(Math.min(devicePixelRatio, options.sharp));
   renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
+  camera.aspect = Math.max(1, innerWidth) / Math.max(1, innerHeight);
   // 세로로 들면 조금 물러나 좌우가 보이게 한다
   dist = camera.aspect < 1 ? 22 : 17;
   camera.updateProjectionMatrix();
@@ -1824,7 +1824,8 @@ let held = false;
 void ready.then(() =>
   renderer.setAnimationLoop(() => {
     const dt = Math.min(0.1, clock.getDelta());
-    if (held) return;
+    // 그래픽 연결이 끊긴 동안에는 보이지 않으니, 혼자라면 돌아올 때까지 멈춘다
+    if (held || (!net.on && renderer.getContext().isContextLost())) return;
     left += dt;
     if (frozen()) left = 0;
     // 한 번 어긋났다고 화면까지 멈추면 저장도 못 한다. 적어 두고 이어 간다

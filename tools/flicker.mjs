@@ -10,13 +10,13 @@ const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "previe
 process.on("exit", () => server.kill());
 for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
-const only = process.argv.slice(2), jobs = ["preset", "top", "hair", "scene", "wear", "extra", "hat", "new", "face", "held", "more"].filter((j) => !only.length || only.includes(j));
+const only = process.argv.slice(2), jobs = ["preset", "top", "hair", "scene", "wear", "extra", "hat", "new", "face", "held", "more", "dice"].filter((j) => !only.length || only.includes(j));
 const out = await Promise.all(jobs.map(async (job) => {
   const p = await b.newPage({ viewport: { width: 360, height: 360 } });
   p.on("pageerror", (e) => console.log("오류", e.message));
   await p.goto(`http://localhost:${PORT}/?bare`);
   await p.evaluate(() => window.__view.ready);
-  return p.evaluate(async (job) => {
+  return p.evaluate(async ([job, seed]) => {
     const v = window.__view, gl = v.renderer.getContext(), cam = v.camera, scene = v.scene ?? v.farm.group.parent;
     v.hold(true);
     v.renderer.setPixelRatio(1);
@@ -77,6 +77,11 @@ const out = await Promise.all(jobs.map(async (job) => {
       const of = (slot) => v.SLOTS.find((q) => q.slot === slot).items.map(([k]) => k).filter(Boolean), W = of("waist"), H = of("hand"), E = of("extra"), K = of("back"), T2 = of("top"), B2 = of("bottom"), S2 = of("shoes"), A = of("hair"), C = of("bang");
       for (let i = 0; i < 24; i++) looks.push([`섞음${i}`, mix(i % 2, { waist: pick(W, i), hand: pick(H, i * 3 + (i >> 3)), extra: pick(E, i * 5 + 1), back: pick(K, i * 3), top: pick(T2, i * 7 + 17), bottom: pick(B2, i * 4 + 3), shoes: pick(S2, i * 5 + 2), hair: pick(A, i * 7 + 3), bang: pick(C, i * 3 + 20), hat: "" })]);
     }
+    // 모두 아무렇게나 (SEED=씨앗)
+    if (job === "dice") {
+      let r = seed * 7919; const any = (l) => l[Math.floor(((r = (r * 48271) % 2147483647) / 2147483647) * l.length)];
+      for (let i = 0; i < 24; i++) looks.push([`아무렇게나${seed}-${i}`, mix(0, Object.fromEntries(v.SLOTS.map((q) => [q.slot, q.slot === "hat" ? "" : any(q.items)[0]])))]);
+    }
     const many = job === "scene";
     for (const [name, l] of looks) {
       await v.wear(l);
@@ -107,13 +112,14 @@ const out = await Promise.all(jobs.map(async (job) => {
       }
       res.push([name, a, s]);
     }
-    return { res, top: window.__top };
-  }, job);
+    return { res, top: window.__top, looks: job === "dice" ? looks : 0 };
+  }, [job, +(process.env.SEED ?? 7)]);
 }));
 mkdirSync("records/flicker", { recursive: true });
 out.forEach((o, i) => o.top && (writeFileSync(`records/flicker/${jobs[i]}.png`, Buffer.from(o.top.url.split(",")[1], "base64")), writeFileSync(`records/flicker/${jobs[i]}.json`, JSON.stringify(o.top.at))));
 await b.close();
 let bad = 0;
 for (const [n, a, s] of out.flatMap((o) => o.res)) (bad += a), console.log(n.padEnd(16), "겹침", String(a).padStart(6), " 떨림", String(s).padStart(6));
+jobs.includes("dice") && writeFileSync(`records/flicker/dice-${process.env.SEED ?? 7}.json`, JSON.stringify(out[jobs.indexOf("dice")].looks));
 console.log("합계 겹침", bad, "떨림", out.flatMap((o) => o.res).reduce((q, r) => q + r[2], 0));
 process.exit(0);

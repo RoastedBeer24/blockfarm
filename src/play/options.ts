@@ -14,24 +14,23 @@ const NAMES: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowL
 export const keyName = (code?: string): string => (code ? NAMES[code] ?? code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "숫자판 ") : "");
 
 export interface Options { volume: number; shake: boolean; sharp: 1 | 1.5 | 2; shadow: boolean; help: boolean; bind: Binds }
-/** 막혀 있는 곳에서도 이번 동안은 이어지게, 저장이 안 되면 기억에만 둔다. */
+/** 막혀 있거나 가득 찬 곳에서도 이번 동안은 이어지게, 저장이 안 된 것만 기억에 둔다. 기억에 있는 것이 더 새것이다. */
 const memory = new Map<string, string>();
 export let kept = true;
 export const store = {
   get(k: string): string | null {
     try {
-      return localStorage.getItem(k) ?? memory.get(k) ?? null;
+      return memory.get(k) ?? localStorage.getItem(k);
     } catch {
       kept = false;
       return memory.get(k) ?? null;
     }
   },
   set(k: string, v: string): void {
-    memory.set(k, v);
     try {
-      localStorage.setItem(k, v);
+      localStorage.setItem(k, v), memory.delete(k), (kept = !memory.size);
     } catch {
-      kept = false;
+      memory.set(k, v), (kept = false);
     }
   },
   drop(k: string): void {
@@ -45,7 +44,14 @@ export const store = {
 };
 const KEEP = "blockfarm-options", read = (): Partial<Options> => {
   try {
-    return JSON.parse(store.get(KEEP) ?? "{}");
+    const q = JSON.parse(store.get(KEEP) ?? "{}"), good: Record<string, unknown> = {};
+    if (!q || typeof q !== "object") return {};
+    // 망가진 값은 버리고 처음 값을 쓴다
+    if (typeof q.volume === "number" && q.volume >= 0 && q.volume <= 1) good.volume = q.volume;
+    if ([1, 1.5, 2].includes(q.sharp)) good.sharp = q.sharp;
+    for (const k of ["shake", "shadow", "help"]) if (typeof q[k] === "boolean") good[k] = q[k];
+    if (q.bind && typeof q.bind === "object") good.bind = Object.fromEntries(ACTIONS.filter(([a]) => Array.isArray(q.bind[a])).map(([a]) => [a, q.bind[a].filter((c: unknown) => typeof c === "string").slice(0, 2)]));
+    return good;
   } catch {
     return {};
   }

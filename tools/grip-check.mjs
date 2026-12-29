@@ -19,7 +19,14 @@ const rows = await p.evaluate(async ([only, who]) => {
   const g = window.__play, w = g.world.now, me = w.players[0], V = g.scene.position.constructor, rows = [];
   g.hold(true);
   g.renderer.render = () => {};
-  // 다른 사람으로도 잰다: LOOK=차림 번호, SIZE=키, BUILD=체격, POSE=서 있는 자세
+  // 다른 사람으로도 잰다: LOOK=차림 번호, SIZE=키, BUILD=체격, POSE=서 있는 자세. DICE=씨앗은 부품과 몸을 모두 아무렇게나 섞는다
+  let mixed = who.dice; const roll = () => (mixed = (mixed * 48271) % 2147483647) / 2147483647, any = (l) => l[Math.floor(roll() * l.length)];
+  if (who.dice) {
+    roll(), roll();
+    for (const q of g.LOOKS) if (q.slot !== "hat" && q.slot !== "held") g.host.look.parts[q.slot] = any(q.items)[0];
+    (g.host.look.size = 0.9 + roll() * 0.16), (g.host.look.build = 0.92 + roll() * 0.18), (g.host.look.pose = any(["idle", "stand-proud", "stand-calm", "stand-easy", "stand-wary", "stand-shy"]));
+    g.host.studio(false), await new Promise((q) => setTimeout(q, 900));
+  }
   if (who.look !== undefined || who.size || who.build || who.pose) {
     Object.assign(g.host.look, structuredClone(g.PRESETS[who.look ?? 0].look), who.size ? { size: who.size } : {}, who.build ? { build: who.build } : {}, who.pose ? { pose: who.pose } : {});
     g.host.studio(false), await new Promise((r) => setTimeout(r, 900));
@@ -211,7 +218,7 @@ const rows = await p.evaluate(async ([only, who]) => {
     if (rows.at(-1)?.name.startsWith("아무")) rows.at(-1).log = run.log;
   }
   return rows;
-}, [only, { look: process.env.LOOK && +process.env.LOOK, size: process.env.SIZE && +process.env.SIZE, build: process.env.BUILD && +process.env.BUILD, pose: process.env.POSE }]);
+}, [only, { look: process.env.LOOK && +process.env.LOOK, size: process.env.SIZE && +process.env.SIZE, build: process.env.BUILD && +process.env.BUILD, pose: process.env.POSE, dice: process.env.DICE && +process.env.DICE }]);
 await b.close();
 /** 칸(1/16) 단위. 이만큼까지는 옷이 접히거나 스치는 정도로 본다. */
 // 땅에 박거나 스치는 것이 맞는 동작

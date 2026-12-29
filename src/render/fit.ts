@@ -85,9 +85,29 @@ export function fit(pieces: Piece[], hide: string[]): void {
     });
   }
   // 귀는 머리카락 밖으로 나온다
-  const push = Math.max(0, Math.min(2.4, side - 6.6)) / U;
+  const trinket = ears.filter((p) => TRINKET.has(p.name)), push = Math.max(trinket.length ? under(trinket, hair) : 0, Math.max(0, Math.min(2.4, side - 6.6))) / U;
   if (push) for (const p of ears) for (const g of [p.skin, p.hull]) {
     const a = spots(g);
     for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) + Math.sign(a.getX(i)) * push);
   }
+}
+/** 귀에 다는 작은 것. 조금만 묻혀도 부스러기처럼 보인다. */
+const TRINKET = new Set(["ear-ring", "ear-stud", "ear-cuff"]);
+/** 귀걸이가 머리카락에 묻히는 깊이: 귀걸이가 있는 자리를 지나는 머리카락의 가장 바깥까지. */
+function under(ears: Piece[], hair: Piece[]): number {
+  let y0 = 99, y1 = -99, z0 = 99, z1 = -99, x0 = 99;
+  for (const p of ears) for (let a = spots(p.skin), i = 0; i < a.count; i++) (y0 = Math.min(y0, a.getY(i))), (y1 = Math.max(y1, a.getY(i))), (z0 = Math.min(z0, a.getZ(i))), (z1 = Math.max(z1, a.getZ(i))), (x0 = Math.min(x0, Math.abs(a.getX(i))));
+  let far = 0;
+  for (const p of hair) {
+    const a = spots(p.skin), at = p.skin.index, n = at ? at.count : a.count, v = (i: number) => (at ? at.getX(i) : i);
+    for (let i = 0; i < n; i += 3) {
+      const [q, r, s] = [v(i), v(i + 1), v(i + 2)];
+      // 가닥은 길어서 모서리만으로는 지나치는 것을 모른다. 면 위를 고루 짚는다
+      for (let b = 0; b <= 8; b++) for (let c = 0; c <= 8 - b; c++) {
+        const m = b / 8, k = c / 8, o = 1 - m - k, y = a.getY(q) * o + a.getY(r) * m + a.getY(s) * k, z = a.getZ(q) * o + a.getZ(r) * m + a.getZ(s) * k;
+        if (y > y0 && y < y1 && z > z0 && z < z1) far = Math.max(far, Math.abs(a.getX(q) * o + a.getX(r) * m + a.getX(s) * k));
+      }
+    }
+  }
+  return Math.max(0, Math.min(3.4, (far - x0) * U - 0.12));
 }

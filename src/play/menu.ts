@@ -85,7 +85,7 @@ export class Menu {
       const el = e.target as HTMLInputElement, k = el.dataset.set;
       if (k === "volume") (options.volume = +el.value), saveOptions(), host.apply();
       else if (k === "name") host.name = el.value.trim().slice(0, 10) || PRESETS[this.model].name; // 비우면 기본 이름으로 돌아간다
-      else if (k === "color") this.before(`color${el.dataset.channel}`), this.paint(el.dataset.channel as keyof Look["colors"], el.value), host.dress(), this.mark(el), clearTimeout(this.slow), (this.slow = window.setTimeout(() => this.shoot(), 250));
+      else if (k === "color") this.before(`color${el.dataset.channel}`), this.paint(el.dataset.channel as keyof Look["colors"], el.value), host.dress(), this.mark(el), this.undoable(), clearTimeout(this.slow), (this.slow = window.setTimeout(() => this.shoot(), 250));
       else if (k === "size" || k === "build") this.before(k), (host.look[k] = +el.value), host.dress(), this.undoable();
     });
     // 바꿀 키를 기다리는 동안은 다른 어떤 것보다 먼저 받는다
@@ -117,7 +117,7 @@ export class Menu {
     if (keepTrail && this.screen) this.trail.push(this.screen);
     else if (!keepTrail) this.trail = [];
     (this.screen = to), (this.sure = this.note = ""), (this.wait = null);
-    if (to === "look") this.host.studio(true), (this.tab = TABS[0].id), (this.past = []), (this.mine = false), this.host.aim("all");
+    if (to === "look") this.host.studio(true), (this.tab = TABS[0].id), (this.past = []), (this.touched.what = ""), (this.mine = false), this.host.aim("all");
     $("#menu").hidden = !to;
     $("#menu").className = to;
     document.body.classList.toggle("titled", !!to && (to === "title" || this.trail[0] === "title"));
@@ -137,7 +137,8 @@ export class Menu {
   private act(a: string, d: DOMStringMap): void {
     const h = this.host, i = +(d.i ?? -1);
     /** 되돌릴 수 없는 것은 한 번 더 묻는다. */
-    const twice = (k: string) => (this.sure === k ? true : ((this.sure = k), this.draw(), false));
+    const asked = this.sure, twice = (k: string) => (asked === k ? true : ((this.sure = k), this.draw(), false));
+    this.sure = ""; // 다른 것을 누르면 묻던 것은 없던 일이 된다
     if (a === "resume") this.go("", false), h.resume();
     else if (a === "continue") this.enter(() => h.load(latest()));
     else if (a === "new") {
@@ -172,13 +173,15 @@ export class Menu {
       if (d.k === ABLE) return (this.tab = ABLE), h.aim("all"), this.draw();
       const t = TABS.find((q) => q.id === d.k)!;
       (this.tab = t.id), t.slots.length && (this.slot = t.slots[0]);
-      this.aim(), this.draw(), (this.box.querySelector(".grid") ?? this.box).scrollTo(0, 0);
+      (this.note = ""), this.aim(), this.draw(), (this.box.querySelector(".grid") ?? this.box).scrollTo(0, 0);
     } else if (a === "sub") (this.slot = d.k as Slot), this.aim(), this.draw(), this.box.querySelector(".grid")?.scrollTo(0, 0);
-    else if (a === "part") this.before(), (h.look.parts[d.slot as Slot] = d.k!), h.dress(), this.draw();
+    else if (a === "part") this.before(), (this.note = ""), (h.look.parts[d.slot as Slot] = d.k!), h.dress(), this.draw();
     else if (a === "color") this.before(), this.paint(d.channel as keyof Look["colors"], d.hex!), h.dress(), this.draw();
     else if (a === "pose") this.before(), (h.look.pose = d.k!), h.dress(), this.draw();
     else if (a === "undo") {
-      const was = this.past.pop();
+      let was = this.past.pop();
+      // 이미 고른 것을 다시 눌러 달라진 것이 없는 걸음은 건너뛴다
+      while (was && this.past.length && JSON.stringify(was) === JSON.stringify(copyLook(h.look))) was = this.past.pop();
       if (was) Object.assign(h.look, was), (this.touched.what = this.note = ""), h.dress(), this.draw();
     } else if (a === "mine") (this.mine = d.k === "mine"), (this.note = ""), this.draw(), this.box.querySelector(".grid")?.scrollTo(0, 0);
     else if (a === "stash") {
@@ -190,7 +193,7 @@ export class Menu {
       if (twice(`outfit${i}`)) keepOutfits(outfits().filter((_, n) => n !== i)), (this.sure = this.note = ""), this.draw();
     } else if (a === "outfit") {
       const l = outfits()[i];
-      if (l) this.before(), Object.assign(h.look, l), h.dress(), this.draw();
+      if (l) this.before(), (this.note = ""), Object.assign(h.look, l), h.dress(), this.draw();
     }
     else if (a === "preset") {
       // 손수 적은 이름은 차림을 바꿔도 그대로 둔다

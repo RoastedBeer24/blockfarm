@@ -55,6 +55,16 @@ const bare = await a.evaluate(() => {
   return [before, after];
 });
 ok("상대가 큰 물건을 들면 무기를 넣는다", bare[0] > 0.9 && bare[1] < 0.1, bare.map((v) => v.toFixed(2)).join(" → "));
+// 놀다가 꾸미면 상대의 창에서도 새 모습이 된다: 체격, 자세, 등과 손과 허리까지
+await c.evaluate(() => {
+  const g = window.__play, l = g.host.look;
+  g.host.studio(true), Object.assign(l.parts, { back: "extra-lute", hand: "hand-gauntlet", waist: "waist-potion", hair: "hair-flip" }), Object.assign(l, { build: 1.08, size: 0.95, pose: "stand-proud" }), (l.colors.tip = "#58c0b4"), g.host.studio(false);
+});
+const seen = await until(a, () => {
+  const h = window.__play.others.get(2), l = JSON.parse(h.wore);
+  return l.parts.back === "extra-lute" && l.parts.hand === "hand-gauntlet" && l.parts.waist === "waist-potion" && l.build === 1.08 && l.size === 0.95 && l.pose === "stand-proud" && l.colors.tip === "#58c0b4";
+});
+ok("놀다가 꾸민 모습이 상대의 창에도 보인다", seen);
 // 아무렇게나 15초. 양쪽 다 누른다
 const keys = ["KeyW", "KeyA", "KeyS", "KeyD", "Space", "KeyJ", "KeyF", "KeyV", "KeyC", "Digit1", "Digit3", "Digit6"];
 let r = 5;

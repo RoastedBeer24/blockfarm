@@ -19,7 +19,7 @@ export function peek(i: number): Kept | null {
   try {
     const q = JSON.parse(store.get(key(i)) ?? "null");
     if (q?.w?.v !== 2 && q?.w?.v !== 3) return null;
-    return { ...q, w: mend(q.w), slots: mendSlots(q.slots), name: !q.name || q.name === "이름 없음" ? PRESETS[0].name : q.name, look: q.look?.parts && q.look.colors ? upgrade(q.look) : copyLook(PRESETS[0].look) };
+    return { ...q, w: mend(q.w), slots: mendSlots(q.slots), name: typeof q.name !== "string" || !q.name || q.name === "이름 없음" ? PRESETS[0].name : q.name.slice(0, 10), look: q.look?.parts && q.look.colors ? upgrade(q.look) : copyLook(PRESETS[0].look) };
   } catch {
     return null;
   }

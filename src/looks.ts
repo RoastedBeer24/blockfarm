@@ -90,6 +90,7 @@ export const partsOf = (l: Look): string[] => ["body", ...(["face", "mark", "bro
 /** 옛 저장의 외형을 지금 꼴로 옮긴다. 꾸미기로 쓰던 모자는 벗긴다. 하나였던 머리와 얼굴, 장신구는 갈라진 칸으로 나눈다. */
 export function upgrade(q?: { parts?: Partial<Record<Slot, string>>; colors?: Partial<Look["colors"]>; size?: number; build?: number; pose?: string }): Look {
   const p = { ...q?.parts }, known = (s: SlotDef, k?: string) => k !== undefined && s.items.some(([n]) => n === k);
+  for (const k of Object.keys(p) as Slot[]) if (typeof p[k] !== "string") delete p[k];
   if (p.hair && p.bang === undefined) p.bang = p.hair.replace("hair-", "bang-");
   if (p.face === "face-freckle") (p.face = "face-round"), (p.mark = "mark-freckle");
   if (p.face === "face-scar") (p.face = "face-sharp"), (p.mark = "mark-scar");
@@ -98,8 +99,11 @@ export function upgrade(q?: { parts?: Partial<Record<Slot, string>>; colors?: Pa
   if (p.extra === "extra-earring") (p.ear = "ear-ring"), (p.extra = NONE);
   // 목과 등이 한 칸이던 때의 망토와 배낭은 등으로 옮긴다
   if (p.back === undefined && SLOTS.find((s) => s.slot === "back")!.items.some(([k]) => k && k === p.extra)) (p.back = p.extra), (p.extra = NONE);
+  // 망가진 저장: 색이 아닌 색과 수가 아닌 크기는 처음 값으로 한다
+  const good = Object.fromEntries(Object.entries(q?.colors ?? {}).filter(([, v]) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v))) as Partial<Look["colors"]>;
+  const within = (v: unknown, [lo, hi]: readonly number[]) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 1);
   const parts = { ...NAKED };
   for (const s of SLOTS) if (s.slot !== "hat" && known(s, p[s.slot])) parts[s.slot] = p[s.slot]!;
-  return { parts, colors: fillColors(q?.colors ?? {}), size: Math.min(SIZE[1], Math.max(SIZE[0], q?.size || 1)), build: Math.min(BUILD[1], Math.max(BUILD[0], q?.build || 1)), pose: POSES.some(([k]) => k === q?.pose) ? q!.pose! : "idle" };
+  return { parts, colors: fillColors(good), size: within(q?.size, SIZE), build: within(q?.build, BUILD), pose: POSES.some(([k]) => k === q?.pose) ? q!.pose! : "idle" };
 }
 export const hidden = (l: Look): string[] => (COVER.has(l.parts.hat) ? ["hairTop", "hairCrown"] : l.parts.hat === "hat-crown" ? ["hairTop"] : []);

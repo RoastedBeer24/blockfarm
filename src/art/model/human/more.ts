@@ -188,13 +188,13 @@ export const more: ModelDef[] = [
     h.add("body", [-4.8, N - 2.2, -3.5], [-2.4, N - 0.2, -2.6], mat(D.shoe));
   }),
   make("extra-lute", (h) => {
-    // 비스듬히 멘 류트
+    // 비스듬히 멘 류트. 목은 뒷머리 아래에서 끝난다
     const rot: Trio = [0, 0, 32], pivot: Trio = [0, HIP + 4, 5], wooden = wood(from("#b8743c"));
     h.add("back", [-2.6, HIP - 0.6, 3.2], [2.6, HIP + 4.6, 5.6], wooden, rot, pivot);
     h.add("back", [-1.9, HIP + 4.3, 3.3], [1.9, HIP + 6, 5.4], wooden, rot, pivot);
     h.add("back", [-0.9, HIP + 1.4, 5.5], [0.9, HIP + 3.2, 5.8], flat(dark[0]), rot, pivot);
-    h.add("back", [-0.6, HIP + 5.8, 3.9], [0.6, HIP + 12.6, 4.9], wood(brown), rot, pivot);
-    h.add("back", [-0.95, HIP + 12.2, 3.8], [0.95, HIP + 14, 5], wood(brown, -0.1), rot, pivot);
+    h.add("back", [-0.6, HIP + 5.8, 3.9], [0.6, HIP + 10.4, 4.9], wood(brown), rot, pivot);
+    h.add("back", [-0.95, HIP + 10, 3.8], [0.95, HIP + 11.6, 5], wood(brown, -0.1), rot, pivot);
     h.add("body", [-0.55, HIP + 0.8, -3.15], [0.55, N + 0.4, -2.55], mat(D.shoe, { lift: -0.2 }), [0, 0, -38]);
   }),
   make("extra-bedroll", (h) => {
