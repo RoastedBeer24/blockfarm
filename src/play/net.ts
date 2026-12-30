@@ -174,7 +174,9 @@ export class Net {
         const list = this.said.get(id);
         // 말이 늦으면 가던 쪽으로 조금 더 간다. 누른 것은 되풀이하지 않는다
         const i = list?.length ? merge(pull(list)) : this.kept.get(id) ?? IDLE;
-        this.kept.set(id, { ...IDLE, mx: i.mx, mz: i.mz, run: i.run, high: i.high, heat: i.heat, item: i.item, face: i.face });
+        this.kept.set(id, { ...IDLE, mx: i.mx, mz: i.mz, run: i.run, high: i.high, heat: i.heat, item: i.item, face: i.face,
+          // 누르고 있어야 이어지는 것(막기, 당기기)은 말이 조금 늦어도 놓지 않는다
+          guard: i.guard, aim: i.aim, far: i.far, use: i.use && w.players.find((p) => p.id === id)?.act === "draw" });
         inputs.push([id, i]);
       }
       this.send({ t: "frame", n, inputs, change, print });

@@ -140,7 +140,7 @@ export class World {
   /** 들어온 사람에게 직업과 출신, 능력치를 준다. 남의 농장에 들어올 때는 짐을 받지 않는다. */
   welcome(p: Player, self: Self, stats: Stats): void {
     settleSelf(p, self, stats, false), this.outfit(p, false);
-    (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
+    (p.mana = maxMana(p)), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
   }
   add(kind: Kind, x: number, z: number, y = 0): Body {
     const b: Body = {
@@ -237,6 +237,10 @@ export class World {
     p.want.skill = i.skill >= 0 ? ((p.pick = i.skill), RULES.buffer) : Math.max(0, p.want.skill - TICK);
     if (i.deed || i.swap) p.later = { deed: i.deed, item: i.item, mark: i.mark, at: i.at, to: i.to, turn: i.turn, swap: i.swap, t: RULES.buffer + 0.2 };
     else if ((p.later.t -= TICK) <= 0) (p.later.deed = null), (p.later.swap = 0);
+    // 창에서 시킨 것은 타격으로 멈춘 순간에도 듣는다
+    if (i.trade) this.trade(p, i.trade);
+    if (i.raise) this.raise1(p, i.raise);
+    if (i.fit) this.fitArt(p, i.fit);
     if (p.still > 0) return void (p.still -= TICK);
     p.t += TICK;
     p.mercy = Math.max(0, p.mercy - TICK);
@@ -247,7 +251,8 @@ export class World {
     const held = p.hold >= 0 ? this.bodies[p.hold] : null;
 
     // 당긴 활에서 손을 떼면 나간다
-    if (p.act === "draw" && i.halt) this.end(p);
+    // 물건이나 다른 무기를 골랐으면 쏘지 않고 거둔다
+    if (p.act === "draw" && (i.halt || i.item || (i.wield !== null && i.wield !== p.tool))) this.end(p), (p.want.use = 0);
     if (p.act === "draw" && !i.use && p.t >= BOW.least) this.release(p, i);
     const m = p.move;
     // 내리꽂는 동안은 땅에 닿을 때까지 동작을 붙들어 둔다
@@ -262,9 +267,6 @@ export class World {
 
     // 다른 일을 하려 하면 끌던 것을 놓는다
     if (p.tow && (p.want.use > 0 || p.want.roll > 0 || p.want.jump > 0 || p.want.shove > 0 || p.want.grab > 0 || p.later.deed || p.act !== "none")) (p.want.grab = 0), this.untow(p);
-    if (i.trade) this.trade(p, i.trade);
-    if (i.raise) this.raise1(p, i.raise);
-    if (i.fit) this.fitArt(p, i.fit);
     // 베기나 캐기는 끝날 때까지 이어진다. 움직이거나 다른 것을 하면 그친다
     if (p.chore) {
       const b = this.bodies[p.chore.target], stop = b.gone > 0 || !!b.stump !== p.chore.stump || go || held || p.want.roll > 0 || p.want.use > 0 || p.want.jump > 0 || p.act === "hurt" || Math.hypot(b.x - p.x, b.z - p.z) > b.r + 2;

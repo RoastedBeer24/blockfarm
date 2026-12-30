@@ -30,10 +30,23 @@ export class Controls {
     return options.bind.focus.some((k) => this.keys.has(k));
   }
   private pushed = false;
+  /** 이번에 누르는 동안 한 번이라도 막았는가. 그랬으면 떼어도 밀치지 않는다. */
+  private warded = false;
+  /** 활을 당기고 있는가. */
+  drawing: () => boolean = () => false;
+  /** 당기던 것을 쏘지 않고 거두라는 뜻. 다음 입력에 한 번 실린다. */
+  halt = false;
   /** 겨누던 스킬을 거둔다. 거둘 것이 있었으면 true. */
   lower(): boolean {
-    const was = this.ready >= 0 || this.shoving;
-    (this.ready = -1), (this.shoving = false);
+    // 겨누던 스킬이 먼저고, 그때 막고 있던 방패는 그대로 든다
+    if (this.ready >= 0) return (this.ready = -1), true;
+    if (this.drawing()) {
+      // 단추를 뗄 때까지는 다시 메기지 않는다
+      for (const k of options.bind.use) this.keys.delete(k);
+      return this.once.delete("use"), (this.halt = true);
+    }
+    const was = this.shoving;
+    this.shoving = false;
     return was;
   }
   /** 창이 떠 있으면 놀이의 키를 받지 않는다. */
@@ -77,7 +90,7 @@ export class Controls {
       if ([...this.keys].some((k) => k.startsWith("Control")) && !this.idle()) e.preventDefault();
     });
     addEventListener("keyup", (e) => this.up(e.code, e.timeStamp));
-    addEventListener("blur", () => (this.keys.clear(), this.cancel(), (this.ready = -1), (this.shoving = false)));
+    addEventListener("blur", () => this.drop());
     // 마우스 휠은 한 번에 크게, 터치패드는 잘게 여러 번 온다. 어느 쪽이든 한 번 굴린 만큼만 넘긴다
     let rolled = 0, lastRoll = 0, lastStep = 0;
     pad.addEventListener("wheel", (e) => {
@@ -122,7 +135,7 @@ export class Controls {
     if (on("roll")) this.once.add("roll");
     // 겨누는 동안의 상호작용과 들기 단추는 겨누던 것을 거두기만 한다
     if ((on("act") || on("grab")) && !this.lower()) this.grab(x, y, code, t, on("grab"));
-    if (on("shove")) (this.ready = -1), (this.shoving = true), (this.shoveAt = performance.now());
+    if (on("shove")) (this.ready = -1), (this.shoving = true), (this.warded = false), (this.shoveAt = performance.now());
     if (on("eat")) this.meal = true;
     if (on("run")) this.shift = t;
     if (on("skill3") && this.onTwist()) return true;
@@ -134,7 +147,7 @@ export class Controls {
     if (!this.keys.delete(code)) return;
     if (options.bind.run.includes(code) && t - this.shift < 220) this.once.add("roll");
     if (this.hold?.by === code) this.release(t);
-    if (this.shoving && options.bind.shove.includes(code)) (this.pushed = !this.guarding), (this.shoving = false);
+    if (this.shoving && options.bind.shove.includes(code)) (this.pushed = !this.guarding && !this.warded), (this.shoving = false);
     if (this.ready >= 0 && options.bind[`skill${this.ready + 1}` as Action].includes(code)) (this.skill = this.ready), (this.ready = -1);
   }
   private grab(x: number, y: number, by: string, t: number, lift: boolean): void {
@@ -152,7 +165,7 @@ export class Controls {
   /** 창이 열리면 누르던 것을 모두 놓는다. */
   drop(): void {
     this.keys.clear(), this.once.clear(), this.cancel();
-    (this.shoving = this.pushed = false), (this.ready = this.skill = -1), (this.let = null);
+    (this.shoving = this.pushed = false), (this.ready = this.skill = -1), (this.let = null), (this.halt = true);
   }
   get grip(): Grip | null {
     const h = this.hold;
@@ -165,11 +178,13 @@ export class Controls {
     return g;
   }
   /** 화면 기준의 방향 (오른쪽이 +x, 아래가 +y)과 단추. 누른 순간은 한 번만 준다. */
-  read(): { x: number; y: number; run: boolean; high: boolean; skill: number; shove: boolean; eat: boolean} & Record<Press, boolean> {
+  read(): { x: number; y: number; run: boolean; high: boolean; skill: number; shove: boolean; eat: boolean; halt: boolean } & Record<Press, boolean> {
     const k = (a: Action) => options.bind[a].some((q) => this.keys.has(q));
     const x = +k("right") - +k("left"), y = +k("down") - +k("up"), run = k("run") && performance.now() - this.shift > 110;
     // 누르고 있으면 연격이 이어진다
-    const o = this.once, out = { x, y, run, high: k("jump"), skill: this.skill, shove: this.pushed, eat: this.meal, use: o.has("use") || k("use"), roll: o.has("roll"), jump: o.has("jump") };
+    const o = this.once, out = { x, y, run, high: k("jump"), skill: this.skill, shove: this.pushed, eat: this.meal, halt: this.halt, use: o.has("use") || k("use"), roll: o.has("roll"), jump: o.has("jump") };
+    if (this.guarding) this.warded = true;
+    this.halt = false;
     this.skill = -1;
     this.pushed = false;
     this.meal = false;

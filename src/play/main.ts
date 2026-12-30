@@ -234,6 +234,7 @@ addEventListener("resize", size);
 const controls = new Controls($("#view"), [...document.querySelectorAll<HTMLElement>("#skills button"), $("#power")]);
 controls.onWake = () => sound.wake();
 controls.idle = () => paused();
+controls.drawing = () => world.now?.me.act === "draw";
 controls.shield = () => !!world.now && guards(world.now.me);
 controls.onMenu = () => (!$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : bag.open ? bag.show("") : night ? endNight() : front.open ? front.back() : (controls.drop(), front.go("pause", false)));
 controls.onTurn = (by) => {
@@ -413,7 +414,7 @@ function read(w: World): Input {
     return still;
   }
   const c = controls.read(), [mx, mz] = toWorld(c.x, c.y);
-  const out: Input = { mx, mz, run: c.run, use: c.use, roll: c.roll, jump: c.jump, shove: false, grab: false, heat: false, skill: c.skill, high: c.high, deed: null, pour: false, swap: 0, eat: c.eat, item: null, mark: null, at: null, wield: null, trade: null, face: null, aim: null, far: null };
+  const out: Input = { mx, mz, run: c.run, use: c.use, roll: c.roll, jump: c.jump, shove: false, grab: false, heat: false, skill: c.skill, high: c.high, ...(c.halt && { halt: true }), deed: null, pour: false, swap: 0, eat: c.eat, item: null, mark: null, at: null, wield: null, trade: null, face: null, aim: null, far: null };
   const at = (x: number, y: number) => {
     const q = ground(x, y, 0.7);
     if (q && Math.hypot(q.x - p.x, q.z - p.z) > 0.2) (out.aim = yawOf(q.x - p.x, q.z - p.z)), (out.far = Math.hypot(q.x - p.x, q.z - p.z));
@@ -430,7 +431,7 @@ function read(w: World): Input {
   else if (thing === "can" || !thing) out.item = thing ?? "bare";
   // 스킬을 겨누는 동안 그쪽을 본다
   const armedNow = tool !== undefined && !!TOOLS[tool].arm;
-  if (controls.ready >= 0 && armedNow && p.hold < 0) out.face = out.aim;
+  if (controls.ready >= 0 && armedNow && p.hold < 0 && (controls.ready === 3 || artAt(p, controls.ready))) out.face = out.aim;
   // 밀치기: 누르고 있으면 밀려날 자리를 보이고, 떼면 민다
   if (c.shove && p.hold < 0) (out.shove = true), (out.aim = shoveYaw(w));
   if (controls.guarding) out.guard = true;
@@ -599,7 +600,7 @@ const SPELLS: Record<string, string[]> = { frost: ["#ffffff", "#bfeaff", "#8fd3f
 const HUE: Partial<Record<ArtId, string>> = { frostbolt: "frost", frostring: "frost", lightning: "volt", thorn: "leaf", roots: "leaf", rainfall: "leaf", sacred: "holy", cure: "holy", ward: "holy", smite: "holy", purify: "holy", discord: "song", inspire: "song", lullaby: "song", firebolt: "fire", fireball: "fire", flamejet: "fire", darkbolt: "dark", curse: "dark", drain: "dark", smoke: "smoke" };
 function hud(dt: number, stamina: number, tired: boolean, health: number): void {
   $("#stamina").style.setProperty("--k", String(stamina / maxStamina(world.now!.me)));
-  const mage = world.now!.me, casting = !!mage.weapon.breed && !!BREEDS[mage.weapon.breed].focus;
+  const mage = world.now!.me, casting = !!mage.weapon.breed && !!BREEDS[mage.weapon.breed].focus && bag.now === mage.weapon.arm;
   if ($("#mana").hidden === casting) $("#mana").hidden = !casting;
   if (casting) $("#mana").style.setProperty("--k", String((mage.mana ?? 0) / maxMana(mage)));
   $("#stamina").classList.toggle("tired", tired);
@@ -917,7 +918,7 @@ controls.onBag = () => (front.open ? 0 : !$("#letter").hidden ? ($("#letter").hi
 $("#menubtn").innerHTML = icon("menu", 2);
 $("#menubtn").onclick = () => controls.onMenu();
 $("#bagbtn").innerHTML = icon("bag", 2);
-$("#bagbtn").onclick = () => bag.show(bag.open ? "" : "bag");
+$("#bagbtn").onclick = () => (controls.drop(), bag.show(bag.open ? "" : "bag"));
 $("#close").onclick = () => bag.show("");
 bag.onPick = () => sound.lift();
 bag.onTrade = (t) => (sales.push(t), sound.got(1), net.on || tick());
@@ -1729,14 +1730,15 @@ function volley(w: World, burning: Fire[], k: number): void {
   for (const [id, m] of quiver) if (!w.arrows.some((a: Arrow) => a.id === id)) scene.remove(m.group), quiver.delete(id), spareArrows.push(m);
 }
 /** 날아가는 주문, 내려온 빛기둥, 자리에 남은 뿌리와 비와 연기. */
-const rays: { x: number; y: number; z: number; t: number }[] = [], shots = new Map<number, THREE.Object3D>(), grownRoots = new Map<number, Actor>(), CUBE = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+const rays: { x: number; y: number; z: number; t: number }[] = [], shots = new Map<number, THREE.Object3D>(), grownRoots = new Map<number, Actor>(), spareKnives: THREE.Object3D[] = [], CUBE = new THREE.BoxGeometry(0.2, 0.2, 0.2);
 const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 5, 8, 1, true), new THREE.MeshBasicMaterial({ color: "#fff0b8", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
 pillar.visible = false, scene.add(pillar);
 function magicks(w: World, dt: number, k: number, burning: Fire[]): void {
   for (const o of w.bolts) {
     let m = shots.get(o.id);
     if (!m) {
-      if (o.kind === "knife") { const a = new Actor(); void a.wear(["knife"]), (m = a.group); }
+      // 던진 단검은 돌려 쓴다
+      if (o.kind === "knife") { m = spareKnives.pop(); if (!m) { const a = new Actor(); void a.wear(["knife"]), (m = a.group); } }
       else m = new THREE.Mesh(CUBE, new THREE.MeshBasicMaterial({ color: SPELLS[o.kind === "ball" ? "fire" : o.kind][1] })), m.scale.setScalar(o.kind === "ball" ? 1.7 : 1);
       shots.set(o.id, m), scene.add(m);
     }
@@ -1749,7 +1751,7 @@ function magicks(w: World, dt: number, k: number, burning: Fire[]): void {
       if (o.kind === "fire" || o.kind === "ball") burning.push({ x, y: o.y - 0.18, z, s: o.kind === "ball" ? 0.62 : 0.36, key: `o${o.id}` });
     }
   }
-  for (const [id, m] of shots) if (!w.bolts.some((o) => o.id === id)) scene.remove(m), shots.delete(id), m instanceof THREE.Mesh && (m.material as THREE.Material).dispose();
+  for (const [id, m] of shots) if (!w.bolts.some((o) => o.id === id)) scene.remove(m), shots.delete(id), m instanceof THREE.Mesh ? (m.material as THREE.Material).dispose() : spareKnives.push(m);
   const ray = rays[0];
   if (ray) {
     (ray.t += dt), (pillar.visible = true), pillar.position.set(ray.x, ray.y + 2.5, ray.z), ((pillar.material as THREE.MeshBasicMaterial).opacity = 0.6 * Math.max(0, 1 - ray.t / 0.4));
@@ -1772,7 +1774,11 @@ function magicks(w: World, dt: number, k: number, burning: Fire[]): void {
     for (const b of w.solid) if (b.foe && b.gone <= 0) hexed(w, b) ? fx.motes(b.x, b.y + 0.3, b.z, 1, SPELLS.dark) : napping(w, b) && fx.motes(b.x, b.y + 0.7, b.z, 1, ["#c9d0ff", "#ffffff"]);
     for (const q of w.players) if ((q.ward ?? 0) > 0) fx.motes(q.x, q.y + 0.2, q.z, 1, SPELLS.holy);
   }
-  for (const q of w.players) if ((q.blaze ?? 0) > 0 && q.shield) burning.push({ x: q.x - Math.sin(q.yaw) * 0.45, y: q.y + 0.55, z: q.z - Math.cos(q.yaw) * 0.45, s: 0.36, key: `bd${q.id}` });
+  for (const q of w.players) if ((q.blaze ?? 0) > 0 && shielded(q)) {
+    // 막을 때는 앞에, 아니면 왼쪽 옆에 방패가 있다
+    const [f, l] = q.act === "guard" ? [0.45, 0.05] : [0.2, 0.6], sn = Math.sin(q.yaw), cs = Math.cos(q.yaw);
+    burning.push({ x: q.x - sn * f - cs * l, y: q.y + 0.5, z: q.z - cs * f + sn * l, s: 0.36, key: `bd${q.id}` });
+  }
 }
 /** 떨어진 것. 돌며 살짝 떠 있다. */
 function loot(w: World): void {

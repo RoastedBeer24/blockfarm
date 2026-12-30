@@ -35,7 +35,7 @@ export class GearView {
       const el = e.target as HTMLElement, tool = el.closest<HTMLElement>("[data-gear]")?.dataset.gear as Tool | undefined, slot = el.closest<HTMLElement>("[data-slot]")?.dataset.slot, drop = el.closest<HTMLElement>("[data-drop]"), art = el.closest<HTMLElement>("[data-art]")?.dataset.art as ArtId | undefined, arm = armOf(this.seen), w = this.w;
       this.last = "";
       // 두 번 누르기. 누를 때마다 다시 그리므로 브라우저의 dblclick 대신 직접 센다
-      const what = tool ?? art ?? "", twice = !!what && what === this.tapped.what && e.timeStamp - this.tapped.at < 400;
+      const what = drop ? "" : tool ?? art ?? "", twice = !!what && what === this.tapped.what && e.timeStamp - this.tapped.at < 400;
       this.tapped = twice ? { what: "", at: 0 } : { what, at: e.timeStamp };
       if (twice && tool) return host.hold(tool), this.draw(w);
       if (twice && art && arm && w && knows(w.me, art)) {
@@ -73,6 +73,8 @@ export class GearView {
   draw(w: World | null): void {
     this.w = w;
     if (!this.open || !w) return;
+    // 가지지 않은 무기는 보여 주지 않는다
+    if (armOf(this.seen) && !holds(w.me, this.seen)) this.seen = (w.me.weapon.arm as Tool | undefined) ?? ARMS.find((k) => holds(w.me, k)) ?? "axe";
     const p = w.me, t = this.seen, n = WIELD[t], arm = armOf(t), set = arm ? p.sets[arm] : [], key = JSON.stringify([t, this.pick, p.sets, p.taught, p.own, p.shield, p.outfitted, Math.ceil((p.board ?? 100) / 5), p.skills.fight, p.tool, p.can, p.blades[n ?? 0], this.shot, options.bind.skill1, options.bind.skill2, options.bind.skill3]);
     const breed = n === undefined || !WEAPONS[n].breed ? null : BREEDS[WEAPONS[n].breed!];
     this.pose();
@@ -80,7 +82,7 @@ export class GearView {
     this.last = key;
     const q = tell(t, w), cell = (k: Tool) => `<button class="slot${k === t ? " on" : ""}" data-gear="${k}" aria-label="${TOOLS[k][0]}">${icon(k as Icon)}</button>`;
     const facts = [...(GRADED.has(t) ? [["등급", "기본"] as [string, string]] : []), ...q.facts];
-    const cost = (id: ArtId) => (isSpell(id) ? `마나 ${blowOf(id, n!).mana}` : `스태미나 ${blowOf(id, n!).cost}`), foci = FOCI.filter((k) => holds(p, k));
+    const cost = (id: ArtId) => (isSpell(id) ? [`마나 ${blowOf(id, n!).mana}`, blowOf(id, n!).cost > 0 ? `스태미나 ${blowOf(id, n!).cost}` : ""].filter(Boolean).join(", ") : `스태미나 ${blowOf(id, n!).cost}`), foci = FOCI.filter((k) => holds(p, k));
     // 배운 것이 먼저, 그 다음은 배우는 차례
     const list = ART_LIST.filter(([k]) => arm && suits(k, arm)).sort((a, b) => +knows(p, b[0]) - +knows(p, a[0]) || (a[1].level ?? 99) - (b[1].level ?? 99));
     const row = ([id, a]: [ArtId, (typeof ARTS)[ArtId]]): string => {

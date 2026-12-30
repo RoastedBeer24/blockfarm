@@ -1,15 +1,14 @@
 // 활과 화살, 방패: 당기고, 쏘고, 날아가 박히고, 도로 줍고, 막는다. World에 붙는 함수들이다 (docs/gear.md 6-5).
 // 불은 따로 만들지 않는다. 불길을 지난 화살에 불이 붙고, 물에 떨어지면 꺼지고, 닿은 것에는 재질의 규칙대로 옮는다.
 import { perk } from "./calling";
-import { might, mod } from "./growth";
+import { might } from "./growth";
 import { NATURE } from "./matter";
 import { FLAME_EDGE } from "./stuff";
-import { sore } from "./spells";
-import { isLit } from "./species";
+import { critical } from "./spells";
 import { type Body, dirOf, type Input, level, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { shielded } from "./arts";
 import { anyOf } from "./items";
-import { type Blow, CRIT, SHIELD } from "./weapons";
+import { type Blow, SHIELD } from "./weapons";
 import type { World } from "./world";
 
 export interface Arrow {
@@ -47,9 +46,9 @@ export const archery = {
     return true;
   },
   /** 그쪽으로 쏠 때의 처음 빠르기. 가리킨 거리에 떨어지게 띄운다. */
-  launch(p: Player, yaw: number, far: number, pull: number): { x: number; y: number; z: number; vx: number; vy: number; vz: number } {
-    const [fx, fz] = dirOf(yaw), v = mix(BOW.speed, pull), d = Math.max(0.8, Math.min(mix(BOW.far, pull), far)), t = d / v;
-    return { x: p.x + fx * 0.35, y: p.y + BOW.high, z: p.z + fz * 0.35, vx: fx * v, vz: fz * v, vy: (0.12 - BOW.high) / t + (BOW.gravity * t) / 2 };
+  launch(this: World, p: Player, yaw: number, far: number, pull: number): { x: number; y: number; z: number; vx: number; vy: number; vz: number } {
+    const [fx, fz] = dirOf(yaw), v = mix(BOW.speed, pull), d = Math.max(0.8, Math.min(mix(BOW.far, pull), far)), t = d / v, to = this.walls.land(p.x + fx * d, p.z + fz * d) - p.y;
+    return { x: p.x + fx * 0.35, y: p.y + BOW.high, z: p.z + fz * 0.35, vx: fx * v, vz: fz * v, vy: (to + 0.12 - BOW.high) / t + (BOW.gravity * t) / 2 };
   },
   /** 당긴 만큼 세고 멀리 쏜다. */
   release(this: World, p: Player, i: Input): void {
@@ -108,7 +107,7 @@ export const archery = {
     if (b.gem) return this.burst(b, a.who);
     // 날아온 길이 코어를 지나면 약점이다
     const cx = f ? b.x + f.cx - a.x : 0, cz = f ? b.z + f.cz - a.z : 0, crit = !!f && Math.abs(cx * uz - cz * ux) < (f.mood === "splat" ? 0.36 : f.mood === "stun" ? 0.28 : 0.19);
-    const force = a.power * (f && p ? perk(p, "hunt") : 1), n = Math.max(1, Math.round(sore(this, b) * (crit ? force * (CRIT + 0.1 * mod(p?.stats.dex ?? 10) + (isLit(this, b) ? 0.5 : 0)) * (1 + (p ? perk(p, "crit") : 0)) : force * g.pierce))), fire = a.burn ? Math.round(a.power * FLAME_EDGE.share * g.fire * (p ? perk(p, "fire") : 1)) : 0;
+    const force = a.power * (f && p ? perk(p, "hunt") : 1), n = Math.max(1, Math.round(force * (crit ? critical(this, p ?? null, b) : g.pierce))), fire = a.burn ? Math.round(a.power * FLAME_EDGE.share * g.fire * (p ? perk(p, "fire") : 1)) : 0;
     b.still = 0.05;
     this.events.push({ type: "hit", who: a.who, target: b.id, kind: "pierce", precise: true, crit, weak: !crit && g.pierce < 0.5, amount: n, fire, x: a.x, y: Math.max(0, a.y - 0.95), z: a.z, dx: ux, dz: uz });
     if (b.fixed) (b.wx += ux * a.push * 4), (b.wz += uz * a.push * 4);
@@ -185,7 +184,7 @@ export const archery = {
   /** 나무 방패는 타기도 한다. 젖으면 꺼진다. */
   smolder(this: World, p: Player): void {
     if (!((p.blaze ?? 0) > 0)) return;
-    if (p.state.wet > 0 || this.pouring > 0.25 || !p.shield) return void (p.blaze = 0);
+    if (p.state.wet > 0 || this.pouring > 0.25 || !shielded(p)) return void (p.blaze = 0);
     (p.blaze = Math.max(0, p.blaze! - TICK)), this.chafe(p, 9 * TICK);
   },
   /** 앞에서 온 것인가. */

@@ -1,6 +1,6 @@
 // 종족: 능력치는 출신이 맡고, 종족은 타고난 특성 하나와 직접 쓰는 힘 하나까지를 준다 (docs/species.md).
 // 새 종족은 SPECIES에 한 줄이면 되고, 겉모습은 looks.ts의 KIN에 적는다. 새 힘은 POWERS와 invoke에 적는다.
-import type { Perk } from "./calling";
+import { type Perk, perk } from "./calling";
 import { maxHealth } from "./growth";
 import { NATURE } from "./matter";
 import { type Body, dirOf, type Input, level, type Player, TICK, turnTo, yawOf } from "./types";
@@ -96,7 +96,7 @@ export const powers = {
     ice ? this.frost(x, z, r, p.id) : this.scald(x, z, r, p.y);
     for (const b of this.solid) if (b.foe && b.gone <= 0 && !b.by && !p.struck.includes(b.id) && Math.abs(b.y - p.y) < 1.2 && Math.hypot(b.x - x, b.z - z) < r + b.r) {
       p.struck.push(b.id);
-      const amount = Math.max(1, Math.round(ice ? 9 : (heat || 16) * this.guardOf(b).fire));
+      const amount = Math.max(1, Math.round((heat ? perk(p, "hunt") : 1) * (ice ? 9 : (heat || 16) * this.guardOf(b).fire)));
       this.events.push({ type: "scorch", target: b.id, amount }), this.damage(b, amount);
       if (b.gone <= 0) this.stagger(b, 0.4, p);
     }
@@ -104,7 +104,7 @@ export const powers = {
   },
   /** 둘레에 불을 옮긴다: 풀과 잎은 바로 붙고, 나무로 된 것은 데워진다. 얼음은 녹고 기름은 타오른다. */
   scald(this: World, x: number, z: number, r: number, y: number): void {
-    const near = (b: Body) => b.gone <= 0 && !b.by && b.y < y + 1.6 && b.y + b.h > y - 0.3 && Math.hypot(b.x - x, b.z - z) < r + b.r;
+    const near = (b: Body) => b.gone <= 0 && !b.by && b.y < y + 1.6 && b.y + b.h > y - 0.3 && Math.hypot(b.x - x, b.z - z) < r + b.r && (r < 1 || !this.walls.between(x, z, b.x, b.z, y + 0.9, 0, b.r));
     for (const b of [...this.solid, ...this.around(x, z, 2)]) {
       if (!near(b)) continue;
       if (b.state.wet > 0) b.state.wet = Math.max(0, b.state.wet - 3);

@@ -6,12 +6,13 @@ import { perk } from "./calling";
 import { maxHealth, maxStamina, mod, type Stat } from "./growth";
 import { calm } from "./matter";
 import { type Body, dirOf, level, type Player, TICK, turnTo, yawOf } from "./types";
-import type { Blow, BreedId } from "./weapons";
+import { isLit } from "./species";
+import { type Blow, type BreedId, CRIT } from "./weapons";
 import type { World } from "./world";
 
 /** 날아가는 주문과 던진 단검. */
 export type Shot = "frost" | "volt" | "fire" | "ball" | "dark" | "knife";
-export interface Bolt { id: number; who: number; kind: Shot; x: number; y: number; z: number; vx: number; vz: number; left: number; power: number }
+export interface Bolt { id: number; who: number; kind: Shot; x: number; y: number; z: number; vx: number; vz: number; left: number; power: number; /** 높은 데서 낮은 곳을 겨눴다. */ dip?: boolean }
 /** 자리에 남는 주문: 뿌리, 비, 연기. */
 export interface Field { id: number; kind: "roots" | "rain" | "smoke"; who: number; x: number; z: number; r: number; t: number }
 const SPEED: Record<Shot, number> = { frost: 11, volt: 22, fire: 12, ball: 9, dark: 10, knife: 15 };
@@ -27,8 +28,10 @@ export const MANA = { flow: 3, hit: 7 };
 export const hexed = (w: World, b: Body): boolean => (b.foe?.hex ?? 0) > w.n * TICK;
 export const napping = (w: World, b: Body): boolean => (b.foe?.nap ?? 0) > w.n * TICK;
 
-/** 저주에 걸린 몬스터는 이만큼 더 아프다. */
-export const sore = (w: World, b: Body): number => (hexed(w, b) ? 1.3 : 1);
+/** 저주에 걸린 몬스터는 이만큼 더 아프다 (combat.ts의 damage가 곱한다). */
+export const SORE = 1.3;
+/** 약점을 맞혔을 때 곱하는 몫: 민첩, 붙은 빛, 직업의 특기까지. */
+export const critical = (w: World, p: Player | null, b: Body): number => (CRIT + 0.1 * mod(p?.stats.dex ?? 10) + (isLit(w, b) ? 0.5 : 0)) * (1 + (p ? perk(p, "crit") : 0));
 /** 쓸 대상이 없으면 마나를 돌려준다. */
 const vain = (w: World, p: Player, m: Blow, need: string): void => void ((p.mana = (p.mana ?? 0) + (m.mana ?? 0)), w.events.push({ type: "lack", who: p.id, need }));
 /** 주문마다 하는 일. n은 여러 번 나오는 주문의 차례다. */
@@ -60,7 +63,7 @@ const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => v
   },
   ward: (w, p, m) => { for (const q of w.allies(p, m.reach)) (q.ward = 10), w.events.push({ type: "bless", who: q.id, what: "ward" }); },
   purify: (w, p, m) => {
-    for (const q of w.allies(p, m.reach)) (q.state = calm()), (q.cold = 0), (q.numb = q.sweat = false), w.events.push({ type: "bless", who: q.id, what: "purify" });
+    for (const q of w.allies(p, m.reach)) (q.state = calm()), (q.blaze = 0), (q.cold = 0), (q.numb = q.sweat = false), w.events.push({ type: "bless", who: q.id, what: "purify" });
     // 둘레의 불과 얼음도 걷힌다. 일부러 피운 불은 그대로 둔다
     for (const b of [...w.solid, ...w.around(p.x, p.z, 3)]) if (b.gone <= 0 && !b.fire && Math.hypot(b.x - p.x, b.z - p.z) < m.reach + b.r && (b.state.burn > 0 || b.state.ice! > 0)) { const was = b.state.burn > 0; (b.state.burn = b.state.heat = b.state.ice = 0), was && w.events.push({ type: "change", what: "body", id: b.id, change: "out" }); }
     for (const q of w.puddles) if (!q.pond && Math.hypot(q.x - p.x, q.z - p.z) < m.reach + q.r) (q.burn = 0), q.ice! > 0 && (q.ice = 0.01);
@@ -128,7 +131,7 @@ export const spells = {
   },
   /** 주문이 몬스터를 다치게 한다. */
   smite(this: World, p: Player | null, b: Body, power: number): void {
-    const n = Math.max(1, Math.round(power * sore(this, b) * (b.foe && p ? perk(p, "hunt") : 1)));
+    const n = Math.max(1, Math.round(power * (b.foe && p ? perk(p, "hunt") : 1)));
     this.events.push({ type: "scorch", target: b.id, amount: n }), this.damage(b, n);
   },
   soothe(this: World, p: Player, o: Player, n: number): void {
@@ -141,7 +144,8 @@ export const spells = {
   },
   hurl(this: World, p: Player, kind: Shot, m: Blow, near = false): void {
     const [fx, fz] = dirOf(p.yaw), v = SPEED[kind], far = near ? Math.max(1.2, Math.min(m.reach, p.far)) : m.reach;
-    this.bolts.push({ id: ++this.drops, who: p.id, kind, x: p.x + fx * 0.3, y: p.y + 0.72, z: p.z + fz * 0.3, vx: fx * v, vz: fz * v, left: far, power: m.power * (kind === "knife" ? 1 + 0.06 * mod(p.stats.dex) : magic(p) * (kind === "fire" || kind === "ball" ? perk(p, "fire") : 1)) });
+    const d = Math.min(m.reach, p.far), dip = this.walls.land(p.x + fx * d, p.z + fz * d) < p.y - 0.3;
+    this.bolts.push({ ...(dip && { dip }), id: ++this.drops, who: p.id, kind, x: p.x + fx * 0.3, y: p.y + 0.72, z: p.z + fz * 0.3, vx: fx * v, vz: fz * v, left: far, power: m.power * (kind === "knife" ? 1 + 0.06 * mod(p.stats.dex) : magic(p) * (kind === "fire" || kind === "ball" ? perk(p, "fire") : 1)) });
   },
   bolting(this: World): void {
     for (const o of this.bolts) {
@@ -150,6 +154,9 @@ export const spells = {
         const x = o.x + (o.vx * TICK) / 4, z = o.z + (o.vz * TICK) / 4;
         if (x < 0.1 || z < 0.1 || x > this.wide - 0.1 || z > this.deep - 0.1 || this.walls.solid(x, z, o.y) || this.walls.land(x, z) > o.y) { this.strikeAt(o, null, true), (o.left = -1); break; }
         (o.x = x), (o.z = z), (o.left -= (v * TICK) / 4);
+        // 언덕에서 아래를 겨눴으면 턱을 지나 내려가고, 서리는 지나는 물을 얼린다
+        if (o.dip) o.y = Math.max(o.y - 0.07, Math.min(o.y, this.walls.land(x, z) + 0.72));
+        if (o.kind === "frost") for (const q of this.puddles) if (!q.pond && !q.spring && q.liquid !== "oil" && !(q.ice! > 0) && Math.abs((q.y ?? 0) - this.walls.land(x, z)) < 0.5 && Math.hypot(q.x - x, q.z - z) < q.r) (q.ice = 12), (q.t = Math.max(q.t, 14)), (q.vx = q.vz = 0), this.events.push({ type: "freeze", x: q.x, y: q.y ?? 0, z: q.z });
         // 불의 주문은 덤불에 닿아도 터진다
         if ((o.kind === "fire" || o.kind === "ball") && this.shrubs(x, o.y - 0.1, z).some((q) => q.kind !== "grass")) { this.strikeAt(o, null, false), (o.left = -1); break; }
         const b = this.solid.find((q) => q.gone <= 0 && !q.by && q.kind !== "bush" && q.kind !== "bit" && q.y < o.y && q.y + q.h + (q.foe ? 0.2 : 0) > o.y - 0.1 && Math.hypot(q.x - x, q.z - z) < q.r + 0.1);
@@ -167,9 +174,11 @@ export const spells = {
     if (b?.gem) return this.burst(b, o.who);
     if (o.kind === "ball") {
       this.events.push({ type: "flare", x, z, r: 1.7 });
-      for (const q of this.foesNear(x, z, 1.7)) this.smite(p, q, o.power * this.guardOf(q).fire), q.gone <= 0 && (this.stagger(q, 0.7, p), this.kick(q, q.x - x, q.z - z, 3, o.who));
-      for (const q of this.solid) if (!q.foe && q.gone <= 0 && !q.by && !q.fixed && Math.hypot(q.x - x, q.z - z) < 1.7 + q.r) this.kick(q, q.x - x || 0.01, q.z - z, Math.min(4, 60 / q.mass), o.who);
-      for (const q of this.players) if (Math.hypot(q.x - x, q.z - z) < 1.3 && Math.abs(q.y - y) < 1.4) this.wound(q, 10, x, z);
+      // 벽 너머와 높이가 다른 데까지는 미치지 않는다
+      const open = (q: { x: number; y: number; z: number }, w: number): boolean => Math.abs(q.y - y) < 1.3 && !this.walls.between(x, z, q.x, q.z, y + 0.9, 0, w);
+      for (const q of this.foesNear(x, z, 1.7)) if (open(q, q.r)) this.smite(p, q, o.power * this.guardOf(q).fire), q.gone <= 0 && (this.stagger(q, 0.7, p), this.kick(q, q.x - x, q.z - z, 3, o.who));
+      for (const q of this.solid) if (!q.foe && q.gone <= 0 && !q.by && !q.fixed && Math.hypot(q.x - x, q.z - z) < 1.7 + q.r && open(q, q.r)) this.kick(q, q.x - x || 0.01, q.z - z, Math.min(4, 60 / q.mass), o.who);
+      for (const q of this.players) if (Math.hypot(q.x - x, q.z - z) < 1.3 && open(q, 0)) this.wound(q, 10, x, z);
       return this.scald(x, z, 1.7, y);
     }
     if (o.kind === "volt") { if (b?.foe) this.smite(p, b, o.power); return this.zap(x, z, o.who); }
@@ -178,7 +187,7 @@ export const spells = {
     if (!b || wall) return;
     if (o.kind === "dark") return b.foe ? (this.smite(p, b, o.power), void (b.gone <= 0 && this.stagger(b, 0.25, p))) : this.damage(b, 6);
     // 던진 단검: 굳었거나 잠든 적에게는 치명타다
-    const crit = !!b.foe && (b.foe.mood === "stun" || b.foe.mood === "splat"), n = Math.max(1, Math.round(o.power * sore(this, b) * (crit ? 2 : this.guardOf(b).pierce) * (b.foe && p ? perk(p, "hunt") : 1)));
+    const crit = !!b.foe && (b.foe.mood === "stun" || b.foe.mood === "splat"), n = Math.max(1, Math.round(o.power * (crit ? critical(this, p, b) : this.guardOf(b).pierce) * (b.foe && p ? perk(p, "hunt") : 1)));
     this.events.push({ type: "hit", who: o.who, target: b.id, kind: "pierce", precise: true, crit, weak: false, amount: n, fire: 0, x, y: Math.max(0, o.y - 0.9), z, dx: o.vx / 15, dz: o.vz / 15 });
     if (b.foe) this.stagger(b, 0.2, p);
     this.damage(b, n);
@@ -194,7 +203,7 @@ export const spells = {
         for (const b of this.foesNear(q.x, q.z, q.r)) if (b.y < y + 0.6 && b.foe!.mood !== "leap") (b.vx = b.vz = 0), b.foe!.mood !== "splat" && Object.assign(b.foe!, { mood: "stun", t: 0, wait: Math.max(0.2, Math.min(q.t, 0.4)) });
       } else if (q.kind === "rain" && this.n % 20 === 0) {
         this.drench(q.x, q.z, q.r, "water", 0, 1.3);
-        if (this.n % 60 === 0) for (const p of this.players) if (!p.down && Math.hypot(p.x - q.x, p.z - q.z) < q.r) this.soothe(p, p, 6);
+        if (this.n % 60 === 0) for (const p of this.players) if (!p.down && Math.abs(p.y - y) < 1.3 && Math.hypot(p.x - q.x, p.z - q.z) < q.r) this.soothe(p, p, 6);
         for (const o of this.puddles) if (o.burn! > 0 && level(o, y) && Math.hypot(o.x - q.x, o.z - q.z) < q.r) o.burn = 0;
       }
     }

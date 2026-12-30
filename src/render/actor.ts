@@ -201,6 +201,16 @@ export class Actor {
       });
     });
     fit(pieces, hide);
+    // 옆으로 길게 내려온 머리가 방패를 뚫지 않게, 그만큼 바깥에 멘다
+    const board = pieces.filter((q) => q.name === "off-shield");
+    if (board.length) {
+      let out = 0;
+      for (const q of pieces) if (q.bone.startsWith("hair")) {
+        const a = q.skin.attributes.position as THREE.BufferAttribute;
+        for (let k = 0; k < a.count; k++) { const y = a.getY(k) * 16; if (y > 4.5 && y < 14.6 && Math.abs(a.getZ(k) * 16) < 5) out = Math.max(out, -a.getX(k) * 16 - 5.3); }
+      }
+      if (out > 0) for (const q of board) for (const g of [q.skin, q.hull]) g.translate(-Math.min(2.6, out) / 16, 0, 0);
+    }
     const id = this.id, skeleton = new THREE.Skeleton(list);
     const made: { dispose(): void }[] = [sheet.map, skeleton], jelly = gel.skin.length > 0;
     const mesh = (geo: THREE.BufferGeometry, mat: THREE.Material, order: number, shadow = false) => {
@@ -236,20 +246,20 @@ export class Actor {
       };
       mesh(mergeGeometries(solid.skin.filter((q) => !q.userData.held)), g, 15);
     }
-    const arm = solid.skin.filter((q) => q.userData.held);
+    const arm = solid.skin.filter((q) => q.userData.held), hot = arm.filter((q) => q.userData.bone !== "off");
     this.cuff = 0;
     for (const q of pieces) if (q.bone === "foreR") q.skin.computeBoundingBox(), (this.cuff = Math.max(this.cuff, (q.skin.boundingBox!.max.x - q.skin.boundingBox!.min.x) * 8));
     this.spareTool = outline(arm.filter((q) => q.userData.bone === "off"), bones.get("off") ? new THREE.Vector3().setFromMatrixPosition(bones.get("off")!.matrixWorld) : new THREE.Vector3(), true);
     this.tool = outline(arm.filter((q) => q.userData.bone === "held"), bones.get("held") ? new THREE.Vector3().setFromMatrixPosition(bones.get("held")!.matrixWorld) : new THREE.Vector3());
     this.ember = null;
-    if (this.hands && arm.length) {
+    if (this.hands && hot.length) {
       // 달궈진 날의 빛: 손에 든 것 위에 덧그린다. 손잡이 쪽은 식어 있다
       const g = new THREE.MeshBasicMaterial({ color: "#ff3a08", transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
       g.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vTip;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTip = -position.z;");
         sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vTip;").replace("#include <map_fragment>", "#include <map_fragment>\nfloat far = floor(clamp((vTip - 0.28) / 0.5, 0.0, 1.0) * 5.0 + 0.5) / 5.0;\ndiffuseColor.a *= far;\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.42, 0.05), far * 0.8);");
       };
-      mesh(mergeGeometries(arm), (this.ember = g), 16);
+      mesh(mergeGeometries(hot), (this.ember = g), 16);
     }
     if (!jelly) mesh(mergeGeometries(solid.hull), new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), 10.5);
     else {

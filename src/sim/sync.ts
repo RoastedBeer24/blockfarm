@@ -26,6 +26,8 @@ export const sync = {
     const kit: Partial<Record<Item, number>> = { ...this.startKit(), ...(p.outfitted && p.calling && (CLASSES[p.calling].gear as string[]).includes("bow") && { arrow: 20 }) }, at = { x: p.x, z: p.z };
     for (const k of Object.keys(p.bag) as Item[]) { const n = p.bag[k] - (kit[k] ?? 0); if (n > 0) this.drop(k, at.x, at.z, p.y, n); }
     this.players = this.players.filter((q) => q !== p);
+    // 제 화살을 받고 들어왔으므로 쏜 것도 가지고 나간다
+    if (p.outfitted) this.arrows = this.arrows.filter((a) => a.who !== id);
     this.gather0();
   },
   /** 모두 자리에 누웠거나 쓰러졌으면 날이 넘어간다. */

@@ -1,6 +1,6 @@
 // 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
 import { maxMana } from "./spells";
-import { isGain } from "./weapons";
+import { isGain, owns, TOOLS } from "./weapons";
 import { isArt, readSets } from "./arts";
 import { perk, selfOf } from "./calling";
 import { DEPTH } from "./elements";
@@ -277,7 +277,7 @@ export const farm = {
       refreshed(p);
       this.endChore(p);
       this.end(p);
-      Object.assign(p, { cold: 0, numb: false, sweat: false, snug: 0, health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), mana: maxMana(p), tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
+      Object.assign(p, { cold: 0, numb: false, sweat: false, snug: 0, health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), mana: maxMana(p), ward: 0, blaze: 0, tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
       if (this.bed) (p.x = this.bed.x + (this.players.indexOf(p) % 2) * 0.95), (p.z = this.bed.z + Math.floor(this.players.indexOf(p) / 2) * 0.95), this.clear(p);
     }
     // 주문한 것은 주문한 사람에게. 그 사람이 나갔으면 농장 주인이 받는다
@@ -336,6 +336,8 @@ export const farm = {
     // 도감이 없던 저장은 가방에 있는 작물부터 적는다
     this.book = q.book ? { ...q.book } : Object.fromEntries((Object.keys(CROPS) as Crop[]).filter((k) => p.bag[CROPS[k].item] > 0).map((k) => [k, p.bag[CROPS[k].item]]));
     (this.luck = q.luck ?? 1 + Math.floor(Math.abs(q.money * 7 + q.day * 31)) % 9973), (this.ice = q.ice ?? 0), (this.snow = q.snow ?? 0);
+    // 롱소드가 없는 직업이면 가진 무기를 들고 깨어난다
+    if (!owns(p, p.tool)) { const i = TOOLS.findIndex((t) => !!t.arm && !!p.own?.includes(t.arm)); if (i >= 0) this.equip(p, i); }
     // 다른 땅에서 하던 저장이면 가진 것과 날짜만 이어 오고, 땅은 처음부터 시작한다
     if ((q.map ?? "yard") !== this.map) return void (this.events = []);
     // 나무 울타리가 있던 때의 저장이면 붙박이의 차례를 지금에 맞춘다

@@ -72,9 +72,9 @@ export const elements = {
     if (wet) queue.push(at);
     if ("health" in o) return this.wound(o, wet ? 22 : 12, at.from!.x, at.from!.z);
     if (o.foe) {
+      this.events.push({ type: "scorch", target: o.id, amount: wet || o.foe.soak === "water" ? 26 : 12 });
       this.damage(o, wet || o.foe.soak === "water" ? 26 : 12);
       if (o.gone <= 0) this.stagger(o, wet || o.foe.soak === "water" ? 2 : 1, null);
-      this.events.push({ type: "scorch", target: o.id, amount: wet || o.foe?.soak === "water" ? 26 : 12 });
     } else if (!wet && (o.mat === "straw" || o.mat === "wood")) this.feed(o, 0.8), (o.state.fed = 2);
     if (o.fill?.liquid === "oil" && o.fill.kg > 1) this.blast(o);
   },
@@ -82,7 +82,7 @@ export const elements = {
   frost(this: World, x: number, z: number, r: number, by = 0): void {
     this.events.push({ type: "frost", x, z, r });
     const tell = (what: "body" | "player" | "blade", id: number, c: Change) => c && this.events.push({ type: "change", what, id, change: c });
-    for (const b of [...this.solid, ...this.around(x, z, 3)]) if (b.gone <= 0 && !b.by && !b.gem && Math.hypot(b.x - x, b.z - z) < r + b.r * 0.5) {
+    for (const b of [...this.solid, ...this.around(x, z, 3)]) if (b.gone <= 0 && !b.by && !b.gem && Math.hypot(b.x - x, b.z - z) < r + b.r * 0.5 && !this.walls.between(x, z, b.x, b.z, this.walls.land(x, z) + 0.9, 0, b.r)) {
       const was = b.state.burn;
       if (b.foe?.soak === "oil") b.foe.full *= 0.5;
       const c = chill(b.state, b.foe?.soak === "water" ? 7 : 4);
@@ -91,7 +91,7 @@ export const elements = {
       if (c !== "freeze" || b.foe) tell("body", b.id, c);
     }
     for (const q of this.puddles) if (!q.pond && level(q, this.walls.land(x, z)) && Math.hypot(q.x - x, q.z - z) < r + q.r * 0.6) q.liquid === "oil" ? (q.burn = 0) : ((q.ice = 12), (q.t = Math.max(q.t, 14)));
-    for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r && (p.id !== by || p.state.wet > 0 || p.state.burn > 0)) tell("player", p.id, chill(p.state, 2)), tell("blade", p.id, p.blade.hot > 0 || p.blade.burn > 0 ? chill(p.blade, 0) : null);
+    for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r && (p.id === by || !this.walls.between(x, z, p.x, p.z, this.walls.land(x, z) + 0.9)) && (p.id !== by || p.state.wet > 0 || p.state.burn > 0)) tell("player", p.id, chill(p.state, 2)), tell("blade", p.id, p.blade.hot > 0 || p.blade.burn > 0 ? chill(p.blade, 0) : null);
     this.noise(x, z);
   },
   /** 언 것이 타격에 깨진다. */
@@ -175,7 +175,7 @@ export const elements = {
     if (pass(p.state, TICK) === "out") this.events.push({ type: "change", what: "player", id: p.id, change: "out" });
     p.hurtT += TICK;
     if (was) {
-      const got = NATURE.flesh.hurt! * TICK * (1 - 0.08 * mod(p.stats.con)) * perk(p, "burn");
+      const got = NATURE.flesh.hurt! * TICK * (1 - 0.08 * mod(p.stats.con)) * perk(p, "burn") * this.guarded(p);
       p.health -= got;
       p.hurtT = 0;
       if (this.n % 30 === 0) this.events.push({ type: "hurt", who: p.id, amount: Math.max(1, Math.round((got / TICK) / 2)) });

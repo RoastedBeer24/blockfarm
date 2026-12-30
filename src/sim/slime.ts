@@ -143,7 +143,7 @@ export const slime = {
     f.jolt = 1;
     // 맞으면 때린 쪽을 돌아본다
     if (by && f.mood === "idle") f.wait = Math.min(f.wait, f.t + 0.3);
-    if (t <= 0 || (f.mood === "splat" && f.wait - f.t > t)) return;
+    if (t <= 0 || ((f.mood === "splat" || f.mood === "stun") && f.wait - f.t > t)) return;
     (f.mood = f.mood === "splat" ? "splat" : "stun"), (f.t = 0), (f.wait = t);
   },
   /** 붙잡힌 몬스터가 버둥거린다. 무거울수록, 잡은 사람의 힘이 약할수록 빨리 빠져나간다. */
