@@ -16,7 +16,7 @@ export const raid = {
   beside(b: Body, p: Player): number { const [x, z] = spine(b, p.x, p.z); return Math.hypot(p.x - x, p.z - z); },
   /** 한 번에 뛰어 옮긴다: 담의 틈을 넘거나 울타리를 뛰어넘을 때. 그동안은 부딪히지 않는다. */
   vault(this: World, b: Body, f: Life, x: number, z: number, time = 0.6): void {
-    (f.leap = [b.x, b.z, x, z]), (f.yaw = yawOf(x - b.x, z - b.z)), become(f, "vault", time);
+    (f.leap = [b.x, b.z, x, z]), become(f, "vault", time);
     b.vx = b.vz = b.vy = 0;
     this.events.push({ type: "vault", target: b.id });
   },
@@ -24,6 +24,8 @@ export const raid = {
     const r = f.raid!, kind = b.kind as Guest, burning = b.state.burn > 0, temper = PATTERNS[kind], gap = this.gaps[r.gap];
     if (f.mood === "vault") {
       const k = Math.min(1, f.t / f.wait), [x0, z0, x1, z1] = f.leap!;
+      // 긴 몸이 한 번에 돌면 곁에 선 사람을 덮친다
+      f.yaw += Math.max(-0.2, Math.min(0.2, turnTo(f.yaw, yawOf(x1 - x0, z1 - z0))));
       (b.x = x0 + (x1 - x0) * k), (b.z = z0 + (z1 - z0) * k), (b.y = Math.sin(k * Math.PI) * 1.15);
       if (k < 1) return;
       b.y = 0;

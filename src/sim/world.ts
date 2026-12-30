@@ -8,7 +8,7 @@ import { type Bag, type Crop, emptyBag, type Item } from "./items";
 import { JOBS, timing } from "./jobs";
 import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
-import { level, type Body, dirOf, type Falling, type Stream, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, spine, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
+import { flung, level, type Body, dirOf, type Falling, type Stream, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, spine, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
 import { LONGSWORD, owns, TOOLS } from "./weapons";
 import type { Wood } from "./woods";
 import { type Pond, WADE } from "./pond";
@@ -536,7 +536,8 @@ export class World {
     for (let round = 0; round < 6; round++) {
       let hit = false;
       for (const b of this.solid) {
-        if (!this.blocks(b) || (p.id === b.thrower && b.fly > 0) || b.y + b.h + (b.kind === "campfire" && p.air && p.vy < 0 ? 0.7 : 0) <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
+        // 울타리를 넘는 동물은 벽만 지나친다. 사람은 옆으로 비켜난다
+        if (!(this.blocks(b) || (b.life?.mood === "vault" && b.gone <= 0 && !b.by)) || flung(b, p) || b.y + b.h + (b.kind === "campfire" && p.air && p.vy < 0 ? 0.7 : 0) <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
         const [bx, bz] = spine(b, p.x, p.z), dx = p.x - bx, dz = p.z - bz, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
         if (d < r - 1e-4) {
           // 가벼운 것은 걸어가는 몸에 밀려 조금씩 움직인다

@@ -9,7 +9,7 @@ import { inWood, WOODS } from "./woods";
 import { type Crop, CROPS, type Item, ITEM, isCrop } from "./items";
 import { isItem } from "./jobs";
 import type { Liquid } from "./stuff";
-import { type Body, dirOf, type Kind, KINDS, type Loot, nameOf, type Player, RULES, spine, TICK, turnTo, yawOf } from "./types";
+import { flung, type Body, dirOf, type Kind, KINDS, type Loot, nameOf, type Player, RULES, spine, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
 import { heavyItem, sinks } from "./soak";
 import { aloft } from "./fowl";
@@ -490,7 +490,7 @@ export const objects = {
         (b.vy *= -0.15), (b.vx += (hd > 0.05 ? hx / hd : 1) * 2.4), (b.vz += hd > 0.05 ? (hz / hd) * 2.4 : 0);
         continue;
       }
-      if ((p.id === b.thrower && b.fly > 0) || b.y > p.y + RULES.tall || b.y + b.h < p.y + 0.05) continue;
+      if (flung(b, p) || b.y > p.y + RULES.tall || b.y + b.h < p.y + 0.05) continue;
       const [bx, bz] = spine(b, p.x, p.z), dx = p.x - bx, dz = p.z - bz, d = Math.hypot(dx, dz), r = RULES.radius + b.r, into = d > 1e-6 ? (b.vx * dx + b.vz * dz) / d : 0;
       if (d >= r || into <= 0) continue;
       // 사람도 무게만큼만 버틴다. 무거운 것은 덜 튕기고 사람이 더 밀린다
@@ -568,7 +568,7 @@ export const objects = {
     }
     // 사람과 겹쳤으면 물건이 비킨다. 비킬 데가 없으면 다음 순간 사람이 밀려난다
     for (const p of this.players) for (const b of this.solid) {
-      if (!this.blocks(b) || b.fixed || (p.id === b.thrower && b.fly > 0) || b.y + b.h <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
+      if (!this.blocks(b) || b.fixed || flung(b, p) || b.y + b.h <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
       const [bx, bz] = spine(b, p.x, p.z), dx = bx - p.x, dz = bz - p.z, d = Math.hypot(dx, dz), r = RULES.radius + b.r;
       if (d < r - 0.002 && d > 1e-6) [b.x, b.z] = this.walls.settle(p.x + (dx / d) * r + (b.x - bx), p.z + (dz / d) * r + (b.z - bz), b.r, b.y, b.h);
     }

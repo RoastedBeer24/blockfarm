@@ -200,6 +200,8 @@ interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fi
   /** 네발짐승의 앞뒤 길이: 가운데에서 이만큼 앞뒤로 더 사람을 막는다. */
   long?: number;
 }
+/** 그 사람이 막 던졌거나 민 것이라 잠깐 부딪히지 않는가. 제 발로 선 야생동물은 때려서 밀렸을 뿐이니 그대로 부딪힌다. */
+export const flung = (b: Body, p: Player): boolean => p.id === b.thrower && b.fly > 0 && !(b.life?.raid && !b.hurled);
 /** 사람에게서 가장 가까운 몸의 가운데 줄 위의 자리. 몸이 긴 네발짐승이 아니면 그냥 가운데다. */
 export const spine = (b: Body, x: number, z: number): [number, number] => {
   if (!b.long || !b.life) return [b.x, b.z];

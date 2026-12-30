@@ -73,6 +73,13 @@ describe("검토에서 나온 것", () => {
     const was = w.tiles.map((t) => t.left); expect(step(w, 6, () => ({}), () => { f.raid!.angry = 9; }).some((q) => q.type === "charge")).toBe(false);
     (b.x = 20), (b.z = 20), w.threaten(b, f, "charge", p), step(w, 4), expect(w.tiles.map((t) => t.left)).toEqual(was);
   });
+  it("때려서 밀린 직후에도, 울타리를 넘는 동안에도 사람과 겹치지 않는다", () => {
+    for (const kind of ["boar", "bear"] as Guest[]) {
+      const { w, p, b, f } = pit(kind, 0.05); angry(w, b, p), (p.mercy = 99); let low = 9;
+      step(w, 8, () => ({ mx: Math.sign(b.x - p.x), mz: Math.sign(b.z - p.z), run: true }), (i) => { if (i % 15 === 0) w.kick(b, b.x - p.x, b.z - p.z, 3, p.id); if (i === 300 && !b.gone) w.vault(b, f, b.x + 3, b.z); if (p.act !== "roll") low = Math.min(low, w.beside(b, p) - b.r); });
+      expect(low, kind).toBeGreaterThan(0.15);
+    }
+  });
   it("돌진과 덮치기는 물가에서 멈춘다", () => {
     for (const [kind, act] of [["boar", "charge"], ["bear", "pounce"]] as [Guest, Attack][]) {
       const { w, p, b, f } = pit(kind, 3); w.pond = new Pond([{ x: 20, z: 14.5, r: 4 }]);
