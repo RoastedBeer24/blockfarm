@@ -145,6 +145,8 @@ const pc = async () => {
   await p.keyboard.press("KeyG", { delay: 50 });
   await hold(false);
   await p.waitForTimeout(500);
+  // 스킬은 배워서 끼운 것만 나간다
+  await p.evaluate(() => { const w = window.__play.world.now; w.teachAll(), (w.me.sets.sword = ["dash", "spin", "pommel"]); });
   await p.keyboard.press("KeyE");
   await p.waitForTimeout(80);
   ok("E를 누르면 회전 베기", await p.evaluate(() => window.__play.world.now.players[0].move?.name === "회전 베기"));

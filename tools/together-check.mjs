@@ -99,7 +99,7 @@ await c.evaluate(() => { for (let i = 0; i < 5; i++) window.__play.bag.onTrade({
 ok("손님이 씨앗 다섯 개를 한 번에 주문한다", await until(a, (n) => Object.values(window.__play.world.now.ordered).reduce((q, v) => q + v, 0) === n + 5, had));
 // 손님이 장비 탭에서 바꾼 스킬은 방장의 세상에서도 같다
 await c.evaluate(() => { const g = window.__play; g.bag.show("bag"), document.querySelector("#togear").click(); }), await wait(500);
-await c.click('#baggear [data-art="pommel"]'), await c.click('#baggear [data-slot="2"]');
+await c.click('#baggear [data-gear="sword"]'), await c.click('#baggear [data-art="pommel"]'), await c.click('#baggear [data-slot="2"]');
 ok("손님이 끼운 스킬이 방장의 창에서도 같다", await until(a, () => window.__play.world.now.players.find((q) => q.id === 2).sets.sword.join() === ",,pommel"));
 await c.evaluate(() => window.__play.bag.show(""));
 // 방장이 방을 닫으면 손님은 방장의 세상에서도 떠나고, 밤이 넘어간다
