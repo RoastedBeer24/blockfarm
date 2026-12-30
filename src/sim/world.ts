@@ -537,7 +537,7 @@ export class World {
       let hit = false;
       for (const b of this.solid) {
         // 울타리를 넘는 동물은 벽만 지나친다. 사람은 옆으로 비켜난다
-        if (!(this.blocks(b) || (b.life?.mood === "vault" && b.gone <= 0 && !b.by)) || flung(b, p) || b.y + b.h + (b.kind === "campfire" && p.air && p.vy < 0 ? 0.7 : 0) <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
+        if (!(this.blocks(b) || (b.life?.mood === "vault" && b.gone <= 0 && !b.by)) || flung(b, p) || this.topOf(b) + (b.kind === "campfire" && p.air && p.vy < 0 ? 0.7 : 0) <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
         const [bx, bz] = spine(b, p.x, p.z), dx = p.x - bx, dz = p.z - bz, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
         if (d < r - 1e-4) {
           // 가벼운 것은 걸어가는 몸에 밀려 조금씩 움직인다

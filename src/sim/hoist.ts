@@ -37,7 +37,7 @@ export const hoist = {
     return q ? KINDS[q.kind].mass * heavier(b.fix!.size) : b.mass;
   },
   /** 물건의 윗면 높이. 못에 가라앉은 것은 그 깊이만큼 낮다. */
-  topOf(this: World, b: Body): number { return b.y + b.h - (this.pond && b.y < 0.05 && !b.life && this.pond.edge(b.x, b.z) < -0.2 && sinks(b) && !this.bears(b.x, b.z, b.mass) ? this.pond.bed(b.x, b.z) : 0); },
+  topOf(this: World, b: Body): number { return b.y + b.h - (this.pond && b.y < 0.05 && !b.fix && !b.life && b.kind !== "grass" && sinks(b) && this.pond.edge(b.x, b.z) < -0.2 && !this.bears(b.x, b.z, b.mass) ? this.pond.bed(b.x, b.z) : 0); },
   /** 이 사람이 딛고 선 물건인가. 제 발밑의 것은 끌거나 들 수 없다. */
   underfoot(this: World, p: Player, b: Body): boolean { return !p.air && p.y > 0.05 && Math.abs(this.topOf(b) - p.y) < 0.06 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.06; },
   /** 위에 얹힌 물건과 사람의 무게 (kg). 여러 겹이면 모두 더한다. */
@@ -117,7 +117,7 @@ export const hoist = {
     const kg = b.mass + this.topload(b), up = canLift(str, kg), dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz), most = str * HAUL;
     b.heap = d > 0.02 ? this.pushing(b, dx / d, dz / d) : 0;
     // 힘이 모자라면 꿈쩍도 하지 않는다. 앞에 줄지은 것까지 밀 힘이 있어야 한다
-    const v = kg > most ? 0 : Math.min(3.2, d * 12), strong = kg + b.heap <= most;
+    const v = kg > most ? 0 : Math.min(3.2, d * 12), strong = kg + b.heap <= most, x0 = b.x, z0 = b.z;
     const [sx, sz] = this.walls.settle(b.x + (d > 1e-4 ? (dx / d) * v * TICK : 0), b.z + (d > 1e-4 ? (dz / d) * v * TICK : 0), b.r, b.y, b.h);
     (b.vx = (sx - b.x) / TICK), (b.vz = (sz - b.z) / TICK), (b.x = sx), (b.z = sz), (b.vy = 0);
     // 길을 막은 것은 가벼우면 밀어내고, 무겁거나 박혀 있으면 그 앞에서 걸린다
@@ -130,6 +130,8 @@ export const hoist = {
       const rest = o.r + b.r - Math.hypot(o.x - b.x, o.z - b.z);
       if (rest > 1e-4) [b.x, b.z] = this.walls.settle(b.x - (ox / l) * rest, b.z - (oz / l) * rest, b.r, b.y, b.h);
     }
+    // 막혀서 도로 물렸으면 그만큼만 움직인 것이다. 위에 실린 것이 미끄러지지 않는다
+    (b.vx = (b.x - x0) / TICK), (b.vz = (b.z - z0) / TICK);
     const floor = this.under(b.x, b.z, b.y, b) + (up ? 0.32 : 0);
     b.y += (floor - b.y) * Math.min(1, TICK * 9);
     // 땅에 끌리는 것은 풀과 작물을 눕힌다

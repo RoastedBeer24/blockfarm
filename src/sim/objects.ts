@@ -409,7 +409,7 @@ export const objects = {
     b.fly = Math.max(0, b.fly - TICK);
     let afloat = false;
     // 못에 빠진 것: 가벼우면 떠서 물가로 밀려 나오고, 무거우면 물의 저항에 느려지며 가라앉아 그 자리에 남는다
-    if (this.pond && b.y < 0.05 && !b.life && !this.bears(b.x, b.z, b.mass)) {
+    if (this.pond && b.y < 0.05 && !b.life && !this.bears(b.x, b.z, b.mass + (this.ice > 0 ? this.topload(b) : 0))) {
       const e = this.pond.edge(b.x, b.z);
       // 받치지 못하는 얼음 위로 미끄러져 오면 깨진다
       if (this.frozen(b.x, b.z) > 0 && (b.vx || b.vz)) this.sinkHole(b, 0);
@@ -448,7 +448,7 @@ export const objects = {
     }
     this.trample(b);
     for (const o of this.solid) {
-      if (o === b || o.gone > 0 || o.by || o.y > b.y + b.h - 0.02 || o.y + o.h < b.y + 0.02) continue;
+      if (o === b || o.gone > 0 || o.by || o.y > b.y + b.h - 0.02 || this.topOf(o) < b.y + 0.02) continue;
       const [bx, bz, ox, oz] = facingPoints(b, o), dx = ox - bx, dz = oz - bz, d = Math.hypot(dx, dz), r = o.r + b.r + (o.life?.mood === "fly" ? 0.12 : 0);
       // 위에서 떨어진 것은 몬스터를 짓누르고 옆으로 구른다
       if (o.life && !b.life && b.vy < -3 && -b.vy > v && d < r * 0.8 && b.y > o.y + o.h * 0.35) {
@@ -595,7 +595,7 @@ export const objects = {
       for (const j of near) {
       const a = live[i], b = live[j], span = a.r + b.r + (a.long ?? 0) + (b.long ?? 0);
       // 멀리 떨어진 것은 바로 넘긴다. 물건이 몇백 개여도 빨라야 한다
-      if (b.x - a.x >= span || a.x - b.x >= span || b.z - a.z >= span || a.z - b.z >= span || (a.fixed && b.fixed) || a.y + a.h <= b.y + 0.05 || b.y + b.h <= a.y + 0.05) continue;
+      if (b.x - a.x >= span || a.x - b.x >= span || b.z - a.z >= span || a.z - b.z >= span || (a.fixed && b.fixed) || this.topOf(a) <= b.y + 0.05 || this.topOf(b) <= a.y + 0.05) continue;
       const [ax, az, bx, bz] = facingPoints(a, b), r = a.r + b.r;
       let dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz);
       if (d >= r - 1e-4) continue;
@@ -612,7 +612,7 @@ export const objects = {
     }
     // 사람과 겹쳤으면 물건이 비킨다. 비킬 데가 없으면 다음 순간 사람이 밀려난다
     for (const p of this.players) for (const b of this.solid) {
-      if (!this.blocks(b) || b.fixed || flung(b, p) || b.y + b.h <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
+      if (!this.blocks(b) || b.fixed || flung(b, p) || this.topOf(b) <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
       const [bx, bz] = spine(b, p.x, p.z), dx = bx - p.x, dz = bz - p.z, d = Math.hypot(dx, dz), r = RULES.radius + b.r;
       if (d < r - 0.002 && d > 1e-6) [b.x, b.z] = this.walls.settle(p.x + (dx / d) * r + (b.x - bx), p.z + (dz / d) * r + (b.z - bz), b.r, b.y, b.h);
     }

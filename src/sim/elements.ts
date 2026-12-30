@@ -311,10 +311,10 @@ export const elements = {
       tell("body", b.id, c);
     };
     // 물이 닿은 밭은 그날 젖어 있다
-    if (liquid === "water") for (const b of this.around(x, z, 2)) if ((b.fix && isCrop(b.fix.name)) && Math.hypot(b.x - x, b.z - z) < r + 0.3) (b.moist = true), (b.kept = false);
+    if (liquid === "water") for (const b of this.around(x, z, 2)) if ((b.fix && isCrop(b.fix.name)) && Math.hypot(b.x - x, b.z - z) < r + 0.3 && open(b)) (b.moist = true), (b.kept = false);
     for (const b of this.solid) if (b.gone <= 0 && !b.by && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.kind === "torch" ? 0.4 : b.r * (b.h > 1 ? 1.05 : 0.5)) && touches(b) && open(b)) wet(b);
     for (const b of this.around(x, z, 2)) if (b.gone <= 0 && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.fix ? b.r * 0.7 : 0) && touches(b) && open(b)) wet(b), this.busy.add(b);
-    for (const p of this.players) if (p.id !== but && same(p) && Math.hypot(p.x - x, p.z - z) < r) {
+    for (const p of this.players) if (p.id !== but && same(p) && Math.hypot(p.x - x, p.z - z) < r && open(p)) {
       if (liquid === "oil") p.state.burn > 0 || smear(p.state, 10);
       else if (top < 0.25) {
         // 얕은 웅덩이에서는 발만 젖는다. 몸에 붙은 불도, 달군 날도 그대로다
