@@ -383,7 +383,7 @@ export const farm = {
       if (o.kind === "bit") { b.thrower = 0; }
       Object.assign(b, { left: o.left || b.hp, fuel: o.fuel, turn: o.turn });
       Object.assign(b.state, o.state);
-      if (b.kind === "chest") (b.store = Object.fromEntries(Object.entries(o.store ?? {}).filter(([k, n]) => k in ITEM && n! > 0))), (b.worn = agedOf(o.worn));
+      if (b.kind === "chest") (b.store = Object.fromEntries(Object.entries(o.store ?? {}).filter(([k, n]) => k in ITEM && n! > 0))), (b.worn = agedOf(o.worn)), this.weighChest(b);
       if (o.lying) (b.lying = true), (b.h = b.rolls ? 0.72 : b.r * 2);
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
     }

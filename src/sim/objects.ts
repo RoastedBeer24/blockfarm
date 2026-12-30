@@ -1,6 +1,6 @@
 // 물건: 들고 던지기, 구르고 부딪히기, 부서지고 돌아오기. World에 붙는 함수들이다 (world.ts가 모은다).
 import { perk } from "./calling";
-import { calm, canLift, flightTime, impact, NATURE, THROW, throwFar } from "./matter";
+import { calm, canLift, flightTime, ICE, impact, jar, NATURE, PAVED, SOIL, THROW, throwFar, WATER } from "./matter";
 import { pushOut } from "./shape";
 import { KEPT, LASTING } from "./hoist";
 import { LEAVE } from "./stuff";
@@ -8,25 +8,39 @@ import { inWood, WOODS } from "./woods";
 import { type Crop, CROPS, type Item, ITEM, isCrop } from "./items";
 import { isItem } from "./jobs";
 import type { Liquid } from "./stuff";
-import { type Body, dirOf, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
+import { type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
 import { heavyItem, sinks } from "./soak";
 import type { World } from "./world";
+/** 통째로 된 것. 부딪히거나 맞아서는 쪼개지지 않고, 날과 불에만 상한다. */
+const WHOLE = new Set<Kind>(["log"]);
+/** 재질보다 약한 것이 견디는 충격. 속이 빈 큰 작물은 떨어지면 터진다. */
+const FRAIL: Partial<Record<Kind, number>> = { giant: 3.4 };
+const frail = (b: Body): number => FRAIL[b.kind] ?? NATURE[b.mat].tough;
 export const objects = {
   /** 날거나 구르던 것이 붙박이에 부딪힌다. 막는 벽마다 그 주인을 찾아 상하게 한다. */
-  slamInto(this: World, b: Body, x: number, z: number, ux: number, uz: number, into: number): void {
+  slamInto(this: World, b: Body, x: number, z: number, ux: number, uz: number, into: number): number {
     for (const f of this.around(x, z, 1)) {
       if (f.gone > 0 || !f.fix || !f.fix.blocks.some((q) => !q.off && q.hi > b.y - 0.05 && q.lo < b.y + b.h && pushOut(x, z, b.r + 0.02, q.p))) continue;
       if (b.state.burn > 0) this.feed(f, 1.6), (f.state.fed = 2);
       if (f.mat === "tree") this.shake(f, -ux, -uz, b.y);
       else if (f.mat !== "stone") {
         const n = Math.round(impact(Math.hypot(into, b.vy * 0.5), b.mass) * NATURE[f.mat].guard.blunt);
-        if (n <= 0) continue;
+        if (n <= 0 || into * NATURE[b.mat].hard <= Math.min(5.5, NATURE[f.mat].tough) * 0.6) return NATURE[f.mat].hard;
         this.events.push({ type: "hit", who: b.thrower, target: f.id, kind: "blunt", precise: false, crit: false, weak: false, amount: n, fire: 0, x: x - ux * b.r, y: Math.max(0, b.y - 0.4), z: z - uz * b.r, dx: -ux, dz: -uz });
         this.damage(f, n);
       }
-      return;
+      return NATURE[f.mat].hard;
     }
+    return PAVED;
+  },
+  /** 떨어진 자리가 얼마나 단단한가: 밑의 물건, 물, 얼음, 깐 길, 흙. */
+  footing0(this: World, b: Body): number {
+    const on = this.restsOn(b);
+    if (on) return NATURE[on.mat].hard;
+    if (this.pond && b.y < 0.05 && this.pond.edge(b.x, b.z) < -0.2) return this.bears(b.x, b.z, b.mass) ? ICE : this.pond.edge(b.x, b.z) < -0.7 ? WATER : SOIL * 0.6;
+    for (const f of this.around(b.x, b.z, 1)) if (f.gone <= 0 && f.mat === "leaf" && Math.hypot(f.x - b.x, f.z - b.z) < f.r + b.r * 0.4) return NATURE.leaf.hard;
+    return this.floorAt(b.x, b.z) ? PAVED : SOIL;
   },
   /** 무거운 것이 밀리거나 굴러가며 풀과 덤불과 작물을 짓밟는다. */
   trample(this: World, b: Body, fell = false): void {
@@ -276,6 +290,11 @@ export const objects = {
       // 가장자리에 걸친 것은 기울어 떨어진다
       const dx = b.x - on.x, dz = b.z - on.z, d = Math.hypot(dx, dz);
       if (d > on.r * 0.94) return void ((b.vx = sx + (dx / d) * 0.9), (b.vz = sz + (dz / d) * 0.9));
+      // 누운 통나무나 통의 둥근 등에 혼자 얹힌 것은 옆으로 미끄러져 내린다. 두 개에 걸치면 그대로 있다
+      if (on.lying && on.rolls && !this.solid.some((o) => o !== b && o !== on && o.gone <= 0 && !o.by && !o.foe && Math.abs(o.y + o.h - b.y) < 0.06 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + b.r * 0.8)) {
+        const [fx, fz] = dirOf(on.face ?? 0), side = dx * fx + dz * fz >= 0 ? 1 : -1;
+        return void ((b.vx = sx + fx * side * 0.9), (b.vz = sz + fz * side * 0.9));
+      }
     }
     if (!v) return void ((b.vx = sx), (b.vz = sz));
     if (b.lying && b.rolls) {
@@ -292,6 +311,7 @@ export const objects = {
   },
   /** 고인 액체에 떨어지면 물이 둘레로 밀려나며 튄다. */
   plop(this: World, b: Body, speed: number): void {
+    if (this.pond && b.y < 0.05 && this.ice > 0 && this.pond.edge(b.x, b.z) < 0 && this.bears(b.x, b.z, b.mass)) return;
     let hit: Liquid | null = null;
     for (const q of this.puddles) {
       const dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz);
@@ -332,7 +352,7 @@ export const objects = {
     if (this.pond && b.y < 0.05 && !b.foe && !this.bears(b.x, b.z, b.mass)) {
       const e = this.pond.edge(b.x, b.z);
       if (e < -0.2 && sinks(b)) (b.vx *= 0.93), (b.vz *= 0.93);
-      else if (e < 0) {
+      else if (e < 0 && this.ice <= 0) {
         const [ux, uz] = this.pond.out(b.x, b.z), k = e < -0.35 ? 0.9 : 0;
         // 물에 뜬 것은 땅에 끌리지 않으므로 끌림을 이기는 빠르기를 준다
         if (k) (b.vx += (ux * k - b.vx) * 0.5), (b.vz += (uz * k - b.vz) * 0.5);
@@ -352,9 +372,9 @@ export const objects = {
       // 벽에 부딪혔다: 벽 쪽으로 가던 몫을 튕긴다
       const ux = hx / hit, uz = hz / hit, into = -(b.vx * ux + b.vz * uz);
       if (into > 0) {
-        if (into > 1.2 && (!b.foe || b.hurled)) this.slamInto(b, nx, nz, ux, uz, into);
+        const hard = into > 1.2 && (!b.foe || b.hurled) ? this.slamInto(b, nx, nz, ux, uz, into) : PAVED;
         (b.vx += ux * into * (1 + bounce)), (b.vz += uz * into * (1 + bounce));
-        this.crash(b, into);
+        this.crash(b, into, hard);
         if (b.gone > 0) return;
       }
     }
@@ -370,7 +390,7 @@ export const objects = {
       // 불타는 것이 날아와 부딪히면 불똥이 옮는다
       if (b.state.burn > 0 && into > 1.2) this.feed(o, 1.3);
       if (o.gone > 0) continue;
-      const m = o.fixed ? 1 : o.mass / (o.mass + b.mass), n = impact(Math.hypot(into, b.vy * 0.5), b.mass);
+      const m = o.fixed ? 1 : o.mass / (o.mass + b.mass), hurt = Math.hypot(into, b.vy * 0.5), n = o.foe || o.gem || !Number.isFinite(o.hp) ? impact(hurt, b.mass) : WHOLE.has(o.kind) ? 0 : jar(hurt, b.mass, o.mat, NATURE[b.mat].hard, Math.min(o.mat === "stone" ? 8 : 5.5, frail(o)));
       // 둘의 힘의 합은 그대로다. 되튀는 정도는 두 재질의 가운데다
       const back = 1 + (bounce + NATURE[o.mat].bounce) / 2;
       (b.vx -= ux * into * m * back), (b.vz -= uz * into * m * back);
@@ -378,18 +398,22 @@ export const objects = {
       else (o.vx += ux * into * (1 - m) * back), (o.vz += uz * into * (1 - m) * back), (o.thrower = b.thrower), (o.fly = 0.2), o.rolls && !o.lying && b.mass > 5 && into > 2.8 && this.topple(o, ux, uz);
       if (o.foe && (!b.foe || b.hurled) && into > 1.5) this.stagger(o, 0.5, null);
       if (n > 0 && !(o.foe && b.foe && !b.hurled && !o.hurled)) {
-        const got = Math.max(1, Math.round(n * NATURE[o.mat].guard.blunt));
+        const got = Math.max(1, Math.round(o.foe || !Number.isFinite(o.hp) ? n * NATURE[o.mat].guard.blunt : n));
         o.still = 0.05;
         if (o.gem) {
           this.burst(o, b.thrower);
-          this.crash(b, into);
+          this.crash(b, into, 1);
           if (b.gone > 0) return;
           continue;
         }
         if (o.state.ice) this.shatter(o);
         this.events.push({ type: "hit", who: b.thrower, target: o.id, kind: "blunt", precise: false, crit: false, weak: false, amount: got, fire: 0, x: b.x + ux * b.r, y: Math.max(0, b.y - 0.4), z: b.z + uz * b.r, dx: ux, dz: uz });
         this.damage(o, got);
-        this.crash(b, into);
+        this.crash(b, into, NATURE[o.mat].hard);
+        if (b.gone > 0) return;
+      } else if (into > 1.5 && !o.foe) {
+        if (o.state.ice && into > 4) this.shatter(o);
+        this.crash(b, into, NATURE[o.mat].hard);
         if (b.gone > 0) return;
       }
     }
@@ -428,7 +452,7 @@ export const objects = {
       }
       if (v2 > 2 && (b.kind === "torch" || b.kind === "pail") && !b.lying) (b.lying = true), (b.h = b.r * 2), (b.face = yawOf(b.vx, b.vz)), (b.vx *= 0.35), (b.vz *= 0.35), (b.vy = 0);
       if (v2 > 3 && b.rolls) this.topple(b, b.vx / (v || 1), b.vz / (v || 1)), (b.vx *= 0.6), (b.vz *= 0.6);
-      if (v2 > 1.5) this.crash(b, v2);
+      if (v2 > 1.5) this.sinkHole(b, v2), this.crash(b, v2, this.footing0(b));
       if (v2 > 0.5) b.hurled = false;
     }
   },
@@ -458,13 +482,19 @@ export const objects = {
       if (d < r - 0.002 && d > 1e-6) [b.x, b.z] = this.walls.settle(p.x + (dx / d) * r, p.z + (dz / d) * r, b.r, b.y, b.h);
     }
   },
-  /** 부딪힌 물건 스스로도 상한다. */
-  crash(this: World, b: Body, speed: number): void {
+  /** 얇은 얼음에 무거운 것이 떨어지면 깨지고, 그 자리로 빠진다. */
+  sinkHole(this: World, b: Body, speed: number): void {
+    if (!this.pond || this.ice <= 0 || b.y > 0.05 || this.pond.edge(b.x, b.z) > -0.3 || this.frozen(b.x, b.z) <= 0 || this.bears(b.x, b.z, b.mass, Math.min(0.2, (speed * b.mass) / 3000))) return;
+    this.holes.push({ x: b.x, z: b.z, r: Math.max(0.45, b.r + 0.15), k: 1 }), (b.vx *= 0.3), (b.vz *= 0.3);
+    this.events.push({ type: "crack", x: b.x, z: b.z, who: 0, deep: false });
+  },
+  /** 부딪힌 물건 스스로도 상한다. hard는 부딪힌 상대의 단단함이다. */
+  crash(this: World, b: Body, speed: number, hard = 1): void {
     if (b.foe && !b.hurled) return;
     if (speed > 3) this.noise(b.x, b.z);
-    const n = impact(speed, b.mass);
-    if (speed > 2) this.events.push({ type: "bump", target: b.id, power: Math.min(20, speed * Math.sqrt(b.mass) * 0.35), x: b.x, y: b.y, z: b.z });
-    if (n > 0) this.damage(b, n * NATURE[b.mat].guard.blunt);
+    const n = b.foe ? impact(speed, b.mass) * NATURE[b.mat].guard.blunt : WHOLE.has(b.kind) ? 0 : jar(speed, b.mass, b.mat, hard, frail(b));
+    if (speed > 2 && hard > WATER) this.events.push({ type: "bump", target: b.id, power: Math.min(20, speed * Math.sqrt(b.mass) * 0.35 * (0.6 + hard * 0.5)), x: b.x, y: b.y, z: b.z });
+    if (n > 0) this.damage(b, n);
   },
   back(this: World, b: Body): void {
     if (b.gone > 1e8 || (b.gone -= TICK) > 0) return;

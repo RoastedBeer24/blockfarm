@@ -952,6 +952,8 @@ const tread = (id: number, q: { x: number; y: number; z: number }): void => {
   const v = trail.get(id);
   v ? ((v[0] = q.x), (v[1] = q.y), (v[2] = q.z)) : trail.set(id, [q.x, q.y, q.z]);
 };
+/** 물에 떠서 누운 정도 (0..1). */
+const afloat = new Map<number, number>();
 /** 물에 든 것마다 지금 내려앉은 깊이와 그 빠르기. */
 const depths = new Map<number, [number, number]>();
 /** deep은 뜬 것이 잠기는 깊이 (칸). null이면 물보다 무거워 바닥까지 가라앉는다. */
@@ -965,8 +967,10 @@ function glide(id: number, q: { x: number; y: number; z: number }, deep: number 
   depths.set(id, v), (at.y -= v[0]);
   return at;
 }
+/** 물에 뜨면 눕는 길쭉한 것. */
+const slim = (b: Body): boolean => !b.lying && b.h > b.r * 2.4;
 /** 못에 든 물건이 잠기는 깊이. 가라앉는 것은 null이다. */
-const wade = (b: Body): number | null => (sinks(b) ? null : draft(b) * b.h);
+const wade = (b: Body): number | null => (sinks(b) ? null : slim(b) ? 0.1 : draft(b) * b.h);
 function glide0(id: number, q: { x: number; y: number; z: number }): THREE.Vector3 {
   const v = trail.get(id);
   glided.set(q.x, q.y, q.z);
@@ -1951,6 +1955,8 @@ function draw(dt: number, k: number): void {
       }
       else if (b.kind === "dummy") d.stand.rotation.set(b.tz * 0.5 + jolt, 0, -b.tx * 0.5 + jolt);
       else {
+        // 앞 장에서 눕힌 만큼은 빼고 셈한다
+        if (afloat.has(b.id)) d.stand.rotation.x -= 1.42 * afloat.get(b.id)!;
         // 밀리거나 부딪히면 관성으로 기우뚱했다가 가라앉는다. 땅에 닿으면 가까운 쪽으로 바로 선다
         const s = (sways[i] ??= { x: 0, z: 0, wx: 0, wz: 0, vx: 0, vz: 0 }), h = Math.min(1 / 30, dt), near = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
         if (Math.abs(d.stand.rotation.x - s.x) + Math.abs(d.stand.rotation.z - s.z) > 0.3) (s.x = near(d.stand.rotation.x)), (s.z = near(d.stand.rotation.z)), (s.wx = s.wz = 0);
@@ -1959,6 +1965,10 @@ function draw(dt: number, k: number): void {
         (s.x += s.wx * h), (s.z += s.wz * h), (s.vx = b.vx), (s.vz = b.vz);
         const cap = (a: number) => (Math.abs(a) > 0.5 ? a : Math.max(-top, Math.min(top, a)));
         d.stand.rotation.set((s.x = cap(s.x)) + jolt, 0, (s.z = cap(s.z)));
+        // 물에 뜬 길쭉한 것은 서 있지 못하고 눕는다
+        const deep = depths.has(b.id) && !sinks(b) && slim(b) ? 1 : 0, lie = (afloat.get(b.id) ?? 0) + (deep - (afloat.get(b.id) ?? 0)) * Math.min(1, dt * 3);
+        lie > 0.01 ? afloat.set(b.id, lie) : afloat.delete(b.id);
+        if (lie > 0.01) (d.stand.rotation.x += 1.42 * lie), (d.stand.position.y += b.r * 0.35 * lie);
         // 모서리로 서므로 기운 만큼 들린다
         d.stand.position.y += Math.min(0.12, (Math.abs(Math.sin(s.x)) + Math.abs(Math.sin(s.z))) * b.r);
       }

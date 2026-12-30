@@ -55,9 +55,12 @@ await p.mouse.move(...on), await T(200), await p.mouse.click(...on, { delay: 60 
 s = await sum(), ok("곡괭이로 길을 걷어 낸다", s.f === 5, s);
 // 펌프: 연못가에 세우고 F로 다섯 번 젓는다
 const spot = await p.evaluate(() => { const g = window.__play, w = g.world.now, m = w.me; g.bag.pick(0); for (const o of w.bodies) if (o.fix && Math.hypot(o.x - 40, o.z - 18) < 5 && o.gone <= 0 && !w.tiles.includes(o)) w.lose(o, "harvest"), (o.until = 1e9); for (const k of ["pump", "trough"]) m.bag[k] = 9; for (let x = 36.5; x < 46; x++) if (!w.canLay("pump", x, 17.5) && !w.canLay("trough", x - 1, 17.5) && !w.canLay("trough", x - 2, 17.5)) { w.layTiles(m, "pump", [x, 17.5], null, 0), w.layTiles(m, "trough", [x - 1, 17.5], [x - 2, 17.5], 0); return Object.assign(m, { x, z: 18.4, yaw: 0 }), x; } return 0; });
-await T(700), await p.keyboard.press("KeyF", { delay: 40 });
-// 나란히 돌리면 느려지므로 시간이 아니라 물이 찰 때까지 기다린다
-await p.waitForFunction(() => window.__play.world.now.pipes().reduce((a, b) => a + b.fill.kg, 0) > 3, null, { timeout: 20000 }).catch(() => {});
+await T(700);
+// 나란히 돌리면 느려져 누른 것이 버려지기도 하므로, 물이 찰 때까지 다시 누르며 기다린다
+for (let i = 0; i < 4; i++) {
+  await p.keyboard.press("KeyF", { delay: 60 });
+  if (await p.waitForFunction(() => window.__play.world.now.pipes().reduce((a, b) => a + b.fill.kg, 0) > 3, null, { timeout: 9000 }).then(() => true, () => false)) break;
+}
 const wet = await p.evaluate(() => window.__play.world.now.pipes().reduce((a, b) => a + b.fill.kg, 0));
 ok("펌프질하면 홈통에 물이 찬다", spot > 0 && wet > 3, [spot, wet]);
 // 거름: 밭 여섯 칸에 짚과 퇴비를 끌어 깔고, 퇴비통에 넣는다

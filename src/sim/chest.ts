@@ -1,6 +1,8 @@
 // 보관 상자: 가방의 물건을 넣고 꺼낸다. 든 것은 몸(Body.store)이 갖고, 옮기는 것은 입력(Input.trade)으로만 한다. World에 붙는 함수들이다.
 import { type Bag, type Item, ITEM } from "./items";
-import type { Body, Input, Player } from "./types";
+import { bitMass } from "./hoist";
+import { type Body, type Input, KINDS, type Player } from "./types";
+import { WOODS } from "./woods";
 import type { World } from "./world";
 
 /** 상자의 칸 수와, 연장을 뺀 가방의 칸 수. 한 칸에 한 가지가 몇 개든 들어간다. */
@@ -28,6 +30,11 @@ export const chest = {
     if (!into && !store[k]) delete store[k];
     return true;
   },
+  /** 상자의 무게: 든 것이 많을수록 무겁다. 가득 채워도 꼼짝 못 하게 되지는 않는다. */
+  weighChest(this: World, b: Body): void {
+    const load = kinds(b.store ?? {}).reduce((a, k) => a + b.store![k]! * bitMass(k) * 0.2, 0);
+    b.mass = KINDS.chest.mass * WOODS[b.wood ?? "oak"].mass + Math.min(60, load);
+  },
   /** 상자를 쓰는 입력 하나. put은 넣고, take는 꺼내고, same은 상자에 있는 것과 같은 것을 모두 넣고, empty는 모두 꺼낸다. */
   chestTrade(this: World, p: Player, t: NonNullable<Input["trade"]>): void {
     const b = this.bodies[t.box!];
@@ -37,6 +44,7 @@ export const chest = {
     if (t.take) ok = this.shift(p, b, t.take, false, !!t.all);
     if (t.same) for (const k of kinds(b.store ?? {})) if (p.bag[k] > 0) this.shift(p, b, k, true, true);
     if (t.empty) for (const k of kinds(b.store ?? {})) ok = this.shift(p, b, k, false, true) && ok;
+    this.weighChest(b);
     if (!ok && ((t.put && p.bag[t.put] > 0) || t.take || t.empty)) this.events.push({ type: "lack", who: p.id, need: t.put ? "상자에 빈 칸이 없다" : "가방에 빈 칸이 없다" });
   },
   /** 부서지거나 탄 상자에서 든 것이 쏟아진다. 잃는 것은 없다. 같은 것은 한 묶음이다. */
@@ -48,6 +56,6 @@ export const chest = {
       if (n > 0) this.loot.push({ ...at, id: ++this.drops, ...(n > 1 && { n }) });
       for (const o of old) this.loot.push({ ...at, id: ++this.drops, old: o });
     });
-    (b.store = {}), (b.worn = {});
+    (b.store = {}), (b.worn = {}), this.weighChest(b);
   },
 };

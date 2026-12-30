@@ -177,7 +177,7 @@ export const combat = {
     // 타면서 넘어간 나무는 누운 자리에 불을 옮긴다
     if (f.coal === 2) for (const b of this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)) if (b.gone <= 0 && (b.kind === "grass" || b.mat === "leaf") && hit(b.x, b.z, b.r)) this.kindle(b);
     this.noise(f.x, f.z);
-    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? b.state.burn <= 0 && this.lose(b, "cut") : this.damage(b, 40);
+    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.kind !== "log" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? b.state.burn <= 0 && this.lose(b, "cut") : this.damage(b, 40);
     for (const p of this.players) if (p.y < 1.2 && hit(p.x, p.z, 0.2)) this.wound(p, 25, f.x, f.z);
   },
   /** 날 끝이 지나는 곧은 길에 코어가 있는가. 퍼져 있을 때는 코어가 커져 맞히기 쉽다. */

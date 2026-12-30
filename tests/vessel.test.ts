@@ -153,9 +153,11 @@ describe("물건의 움직임", () => {
       const { w, p } = make(), A = put2(w, a, 15), B = put2(w, b, 15 + KINDS[a].r + KINDS[b].r + 0.02);
       (p.x = 3), (A.vx = 5);
       const was = A.mass * 25;
-      run(w, 0.05);
+      let most = 0;
+      for (let i = 0; i < 3; i++) run(w, 1 / 60), (most = Math.max(most, B.vx));
       expect(A.mass * A.vx ** 2 + B.mass * B.vx ** 2).toBeLessThanOrEqual(was + 1e-6);
-      expect(B.vx).toBeGreaterThan(0);
+      // 2kg 양동이로는 60kg 바위가 땅에 붙은 힘을 이기지 못한다
+      b === "boulder" ? expect(most).toBeLessThan(0.1) : expect(most).toBeGreaterThan(0);
     }
   });
   it("얹힌 것은 밑의 것을 따라 움직인다", () => {

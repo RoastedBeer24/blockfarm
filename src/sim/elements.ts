@@ -257,6 +257,16 @@ export const elements = {
         if (c) this.events.push({ type: "change", what: "player", id: p.id, change: c });
       }
     }
+    // 언 못 위의 불은 얼음을 녹여 구멍을 낸다. 구멍이 나면 물에 꺼진다
+    if (this.pond && this.ice > 0) for (const f of fires) {
+      const t = f.low && f.y < 0.3 && this.pond.edge(f.x, f.z) < -0.2 ? this.frozen(f.x, f.z) : 0, me = f.me as Body;
+      if (t <= 0 || !("kind" in (f.me as object)) || me.kind === "grass") continue;
+      let h = this.holes.find((q) => q.k < 1 && Math.hypot(q.x - f.x, q.z - f.z) < 0.5);
+      if (!h) this.holes.push((h = { x: f.x, z: f.z, r: Math.max(0.45, f.r + 0.12), k: 0 }));
+      if ((h.k = Math.min(1, h.k + dt / (14 * Math.max(0.2, t)))) < 1) continue;
+      this.events.push({ type: "crack", x: f.x, z: f.z, who: 0, deep: false });
+      (me.fuel = me.fire ? me.state.burn : me.fuel), this.events.push({ type: "change", what: "body", id: me.id, change: soak(me.state, 8) ?? "out" });
+    }
     this.flames = fires.map(({ x, z, r }) => ({ x, z, r }));
     for (const q of this.puddles) {
       // 언 연못 위에서는 젖지 않는다. 물에 빠진 사람은 따로 젖는다

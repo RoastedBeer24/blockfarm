@@ -1,7 +1,7 @@
 // 들기: 땅에 놓인 붙박이를 움직이는 물건으로 바꾸고, 무거운 것은 끌고, 든 것으로 내려친다. 막는 것은 무게뿐이다 (docs/lifting.md).
 // 새로 들 수 있는 것은 LOOSE에 한 줄, KINDS에 무게 한 줄을 더한다.
 import { isCrop, type Item, ITEM } from "./items";
-import { canLift, impact, NATURE } from "./matter";
+import { canLift, NATURE } from "./matter";
 import { type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
 import type { World } from "./world";
@@ -126,7 +126,7 @@ export const hoist = {
     this.noise(x, z);
     // 그릇의 것은 앞으로 절반쯤 쏟아진다
     if (b.fill && b.fill.kg > 0.3 && !(b.state.ice! > 0)) { const kg = Math.min(b.fill.kg, Math.max(1, b.fill.kg * 0.5)), was = b.fill.liquid; this.fillTo(b, b.fill.kg - kg), this.spill(x, z, kg, was, fx * 1.4, fz * 1.4, 0.8); }
-    let hit = false;
+    let hit = 0;
     for (const o of [...this.solid, ...this.around(x, z, 2)]) {
       if (o === b || o.gone > 0 || o.by || o.y > p.y + 1.4 || o.y + o.h < p.y - 0.2 || Math.hypot(o.x - x, o.z - z) > o.r + b.r + 0.28 || !this.within(p, o.x, o.z, o.r, o.y)) continue;
       if (o.fix?.safe && !o.dead) continue;
@@ -135,7 +135,7 @@ export const hoist = {
       else if (o.state.burn > 0 && NATURE[b.mat].ignite) this.kindle(b);
       if (o.gone > 0) continue;
       if (o.kind === "grass" || o.mat === "leaf") { if (b.mass > 1) this.lose(o, "cut"); continue; }
-      hit = true;
+      hit = Math.max(hit, NATURE[o.mat].hard);
       if (o.gem) { this.burst(o, p.id); continue; }
       const n = Math.max(1, Math.round(force * this.guardOf(o).blunt));
       if (o.state.ice) this.shatter(o);
@@ -145,7 +145,7 @@ export const hoist = {
       this.damage(o, n);
     }
     // 땅을 치면 살살, 단단한 것을 치면 저도 상한다
-    if (b.hp < 1e6) this.damage(b, impact(hit ? 4.6 : 2.7, b.mass) * NATURE[b.mat].guard.blunt);
+    this.crash(b, 9, hit || this.footing0(b));
   },
   /** 가방의 작은 물건을 손에 쥔다. */
   palm(this: World, p: Player, k: Item): Body {
