@@ -132,17 +132,24 @@ export const objects = {
   },
   /** 담긴 것을 앞에 끼얹는다. 큰 통은 여러 번 나눠 붓는다. */
   tip(this: World, p: Player, b: Body): void {
-    const f = b.fill!, [fx, fz] = dirOf(p.yaw), kg = Math.min(f.kg, 10), far = Math.min(2.4, Math.max(0.3, p.far)), [x, z] = this.walls.settle(p.x + fx * far, p.z + fz * far, 0.2, p.y, 0.5);
+    const f = b.fill!, [fx, fz] = dirOf(p.yaw), kg = Math.min(f.kg, 10), far = this.clip(p, fx, fz, Math.min(2.4, Math.max(0.3, p.far))), [x, z] = this.walls.settle(p.x + fx * far, p.z + fz * far, 0.2, p.y, 0.5);
     this.events.push({ type: "pour", who: p.id, liquid: f.liquid, x: p.x + fx * 0.4, z: p.z + fz * 0.4, x1: x, z1: z });
     // 한꺼번에 생기지 않는다. 줄기가 날아가 닿는 동안 가까운 데서 먼 데로 쏟아진다
     this.streams.push({ who: p.id, x: p.x + (x - p.x) * 0.62, z: p.z + (z - p.z) * 0.62, x1: x, z1: z, fx, fz, kg, all: kg, liquid: f.liquid, t: 0 });
     this.fillTo(b, f.kg - kg);
   },
+  /** 높은 벽에 막히면 그 앞에서 끊는다. 울타리쯤은 넘긴다. */
+  clip(this: World, p: Player, fx: number, fz: number, far: number): number {
+    // 끝이 벽 속이면 벽 너머로 밀려 나오므로 거기서도 물린다. 나무와 우물처럼 스스로 벽인 것에는 끼얹을 수 있다
+    const far0 = far, shut = (d: number) => this.walls.between(p.x, p.z, p.x + fx * d, p.z + fz * d, p.y + 1), inside = (d: number) => { const x = p.x + fx * d, z = p.z + fz * d; return this.walls.solid(x, z, p.y + 1) && ![...this.around(x, z, 1)].some((f) => f.fix && f.gone <= 0 && f.kind !== "grass" && Math.hypot(f.x - x, f.z - z) < f.r + 0.3); };
+    while (far > 0.3 && (shut(far) || (inside(far) && shut(far0 + 0.8)))) far -= 0.1;
+    return far;
+  },
   /** 앞에 있는 들 만한 것. */
   nearest(this: World, p: Player): Body | null {
     let best: Body | null = null, score = 1.25;
     for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
-      if (!this.graspable(b) || Math.abs(b.y - p.y) > 0.9) continue;
+      if (!this.graspable(b) || Math.abs(b.y - p.y) > 0.9 || this.underfoot(p, b)) continue;
       // 지은 것은 똑바로 바라볼 때만 잡힌다
       if (isTile(b) && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) > 0.7) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) - b.r, s = d + Math.abs(turnTo(p.yaw, yawOf(dx, dz))) * 0.22;
@@ -174,7 +181,7 @@ export const objects = {
     const o = this.fallen(p);
     if (o) return this.end(p), (p.tow = { id: -o.id, dx: 0, dz: 0 }), void this.events.push({ type: "tow", who: p.id, target: -o.id });
     // 골라 둔 것이 있으면 그것을 든다
-    const q = p.mark?.startsWith("b") ? this.bodies[+p.mark.slice(1)] : undefined, b = q && this.graspable(q) && Math.hypot(q.x - p.x, q.z - p.z) - q.r < 1 && this.within(p, q.x, q.z, q.r, q.y) ? q : this.nearest(p);
+    const q = p.mark?.startsWith("b") ? this.bodies[+p.mark.slice(1)] : undefined, b = q && this.graspable(q) && !this.underfoot(p, q) && Math.hypot(q.x - p.x, q.z - p.z) - q.r < 1 && this.within(p, q.x, q.z, q.r, q.y) ? q : this.nearest(p);
     // 앞에 들 것이 없으면 손에 고른 물건을 가방에서 꺼내 든다
     if (!b) return void (isItem(p.grip) && this.unpack(p, p.grip));
     this.pickUp(p, b);
@@ -184,7 +191,7 @@ export const objects = {
     if (how === "haul") return this.tow(p, this.loosen(b0));
     // 박힌 것은 용을 써서 뽑는다
     if (how === "pull") return void this.start(p, { deed: "uproot", target: b0.id, x: b0.x, z: b0.z, done: false });
-    if (!how) return void this.events.push({ type: "heavy", who: p.id, mass: Math.round(this.heft(b0) * (b0.fix && !b0.giant && (isTile(b0) || LOOSE[b0.fix.name]?.rooted) ? ROOT : 1)), limit: p.stats.str * 4 });
+    if (!how) return void this.events.push({ type: "heavy", who: p.id, mass: Math.round((this.heft(b0) + this.topload(b0)) * (b0.fix && !b0.giant && (isTile(b0) || LOOSE[b0.fix.name]?.rooted) ? ROOT : 1)), limit: p.stats.str * 4 });
     this.hoistUp(p, this.loosen(b0));
   },
   /** 두 손에 든다. */
@@ -210,20 +217,30 @@ export const objects = {
     if (q?.ok) {
       this.free(p, b), Object.assign(b, { x: q.x, y: q.y, z: q.z, homeX: q.x, homeY: q.y, homeZ: q.z, vx: 0, vz: 0, vy: 0 });
       if (b.fill) b.fill.leak = 0;
+      // 살며시 얹어도 무게는 실린다. 그 자리에 떨어져 있던 것은 옆으로 밀려난다
+      this.unbury(b), this.burden(b);
       return void this.events.push({ type: "put", who: p.id, target: b.id });
     }
     const far = RULES.radius + b.r + 0.1;
     for (const turn of [0, 0.5, -0.5, 1, -1, 1.7, -1.7, 2.5, -2.5, Math.PI]) {
       const [fx, fz] = dirOf(p.yaw + turn), x = p.x + fx * far, z = p.z + fz * far, [sx, sz] = this.walls.settle(x, z, b.r, p.y, b.h);
-      if (Math.hypot(sx - x, sz - z) > 0.06 || this.crowd(b, sx, sz, p.y)) continue;
+      if (Math.hypot(sx - x, sz - z) > 0.06 || this.crowd(b, sx, sz, p.y) || !this.within(p, sx, sz, b.r)) continue;
       this.free(p, b);
       (b.x = sx), (b.z = sz), (b.y = p.y + 0.1);
       b.vx = b.vz = 0;
       (b.homeX = b.x), (b.homeY = p.y), (b.homeZ = b.z);
+      this.unbury(b);
       if (b.fill) b.fill.leak = 0;
       return void this.events.push({ type: "put", who: p.id, target: b.id });
     }
     this.events.push({ type: "full", who: p.id });
+  },
+  /** 물건 밑에 깔릴 전리품을 옆으로 밀어낸다. */
+  unbury(this: World, b: Body): void {
+    if (b.kind !== "bit" && b.kind !== "torch") for (const l of this.loot) if (l.y < b.y + b.h - 0.12 && l.y + 0.2 > b.y) {
+      const dx = l.x - b.x, dz = l.z - b.z, d = Math.hypot(dx, dz), r = b.r + 0.13;
+      if (d < r) [l.x, l.z] = this.walls.settle(b.x + (d > 1e-6 ? dx / d : 1) * r, b.z + (d > 1e-6 ? dz / d : 0) * r, 0.15, l.y, 0.4);
+    }
   },
   /** 그 자리에 다른 물건이 있는가. */
   crowd(this: World, b: Body, x: number, z: number, y: number): boolean {
@@ -314,7 +331,7 @@ export const objects = {
   /** 밑을 받치고 있는 물건. 땅이나 붙박이 위면 없다. */
   restsOn(this: World, b: Body): Body | null {
     if (b.y < 0.05) return null;
-    return this.solid.find((o) => o !== b && o.gone <= 0 && !o.by && !o.life && Math.abs(o.y + o.h - b.y) < 0.04 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + 0.06) ?? null;
+    return this.solid.find((o) => o !== b && o.gone <= 0 && !o.by && !o.life && Math.abs(this.topOf(o) - b.y) < 0.04 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + 0.06) ?? null;
   },
   /** 땅이나 밑의 물건에 끌려 느려진다. 누운 통은 옆으로만 구르고, 길이로 밀면 끌린다. */
   rub(this: World, b: Body): void {
@@ -361,7 +378,7 @@ export const objects = {
   drift(this: World, b: Body): void {
     if (b.gone > 0) return this.back(b);
     // 들고 있어도 타고, 상하고, 터진다
-    if (b.by) return this.age(b);
+    if (b.by) return b.fill && this.gush(b), this.age(b);
     if (b.still > 0) return void (b.still -= TICK);
     const hands = this.haulers(b);
     if (hands.length) {
@@ -540,12 +557,16 @@ export const objects = {
   },
   /** 쌓인 무게를 차례로 아래에 싣는다. 맨 밑이 도자기면 그 위의 모두를 견뎌야 한다. */
   burden(this: World, b: Body): void {
-    for (let on = this.restsOn(b), kg = b.mass, n = 0; on && n < 8; n++) {
+    let low = b;
+    for (let on = this.restsOn(b), kg = b.mass + this.topload(b), n = 0; on && n < 8; n++) {
+      low = on;
       const under = this.restsOn(on);
       kg += on.mass;
       if (under?.mat === "clay" && kg > 25 && Number.isFinite(under.hp)) return this.damage(under, under.hp);
       on = under;
     }
+    // 얼음도 쌓인 무게를 모두 받친다
+    if (low !== b) this.sinkHole(low, 0);
   },
   /** 부딪히는 몸의 단단함. 달려드는 멧돼지와 곰은 머리와 어깨로 받는다. */
   butt(b: Body): number { return b.life?.raid && b.life.mood === "charge" ? (b.kind === "bear" ? 1 : 0.8) : NATURE[b.mat].hard; },
@@ -598,7 +619,7 @@ export const objects = {
   },
   /** 얇은 얼음에 무거운 것이 떨어지면 깨지고, 그 자리로 빠진다. */
   sinkHole(this: World, b: Body, speed: number): void {
-    if (!this.pond || this.ice <= 0 || b.y > 0.05 || this.pond.edge(b.x, b.z) > -0.3 || this.frozen(b.x, b.z) <= 0 || this.bears(b.x, b.z, b.mass, Math.min(0.2, (speed * b.mass) / 3000))) return;
+    if (!this.pond || this.ice <= 0 || b.y > 0.05 || this.pond.edge(b.x, b.z) > -0.3 || this.frozen(b.x, b.z) <= 0 || this.bears(b.x, b.z, b.mass + this.topload(b), Math.min(0.2, (speed * b.mass) / 3000))) return;
     this.holes.push({ x: b.x, z: b.z, r: Math.max(0.45, b.r + 0.15), k: 1 }), (b.vx *= 0.3), (b.vz *= 0.3);
     this.events.push({ type: "crack", x: b.x, z: b.z, who: 0, deep: false });
   },
@@ -635,7 +656,7 @@ export const objects = {
   },
   /** 떨어져 있는 것이 불에 닿았는가. 다 타면 재가 되거나 없어진다. */
   toast(this: World, l: Loot): void {
-    const n = NATURE[substance(l.kind)[1]], hot = n.ignite !== undefined && l.kind !== "coal" && l.kind !== "ash" && this.pouring < 0.25 && this.flames.some((q) => q.r > 0.12 && Math.hypot(q.x - l.x, q.z - l.z) < q.r + 0.22 && Math.abs(l.y - this.walls.land(q.x, q.z)) < 0.6);
+    const n = NATURE[substance(l.kind)[1]], hot = n.ignite !== undefined && l.kind !== "coal" && l.kind !== "ash" && this.pouring < 0.25 && this.flames.some((q) => q.r > 0.12 && Math.hypot(q.x - l.x, q.z - l.z) < q.r + 0.22 && Math.abs(l.y - this.walls.land(q.x, q.z)) < 0.6 && !this.walls.between(q.x, q.z, l.x, l.z, l.y + 0.95, q.r));
     if (!hot) return void (l.heat && (l.heat = Math.max(0, l.heat - 0.12)));
     l.heat = (l.heat ?? 0) + 0.25;
     const done = l.heat >= n.ignite! * 6;

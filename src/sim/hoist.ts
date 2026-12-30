@@ -5,6 +5,7 @@ import { substance } from "./heft";
 import { canLift, dents, NATURE, soft } from "./matter";
 import { type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
+import { sinks } from "./soak";
 import type { World } from "./world";
 
 /** 붙박이의 이름마다 들었을 때의 물건. rooted는 박혀 있어 먼저 뽑아야 하는 것이다. */
@@ -35,6 +36,29 @@ export const hoist = {
     const q = b.fix && LOOSE[b.fix.name];
     return q ? KINDS[q.kind].mass * heavier(b.fix!.size) : b.mass;
   },
+  /** 물건의 윗면 높이. 못에 가라앉은 것은 그 깊이만큼 낮다. */
+  topOf(this: World, b: Body): number { return b.y + b.h - (this.pond && b.y < 0.05 && !b.life && this.pond.edge(b.x, b.z) < -0.2 && sinks(b) && !this.bears(b.x, b.z, b.mass) ? this.pond.bed(b.x, b.z) : 0); },
+  /** 이 사람이 딛고 선 물건인가. 제 발밑의 것은 끌거나 들 수 없다. */
+  underfoot(this: World, p: Player, b: Body): boolean { return !p.air && p.y > 0.05 && Math.abs(this.topOf(b) - p.y) < 0.06 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.06; },
+  /** 위에 얹힌 물건과 사람의 무게 (kg). 여러 겹이면 모두 더한다. */
+  topload(this: World, b: Body): number {
+    const pile = [b], on = (o: { x: number; y: number; z: number }, low: Body) => Math.abs(o.y - this.topOf(low)) < 0.06 && Math.hypot(o.x - low.x, o.z - low.z) < low.r + 0.06;
+    let kg = 0;
+    for (let i = 0; i < pile.length && i < 12; i++) for (const o of this.solid) if (o.gone <= 0 && !o.by && o.y > 0.05 && o.kind !== "bit" && !pile.includes(o) && on(o, pile[i])) pile.push(o), (kg += o.mass);
+    for (const p of this.players) if (!p.air && p.y > 0.05 && pile.some((o) => on(p, o))) kg += RULES.mass;
+    return kg;
+  },
+  /** 그쪽으로 밀 때 앞에 맞닿아 함께 밀리는 것들의 무게. */
+  pushing(this: World, b: Body, ux: number, uz: number): number {
+    const line = [b];
+    let kg = 0;
+    for (let i = 0; i < line.length && i < 10; i++) for (const o of this.solid) {
+      const q = line[i], dx = o.x - q.x, dz = o.z - q.z, d = Math.hypot(dx, dz) || 1;
+      if (o.gone > 0 || line.includes(o) || !this.blocks(o) || o.fixed || o.y > q.y + q.h - 0.02 || o.y + o.h < q.y + 0.02 || d > o.r + q.r + 0.03 || (dx * ux + dz * uz) / d < 0.5) continue;
+      line.push(o), (kg += o.mass + this.topload(o));
+    }
+    return kg;
+  },
   /** 손댈 수 있는 것인가: 움직이는 물건이거나, 들 수 있는 붙박이거나, 큰 작물이다. */
   graspable(this: World, b: Body): boolean {
     if (b.gone > 0 || b.by) return false;
@@ -46,10 +70,12 @@ export const hoist = {
   },
   /** 이 사람이 이것을 어떻게 다룰 수 있는가. */
   grasp(this: World, p: Player, b: Body): "lift" | "pull" | "haul" | "" {
-    if (!this.graspable(b)) return "";
-    const kg = this.heft(b), rooted = !!b.fix && (isTile(b) || !!LOOSE[b.fix.name]?.rooted);
+    if (!this.graspable(b) || this.underfoot(p, b)) return "";
+    const kg = this.heft(b) + this.topload(b), rooted = !!b.fix && (isTile(b) || !!LOOSE[b.fix.name]?.rooted);
     if (canLift(p.stats.str, kg * (rooted ? ROOT : 1))) return rooted ? "pull" : "lift";
-    return !rooted && !b.life && kg <= p.stats.str * HAUL ? "haul" : "";
+    // 혼자서 벅찬 것도 이미 잡았거나 곁에 선 사람의 힘을 더하면 끌 수 있다
+    const str = this.players.reduce((a, q) => a + (q === p || (!q.down && !q.bed && q.hold < 0 && (q.tow ? q.tow.id === b.id : Math.hypot(q.x - b.x, q.z - b.z) < b.r + 1.1 && !this.underfoot(q, b))) ? q.stats.str : 0), 0);
+    return !rooted && !b.life && kg <= str * HAUL ? "haul" : "";
   },
   /** 붙박이를 뽑아 움직이는 물건으로 바꾼다. 옛 자리는 치운 것이 된다. */
   loosen(this: World, b: Body): Body {
@@ -81,14 +107,17 @@ export const hoist = {
   /** 끄는 사람의 걸음이 느려지는 몫. 여럿이면 힘을 더하고, 넉넉하면 마주 들고 걷는다. */
   effort(this: World, p: Player): number {
     if (p.tow!.id < 0) return 0.55;
-    const b = this.bodies[p.tow!.id], all = this.haulers(b).reduce((a, q) => a + q.stats.str, 0), k = (b.mass * (this.slippery(b.x, b.z, b.y, b.mass) ? 0.3 : 1)) / (all * 4);
+    const b = this.bodies[p.tow!.id], all = this.haulers(b).reduce((a, q) => a + q.stats.str, 0), k = ((b.mass + this.topload(b) + (b.heap ?? 0)) * (this.slippery(b.x, b.z, b.y, b.mass) ? 0.3 : 1)) / (all * 4);
     return k <= 1 ? 0.7 : Math.max(0.16, 0.5 - 0.22 * (k - 1));
   },
   /** 끌려 오는 물건: 잡은 사람들과의 사이를 지킨다. 힘이 넉넉하면 땅에서 뜬다. */
   hauled(this: World, b: Body, who: Player[]): void {
     let x = 0, z = 0, str = 0;
     for (const p of who) (x += (p.x + p.tow!.dx) / who.length), (z += (p.z + p.tow!.dz) / who.length), (str += p.stats.str);
-    const up = canLift(str, b.mass), dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz), v = Math.min(3.2, d * 12);
+    const kg = b.mass + this.topload(b), up = canLift(str, kg), dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz), most = str * HAUL;
+    b.heap = d > 0.02 ? this.pushing(b, dx / d, dz / d) : 0;
+    // 힘이 모자라면 꿈쩍도 하지 않는다. 앞에 줄지은 것까지 밀 힘이 있어야 한다
+    const v = kg > most ? 0 : Math.min(3.2, d * 12), strong = kg + b.heap <= most;
     const [sx, sz] = this.walls.settle(b.x + (d > 1e-4 ? (dx / d) * v * TICK : 0), b.z + (d > 1e-4 ? (dz / d) * v * TICK : 0), b.r, b.y, b.h);
     (b.vx = (sx - b.x) / TICK), (b.vz = (sz - b.z) / TICK), (b.x = sx), (b.z = sz), (b.vy = 0);
     // 길을 막은 것은 가벼우면 밀어내고, 무겁거나 박혀 있으면 그 앞에서 걸린다
@@ -96,7 +125,7 @@ export const hoist = {
       if (o === b || o.gone > 0 || o.by || !this.blocks(o) || o.y > b.y + b.h - 0.02 || o.y + o.h < b.y + 0.02) continue;
       const ox = o.x - b.x, oz = o.z - b.z, l = Math.hypot(ox, oz) || 1e-6, gap = o.r + b.r - l;
       if (gap <= 0) continue;
-      const give = o.fixed || o.mass > b.mass * 1.5 ? 0 : 1, [nx, nz] = this.walls.settle(o.x + (ox / l) * gap * give, o.z + (oz / l) * gap * give, o.r, o.y, o.h);
+      const give = o.fixed || !strong || o.mass > b.mass * 1.5 ? 0 : 1, [nx, nz] = this.walls.settle(o.x + (ox / l) * gap * give, o.z + (oz / l) * gap * give, o.r, o.y, o.h);
       (o.x = nx), (o.z = nz);
       const rest = o.r + b.r - Math.hypot(o.x - b.x, o.z - b.z);
       if (rest > 1e-4) [b.x, b.z] = this.walls.settle(b.x - (ox / l) * rest, b.z - (oz / l) * rest, b.r, b.y, b.h);
@@ -121,7 +150,7 @@ export const hoist = {
       return;
     }
     const b = this.bodies[t.id];
-    if (b.gone > 0 || b.by) return this.untow(p);
+    if (b.gone > 0 || b.by || this.underfoot(p, b)) return this.untow(p);
     p.yaw += turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z)) * Math.min(1, TICK * 12);
   },
   /** 든 것으로 앞을 내려친다. 무거울수록 세다. 든 것도 함께 상한다. */

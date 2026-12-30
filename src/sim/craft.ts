@@ -133,7 +133,7 @@ export const craft = {
     if (base) (x = base.x), (z = base.z), (y = base.y + base.h);
     const out = (note: string) => ({ x, y, z, r: q.r, ok: !note, note });
     const [sx, sz] = this.walls.settle(x, z, q.r, y, q.h);
-    if (Math.hypot(sx - x, sz - z) > 0.02 || (!base && Math.abs(y - p.y) > 0.6)) return out("벽이나 구조물에 막힌다");
+    if (Math.hypot(sx - x, sz - z) > 0.02 || !this.within(p, x, z, q.r, y) || (!base && Math.abs(y - p.y) > 0.6)) return out("벽이나 구조물에 막힌다");
     if (base && (q.r > base.r + (base.mat === "stone" ? 0.1 : 0.02) || y + q.h > p.y + 2.3)) return out(q.r > base.r + (base.mat === "stone" ? 0.1 : 0.02) ? "올려놓기에는 너무 크다" : "손이 닿지 않는다");
     if (this.solid.some((o) => o !== base && o.gone <= 0 && !o.by && o.y < y + q.h && o.y + o.h > y - 0.05 && Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("다른 물건이 있다");
     if (!base && this.plots.some((o) => Math.abs(o.x - x) < 0.5 + q.r * 0.7 && Math.abs(o.z - z) < 0.5 + q.r * 0.7)) return out("밭 위에는 놓지 않는다");

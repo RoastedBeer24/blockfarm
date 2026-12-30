@@ -271,6 +271,8 @@ export interface Body extends Make {
   stump?: boolean; tall?: number;
   /** 사람이 만들어 놓았다. 없어지면 아침에 돌아오지 않는다. */
   made?: boolean;
+  /** 끌려가며 앞에서 함께 밀고 있는 것들의 무게. */
+  heap?: number;
   /** 놓을 때 돌린 각도. */
   turn?: number;
   /** 홈통에서 스며든 물 (kg). 모이면 밭이 젖는다. */
@@ -502,9 +504,9 @@ export interface Save {
   v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?, Bed?, Rich?][];
   stats?: Stats; skills?: Record<Skill, number>; points?: number; sets?: Sets; taught?: ArtId[]; own?: Gain[]; shield?: boolean; board?: number; unarmed?: boolean; outfitted?: boolean;
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
-  props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
+  props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean; face?: number }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */
-  made?: { kind: Kind; gone?: number; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State; wood?: Wood; form?: string; size?: number; store?: Partial<Bag>; worn?: Player["worn"] }[];
+  made?: { kind: Kind; gone?: number; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; face?: number; turn?: number; state: State; wood?: Wood; form?: string; size?: number; store?: Partial<Bag>; worn?: Player["worn"] }[];
   worn?: Player["worn"];
   /** 칸에 맞춰 지은 것 [이름, 칸, 칸, 남은 튼튼함, 나무, 가로세로, 열렸는가, 담긴 양, 기름인가, 퇴비통에 든 것]과 깐 길. */
   tiles?: [string, number, number, number, (Wood | 0)?, number?, number?, number?, number?, [number, number][]?][]; floors?: Record<string, Floor>;
@@ -514,7 +516,7 @@ export interface Save {
   /** 넘어가는 나무, 쏟아지는 물, 얼음 구멍, 밭이 마른 날, 추위와 온기, 출하 상자에 든 쓰던 것. */
   rest?: { falls: Falling[]; streams: Stream[]; holes: { x: number; z: number; r: number; k: number }[]; parched: number; cold: number; snug: number; shelved: Player["worn"] };
   body?: State; blades?: State[]; states?: ["r" | "p" | "l" | "t", number, State | null, number][];
-  loot?: [Item, number, number, ([number, number] | null)?, number?][]; puddles?: Omit<Puddle, "id">[];
+  loot?: [Item, number, number, ([number, number] | null)?, number?, number?][]; puddles?: Omit<Puddle, "id">[];
 }
 /** 앞에 있는 것 하나와 그것으로 할 수 있는 일. key는 골라 둘 때의 열쇠, spot은 표시할 자리. */
 export interface Found { key: string; v: number; target: Body | null; place: Place | null; spot: { x: number; z: number; r: number } | null; list: Offer[] }

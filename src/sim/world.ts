@@ -573,7 +573,7 @@ export class World {
     let top = this.walls.floor(x, z, y);
     for (const b of this.solid) {
       if (b === but || b.gone > 0 || b.by || b.kind === "dummy" || b.kind === "torch" || b.kind === "sign" || b.kind === "bush" || b.kind === "bit" || b.life || (b.kind === "campfire" && !but)) continue;
-      const t = b.y + b.h;
+      const t = this.topOf(b);
       if (t > top && t <= y + 0.26 && Math.hypot(x - b.x, z - b.z) < b.r + 0.06) top = t;
     }
     return top;

@@ -228,7 +228,7 @@ export const combat = {
     Object.assign(w, { events: [], players: [], solid: this.solid.filter((o) => o !== b && !o.by && Math.hypot(o.x - b.x, o.z - b.z) < 6).map(twin).concat(me) });
     for (const k of ["slamInto", "trample", "crash", "damage", "burst", "spill", "feed", "noise", "age", "shatter", "stagger"] as const) (w as unknown as Record<string, unknown>)[k] = none;
     const [fx, fz] = dirOf(yaw), path: [number, number, number][] = [[b.x, b.y, b.z]];
-    w.kick(me, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str * perk(p, "fling"), b.mass)), p.id);
+    w.kick(me, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str * perk(p, "fling"), b.mass + this.topload(b))), p.id);
     for (let n = 0; n < 240 && (n < 2 || Math.hypot(me.vx, me.vz) > 0.05 || me.vy); n++) w.drift(me), n % 4 === 3 && path.push([me.x, me.y, me.z]);
     return path.push([me.x, me.y, me.z]), path;
   },
@@ -242,7 +242,7 @@ export const combat = {
       this.events.push({ type: "bump", target: b.id, power: 8, x: b.x - fx * b.r, y: b.y + 0.6, z: b.z - fz * b.r });
       if (b.life) this.stagger(b, 0.6, p);
       if (b.fixed) (b.wx += fx * 9), (b.wz += fz * 9);
-      else this.kick(b, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str * perk(p, "fling"), b.mass)), p.id);
+      else this.kick(b, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str * perk(p, "fling"), b.mass + this.topload(b))), p.id);
     }
     // 친구는 다치지 않고 한 걸음쯤 밀려난다
     for (const o of this.players) {

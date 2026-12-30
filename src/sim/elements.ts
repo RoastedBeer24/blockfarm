@@ -119,6 +119,7 @@ export const elements = {
       if (o.by) {
         // 들고 있던 기름통에도 불이 옮는다
         if (o.fill?.liquid === "oil" && o.fill.kg > 1) o.state.burn = 8;
+        else if (o.hp < 1e6) this.damage(o, 45), o.gone <= 0 && this.feed(o, 1);
         continue;
       }
       if (o.gem) this.burst(o);
@@ -240,7 +241,7 @@ export const elements = {
         const k = heat(d - b.r - f.r, f.far * blow * windy) * blow;
         if (k && !shut(f, b.x, b.z, b.y, b.r)) this.feed(b, (b.kind === "grass" ? dt : t) * k);
       }
-      for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y > (q.y ?? 0) - 0.3 && f.y < (q.y ?? 0) + 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05) this.flare(q);
+      for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y > (q.y ?? 0) - 0.3 && f.y < (q.y ?? 0) + 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05 && !shut(f, q.x, q.z, q.y ?? 0, q.r)) this.flare(q);
       if (f.low) for (const q of this.puddles) if (q.liquid !== "oil" && !q.spring && !(q.ice! > 0) && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r * 0.6 + f.r + 0.35) q.r = spread(Math.max(0, weigh(q.r) - dt * 0.4));
       for (const q of this.puddles) if (q.ice! > 0 && f.low && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.2) q.ice! -= dt * 5;
       // 닿지 않아도 불 곁의 온기에 젖은 것이 빨리 마른다
@@ -300,6 +301,8 @@ export const elements = {
       return b.y + f.low <= y + top && Math.hypot(f.x - x, f.z - z) < r + (b.kind === "torch" ? 0.08 : b.r * (b.h > 1 && !b.fix ? 1.05 : 0.6));
     };
     const tell = (what: "body" | "player" | "blade", id: number, c: Change) => c && this.events.push({ type: "change", what, id, change: c });
+    /** 물은 높은 벽을 지나 튀지 않는다. */
+    const open = (o: { x: number; z: number; r?: number }) => !this.walls.between(x, z, o.x, o.z, y + 1, 0, o.r ?? 0);
     const wet = (b: Body) => {
       if (liquid === "oil") return b.state.burn > 0 ? void 0 : smear(b.state, 15);
       // 꺼지면 남은 땔감은 그대로다
@@ -309,8 +312,8 @@ export const elements = {
     };
     // 물이 닿은 밭은 그날 젖어 있다
     if (liquid === "water") for (const b of this.around(x, z, 2)) if ((b.fix && isCrop(b.fix.name)) && Math.hypot(b.x - x, b.z - z) < r + 0.3) (b.moist = true), (b.kept = false);
-    for (const b of this.solid) if (b.gone <= 0 && !b.by && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.kind === "torch" ? 0.4 : b.r * (b.h > 1 ? 1.05 : 0.5)) && touches(b)) wet(b);
-    for (const b of this.around(x, z, 2)) if (b.gone <= 0 && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.fix ? b.r * 0.7 : 0) && touches(b)) wet(b), this.busy.add(b);
+    for (const b of this.solid) if (b.gone <= 0 && !b.by && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.kind === "torch" ? 0.4 : b.r * (b.h > 1 ? 1.05 : 0.5)) && touches(b) && open(b)) wet(b);
+    for (const b of this.around(x, z, 2)) if (b.gone <= 0 && same(b) && Math.hypot(b.x - x, b.z - z) < r + (b.fix ? b.r * 0.7 : 0) && touches(b) && open(b)) wet(b), this.busy.add(b);
     for (const p of this.players) if (p.id !== but && same(p) && Math.hypot(p.x - x, p.z - z) < r) {
       if (liquid === "oil") p.state.burn > 0 || smear(p.state, 10);
       else if (top < 0.25) {

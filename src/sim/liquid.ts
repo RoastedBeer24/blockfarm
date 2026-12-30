@@ -27,7 +27,15 @@ export const liquid = {
     if (liquid === "water") for (const q of [...this.puddles]) if ((q.burn ?? 0) > 0 && level(q, y)) {
       const dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz) || 1;
       if (d > q.r + area) continue;
-      if (!q.spring) (q.vx = (dx / d) * 3), (q.vz = (dz / d) * 3), (q.r = Math.min(3, q.r * (1 + 0.25 * Math.min(1, kg / 6))));
+      if (!q.spring) {
+        // 넓게 흩어질 뿐 양은 그대로다. 덩이가 둘로 갈라져 떠밀린다
+        const m = weigh(q.r), a = Math.atan2(dz, dx);
+        (q.vx = Math.cos(a) * 3), (q.vz = Math.sin(a) * 3);
+        if (m > 0.7 && this.puddles.length < MOST) {
+          q.r = spread(m / 2), (q.vx = Math.cos(a - 0.6) * 3), (q.vz = Math.sin(a - 0.6) * 3);
+          this.puddles.push({ ...q, id: ++this.wells, x: q.x - Math.sin(a) * 0.08, z: q.z + Math.cos(a) * 0.08, vx: Math.cos(a + 0.6) * 3, vz: Math.sin(a + 0.6) * 3 });
+        }
+      }
       if (kg > 4 || this.n % 8 === 0) this.events.push({ type: "flare", x: q.x, z: q.z, r: q.r });
     }
     // 연못에 떨어진 물은 그 자리에서 물결이 되어 퍼진다
@@ -46,7 +54,9 @@ export const liquid = {
       const n = Math.min(12, Math.max(1, Math.round(kg / DROP))), r = spread(kg / n);
       for (let i = 0; i < n; i++) {
         const a = i * 2.4 + this.wells, d = n > 1 ? r * 0.8 * Math.sqrt(i) : 0, out = n > 1 ? 0.9 * Math.sqrt(i / n) * Math.sqrt(kg / 6) : 0;
-        const [px, pz] = this.walls.settle(x + Math.cos(a) * d * 0.5, z + Math.sin(a) * d * 0.5, Math.min(0.2, r * 0.5), y, 0.3);
+        let [px, pz] = this.walls.settle(x + Math.cos(a) * d * 0.5, z + Math.sin(a) * d * 0.5, Math.min(0.2, r * 0.5), y, 0.3);
+        // 벽 앞에서 쏟아진 것이 벽 너머로 밀려 나오지 않게 한다
+        if (d > 0 && this.walls.between(x, z, px, pz, y + 1)) (px = x), (pz = z);
         this.puddles.push({ id: ++this.wells, y: this.walls.land(px, pz), x: px, z: pz, r, t: LIQUIDS[liquid].keep * (0.9 + 0.2 * this.dice()), liquid, vx: vx + Math.cos(a) * out, vz: vz + Math.sin(a) * out });
       }
       if (kg >= 1.5) this.events.push({ type: "splash", x, z, puddle: this.wells });
@@ -145,6 +155,8 @@ export const liquid = {
     f.leak = 0;
     this.fillTo(b, f.kg - kg);
     const [x, z] = this.walls.settle(b.x + ux * far, b.z + uz * far, 0.15, b.y, 0.3);
+    // 머리에 인 그릇에서 새면 든 사람이 젖는다
+    if (b.by) return this.drench(b.x, b.z, 0.3, f.liquid, 0, DEPTH.fall), this.spill(b.x, b.z, kg, f.liquid), void this.events.push({ type: "drip", x: b.x, y: b.y, z: b.z, liquid: f.liquid });
     this.spill(x, z, kg, f.liquid, ux * v + b.vx * 0.4, uz * v + b.vz * 0.4);
     this.events.push({ type: "drip", x, y: b.y - 0.6, z, liquid: f.liquid });
   },

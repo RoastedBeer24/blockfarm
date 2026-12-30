@@ -7,6 +7,7 @@ import { fed } from "./crops";
 import { CROPS, isCrop } from "./items";
 import { DEEP, WADE } from "./pond";
 import { BREEZE } from "./stuff";
+import { flies, substance } from "./heft";
 import { type Body, nameOf, type Player, TICK } from "./types";
 import type { World } from "./world";
 
@@ -103,7 +104,8 @@ export const season = {
     for (const b of this.solid) if (b.gone <= 0) {
       // 들고 있는 횃불도 비를 맞으면 꺼진다
       out(b);
-      if (b.by) continue;
+      // 비를 맞은 것은 젖어, 그친 뒤에도 한동안 불이 붙지 않는다
+      if (b.state.burn <= 0 && b.state.wet < 9 && b.kind !== "bit") (b.state.wet = 12), (b.state.hot = 0);
       // 빈 그릇과 물그릇에는 빗물이 고인다
       if (b.cap && b.fill && !b.lying && !(b.state.ice! > 0) && b.fill.kg < b.cap && (b.fill.kg < 0.05 || b.fill.liquid === "water")) this.fillTo(b, Math.min(b.cap, b.fill.kg + dt * k * 0.06 * (b.r / 0.3)), "water");
     }
@@ -141,6 +143,8 @@ export const season = {
   /** 돌풍에 가벼운 것이 밀린다. */
   blowAway(this: World): void {
     this.events.push({ type: "gust" });
+    // 떨어진 깃털과 섬유는 떠올라 날려 간다
+    for (const l of this.loot) if (l.t < 1e8 && l.t > 1 && flies(...substance(l.kind)) < 1) { const v = 1.6 + this.dice() * 1.4; (l.vx = BREEZE[0] * v), (l.vz = BREEZE[1] * v), (l.vy = 2.6); }
     for (const b of this.solid) if (b.gone <= 0 && !b.by && !b.fixed && !b.life && b.mass < 4 && b.kind !== "torch") this.kick(b, BREEZE[0], BREEZE[1], 1.6 + this.dice() * 1.2, 0);
   },
   /** 밤사이 하늘이 한 일. 날짜가 바뀐 뒤에 부른다. */

@@ -95,7 +95,7 @@ export const climate = {
       const t = this.warmth(b.x, b.z, b.y);
       if (t < -1 && b.state.burn <= 0) {
         if (b.state.ice! > 0) b.state.ice = Math.max(b.state.ice!, 12);
-        else if (!b.by && this.dice() < (dt * 0.006 * -t) / Math.max(1, b.fill.kg / 4)) {
+        else if (this.dice() < (dt * 0.006 * -t) / Math.max(1, b.fill.kg / 4)) {
           const c = chill(b.state, 12);
           if (c) this.events.push({ type: "change", what: "body", id: b.id, change: c });
           if (b.fix) this.busy.add(b);
