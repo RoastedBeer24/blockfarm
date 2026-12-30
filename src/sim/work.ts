@@ -14,6 +14,7 @@ import type { World } from "./world";
 export const work = {
   equip(this: World, p: Player, i: number): void {
     if (p.tool === i) return;
+    if (p.act === "draw" || p.act === "guard") this.end(p);
     (p.tool = i), (p.weapon = TOOLS[i]), (p.combo = 0), (p.blade = p.blades[i]);
     this.events.push({ type: "swap", who: p.id });
   },

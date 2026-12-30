@@ -1,7 +1,7 @@
 // 장비 탭: 가진 무기와 도구를 보고, 배운 스킬을 맞는 장비의 칸에 끼운다 (docs/gear.md 3장).
 import type { Look } from "../looks";
 import { ART_LIST, type ArtId, ARTS, blowOf, type Fit, knows, suits } from "../sim/arts";
-import { type Arm, BREEDS, TOOLS as WEAPONS } from "../sim/weapons";
+import { type Arm, BREEDS, SHIELD, TOOLS as WEAPONS } from "../sim/weapons";
 import type { World } from "../sim/world";
 import { holds, type Thing, TOOLS, type Tool, WIELD } from "./bag";
 import type { Shot } from "./booth";
@@ -10,7 +10,7 @@ import { type Action, keyShort, options } from "./options";
 import { type Icon, icon } from "./ui";
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
-const ARMS: Tool[] = ["sword", "axe", "sickle", "greataxe", "mace"], WORK: Tool[] = ["pick", "hoe", "can"];
+const ARMS: Tool[] = ["sword", "axe", "sickle", "greataxe", "mace", "dagger", "rapier", "staff", "bow"], WORK: Tool[] = ["pick", "hoe", "can"];
 /** 무기이기도 하고 도구이기도 한 것. */
 const BOTH = new Set<Tool>(["axe", "sickle"]);
 /** 등급이 있는 것. 등급을 올리는 일은 마을을 만들 때 넣는다. */
@@ -43,6 +43,7 @@ export class GearView {
         if (at >= 0 && !w.me.sets[arm].includes(art)) host.fit({ arm, at, art });
         return (this.pick = null), this.draw(w);
       }
+      if (el.closest("[data-shield]") && w) return host.fit({ arm: "sword", at: 0, art: "", shield: !w.me.shield }), this.draw(w);
       if (tool) (this.seen = tool), (this.pick = null);
       else if (drop && arm && w) { const i = w.me.sets[arm].indexOf(drop.dataset.drop as ArtId); if (i >= 0) host.fit({ arm, at: i, art: "" }); this.pick = null; }
       else if (slot !== undefined && arm && w) {
@@ -70,7 +71,7 @@ export class GearView {
   draw(w: World | null): void {
     this.w = w;
     if (!this.open || !w) return;
-    const p = w.me, t = this.seen, n = WIELD[t], arm = armOf(t), set = arm ? p.sets[arm] : [], key = JSON.stringify([t, this.pick, p.sets, p.taught, p.own, p.skills.fight, p.tool, p.can, p.blades[n ?? 0], this.shot, options.bind.skill1, options.bind.skill2, options.bind.skill3]);
+    const p = w.me, t = this.seen, n = WIELD[t], arm = armOf(t), set = arm ? p.sets[arm] : [], key = JSON.stringify([t, this.pick, p.sets, p.taught, p.own, p.shield, p.skills.fight, p.tool, p.can, p.blades[n ?? 0], this.shot, options.bind.skill1, options.bind.skill2, options.bind.skill3]);
     const breed = n === undefined || !WEAPONS[n].breed ? null : BREEDS[WEAPONS[n].breed!];
     this.pose();
     if (key === this.last) return;
@@ -84,7 +85,7 @@ export class GearView {
       const known = knows(p, id), at = set.indexOf(id);
       return `<div class="art${known ? "" : " no"}${this.pick === id ? " on" : ""}" data-art="${id}" ${known ? 'role="button" tabindex="0"' : ""}><i>${icon(id as Icon)}</i><b>${a.name}${at >= 0 ? ` <kbd>${this.key(at)}</kbd>` : ""}</b><small>${a.about}</small>${known ? (this.pick === id && at >= 0 ? `<button data-drop="${id}">빼기</button>` : `<em>${cost(id)}</em>`) : `<em>${a.level === undefined ? "아직 배우지 않았다" : `전투 ${a.level}레벨`}</em>`}</div>`;
     };
-    $("#baggear").innerHTML = `<div class="left"><div class="doll">${this.shot ? `<img alt="" src="${this.shot}">` : ""}</div><h4>무기</h4><div class="row">${ARMS.filter((k) => holds(p, k)).map(cell).join("")}</div><h4>도구</h4><div class="row">${WORK.map(cell).join("")}</div><p>두 번 누르면 손에 든다</p></div>`
+    $("#baggear").innerHTML = `<div class="left"><div class="doll">${this.shot ? `<img alt="" src="${this.shot}">` : ""}</div><h4>무기</h4><div class="row">${ARMS.filter((k) => holds(p, k)).map(cell).join("")}${p.own?.includes("shield") ? `<button class="slot shield${p.shield ? "" : " off"}" data-shield aria-label="${SHIELD.name} ${p.shield ? "내리기" : "들기"}">${icon("shield")}</button>` : ""}</div><h4>도구</h4><div class="row">${WORK.map(cell).join("")}</div><p>두 번 누르면 손에 든다${p.own?.includes("shield") ? `. ${SHIELD.name}는 한 번 누르면 들고 내린다 (지금 ${p.shield ? "들었다" : "내렸다"})` : ""}</p></div>`
       + `<div class="right"><h3>${q.name}${arm ? `<small>${[breed!.name === q.name ? "" : breed!.name, BOTH.has(t) ? "도구로도 쓴다" : "", breed!.trait].filter(Boolean).join(". ")}</small>` : ""}</h3><div class="facts">${facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}</div>`
       + (arm ? `<div class="sets">${[0, 1, 2].map((i) => { const id = set[i]; return `<button data-slot="${i}" class="${id ? "" : "none"}${this.pick && this.pick !== id ? " aim" : ""}"><kbd>${this.key(i)}</kbd>${id ? `${icon(id as Icon)}<span>${ARTS[id].name}</span>` : "<span>비어 있다</span>"}</button>`; }).join("")}</div><h4>끼울 수 있는 스킬</h4><div class="arts">${list.map(row).join("")}</div>`
         : `<p>${q.about}</p><p>스킬은 끼울 수 없다. 등급이 오르면 할 수 있는 일이 늘어난다</p>`) + "</div>";

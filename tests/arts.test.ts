@@ -29,7 +29,7 @@ describe("배우고 끼우기", () => {
     (p.skills.farm = p.skills.gather = 1e5), expect(ART_LIST.filter(([k]) => knows(p, k)).length).toBe(1);
     w.gain(p, "fight", needs(2));
     const e = w.events.find((q) => q.type === "level" && q.skill === "fight");
-    expect(e?.type === "level" && e.arts).toEqual(["spin", "dash", "sweep"]);
+    expect(e?.type === "level" && e.arts).toEqual(["spin", "dash", "sweep", "bash", "longshot"]);
     p.skills.fight = needs(7), expect(ART_LIST.every(([k]) => knows(p, k))).toBe(true);
   });
   it("배운 것만, 맞는 장비에만 끼운다. 있던 칸과는 바뀐다", () => {
@@ -97,7 +97,7 @@ describe("스킬마다 하는 일", () => {
   it("모든 스킬을 모든 장비로 써도 세상이 멀쩡하다", () => {
     for (const [id, a] of ART_LIST) for (const [t, q] of TOOLS.entries()) if (q.arm && suits(id, q.arm)) {
       const w = village(), p = w.me;
-      Object.assign(p, { tool: t, weapon: q, blade: p.blades[t], taught: [id] }), (p.sets[q.arm][0] = id);
+      Object.assign(p, { tool: t, weapon: q, blade: p.blades[t], taught: [id], shield: true }), (p.bag.arrow = 9), (p.sets[q.arm][0] = id);
       run(w, 120, (i) => ({ skill: i % 60 === 0 ? 0 : -1, aim: i / 20 }));
       expect([p.x, p.y, p.z, p.health, ...w.bodies.flatMap((b) => [b.x, b.y, b.z])].every(Number.isFinite), `${q.name} ${id}`).toBe(true), expect(artAt(p, 0)?.name).toBe(ARTS[id].name);
     }

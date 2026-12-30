@@ -15,6 +15,7 @@ it("아무 순서로 해도 사람이 순간이동하지 않고, 하던 일이 �
     let r = seed * 7919;
     const dice = (n: number) => ((r = (r * 48271) % 2147483647), r % n), w = village(), p = w.players[0];
     for (const k in p.bag) p.bag[k as Item] = 5;
+    w.giveArms(), w.teachAll(), (p.sets.dagger = ["behind", "dash", "bash"]), (p.sets.rapier = ["retreat", "parry", "bash"]), (p.sets.bow = ["longshot", "fan", "fireshot"]), (p.sets.staff = ["trip", "flurry", "spin"]);
     let busy = 0, tool = 0, last = "", mx = 0, mz = 0;
     for (let n = 0; n < 60 * 60; n++) {
       if (n % 40 === 0) (mx = dice(3) - 1), (mz = dice(3) - 1);
@@ -32,7 +33,10 @@ it("아무 순서로 해도 사람이 순간이동하지 않고, 하던 일이 �
       if (dice(200) === 0) i.roll = true;
       if (dice(200) === 0) i.jump = true;
       if (dice(200) === 0) i.shove = true;
-      if (dice(300) === 0) i.wield = dice(5);
+      if (dice(300) === 0) i.wield = dice(11);
+      if (dice(250) === 0) i.skill = dice(3);
+      if (n % 300 < 70 && seed % 2) i.use = true;
+      i.guard = n % 200 < 40;
       if (dice(300) === 0) i.eat = (["carrot", "apple", "gel", "roast"] as Item[])[dice(4)];
       i.pour = dice(2) === 0;
       // 할 만한 것 곁으로 가끔 데려다 놓는다
@@ -48,7 +52,7 @@ it("아무 순서로 해도 사람이 순간이동하지 않고, 하던 일이 �
       if (!slept && step > 0.42) note(`순간이동 (${last}, ${act})`, `${step.toFixed(2)}칸, 씨 ${seed} 틱 ${n}`);
       if ([p.x, p.y, p.z, p.health, p.stamina, w.money].some(Number.isNaN)) note("숫자가 깨짐", last);
       for (const [k, v] of Object.entries(p.bag)) if (v < 0) note(`${k} 개수가 음수`, last);
-      busy = p.act === "none" || p.act === "heat" ? 0 : busy + 1;
+      busy = p.act === "none" || p.act === "heat" || p.act === "guard" || p.act === "draw" ? 0 : busy + 1;
       if (busy > 60 * 12) note(`빠져나오지 못함 ${p.act}`, last), (busy = 0);
       if ((p.act === "job") !== !!p.job) note("일과 동작이 어긋남", `${p.act}, ${p.job?.deed}`);
       if (p.job) {

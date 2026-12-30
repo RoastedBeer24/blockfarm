@@ -26,6 +26,7 @@ export const RECIPES: Recipe[] = [
   { make: "rope", needs: { "#fiber": 3 }, at: "hand", time: 0.9 },
   { make: "flint", needs: { stone: 2 }, at: "hand", time: 0.9 },
   { make: "skewer", n: 2, needs: { stick: 1 }, at: "hand", time: 0.8 },
+  { make: "arrow", n: 4, needs: { stick: 1, stone: 1 }, at: "hand", time: 1 },
   { make: "torch", n: 2, needs: { stick: 1, "#fiber": 2 }, at: "hand", time: 0.9 },
   { make: "campfire", needs: { stone: 4, stick: 4 }, at: "hand", time: 1.4 },
   { make: "saw", needs: { "#trunk": 2, stone: 2 }, at: "hand", time: 1.6 },

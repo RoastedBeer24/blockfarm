@@ -1,4 +1,6 @@
 // 함께하기: 같은 입력이면 같은 세상이고, 도중에 옮겨 적어도 이어서 같다. 여럿일 때의 규칙.
+import { ART_LIST } from "../src/sim/arts";
+import { TOOLS } from "../src/sim/weapons";
 import { describe, expect, it } from "vitest";
 import { RECIPES } from "../src/sim/craft";
 import { ALL, ITEM } from "../src/sim/items";
@@ -13,13 +15,15 @@ function* noise(seed: number): Generator<(id: number) => Input> {
   for (let n = 0; ; n++) yield (id) => {
     if (n % 40 === 0 || !way.has(id)) way.set(id, [dice(3) - 1, dice(3) - 1]);
     const [mx, mz] = way.get(id)!, deed = dice(40) === 0 ? DEEDS[dice(DEEDS.length)] : null;
-    return { ...IDLE, mx: deed ? 0 : mx, mz: deed ? 0 : mz, run: dice(3) === 0, use: dice(70) === 0, grab: dice(120) === 0, roll: dice(150) === 0, jump: dice(150) === 0, shove: dice(150) === 0, skill: dice(200) === 0 ? dice(3) : -1, deed, pour: dice(2) === 0, wield: dice(250) === 0 ? dice(5) : null, item: deed === "place" ? PLACED[dice(PLACED.length)] : (["can", "seedCarrot", null, "flint"] as const)[dice(4)], craft: dice(200) === 0 ? { make: RECIPES[dice(RECIPES.length)].make, count: 2 } : null, aim: dice(3) === 0 ? dice(628) / 100 : null };
+    return { ...IDLE, mx: deed ? 0 : mx, mz: deed ? 0 : mz, run: dice(3) === 0, use: dice(70) === 0 || n % 200 < 60 * +(id % 2 === seed % 2), guard: n % 150 < 50, grab: dice(120) === 0, roll: dice(150) === 0, jump: dice(150) === 0, shove: dice(150) === 0, skill: dice(200) === 0 ? dice(3) : -1, deed, pour: dice(2) === 0, wield: dice(250) === 0 ? dice(11) : null, item: deed === "place" ? PLACED[dice(PLACED.length)] : (["can", "seedCarrot", null, "flint"] as const)[dice(4)], craft: dice(200) === 0 ? { make: RECIPES[dice(RECIPES.length)].make, count: 2 } : null, aim: dice(3) === 0 ? dice(628) / 100 : null };
   };
 }
 const crowd = () => {
   const w = village();
   w.join(2, 15.5, 13), w.join(3, 16.8, 13.4), w.join(4, 14.6, 15.4);
   for (const p of w.players) for (const k of ALL) p.bag[k] = 6;
+  // 새 무기와 스킬도 섞어 쓴다
+  for (const p of w.players) (p.own = TOOLS.flatMap((q) => (q.arm ? [q.arm] : []))), p.own.push("shield"), (p.shield = p.id % 2 === 0), (p.taught = ART_LIST.map(([k]) => k)), TOOLS.forEach((q) => q.arm && (p.sets[q.arm] = [...ART_LIST.filter(([, a]) => a.fits.includes(q.breed!)).map(([k]) => k).slice(-3)]));
   return w;
 };
 const step = (w: World, f: (id: number) => Input) => w.tick(new Map(w.players.map((p) => [p.id, f(p.id)])));

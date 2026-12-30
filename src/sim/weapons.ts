@@ -38,15 +38,23 @@ export interface Blow {
   guard?: [number, number];
   /** 여러 번 치는 것: 이때마다 다시 맞을 수 있다. */
   waves?: number[];
+  /** 화살을 쏜다: 몇 대를, 몇을 뚫고, 불을 붙여. */
+  shot?: { n: number; pass?: number; fire?: boolean };
+  /** 치고 나서 뒤로 물러나는 거리. 몬스터를 끼고 뒤로 돌아 들어가는가. */
+  back?: number; behind?: boolean;
 }
 /** 스킬 칸이 있는 무기. 끼운 스킬은 무기마다 따로 기억한다. */
-export type Arm = "sword" | "axe" | "sickle" | "greataxe" | "mace";
+export type Arm = "sword" | "axe" | "sickle" | "greataxe" | "mace" | "dagger" | "rapier" | "staff" | "bow";
+/** 얻는 것: 무기와, 왼손에 드는 방패. */
+export type Gain = Arm | "shield";
 /** 무기 분류 (docs/gear.md 6장). 동작과 규격은 분류가, 이름과 숫자는 무기가 정한다. */
-export type BreedId = "straight" | "axe" | "greataxe" | "mace" | "sickle";
+export type BreedId = "straight" | "axe" | "greataxe" | "mace" | "sickle" | "dagger" | "thrust" | "staff" | "bow";
 export interface Breed {
   name: string; /** 장비 탭에 적는 특징. */ trait: string;
   /** 두 손으로 드는가. 서고 걷는 자세가 달라지고 방패를 들지 못한다. */
   hands: 1 | 2;
+  /** 서고 걷고 달리는 자세 (rig.ts의 idle-…). 없으면 늘 하던 대로다. */
+  stance?: "two" | "fence" | "bow";
   /** 무게(kg)와 길이(분류의 표에 곱한다)의 범위. 이 안에서만 정해야 같은 동작으로 몸을 파고들지 않는다. */
   mass: [number, number]; long: [number, number];
   /** 연격과 점프 공격. 무게 1.6kg으로 휘두를 때의 숫자다. */
@@ -55,6 +63,8 @@ export interface Breed {
   bite?: Partial<Record<Matter, number>>;
   /** 휘두르는 동안 맞아도 끊기지 않는다. */
   poise?: boolean;
+  /** 굳거나 비틀거리는 적에게 치명타가 난다. */
+  keen?: boolean;
 }
 export interface Weapon {
   name: string; /** 스킬 칸이 있으면 그 무기의 이름과 분류. */ arm?: Arm; breed?: BreedId;
@@ -106,7 +116,7 @@ export const BREEDS: Record<BreedId, Breed> = {
     { kind: "slash", power: 24, cost: 13, time: 1.05, from: 0.46, to: 0.54, free: 0.82, reach: 1.6, arc: 0.9, step: 0.4, stop: 0.14, push: 1.4, clip: "cleave", stun: 0.5 },
   ] },
   // 두 손으로 크게 돌린다. 느리지만 맞아도 멈추지 않고, 앞의 것을 한꺼번에 쓴다
-  greataxe: { name: "큰 도끼", trait: "휘두르는 동안 맞아도 공격이 끊기지 않는다", hands: 2, mass: [4, 7], long: [0.92, 1.1], air: [{ ...drop("slash", 34), reach: 1.4, time: 0.58, from: 0.14, to: 0.19, free: 0.49 }], bite: { tree: 2, wood: 2 }, poise: true,
+  greataxe: { name: "큰 도끼", trait: "휘두르는 동안 맞아도 공격이 끊기지 않는다", hands: 2, stance: "two", mass: [4, 7], long: [0.92, 1.1], air: [{ ...drop("slash", 34), reach: 1.4, time: 0.58, from: 0.14, to: 0.19, free: 0.49 }], bite: { tree: 2, wood: 2 }, poise: true,
     blows: [
       { kind: "slash", power: 23, cost: 10, time: 0.86, from: 0.36, to: 0.47, free: 0.64, reach: 2.05, arc: 2.6, step: 0.4, stop: 0.11, push: 1.1, clip: "great1", stun: 0.4 },
       { kind: "slash", power: 23, cost: 10, time: 0.88, from: 0.36, to: 0.5, free: 0.66, reach: 2.1, arc: 3.3, step: 0.35, stop: 0.1, push: 1.3, clip: "great2", stun: 0.4 },
@@ -119,6 +129,33 @@ export const BREEDS: Record<BreedId, Breed> = {
       { kind: "blunt", power: 12, cost: 9, time: 0.8, from: 0.34, to: 0.46, free: 0.58, reach: 1.6, arc: 2.7, step: 0.3, stop: 0.09, push: 0.9, clip: "hew2", stun: 0.55 },
       { kind: "blunt", power: 21, cost: 13, time: 1, from: 0.44, to: 0.52, free: 0.78, reach: 1.55, arc: 1, step: 0.4, stop: 0.14, push: 1.2, clip: "mace3", stun: 1.1 },
     ] },
+  // 짧고 가볍다. 빠르게 네 번 이어 치고, 굳은 적을 노린다
+  dagger: { name: "단검", trait: "굳거나 비틀거리는 적에게 치명타가 난다", hands: 1, mass: [0.4, 0.8], long: [0.9, 1.15], air: [{ ...PLUNGE[0], reach: 1.35, power: 6 }, { ...PLUNGE[1], power: 12 }], keen: true,
+    blows: [
+      { kind: "slash", power: 6, cost: 7, time: 0.72, from: 0.27, to: 0.38, free: 0.48, reach: 1.3, arc: 2.1, step: 0.4, stop: 0.04, push: 0.35, clip: "cut1" },
+      { kind: "slash", power: 6, cost: 7, time: 0.7, from: 0.25, to: 0.36, free: 0.46, reach: 1.3, arc: 2.1, step: 0.4, stop: 0.04, push: 0.35, clip: "cut2" },
+      { kind: "pierce", precise: true, power: 5, cost: 9, time: 0.98, from: 0.27, to: 0.68, free: 0.74, reach: 1.5, arc: 0.6, step: 0.6, stop: 0.04, push: 0.3, clip: "jab2", waves: [0.58] },
+      { kind: "pierce", precise: true, power: 11, cost: 10, time: 1, from: 0.42, to: 0.52, free: 0.78, reach: 1.3, arc: 1, step: 0.55, stop: 0.09, push: 0.6, clip: "fang", stun: 0.35 },
+    ] },
+  // 찌르기만 한다. 곧고 멀리 닿으며 모두 약점을 노린다
+  thrust: { name: "자검", trait: "모든 공격이 약점을 노린다", hands: 1, stance: "fence", mass: [0.8, 1.4], long: [0.9, 1.1], air: [{ ...PLUNGE[1], power: 16 }],
+    blows: [
+      { kind: "pierce", precise: true, power: 9, cost: 9, time: 0.7, from: 0.26, to: 0.36, free: 0.46, reach: 2.15, arc: 0.5, step: 0.5, stop: 0.06, push: 0.5, clip: "lunge1" },
+      { kind: "pierce", precise: true, power: 9, cost: 9, time: 0.68, from: 0.24, to: 0.34, free: 0.44, reach: 2.15, arc: 0.5, step: 0.5, stop: 0.06, push: 0.5, clip: "lunge2" },
+      { kind: "pierce", precise: true, power: 15, cost: 12, time: 0.95, from: 0.39, to: 0.49, free: 0.72, reach: 2.5, arc: 0.45, step: 1.1, stop: 0.11, push: 0.9, clip: "stab" },
+    ] },
+  // 두 손으로 가운데를 쥐고 양 끝으로 번갈아 친다
+  staff: { name: "봉", trait: "가장 길고, 양 끝으로 다섯 번 이어 친다", hands: 2, stance: "two", mass: [1.5, 2.5], long: [0.92, 1.1], air: [{ ...drop("blunt", 14), reach: 1.4, time: 0.62, from: 0.15, to: 0.2, free: 0.52 }],
+    blows: [
+      { kind: "blunt", power: 9, cost: 7, time: 0.62, from: 0.23, to: 0.33, free: 0.42, reach: 2.2, arc: 2.2, step: 0.35, stop: 0.06, push: 0.7, clip: "pole1", stun: 0.3 },
+      { kind: "blunt", power: 9, cost: 7, time: 0.6, from: 0.21, to: 0.31, free: 0.4, reach: 1.7, arc: 2.2, step: 0.3, stop: 0.06, push: 0.7, clip: "pole2", stun: 0.3 },
+      { kind: "blunt", power: 9, cost: 7, time: 0.62, from: 0.23, to: 0.33, free: 0.42, reach: 2.2, arc: 2.2, step: 0.3, stop: 0.06, push: 0.7, clip: "pole1", stun: 0.3 },
+      { kind: "blunt", power: 11, cost: 8, time: 0.7, from: 0.27, to: 0.36, free: 0.48, reach: 2.6, arc: 0.6, step: 0.6, stop: 0.08, push: 1.2, clip: "pole3", stun: 0.35 },
+      { kind: "blunt", power: 17, cost: 11, time: 0.95, from: 0.42, to: 0.5, free: 0.74, reach: 2.2, arc: 1, step: 0.4, stop: 0.12, push: 1, clip: "pole4", stun: 0.7 },
+    ] },
+  // 누르고 있으면 당기고 떼면 쏜다 (archery.ts). 숫자는 끝까지 당겼을 때다
+  bow: { name: "활", trait: "누르고 있으면 당기고 떼면 쏜다. 화살이 있어야 한다", hands: 2, stance: "bow", mass: [0.8, 1.5], long: [0.9, 1.2], air: [],
+    blows: [{ kind: "pierce", precise: true, power: 18, cost: 8, time: 0.5, from: 0.02, to: 0.05, free: 0.32, reach: 9, arc: 0.3, step: 0, stop: 0, push: 0.6, clip: "loose", shot: { n: 1 } }] },
   sickle: { name: "낫", trait: "풀과 곡식을 벤다", hands: 1, mass: [0.5, 1], long: [0.9, 1.1], air: [PLUNGE[0]], bite: { straw: 2.5 },
     blows: [{ kind: "slash", power: 5, cost: 7, time: 0.76, from: 0.27, to: 0.42, free: 0.52, reach: 1.6, arc: 3, step: 0.15, stop: 0.03, push: 0.3, clip: "cut1" }] },
 };
@@ -141,11 +178,18 @@ export const HOE_TOOL: Weapon = forge({
 });
 export const GREATAXE = make("greataxe", "greataxe", { name: "큰 도끼", mass: 5, model: "held-greataxe" });
 export const MACE = make("mace", "mace", { name: "철퇴", mass: 2.4, model: "held-mace" });
+export const DAGGER = make("dagger", "dagger", { name: "단검", mass: 0.6, fine: true, model: "held-dagger" });
+export const RAPIER = make("rapier", "thrust", { name: "레이피어", mass: 1.1, fine: true, model: "held-rapier" });
+export const STAFF = make("staff", "staff", { name: "긴 봉", mass: 2, fine: true, model: "held-staff" });
+export const SHORTBOW = make("bow", "bow", { name: "짧은 활", mass: 1, fine: true, model: "held-bow" });
+/** 왼손에 드는 것. 한 손 무기와 함께 든다. */
+export const SHIELD = { name: "나무 방패", mass: 3.5, model: "off-shield" };
 /** 저장과 입력이 이 차례를 쓴다. 새 무기는 맨 뒤에 더한다. */
-export const TOOLS = [LONGSWORD, AXE, PICK, SICKLE, HOE_TOOL, GREATAXE, MACE];
+export const TOOLS = [LONGSWORD, AXE, PICK, SICKLE, HOE_TOOL, GREATAXE, MACE, DAGGER, RAPIER, STAFF, SHORTBOW];
 /** 누구나 처음부터 가진 것. 나머지는 얻어야 든다. */
 const BASIC = 5;
-export const owns = (p: { own?: Arm[] }, tool: number): boolean => tool < BASIC || (!!TOOLS[tool]?.arm && !!p.own?.includes(TOOLS[tool].arm!));
+export const owns = (p: { own?: Gain[] }, tool: number): boolean => tool < BASIC || (!!TOOLS[tool]?.arm && !!p.own?.includes(TOOLS[tool].arm!));
 export const isArm = (k: unknown): k is Arm => TOOLS.some((w) => w.arm === k);
+export const isGain = (k: unknown): k is Gain => k === "shield" || isArm(k);
 /** 그 무기의 분류. */
 export const breedOf = (arm: Arm): BreedId => TOOLS.find((w) => w.arm === arm)!.breed!;

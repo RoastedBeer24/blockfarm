@@ -100,6 +100,12 @@ export class Actor {
   tint: (soak: "water" | "oil" | "ice" | null, k: number) => void = () => {};
   /** 손에 든 무기를 감춘다 (다른 것을 두 손으로 들 때). */
   sheathed = false;
+  /** 왼손의 것(방패, 활)이 보이는가. */
+  offhand = true;
+  /** 활시위를 당긴 정도 (0..1)와, 화살을 메겼는가. */
+  pull = 0; nocked = false;
+  /** 덧댄 자세의 이름. 적으면 각도가 조금씩 바뀌어도 같은 자세로 본다. */
+  overName = "";
   /** 계절 빛깔과 눈을 입는 것 (뽑아 옮긴 덤불과 돌). 사람과 만든 물건은 비워 둔다. */
   coat: Coat | null = null;
   private skin: THREE.MeshLambertMaterial | null = null;
@@ -187,7 +193,8 @@ export class Actor {
           for (let k = 0; k < count; k++) (idx[k * 4] = n), (wt[k * 4] = 1);
           g.setAttribute("skinIndex", new THREE.BufferAttribute(idx, 4));
           g.setAttribute("skinWeight", new THREE.BufferAttribute(wt, 4));
-          g.userData.held = names[i].startsWith("held-");
+          g.userData.held = names[i].startsWith("held-") || names[i].startsWith("off-");
+          g.userData.bone = bone.name;
           out.push(g), pair.push(g);
         }
         pieces.push({ name: names[i], bone: bone.name, skin: pair[0], hull: pair[1] });
@@ -232,7 +239,8 @@ export class Actor {
     const arm = solid.skin.filter((q) => q.userData.held);
     this.cuff = 0;
     for (const q of pieces) if (q.bone === "foreR") q.skin.computeBoundingBox(), (this.cuff = Math.max(this.cuff, (q.skin.boundingBox!.max.x - q.skin.boundingBox!.min.x) * 8));
-    this.tool = outline(arm, bones.get("held") ? new THREE.Vector3().setFromMatrixPosition(bones.get("held")!.matrixWorld) : new THREE.Vector3());
+    this.spareTool = outline(arm.filter((q) => q.userData.bone === "off"), bones.get("off") ? new THREE.Vector3().setFromMatrixPosition(bones.get("off")!.matrixWorld) : new THREE.Vector3(), true);
+    this.tool = outline(arm.filter((q) => q.userData.bone === "held"), bones.get("held") ? new THREE.Vector3().setFromMatrixPosition(bones.get("held")!.matrixWorld) : new THREE.Vector3());
     this.ember = null;
     if (this.hands && arm.length) {
       // 달궈진 날의 빛: 손에 든 것 위에 덧그린다. 손잡이 쪽은 식어 있다
@@ -263,6 +271,7 @@ export class Actor {
     // 도구를 바꿔 새로 입혀도 하던 자세에서 이어진다
     const before = this.bones;
     this.bones = bones;
+    if (bones.get("nock")) this.rest.copy(bones.get("nock")!.position);
     this.under.clear(), this.spots.clear(), this.past.clear(), this.gone.clear(), this.last.clear();
     this.bond = before.size ? 1 : 0;
     for (const [n, b] of bones) { const o = before.get(n); if (o) this.past.set(b, o.quaternion.clone()), SHIFTS.includes(n) && this.gone.set(b, o.position.clone()); }
@@ -282,6 +291,16 @@ export class Actor {
     this.update(0);
   }
 
+  /** 활시위를 당긴다: 두 토막이 당긴 자리에서 만나게 눕히고 늘인다. */
+  private string(): void {
+    const off = this.bones.get("off"), a = this.bones.get("cordA"), b = this.bones.get("cordB"), n = this.bones.get("nock");
+    if (!off || !a || !b || !n) return;
+    off.scale.setScalar(this.offhand ? 1 : 1e-4);
+    const d = 0.42 * this.pull, half = 9.4 / 16, turn = Math.atan2(d, half), long = Math.hypot(d, half) / half;
+    a.rotation.set(-turn, 0, 0), b.rotation.set(turn, 0, 0), a.scale.set(1, 1, long), b.scale.set(1, 1, long);
+    (n.position.y = this.rest.y + d), n.scale.setScalar(this.nocked ? 1 : 1e-4);
+  }
+  private rest = new THREE.Vector3();
   private wagged = { t: 0, x: 0, z: 0, yaw: 0, sway: 0, push: 0 };
   /** 꼬리: 가만히 있으면 천천히 흔들고, 뛰면 뒤로 펴지고, 돌면 늦게 따라온다. 몸을 낮추면 땅에 닿지 않게 든다. */
   private wag(dt: number): void {
@@ -398,6 +417,7 @@ export class Actor {
   twist = 0;
   /** 든 것의 윤곽 (비켜 들 때 잰다). */
   private tool: THREE.Vector3[] = [];
+  private spareTool: THREE.Vector3[] = [];
   /** 팔뚝(소매까지) 굵기의 반. 모델 단위. */
   private cuff = 1.15;
   readonly over = new Map<string, [number, number, number]>();
@@ -405,7 +425,7 @@ export class Actor {
   update(dt: number): void {
     this.time.value += dt;
     // 덧댄 자세가 생기거나 없어질 때도 툭 바뀌지 않게 잇는다
-    const worn = [...this.over].join();
+    const worn = this.overName || [...this.over].join();
     if (worn !== this.wornOver) (this.wornOver = worn), this.link(), this.only(this.now);
     // 덧댄 것을 걷어 낸 뒤에 동작을 돌려야 그만둘 때 제자리로 돌아간다
     for (const [b, q] of this.under) b.quaternion.copy(q);
@@ -426,7 +446,7 @@ export class Actor {
     if (grip) this.under.has(grip) || this.under.set(grip, grip.quaternion.clone()), grip.rotateZ(this.twist);
     if (this.glow > 0 && this.skin) this.skin.emissive.setScalar((this.glow = Math.max(0, this.glow - dt * 7)) * 0.2);
     if (this.ember) this.ember.opacity = this.hot * 0.92;
-    if (this.hands) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1), dodge(this.group, this.bones, this.tool, this.cuff, (b) => void (this.under.has(b) || this.under.set(b, b.quaternion.clone())));
+    if (this.hands) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1), this.string(), dodge(this.group, this.bones, this.tool, this.spareTool, this.cuff, (b) => void (this.under.has(b) || this.under.set(b, b.quaternion.clone())));
     this.wag(dt);
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.6 + ((this.blink * 7919) % 1) * -2.4;

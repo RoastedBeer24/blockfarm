@@ -12,7 +12,7 @@ import type { Job } from "./jobs";
 import type { Liquid } from "./stuff";
 import type { Wood } from "./woods";
 import type { Floor } from "./tiles";
-import { type Arm, type Blow, type Hurt, type Weapon } from "./weapons";
+import { type Blow, type Gain, type Hurt, type Weapon } from "./weapons";
 
 /** 손에 든 것: 물건, 물뿌리개, 빈손. null이면 연장(tool)을 들고 있다. */
 export type Grip = Item | "can" | "bare" | null;
@@ -47,6 +47,8 @@ export const RULES = {
 /** 한 틱의 입력. 방향은 세계 좌표다. */
 export interface Input {
   mx: number; mz: number; run: boolean; use: boolean; roll: boolean; jump: boolean; shove: boolean; grab: boolean;
+  /** 누르고 있는 동안 방패로 막는다. */
+  guard?: boolean;
   /** 이어지는 동안 검을 불에 댄다. */
   heat: boolean;
   /** 스킬 (0..2). 없으면 -1. */
@@ -98,7 +100,7 @@ export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "d
 /** 만드는 자리: 맨손, 톱질대, 작업대, 불가. */
 export type Bench = "hand" | "saw" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
-export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "pound" | "heat" | "hurt" | "power";
+export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "pound" | "heat" | "hurt" | "power" | "draw" | "guard";
 
 export interface Player {
   id: number; x: number; y: number; z: number; vy: number; air: boolean; airV: number; yaw: number;
@@ -111,8 +113,12 @@ export interface Player {
   stats: Stats; skills: Record<Skill, number>; points: number;
   /** 장비마다 끼운 스킬 셋과, 레벨이 아닌 길로 배운 스킬 (arts.ts). */
   sets: Sets; taught?: ArtId[];
-  /** 얻은 무기. 처음부터 있는 것은 적지 않는다. */
-  own?: Arm[];
+  /** 얻은 무기와 방패. 처음부터 있는 것은 적지 않는다. shield는 방패를 들고 다니는가. */
+  own?: Gain[]; shield?: boolean;
+  /** 뒤로 돌아 들어갈 몬스터와, 멈출 쪽의 각도. */
+  round?: { id: number; a: number };
+  /** 앞 순간에 쓰기를 누르고 있었는가. */
+  using?: boolean;
   /** 맞는 순간의 멈춤. */
   still: number;
   health: number; hurtT: number; stamina: number; rest: number; tired: number;
@@ -353,6 +359,12 @@ export type Happening =
   | { type: "pour"; who: number; liquid: Liquid; x: number; z: number; x1: number; z1: number }
   | { type: "level"; who: number; skill: Skill; level: number; /** 이 레벨에서 배운 스킬. */ arts?: ArtId[] }
   | { type: "parry"; who: number; x: number; z: number }
+  /** 방패로 받아 냈다 (broke면 무너졌다). 화살을 메겼다, 쏘았다, 박혔다, 부러졌다. */
+  | { type: "guarded"; who: number; x: number; z: number; broke: boolean }
+  | { type: "nock"; who: number }
+  | { type: "shot"; who: number; pull: number; x: number; y: number; z: number }
+  | { type: "thunk"; x: number; y: number; z: number; hard: boolean }
+  | { type: "snap"; x: number; y: number; z: number }
   | { type: "wriggle"; who: number; target: number }
   | { type: "plop"; x: number; y: number; z: number; power: number; liquid: Liquid }
   | { type: "drip"; x: number; y: number; z: number; liquid: Liquid }
@@ -404,7 +416,7 @@ export interface Save {
   /** 땅의 판. 1은 돌담이 생긴 뒤의 것이고, 적지 않은 것은 나무 울타리가 있던 때의 것이다. */
   lay?: number;
   v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?, Bed?, Rich?][];
-  stats?: Stats; skills?: Record<Skill, number>; points?: number; sets?: Sets; taught?: ArtId[]; own?: Arm[];
+  stats?: Stats; skills?: Record<Skill, number>; points?: number; sets?: Sets; taught?: ArtId[]; own?: Gain[]; shield?: boolean;
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */

@@ -11,7 +11,7 @@ const block = (bone: string, a: [number, number, number], b: [number, number, nu
 });
 export const HEAD = block("head", [-5.5, 0.6, -5], [5.5, 10, 4.6]), TRUNK = block("body", [-3.3, 0, -2], [3.3, 7.8, 2]);
 /** 오른 허벅지. 도구만 비켜 간다 (손은 늘 그 곁에 늘어뜨린다). */
-const THIGH = block("legR", [-1.3, -4.7, -1.35], [1.4, 0, 1.35]);
+const THIGH = block("legR", [-1.3, -4.7, -1.35], [1.4, 0, 1.35]), THIGH_L = block("legL", [-1.4, -4.7, -1.35], [1.3, 0, 1.35]);
 /** 팔뚝에서 재는 두 점(손과 손목)의 높이와 굵기. */
 const HAND: [number, number][] = [[-4, 1.1], [-2, 0.9]], CUFF = 1.15;
 
@@ -39,21 +39,21 @@ function swing(bone: THREE.Object3D, from: THREE.Vector3, goal: THREE.Vector3): 
   bone.updateMatrixWorld(true);
 }
 /** 든 것에서 잴 점: 자루를 따라 토막마다 가장 바깥의 것. 쥔 자리는 뺀다 (held 뼈에서 본 자리). */
-export function outline(geos: THREE.BufferGeometry[], hold: THREE.Vector3): THREE.Vector3[] {
+export function outline(geos: THREE.BufferGeometry[], hold: THREE.Vector3, wide = false): THREE.Vector3[] {
   const bins = new Map<string, THREE.Vector3>();
   for (const g of geos) {
     const a = g.attributes.position;
     for (let i = 0; i < a.count; i++) {
       const v = new THREE.Vector3().fromBufferAttribute(a, i).sub(hold);
-      if (Math.abs(v.z) < 2.4 * U) continue;
+      if (!wide && Math.abs(v.z) < 2.4 * U) continue;
       const key = `${Math.round(v.z / U / 2)} ${v.y > 0}`, old = bins.get(key);
-      if (!old || Math.abs(v.y) > Math.abs(old.y)) bins.set(key, v.setX(0));
+      if (!old || Math.abs(v.y) > Math.abs(old.y)) bins.set(key, wide ? v : v.setX(0));
     }
   }
   return [...bins.values()];
 }
 /** sleeve0은 팔뚝의 굵기의 반 (모델 단위). keep은 돌리기 전에 뼈의 각도를 적어 둔다 (다음 장에서 되돌린다). */
-export function dodge(root: THREE.Object3D, bones: Map<string, THREE.Bone>, tool: THREE.Vector3[], sleeve0: number, keep: (b: THREE.Bone) => void): void {
+export function dodge(root: THREE.Object3D, bones: Map<string, THREE.Bone>, tool: THREE.Vector3[], spare2: THREE.Vector3[], sleeve0: number, keep: (b: THREE.Bone) => void): void {
   const head = bones.get("head"), trunk = bones.get("body");
   if (!head || !trunk) return;
   root.updateMatrixWorld(true);
@@ -74,24 +74,27 @@ export function dodge(root: THREE.Object3D, bones: Map<string, THREE.Bone>, tool
       swing(arm, at.set(0, from[0] * U, 0).applyMatrix4(fore.matrixWorld), to);
     }
   }
-  const held = bones.get("held"), fore = bones.get("foreR");
-  if (!held || !fore || !tool.length || held.scale.x < 0.1) return;
-  const leg = bones.get("legR"), around = leg ? [...blocks, [THIGH, leg.matrixWorld.clone().invert(), leg.matrixWorld] as const] : blocks;
-  const sleeve = new THREE.Matrix4().copy(fore.matrixWorld).invert(), s = new THREE.Vector3();
-  for (let n = 0; n < 12; n++) {
-    let worst = 0.004, from: THREE.Vector3 | null = null;
-    for (const p of tool) {
-      at.copy(p).applyMatrix4(held.matrixWorld);
-      // 제 팔 속에 묻힌 자루 끝은 보이지 않는다
-      s.copy(at).applyMatrix4(sleeve);
-      if (Math.abs(s.x) < 1.25 * U && Math.abs(s.z) < 1.25 * U && s.y > -5 * U) continue;
-      for (const [b, inv, w] of around) {
-        const d = exit(b, inv, w, 0.3 * U, 1, at, spare);
-        if (d > worst) (worst = d), (from = p), exit(b, inv, w, 0.3 * U, 1, at, to);
+  // 오른손의 무기와 왼손의 방패나 활
+  for (const [name, f, l, pts, side] of [["held", "foreR", "legR", tool, 1], ["off", "foreL", "legL", spare2, -1]] as const) {
+    const held = bones.get(name), fore = bones.get(f);
+    if (!held || !fore || !pts.length || held.scale.x < 0.1) continue;
+    const leg = bones.get(l), around = leg ? [...blocks, [side > 0 ? THIGH : THIGH_L, leg.matrixWorld.clone().invert(), leg.matrixWorld] as const] : blocks;
+    const sleeve = new THREE.Matrix4().copy(fore.matrixWorld).invert(), s = new THREE.Vector3();
+    for (let n = 0; n < 12; n++) {
+      let worst = 0.004, from: THREE.Vector3 | null = null;
+      for (const p of pts) {
+        at.copy(p).applyMatrix4(held.matrixWorld);
+        // 제 팔 속에 묻힌 자루 끝은 보이지 않는다
+        s.copy(at).applyMatrix4(sleeve);
+        if (Math.abs(s.x) < 1.25 * U && Math.abs(s.z) < 1.25 * U && s.y > -5 * U) continue;
+        for (const [b, inv, w] of around) {
+          const d = exit(b, inv, w, 0.3 * U, side, at, spare);
+          if (d > worst) (worst = d), (from = p), exit(b, inv, w, 0.3 * U, side, at, to);
+        }
       }
+      if (!from) break;
+      if (!n) keep(held);
+      swing(held, at.copy(from).applyMatrix4(held.matrixWorld), to);
     }
-    if (!from) break;
-    if (!n) keep(held);
-    swing(held, at.copy(from).applyMatrix4(held.matrixWorld), to);
   }
 }

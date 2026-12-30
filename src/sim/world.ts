@@ -22,6 +22,7 @@ import { elements } from "./elements";
 import { liquid } from "./liquid";
 import { objects } from "./objects";
 import { artAt, arts, freshSets } from "./arts";
+import { archery, type Arrow, BOW, guards } from "./archery";
 import { kinOf, POWERS, powers } from "./species";
 import { slime } from "./slime";
 import { chest } from "./chest";
@@ -33,7 +34,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -49,6 +50,8 @@ export class World {
   streams: Stream[] = [];
   events: Happening[] = [];
   loot: Loot[] = [];
+  /** 날아가거나 박혀 있는 화살. */
+  arrows: Arrow[] = [];
   zones: (Zone & { t: number })[] = [];
   /** 며칠째인가, 지금 몇 분인가, 가진 돈, 출하 상자에 든 것, 주문한 씨앗. */
   day = 1; clock = DAY.from; money = 300;
@@ -190,6 +193,7 @@ export class World {
     for (const p of this.players) this.step(p, inputs.get(p.id) ?? IDLE);
     for (const b of this.solid) b.foe && b.gone <= 0 && (b.by ? this.wriggle(b, b.foe) : this.mind(b, b.foe)), this.drift(b);
     for (const q of this.zones) this.stock(q);
+    this.volley();
     this.scoop();
     for (const f of this.falls) if ((f.t -= TICK) <= 0) f.lying ? this.logs(f) : (this.timber(f), (f.lying = true), (f.t = FALL.lie));
     this.falls = this.falls.filter((f) => f.t > 0);
@@ -237,14 +241,16 @@ export class World {
     const len = Math.hypot(i.mx, i.mz), wish = Math.min(1, len), go = wish > 0.05, wx = go ? i.mx / Math.max(1, len) : 0, wz = go ? i.mz / Math.max(1, len) : 0;
     const held = p.hold >= 0 ? this.bodies[p.hold] : null;
 
+    // 당긴 활에서 손을 떼면 나간다
+    if (p.act === "draw" && !i.use && p.t >= BOW.least) this.release(p, i);
     const m = p.move;
     // 내리꽂는 동안은 땅에 닿을 때까지 동작을 붙들어 둔다
     if (p.act === "blow" && m!.plunge && p.air && p.t > m!.to) p.t = m!.to;
     const span = p.act === "blow" ? m!.time : p.act === "roll" ? RULES.roll.time : p.act === "shove" ? RULES.shove.time : p.act === "throw" ? RULES.throw.time : p.act === "pound" ? RULES.pound.time : p.act === "hurt" ? RULES.hurt.time : p.act === "power" ? POWERS[kinOf(p)!.power!].time : p.act === "job" ? timing(this, p.job!).time : Infinity;
     // 여럿을 만들 때는 움직이지 않는 한 이어진다
     if (p.act === "job" && (p.job!.deed === "craft" || p.job!.deed === "pump") && p.t >= span && p.job!.more! > 0 && !go && !p.want.roll && !p.want.jump && !p.want.use) (p.job!.more!--), (p.job!.done = false), (p.t = 0);
-    if (p.t >= span || (p.act === "heat" && !(i.heat && this.fireNear(p)))) this.end(p);
-    const loose = p.act === "none" || p.act === "heat" || (p.act === "blow" && p.t >= m!.free) || (p.act === "roll" && p.t >= RULES.roll.free) || (p.act === "shove" && p.t >= RULES.shove.free) || (p.act === "throw" && p.t >= RULES.throw.free) || (p.act === "pound" && p.t >= RULES.pound.free) || (p.act === "power" && p.t >= POWERS[kinOf(p)!.power!].time * 0.75);
+    if (p.t >= span || (p.act === "guard" && !(i.guard && guards(p))) || (p.act === "heat" && !(i.heat && this.fireNear(p)))) this.end(p);
+    const loose = p.act === "none" || p.act === "heat" || p.act === "draw" || p.act === "guard" || (p.act === "blow" && p.t >= m!.free) || (p.act === "roll" && p.t >= RULES.roll.free) || (p.act === "shove" && p.t >= RULES.shove.free) || (p.act === "throw" && p.t >= RULES.throw.free) || (p.act === "pound" && p.t >= RULES.pound.free) || (p.act === "power" && p.t >= POWERS[kinOf(p)!.power!].time * 0.75);
     // 구르기는 휘두르기 전의 준비 동작도 끊을 수 있다
     const early = (p.act === "blow" && !p.air && p.t < m!.from * 0.7) || (p.act === "job" && !p.job!.done);
 
@@ -318,9 +324,15 @@ export class World {
       this.events.push({ type: "shove", who: p.id });
     } else if (p.want.power > 0 && loose && !held && !p.air && this.invoke(p, i)) {
       p.combo = 0;
+    } else if (p.want.skill > 0 && loose && !held && !p.air && artAt(p, p.pick)?.shot && p.bag.arrow < 1) {
+      (p.want.skill = 0), this.events.push({ type: "lack", who: p.id, need: "화살이 없다. 나뭇가지와 돌로 만든다" });
     } else if (p.want.skill > 0 && loose && !held && !p.air && artAt(p, p.pick) && this.spend(p, artAt(p, p.pick)!.cost)) {
       p.combo = 0;
       this.strike(p, artAt(p, p.pick)!, 0, i, go ? yawOf(wx, wz) : p.yaw);
+    } else if (p.act === "draw") {
+      // 당기는 동안에는 떼기를 기다린다
+    } else if (p.want.use > 0 && loose && !held && p.weapon.blows[0].shot) {
+      if (!p.air) this.nock(p, p.weapon.blows[0], p.want.use >= RULES.buffer && !p.using);
     } else if (p.want.use > 0 && loose && !held) {
       if (p.air) {
         const next = p.weapon.air[p.airCombo];
@@ -329,11 +341,14 @@ export class World {
         const n = p.comboT > 0 || p.act === "blow" ? p.combo : 0, next = p.weapon.blows[n];
         if (this.spend(p, next.cost)) this.strike(p, next, n, i, go ? yawOf(wx, wz) : p.yaw), (p.combo = (n + 1) % p.weapon.blows.length);
       }
+    } else if (i.guard && p.act === "none" && !p.air && guards(p)) {
+      this.begin(p, "guard");
     } else if (i.heat && p.act === "none" && !p.air && !held) {
       const f = this.fireNear(p);
       if (f) this.begin(p, "heat"), (p.yaw = yawOf(f.x - p.x, f.z - p.z));
     }
 
+    p.using = i.use;
     // 가로 움직임
     let vx = 0, vz = 0;
     if (p.act === "roll") {
@@ -355,11 +370,14 @@ export class World {
     } else if (p.act === "blow") {
       const q = p.move!, k = p.t > q.from * 0.6 && p.t < q.to ? q.step / (q.to - q.from * 0.6) : 0, ease = p.air ? (q.plunge ? 0.6 : 2) : 0.35;
       (vx = p.dx * k + wx * ease), (vz = p.dz * k + wz * ease);
+      if (q.behind && p.round) [vx, vz] = this.circle(p, q);
+      if (q.back && p.t >= q.to && p.t < q.free) (vx = (-p.dx * q.back) / (q.free - q.to)), (vz = (-p.dz * q.back) / (q.free - q.to));
+      if (q.shot && q.art && p.t >= q.from && !p.struck.includes(-6)) p.struck.push(-6), this.shoot(p, q, p.yaw, p.far, 1);
       // 여러 번 치는 것은 때마다 맞은 것을 잊는다
       if (q.waves?.some((t) => p.t >= t && p.t - TICK < t)) p.struck = [];
       if (q.slam && p.t >= q.from && !p.struck.includes(-8)) p.struck.push(-8), this.events.push({ type: "slam", who: p.id }), this.noise(p.x, p.z);
       // 받아치기는 막아 낸 다음에만 벤다
-      if (p.t >= q.from && (p.t < q.to + TICK || (q.plunge && p.air)) && (!q.guard || p.struck.includes(-9))) this.reach(p, q);
+      if (!q.shot && p.t >= q.from && (p.t < q.to + TICK || (q.plunge && p.air)) && (!q.guard || p.struck.includes(-9))) this.reach(p, q);
     } else if (p.act === "shove") {
       const q = RULES.shove, k = p.t < q.to ? 0.35 / q.to : 0;
       (vx = p.dx * k), (vz = p.dz * k);
@@ -368,6 +386,9 @@ export class World {
       if (held && p.t >= RULES.throw.at && p.t < RULES.throw.at + TICK * 1.5) p.pouring ? this.tip(p, held) : this.fling(p, held);
     } else if (p.act === "pound") {
       if (held && p.t >= RULES.pound.at && p.t < RULES.pound.at + TICK) this.pound(p, held);
+    } else if (p.act === "heat" && p.weapon.blows[0].shot) {
+      // 활은 달구지 않고 화살촉에 불을 붙인다
+      if ((p.blade.heat += TICK) > 0.7 && p.blade.burn <= 0) (p.blade.heat = 0), (p.blade.burn = FLAME_EDGE.keep), this.events.push({ type: "change", what: "blade", id: p.id, change: "ignite" });
     } else if (p.act === "heat") {
       // 기름 바른 날은 달궈지기 전에 불이 붙는다
       if ((p.blade.oil ?? 0) > 0 && p.blade.heat > 0.25) (p.blade.oil = 0), (p.blade.heat = 0), (p.blade.burn = FLAME_EDGE.keep), this.events.push({ type: "change", what: "blade", id: p.id, change: "ignite" });
@@ -385,16 +406,16 @@ export class World {
       const k = Math.max(0, 1 - p.t / 0.22);
       (vx = p.dx * k * 5), (vz = p.dz * k * 5);
     } else {
-      const slow = perk(p, "pace") * (held ? 1 - (this.strain(p, held) > 0.9 ? 0.72 : 0.55 * this.strain(p, held)) : p.tow ? this.effort(p) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null ? 0.55 : 1) * (1 - 0.18 * this.force("blizzard")) * (!p.air && p.y < 0.1 && this.floorAt(p.x, p.z) ? BRISK : 1), v = (p.air ? p.airV : i.run && !p.tow && !(held && this.strain(p, held) > 0.5) && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
+      const slow = perk(p, "pace") * (held ? 1 - (this.strain(p, held) > 0.9 ? 0.72 : 0.55 * this.strain(p, held)) : p.tow ? this.effort(p) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null || p.act === "draw" || p.act === "guard" ? 0.55 : 1) * (1 - 0.18 * this.force("blizzard")) * (!p.air && p.y < 0.1 && this.floorAt(p.x, p.z) ? BRISK : 1), v = (p.air ? p.airV : i.run && !p.tow && p.act === "none" && !(held && this.strain(p, held) > 0.5) && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
       // 출발과 멈춤이 뚝뚝 끊기지 않게 잠깐에 걸쳐 바뀐다. 공중에서는 더 둔하다
       const slick = !p.air && this.slippery(p.x, p.z, p.y), k = p.air ? 0.1 : slick ? 0.035 : go ? RULES.gain : RULES.slip;
       (p.gx += (wx * v - p.gx) * k), (p.gz += (wz * v - p.gz) * k);
       if (!go && Math.hypot(p.gx, p.gz) < 0.15) p.gx = p.gz = 0;
       (vx = p.gx), (vz = p.gz);
-      const face = i.face ?? (go ? yawOf(wx, wz) : null);
-      if (face !== null && !p.tow) p.yaw += turnTo(p.yaw, face) * Math.min(1, TICK * (p.air ? 8 : i.face !== null ? 24 : 15));
+      const face = (p.act === "draw" || p.act === "guard" ? i.aim : null) ?? i.face ?? (go ? yawOf(wx, wz) : null);
+      if (face !== null && !p.tow) p.yaw += turnTo(p.yaw, face) * Math.min(1, TICK * (p.air ? 8 : i.face !== null || p.act === "draw" || p.act === "guard" ? 24 : 15));
     }
-    if (p.act !== "none") (p.gx = vx * 0.5), (p.gz = vz * 0.5);
+    if (p.act !== "none" && p.act !== "draw" && p.act !== "guard") (p.gx = vx * 0.5), (p.gz = vz * 0.5);
     p.brush = 1;
     for (const t of this.thick.get(fold(p.x, p.z)) ?? []) if (!t.off && p.y < t.h * 0.7 && Math.hypot(p.x - t.x, p.z - t.z) < t.r + 0.2) p.brush = Math.min(p.brush, t.slow);
     for (const b of this.solid) if (b.kind === "bush" && b.gone <= 0 && !b.by && p.y < b.y + b.h * 0.7 && Math.abs(b.x - p.x) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.15) p.brush = Math.min(p.brush, 0.4);
@@ -453,7 +474,7 @@ export class World {
       }
     }
     p.rest = Math.max(0, p.rest - TICK);
-    if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * this.pant(p) * this.blessed(p, "wind") * TICK);
+    if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * (p.act === "guard" ? 0.4 : 1) * this.pant(p) * this.blessed(p, "wind") * TICK);
   }
   /** 사람이 설 수 있는 자리로 맞춘다. */
   fit(p: Player, x: number, z: number): [number, number] {

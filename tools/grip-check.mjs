@@ -44,7 +44,7 @@ const rows = await p.evaluate(async ([only, who]) => {
     for (let i = 0; i < ix.count; i += 3) {
       const [x, y, z] = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], n = si.getX(x), name = m.skeleton.bones[n].name;
       for (const [q, v] of [[x, A], [y, B], [z, C]]) v.fromBufferAttribute(pos, q);
-      if (!held || name === "held") {
+      if (!held || name === "held" || name === "off") {
         const s = Math.max(1, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / 0.06));
         for (let u = 0; u <= s; u++) for (let v = 0; v <= s - u; v++) pts.push([n, new V().addScaledVector(A, u / s).addScaledVector(B, v / s).addScaledVector(C, 1 - (u + v) / s)]);
       }
@@ -64,13 +64,18 @@ const rows = await p.evaluate(async ([only, who]) => {
     h.me.group.updateMatrixWorld(true);
     const boxes = Object.entries(body.box).map(([k, q]) => [k, q, mat(body.m, q.n).invert()]), inv = boxes.filter(([k]) => k !== "foreR"), sleeve = boxes.filter(([k]) => k === "foreR" || k === "armR").map(([, q, i]) => [q, i]), t = new V(), u = new V(), worst = {};
     const things = [];
-    if (!h.me.sheathed && !me.bed) things.push(["", body]);
+    if (!me.bed) {
+      // 오른손의 무기와 왼손의 방패나 활을 따로 잰다. 보이지 않는 것은 뺀다
+      const on = (n) => body.pts.filter(([b]) => body.m.skeleton.bones[b].name === n);
+      if (!h.me.sheathed) things.push(["", { ...body, pts: (body.right ??= on("held")) }]);
+      if (h.me.offhand && (body.left ??= on("off")).length) things.push(["왼손의 것", { ...body, pts: body.left }]);
+    }
     for (const [k, a] of [["물뿌리개", h.can], ["망치", h.hammer], ...h.prize]) if (a.group.visible) a.group.updateMatrixWorld(true), things.push([k, points(a, false)]);
     // 땅에서 집어 든 것
     if (me.hold >= 0 && !me.job) { const d = g.props[me.hold] ?? g.builds.get(me.hold); if (d) d.stand.updateMatrixWorld(true), things.push([w.bodies[me.hold].kind, points(d.actor, false)]); }
     for (const [k, c] of things) {
       if (!c) continue;
-      const mats = new Map(), size = k ? 1 : h.me.size;
+      const mats = new Map(), size = k && k !== "왼손의 것" ? 1 : h.me.size;
       let low = 0;
       for (const [n, q] of c.pts) {
         if (!mats.has(n)) mats.set(n, mat(c.m, n));
@@ -145,7 +150,7 @@ const rows = await p.evaluate(async ([only, who]) => {
   const one = (k) => { const all = w.bodies.filter((q) => q.kind === k && !q.made); if (all.every((q) => q.gone > 0)) w.restore(all[0]); return all.find((q) => q.gone <= 0); };
   const by = (q, d = 0.35) => () => { const o = q(); reset(o.x + o.r + d + 0.3, o.z), (me.yaw = Math.PI / 2); };
   const once = (o) => (i) => (i === 0 ? o : {}), pool = (l) => () => { const q = w.puddles.find((k) => k.spring && k.liquid === l); reset(q.x, q.z); };
-  const NAMES = ["검", "도끼", "곡괭이", "낫", "괭이", "물뿌리개", "큰 도끼", "철퇴"], TOOL = [0, 1, 2, 3, 4, "can", 5, 6];
+  const NAMES = ["검", "도끼", "곡괭이", "낫", "괭이", "물뿌리개", "큰 도끼", "철퇴", "단검", "레이피어", "긴 봉", "활"], TOOL = [0, 1, 2, 3, 4, "can", 5, 6, 7, 8, 9, 10];
   w.giveArms(), g.bag.sync(me);
   for (const [i, t] of TOOL.entries()) {
     const T = NAMES[i], open = () => reset();
@@ -157,6 +162,11 @@ const rows = await p.evaluate(async ([only, who]) => {
     await act(`${T}: 밀치기`, t, open, 45, once({ shove: true }));
     await act(`${T}: 다침`, t, open, 45, (k) => (k === 0 && w.wound(me, 5, me.x, me.z - 1), {}));
     if (t === "can") continue;
+    if (i > 5 && t !== 5 && t < 9) for (const [n, f] of [["서서 막기", {}], ["막고 걷기", { mx: 0.9 }]]) await act(`${T}: ${n}`, t, open, 50, () => ({ guard: true, aim: 0, ...f }));
+    if (t === 10) {
+      for (const [n, f] of [["당겨 쏘기", {}], ["걸으며 당겨 쏘기", { mx: 0.9 }]]) await act(`${T}: ${n}`, t, open, 110, (k) => ({ use: k < 65, aim: 0, far: 6, ...f }));
+      continue;
+    }
     await act(`${T}: 휘두르기 이어서`, t, open, 200, (k) => ({ use: k % 8 === 0 && k < 130, aim: 0 }));
     await act(`${T}: 걷다 휘두르기`, t, open, 100, (k) => ({ mx: k < 30 || k > 60 ? 1 : 0, use: k === 30, aim: -Math.PI / 2 }));
     await act(`${T}: 뛰어 치기`, t, open, 100, (k) => ({ jump: k === 0, use: k === 8 }));
@@ -164,7 +174,7 @@ const rows = await p.evaluate(async ([only, who]) => {
   }
   // 스킬은 끼울 수 있는 장비마다 모두 잰다
   w.teachAll();
-  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry"]], ["sickle", 3, ["spin", "hook", "flurry"]], ["greataxe", 5, ["spin", "sweep", "rise", "leap", "crush", "hook"]], ["mace", 6, ["sweep", "leap", "crush"]]])
+  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry", "bash"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry", "bash"]], ["sickle", 3, ["spin", "hook", "flurry"]], ["greataxe", 5, ["spin", "sweep", "rise", "leap", "crush", "hook"]], ["mace", 6, ["sweep", "leap", "crush", "bash", "quake"]], ["dagger", 7, ["dash", "parry", "flurry", "bash", "behind"]], ["rapier", 8, ["dash", "parry", "bash", "retreat"]], ["staff", 9, ["spin", "sweep", "flurry", "trip"]], ["bow", 10, ["longshot", "fan", "fireshot"]]])
     for (const id of ids) await act(`${arm}: 스킬 ${id}`, t, () => { reset(), (me.sets[arm][0] = id); }, 110, once({ skill: 0 }));
   await act("sword: 스킬 parry 되받기", 0, () => { reset(), (me.sets.sword[0] = "parry"); }, 90, (i) => { if (i === 14) w.wound(me, 1, me.x + 1, me.z, true); return once({ skill: 0 })(i); });
   me.sets.sword = ["dash", "spin", "pommel"];
@@ -247,7 +257,7 @@ const rows = await p.evaluate(async ([only, who]) => {
 await b.close();
 /** 칸(1/16) 단위. 이만큼까지는 옷이 접히거나 스치는 정도로 본다. */
 // 땅에 박거나 스치는 것이 맞는 동작
-const DIG = { "큰 도끼: 휘두르기 이어서": 7, "철퇴: 휘두르기 이어서": 5, "greataxe: 스킬 leap": 8, "greataxe: 스킬 crush": 8, "mace: 스킬 leap": 6, "mace: 스킬 crush": 6, "axe: 스킬 leap": 6, "axe: 스킬 crush": 6, "곡괭이: 구르기": 2.5, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "수확 감자": 5, "수확 얌": 5, "수확 카사바": 5, "곡괭이: 밭 없애기": 5 };
+const DIG = { "레이피어: 뛰어 치기": 12.5, "레이피어: 뛰어 두 번 치기": 12.5, "단검: 뛰어 두 번 치기": 3, "긴 봉: 휘두르기 이어서": 5, "staff: 스킬 trip": 2.5, "mace: 스킬 quake": 6, "큰 도끼: 휘두르기 이어서": 7, "철퇴: 휘두르기 이어서": 5, "greataxe: 스킬 leap": 8, "greataxe: 스킬 crush": 8, "mace: 스킬 leap": 6, "mace: 스킬 crush": 6, "axe: 스킬 leap": 6, "axe: 스킬 crush": 6, "곡괭이: 구르기": 2.5, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "수확 감자": 5, "수확 얌": 5, "수확 카사바": 5, "곡괭이: 밭 없애기": 5 };
 const LIMIT = 1.2, all = process.argv.includes("all");
 let bad = 0;
 // (아무렇게나 섞을 때는 도구 끝이 두어 장 땅을 스치기도 한다)

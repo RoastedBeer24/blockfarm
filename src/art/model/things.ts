@@ -568,6 +568,19 @@ export const things: ModelDef[] = [
   }),
 
   // 짚을 꼬아 감은 끈
+  // 화살: 쏘는 것(arrow)은 촉이 -Z를 보고, 떨어진 것은 세 대가 묶여 있다
+  make("arrow", (h) => {
+    h.add("root", [-0.25, -0.25, -5], [0.25, 0.25, 5], wood(from("#c89a5e"))), h.add("root", [-0.55, -0.55, -6.6], [0.55, 0.55, -4.8], mat(C.iron, { lift: 0.2 }));
+    h.add("root", [-0.85, -0.15, 3], [0.85, 0.15, 5.2], mat(C.red)), h.add("root", [-0.15, -0.85, 3], [0.15, 0.85, 5.2], mat(C.red));
+  }),
+  make("loot-arrow", (h) => {
+    for (const [y, z, a] of [[0.5, -1.2, 8], [0.5, 1.2, -7], [1.6, 0, 2]]) {
+      const rot: [number, number, number] = [0, a, 0], p: [number, number, number] = [0, y, z];
+      h.add("root", [-5, y - 0.35, z - 0.35], [4.2, y + 0.35, z + 0.35], wood(from("#c89a5e")), rot, p), h.add("root", [4, y - 0.6, z - 0.6], [6, y + 0.6, z + 0.6], mat(C.iron, { lift: 0.2 }), rot, p);
+      h.add("root", [-5.4, y - 0.2, z - 0.95], [-3, y + 0.2, z + 0.95], mat(C.red), rot, p);
+    }
+    h.add("root", [-0.8, 0, -2.1], [0.8, 2.3, 2.1], mat(C.straw));
+  }),
   make("loot-rope", (h) => {
     const cord: Paint = (t) => pick(C.straw, cel(t) - (Math.floor(on(t).u * 2 + on(t).v * 2) % 3 === 0 ? 0.25 : 0));
     ring(h, 3.8, 2.3, 0, 1.4, cord);

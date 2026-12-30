@@ -25,6 +25,8 @@ export const combat = {
     p.blow = n;
     p.yaw = i.aim ?? this.lean(p, face, move.reach + (move.step > 2 ? 2 : 0), false, !!move.precise);
     [p.dx, p.dz] = dirOf(p.yaw);
+    if (move.shot) p.far = i.far ?? Infinity;
+    if (move.behind) this.pickRound(p, move.reach + 0.6);
     this.events.push({ type: "swing", who: p.id, move, yaw: p.yaw });
   },
   end(this: World, p: Player): void {
@@ -94,7 +96,7 @@ export const combat = {
       const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz, ux = nx * 0.6 + fx * 0.4, uz = nz * 0.6 + fz * 0.4;
       // 무엇으로든 상한다. 다만 알맞은 연장은 몇 배로 잘 듣는다
       const bite = m.art ? 0 : p.weapon.bite?.[b.mat] ?? 0;
-      const g = this.guardOf(b), crit = !!m.precise && !!b.foe && this.pierced(p, m, b);
+      const g = this.guardOf(b), crit = !!b.foe && ((!!m.precise && this.pierced(p, m, b)) || (!!m.behind && Math.abs(turnTo(b.foe.yaw, yawOf(p.x - b.x, p.z - b.z))) > 1.7) || (!!p.weapon.breed && !!BREEDS[p.weapon.breed].keen && !(b.state.ice! > 0) && (b.foe.mood === "stun" || b.foe.mood === "splat")));
       const force = m.power * might(p) * (b.foe ? perk(p, "hunt") : 1) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1) * (b.mat === "stone" && !b.foe ? perk(p, "mine") : 1);
       const amount = Math.max(1, Math.round(crit ? force * (CRIT + 0.1 * mod(p.stats.dex) + (isLit(this, b) ? 0.5 : 0)) * (1 + perk(p, "crit")) : bite ? force * bite : force * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire * perk(p, "fire")) : 0;
       p.still = Math.max(p.still, crit ? m.stop + 0.07 : m.stop);
@@ -260,6 +262,7 @@ export const combat = {
       if (Math.hypot(x - p.x, z - p.z) > 0.05) (p.yaw = yawOf(x - p.x, z - p.z)), ([p.dx, p.dz] = dirOf(p.yaw));
       return void this.events.push({ type: "parry", who: p.id, x, z });
     }
+    if (blow && p.act === "guard" && this.facing(p, x, z) && (n = this.bear(p, n, x, z)) <= 0) return;
     n = Math.max(1, Math.round(n * this.guarded(p)));
     p.health -= n;
     p.hurtT = 0;

@@ -28,6 +28,11 @@ export const bones: BoneDef[] = [
   { name: "foreR", parent: "armR", pivot: [4.1, 13.2, 0] },
   { name: "foreL", parent: "armL", pivot: [-4.1, 13.2, 0] },
   { name: "held", parent: "foreR", pivot: [4.1, 9.2, 0] },
+  // 왼손에 드는 것: 방패, 활. cordA와 cordB는 활시위의 두 토막, nock은 메긴 화살이다 (화면에서 당긴다)
+  { name: "off", parent: "foreL", pivot: [-4.1, 9.2, 0] },
+  { name: "cordA", parent: "off", pivot: [-5.9, 11.6, -9.4] },
+  { name: "cordB", parent: "off", pivot: [-5.9, 11.6, 9.4] },
+  { name: "nock", parent: "off", pivot: [-5.9, 11.6, 0] },
   { name: "legR", parent: "tumble", pivot: [1.5, HIP, 0] },
   { name: "legL", parent: "tumble", pivot: [-1.5, HIP, 0] },
   { name: "shinR", parent: "legR", pivot: [1.5, 5, 0] },
@@ -948,4 +953,82 @@ const mace3: AnimDef = { ...cleave, name: "mace3", tracks: { ...cleave.tracks,
   armL: { rot: [[0, 0, 0, -8], [0.36, 50, 0, -22], [0.47, -40, 0, -34], [0.74, -36, 0, -32], [1, 0, 0, -5]] },
   foreL: { rot: [[0, 20, 0, 0], [0.36, 50, 0, 0], [0.47, 26, 0, 0], [0.74, 26, 0, 0], [1, 14, 0, 0]] },
 } };
-export const anims: AnimDef[] = [idle, ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cast, breathe, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, great1, great2, great3, mace1, mace3, twohand(idle, "idle-two", 1), twohand(go("walk", 0.72, 0.8), "walk-two", 5), twohand(go("run", 0.5, 1.1), "run-two", 4), sweep, rise, leap, crush, hook, parry, flurry, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];
+/** 손에 든 것에 맞춘 몸가짐. pose의 뼈만 바꾸고 다리와 몸의 흔들림은 그대로 둔다. sway는 걸음에 흔들리는 정도. */
+const bearing = (a: AnimDef, name: string, pose: Record<string, Turn>, sway: number): AnimDef => ({ ...a, name, tracks: { ...a.tracks, ...Object.fromEntries(Object.entries(pose).map(([k, q]) => [k, { rot: /^arm/.test(k) && sway ? wave(a.length, q, [sway, 0, 0]) : [[0, ...q], [a.length, ...q]] as Key[] }])) } });
+/** 끝을 그 몸가짐으로 맞춘다. from부터의 거두는 때를 바꾼다. */
+const settleTo = (def: AnimDef, from: number, pose: Record<string, Turn>): AnimDef => ({ ...def, tracks: { ...def.tracks, ...Object.fromEntries(Object.entries(pose).map(([k, q]) => [k, { ...def.tracks[k], rot: [...(def.tracks[k]?.rot ?? [[0, ...q] as Key]).filter(([u]) => u <= from), [0.95, ...q], [1, ...q]] as Key[] }])) } });
+// 단검: 짧게 두 번 찌르고, 거꾸로 세워 내리찍는다
+const jab2: AnimDef = { ...stab, name: "jab2", tracks: { ...stab.tracks,
+  tumble: { pos: [[0, 0, 0, 0], [0.2, 0, -0.8, 0.6], [0.3, 0, -1.6, -1], [0.48, 0, -1.2, 0], [0.6, 0, -1.8, -1.3], [0.74, 0, -1.6, -1.1], [1, 0, 0, 0]] },
+  body: { rot: [[0, 0, 10, 0], [0.2, 0, -20, 0], [0.3, -14, 26, 0], [0.48, -8, -14, 0], [0.6, -18, 30, 0], [0.74, -16, 28, 0], [1, 0, 0, 0]] },
+  head: { rot: [[0, 0, -8, 0], [0.2, 0, 16, 0], [0.3, 10, -22, 0], [0.48, 6, 10, 0], [0.6, 14, -26, 0], [0.74, 12, -24, 0], [1, 0, 0, 0]] },
+  armR: { rot: [[0, 40, 0, 0], [0.2, 10, -16, -6], [0.3, 88, -22, 0], [0.38, 88, -22, 0], [0.48, 24, -14, -4], [0.6, 94, -26, 0], [0.74, 92, -24, 0], [1, 14, 0, 5]] },
+  foreR: { rot: [[0, 40, 0, 0], [0.2, 92, 0, 0], [0.3, 2, 0, 0], [0.38, 4, 0, 0], [0.48, 84, 0, 0], [0.6, 0, 0, 0], [0.74, 2, 0, 0], [1, 14, 0, 0]] },
+  held: { rot: [[0, -60, 0, 0], [0.2, -98, 0, 0], [0.3, -78, 0, 0], [0.38, -78, 0, 0], [0.48, -100, 0, 0], [0.6, -78, 0, 0], [0.74, -78, 0, 0], [1, CARRY, 0, 0]] },
+  armL: { rot: [[0, 0, 0, -8], [0.2, 40, 0, -14], [0.3, -26, 0, -24], [0.48, 14, 0, -18], [0.6, -36, 0, -28], [0.74, -32, 0, -26], [1, 0, 0, -5]] },
+} };
+const fang: AnimDef = { ...stab, name: "fang", tracks: { ...stab.tracks,
+  tumble: { pos: [[0, 0, 0, 0], [0.32, 0, 0.6, 0.6], [0.46, 0, -2, -1.2], [0.74, 0, -1.9, -1], [1, 0, 0, 0]] },
+  body: { rot: [[0, 0, 0, 0], [0.32, 10, -24, 0], [0.46, -26, 24, 0], [0.74, -24, 22, 0], [1, 0, 0, 0]] },
+  head: { rot: [[0, 0, 0, 0], [0.32, -6, 20, 0], [0.46, 16, -18, 0], [0.74, 15, -16, 0], [1, 0, 0, 0]] },
+  armR: { rot: [[0, 40, 0, 0], [0.32, 136, -14, 0], [0.46, 70, -8, 0], [0.74, 66, -8, 0], [1, 14, 0, 5]] },
+  foreR: { rot: [[0, 30, 0, 0], [0.32, 46, 0, 0], [0.46, 14, 0, 0], [0.74, 16, 0, 0], [1, 14, 0, 0]] },
+  held: { rot: [[0, -80, 0, 0], [0.18, -150, 0, 0], [0.32, -226, 0, 0], [0.46, -138, 0, 0], [0.74, -136, 0, 0], [1, CARRY, 0, 0]] },
+} };
+/** 뒤로 돌아 찌르기: 낮게 돌아 들어가 찌른다. */
+const behind: AnimDef = retime(dash, "behind", [[0, 0], [0.24, 0.3], [0.241, 0.42], [0.32, 0.5], [0.56, 0.76], [1, 1]]);
+/** 자검의 몸가짐: 오른 어깨를 내밀고 끝을 앞으로 겨눈다. 왼팔은 뒤로 든다. */
+const FENCE: Record<string, Turn> = { armR: [46, -14, 4], foreR: [40, 0, 0], held: [-78, 0, 0], armL: [-34, 0, -30], foreL: [54, 0, 0] };
+const lunge = (name: string, high: number, turn: number): AnimDef => settleTo({ ...stab, name, tracks: { ...stab.tracks,
+  tumble: { pos: [[0, 0, 0, 0], [0.24, 0, -0.4, 0.8], [0.4, 0, -1.7, -1.5], [0.6, 0, -1.6, -1.4], [1, 0, 0, 0]] },
+  body: { rot: [[0, 0, 12, 0], [0.24, 2, turn, 0], [0.4, -14, 38, 0], [0.6, -13, 36, 0], [1, 0, 0, 0]] },
+  head: { rot: [[0, 0, -10, 0], [0.24, 0, -turn * 0.8, 0], [0.4, 10, -32, 0], [0.6, 9, -30, 0], [1, 0, 0, 0]] },
+  armR: { rot: [[0, 46, -14, 4], [0.24, 26, -16, 0], [0.4, high, -32, 0], [0.6, high - 2, -31, 0], [1, 14, 0, 5]] },
+  foreR: { rot: [[0, 40, 0, 0], [0.24, 78, 0, 0], [0.4, 0, 0, 0], [0.6, 2, 0, 0], [1, 14, 0, 0]] },
+  held: { rot: [[0, -78, 0, 0], [0.24, -94, 0, 0], [0.4, 8 - high, 0, 0], [0.6, 8 - high, 0, 0], [1, CARRY, 0, 0]] },
+  armL: { rot: [[0, -34, 0, -30], [0.24, -20, 0, -24], [0.4, -54, 0, -30], [0.6, -52, 0, -30], [1, 0, 0, -5]] },
+  legR: { rot: [[0, 0, 0, 0], [0.24, 8, 0, 0], [0.4, 42, 0, 3], [0.6, 40, 0, 3], [1, 0, 0, 0]] },
+  legL: { rot: [[0, 0, 0, 0], [0.24, -8, 0, 0], [0.4, -32, 0, -3], [0.6, -30, 0, -3], [1, 0, 0, 0]] },
+  shinR: { rot: [[0, 0, 0, 0], [0.4, -38, 0, 0], [0.6, -36, 0, 0], [1, 0, 0, 0]] }, shinL: { rot: [[0, 0, 0, 0], [1, 0, 0, 0]] },
+} }, 0.6, FENCE);
+/** 찌르고 뒤로 뛰어 물러난다. */
+const retreat: AnimDef = ((): AnimDef => { const a = lunge("retreat", 92, -18), q = retime(a, "retreat", [[0, 0], [0.24, 0.2], [0.4, 0.33], [0.6, 0.42], [1, 1]]); return { ...q, tracks: { ...q.tracks, tumble: { pos: [[0, 0, 0, 0], [0.2, 0, -0.4, 0.8], [0.33, 0, -1.7, -1.5], [0.42, 0, -1.4, -1.2], [0.58, 0, 1.8, 0.6], [0.78, 0, -0.8, 0], [1, 0, 0, 0]] } } }; })();
+// 봉: 두 손으로 좌우를 치고, 내지르고, 내려치고, 낮게 쓴다
+const LEFTY = { armL: { rot: [[0, 60, 0, 0], [0.36, 92, 26, 0], [0.53, 78, -40, 0], [0.68, 70, -44, 0], [1, 0, 0, -5]] as Key[] }, foreL: { rot: [[0, 20, 0, 0], [0.36, 14, 0, 0], [0.53, 22, 0, 0], [0.68, 30, 0, 0], [1, 14, 0, 0]] as Key[] } };
+const pole1: AnimDef = { ...toTwo({ ...cut("pole1", 1), tracks: { ...cut("pole1", 1).tracks, armR: { rot: [[0, 64, -36, 0], [0.2, 86, -54, 0], [0.36, 95, -70, 0], [0.53, 80, 52, 0], [0.68, 74, 66, 0], [1, 14, 0, 5]] }, armL: { rot: [[0, 40, 20, -8], [0.36, 86, -46, 0], [0.53, 70, 10, 0], [0.68, 60, 16, 0], [1, 0, 0, -5]] }, foreL: { rot: [[0, 20, 0, 0], [0.36, 40, 0, 0], [0.53, 16, 0, 0], [0.68, 24, 0, 0], [1, 14, 0, 0]] } } }, "pole1", 0.68) };
+// 거둘 때 봉이 얼굴 앞을 지나지 않게 앞으로 한 번 뻗었다 세운다
+for (const [k, q] of [["armR", [62, 0, 0]], ["foreR", [22, 0, 0]], ["held", [-46, 0, -10]], ["armL", [66, -22, 0]]] as [string, Turn][]) { const t = pole1.tracks[k].rot!; t.splice(t.findIndex(([u]) => u >= 0.8), 0, [0.8, ...q]); }
+const pole2: AnimDef = toTwo({ ...cut("pole2", -1), tracks: { ...cut("pole2", -1).tracks, ...LEFTY } }, "pole2", 0.68);
+const pole3: AnimDef = toTwo({ ...stab, tracks: { ...stab.tracks, armL: { rot: [[0, 40, 0, 0], [0.38, 30, -50, 0], [0.51, 84, -14, 0], [0.72, 80, -14, 0], [1, 0, 0, -5]] }, foreL: { rot: [[0, 20, 0, 0], [0.38, 60, 0, 0], [0.51, 8, 0, 0], [0.72, 10, 0, 0], [1, 14, 0, 0]] } } }, "pole3", 0.72);
+const pole4: AnimDef = toTwo(cleave, "pole4", 0.74);
+const trip: AnimDef = toTwo({ ...pole2, tracks: { ...pole2.tracks,
+  tumble: { pos: [[0, 0, 0, 0], [0.36, 0, -1.4, 0.6], [0.55, 0, -1.8, -0.6], [0.72, 0, -1.7, -0.4], [1, 0, 0, 0]], rot: [[0, 0, 0, 0], [0.36, 0, 24, 0], [0.55, 0, -24, 0], [0.72, 0, -28, 0], [1, 0, 0, 0]] },
+  armR: sweep.tracks.armR,
+  body: { rot: [[0, 0, 10, 0], [0.36, -8, 38, 0], [0.55, -14, -34, 0], [0.72, -14, -38, 0], [1, 0, 0, 0]] },
+  legR: { rot: [[0, 0, 0, 0], [0.36, 14, 0, 5], [0.72, 14, 0, 5], [1, 0, 0, 0]] }, legL: { rot: [[0, 0, 0, 0], [0.36, 26, 0, -5], [0.72, 26, 0, -5], [1, 0, 0, 0]] },
+  shinR: { rot: [[0, 0, 0, 0], [0.36, -40, 0, 0], [0.72, -40, 0, 0], [1, 0, 0, 0]] }, shinL: { rot: [[0, 0, 0, 0], [0.36, -50, 0, 0], [0.72, -50, 0, 0], [1, 0, 0, 0]] },
+} }, "trip", 0.72);
+const quake: AnimDef = { ...mace3, name: "quake" };
+/** 방패 치기: 왼 어깨를 넣으며 방패의 앞면으로 후린다. */
+const bash: AnimDef = { ...shove, name: "bash", tracks: { ...shove.tracks,
+  tumble: { pos: [[0, 0, 0, 0], [0.28, 0, -1, 1], [0.42, 0, -1.6, -1.6], [0.62, 0, -1.4, -1.4], [1, 0, 0, 0]] },
+  body: { rot: [[0, 0, 0, 0], [0.28, 4, 30, 0], [0.42, -20, -34, 0], [0.62, -18, -32, 0], [1, 0, 0, 0]] },
+  head: { rot: [[0, 0, 0, 0], [0.28, 0, -24, 0], [0.42, 14, 28, 0], [0.62, 12, 26, 0], [1, 0, 0, 0]] },
+  armL: { rot: [[0, 20, 0, -5], [0.28, 40, -56, 0], [0.42, 84, -34, 0], [0.62, 82, -34, 0], [1, 0, 0, -5]] },
+  foreL: { rot: [[0, 30, 0, 0], [0.28, 60, 0, 0], [0.42, 26, 0, 0], [0.62, 28, 0, 0], [1, 14, 0, 0]] },
+  armR: { rot: [[0, 10, 0, 5], [0.28, 20, 0, 14], [0.42, -30, 0, 20], [0.62, -28, 0, 20], [1, 0, 0, 5]] },
+  foreR: { rot: [[0, 14, 0, 0], [0.42, 30, 0, 0], [0.62, 30, 0, 0], [1, 14, 0, 0]] },
+  held: { rot: [[0, CARRY, 0, 0], [0.28, 4, 0, 0], [0.42, 34, 0, 0], [0.62, 30, 0, 0], [1, CARRY, 0, 0]] },
+} };
+/** 활의 몸가짐: 왼손에 비껴 들고 걷는다. */
+const ARCHER: Record<string, Turn> = { armL: [22, 0, -16], foreL: [34, 0, 0], off: [-40, 0, 0] };
+/** 활을 당긴 자세. 옆으로 서서 왼팔을 곧게 뻗고 오른손을 뺨까지 당긴다. 화면이 걷는 동작 위에 덧댄다. */
+export const DRAWN: Record<string, Turn> = { body: [0, -58, 0], head: [0, 54, 0], armL: [88, 56, 0], foreL: [0, 0, 0], off: [0, 0, 0], armR: [80, 0, 0], foreR: [6, 0, -92] };
+/** 방패로 막는 자세. */
+export const SHIELDED: Record<string, Turn> = { armL: [52, -46, 0], foreL: [36, 0, 0], off: [-12, 0, 0], armR: [4, 0, 16] };
+/** 쏘고 난 손: 시위를 놓은 오른손이 뒤로 빠진다. at은 놓는 때다. */
+const shot = (name: string, at: number): AnimDef => {
+  const flung: Record<string, Turn> = { ...DRAWN, armR: [70, -84, 0], foreR: [10, 0, -60], armL: [84, 56, 0] }, rest: Record<string, Turn> = { body: [0, 0, 0], head: [0, 0, 0], armR: [0, 0, 5], foreR: [14, 0, 0], ...ARCHER };
+  return { name, length: 1, loop: "once", tracks: Object.fromEntries(Object.keys(DRAWN).map((k) => [k, { rot: [...(at > 0.1 ? [[0, ...rest[k]], ...[0, 0.2, 0.4, 0.6, 0.8].map((u) => [at * (0.28 + 0.44 * u), ...({ ...DRAWN, armR: [80, 54 - 54 * u, 0], foreR: [6, 0, -30 - 62 * u] } as Record<string, Turn>)[k]]), [at * 0.72, ...DRAWN[k]]] : [[0, ...DRAWN[k]]]), [at, ...DRAWN[k]], [at + 0.12, ...flung[k]], [at + 0.26, ...flung[k]], [1, ...rest[k]]] as Key[] }])) };
+};
+export const anims: AnimDef[] = [idle, jab2, fang, behind, lunge("lunge1", 88, -10), lunge("lunge2", 100, -4), retreat, pole1, pole2, pole3, pole4, trip, quake, bash, shot("loose", 0.06), shot("longshot", 0.55), shot("fireshot", 0.55), shot("fan", 0.55), bearing(idle, "idle-fence", FENCE, 1), bearing(go("walk", 0.72, 0.8), "walk-fence", FENCE, 3), bearing(go("run", 0.5, 1.2), "run-fence", { ...FENCE, armR: [30, 0, 8] }, 6), bearing(idle, "idle-bow", ARCHER, 1), bearing(go("walk", 0.72, 0.8), "walk-bow", ARCHER, 6), bearing(go("run", 0.5, 1.2), "run-bow", ARCHER, 10), ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cast, breathe, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, great1, great2, great3, mace1, mace3, twohand(idle, "idle-two", 1), twohand(go("walk", 0.72, 0.8), "walk-two", 5), twohand(go("run", 0.5, 1.1), "run-two", 4), sweep, rise, leap, crush, hook, parry, flurry, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];

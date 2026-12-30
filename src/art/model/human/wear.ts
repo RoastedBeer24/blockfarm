@@ -808,6 +808,59 @@ export const wears: ModelDef[] = [
     h.add("held", [1.2, G - 0.4, -13.8], [7, G + 0.4, -10.6], mat(steel, { lift: 0.25 }));
     h.add("held", [3.5, G - 0.6, -15.8], [4.7, G + 0.6, -14.2], mat(steel, { lift: 0.3 }));
   }),
+  // 단검: 짧고 넓은 날
+  make("held-dagger", (h) => {
+    const G = 9.3;
+    h.add("held", [3.65, G - 0.5, -2.2], [4.55, G + 0.5, 2.2], mat(grip));
+    h.add("held", [3.4, G - 0.7, 2], [4.8, G + 0.7, 3.1], accent);
+    h.add("held", [3.35, G - 1.8, -3], [4.85, G + 1.8, -2], accent);
+    h.add("held", [3.75, G - 1.1, -7.6], [4.45, G + 1.1, -2.8], mat(steel, { lift: 0.1 }));
+    h.add("held", [3.75, G - 0.6, -9.4], [4.45, G + 0.6, -7.4], mat(steel, { lift: 0.3 }));
+  }),
+  // 레이피어: 가늘고 긴 날과 손을 감싸는 쇠테
+  make("held-rapier", (h) => {
+    const G = 9.3;
+    h.add("held", [3.65, G - 0.5, -2.4], [4.55, G + 0.5, 2.6], mat(grip));
+    h.add("held", [3.35, G - 0.75, 2.4], [4.85, G + 0.75, 3.8], accent);
+    h.add("held", [2.6, G - 1.5, -3.7], [5.6, G + 1.5, -2.7], accent);
+    h.add("held", [3.7, G - 2.4, -3.4], [4.5, G - 1.7, 2.6], accent);
+    h.add("held", [3.35, G - 2.8, -3.5], [4.85, G + 2.8, -2.9], mat(steel, { lift: -0.1 }));
+    h.add("held", [3.75, G - 0.55, -16.4], [4.45, G + 0.55, -3.5], mat(steel, { lift: 0.15 }));
+    h.add("held", [3.8, G - 0.35, -19], [4.4, G + 0.35, -16.2], mat(steel, { lift: 0.35 }));
+  }),
+  // 긴 봉: 양 끝에 쇠를 씌운 나무 봉
+  make("held-staff", (h) => {
+    const G = 9.3;
+    h.add("held", [3.5, G - 0.6, -19.4], [4.7, G + 0.6, 6.8], wood(from("#a06a42")));
+    for (const z of [-2, 3.4]) h.add("held", [3.35, G - 0.75, z], [4.85, G + 0.75, z + 2.4], mat(grip));
+    h.add("held", [3.25, G - 0.85, -21], [4.95, G + 0.85, -18], mat(steel, { lift: 0.05 }));
+    h.add("held", [3.25, G - 0.85, 6], [4.95, G + 0.85, 7.8], mat(steel, { lift: 0.05 }));
+  }),
+  // 짧은 활: 왼손에 든다. 양 끝이 궁수 쪽(+y)으로 휜다. 시위 두 토막과 화살은 따로 움직인다
+  make("held-bow", (h) => {
+    const G = 9.2, x0 = -6.4, x1 = -5.4, limb = wood(from("#8a5636"));
+    h.add("off", [x0 - 0.15, G - 0.75, -2], [x1 + 0.35, G + 0.75, 2], mat(grip));
+    for (const s of [-1, 1]) {
+      const span = (y: number, a: number, b: number, fat: number, tilt: number, p: Paint): void => h.add("off", [x0, y - fat, Math.min(s * a, s * b)], [x1, y + fat, Math.max(s * a, s * b)], p, [s * tilt, 0, 0], [-5.9, y, (s * (a + b)) / 2]);
+      span(G + 0.15, 1.8, 5, 0.65, -8, limb), span(G + 1, 4.6, 7.8, 0.6, -24, limb), span(G + 2.1, 7.2, 9.8, 0.5, -34, limb);
+      h.add("off", [x0 - 0.1, G + 2.1, Math.min(s * 9, s * 10)], [x1 + 0.1, G + 3, Math.max(s * 9, s * 10)], accent);
+    }
+    const cord: Paint = flat(hex("#efe3c6"));
+    h.add("cordA", [-6.05, 11.45, -9.4], [-5.75, 11.75, 0], cord), h.add("cordB", [-6.05, 11.45, 0], [-5.75, 11.75, 9.4], cord);
+    h.add("nock", [-6.15, -1.2, -0.25], [-5.65, 11.6, 0.25], wood(from("#c89a5e"))), h.add("nock", [-6.35, -2.6, -0.45], [-5.45, -1, 0.45], mat(steel, { lift: 0.2 }));
+    h.add("nock", [-6.5, 9.6, -0.15], [-5.3, 11.3, 0.15], accent), h.add("nock", [-6.05, 9.6, -0.7], [-5.75, 11.3, 0.7], accent);
+  }),
+  // 나무 방패: 쇠 테를 두른 둥근 판자. 왼 팔뚝의 바깥에 멘다
+  make("off-shield", (h) => {
+    const G = 9.6, board: Paint = wood(from("#a9744c")), rim = mat(steel, { lift: -0.1 });
+    h.add("off", [-6.5, G - 4.6, -2.8], [-5.6, G + 4.6, 2.8], board), h.add("off", [-6.45, G - 3.4, -4.4], [-5.65, G + 3.4, 4.4], board);
+    for (const s of [-1, 1]) {
+      h.add("off", [-6.75, G + (s > 0 ? 4.2 : -5.1), -3], [-5.5, G + (s > 0 ? 5.1 : -4.2), 3], rim), h.add("off", [-6.75, G - 3, s > 0 ? 4.1 : -5], [-5.5, G + 3, s > 0 ? 5 : -4.1], rim);
+      for (const t of [-1, 1]) h.add("off", [-6.7, G + (s > 0 ? 2.9 : -4.3), t > 0 ? 2.9 : -4.3], [-5.55, G + (s > 0 ? 4.3 : -2.9), t > 0 ? 4.3 : -2.9], rim);
+    }
+    h.add("off", [-7.4, G - 1.5, -1.5], [-6.4, G + 1.5, 1.5], mat(steel, { lift: 0.15 }));
+    h.add("off", [-5.7, G - 0.7, -1.7], [-5.1, G + 0.7, 1.7], mat(D.shoe));
+  }),
   make("held-pick", (h) => {
     const G = 9.3;
     h.add("held", [3.6, G - 0.5, -13], [4.6, G + 0.5, 5], wood(from("#a9744c")));

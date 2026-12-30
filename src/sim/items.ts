@@ -47,6 +47,7 @@ const GOODS = item({
   composter: { name: "퇴비통", price: 20, tile: "composter", about: "섬유, 짚, 남는 작물을 넣으면 3일 뒤 같은 수의 퇴비가 된다. 30개까지 들어간다" },
   stone: { name: "돌", price: 3, about: "바위에서 캔 돌" },
   shard: { name: "항아리 조각", price: 1, about: "깨진 항아리에서 나온 조각. 다시 구우면 항아리가 된다" },
+  arrow: { name: "화살", price: 2, fuel: 20, about: "활로 쏜다. 박힌 것은 가까이 가면 도로 줍는다. 불길을 지나면 불이 붙는다" },
   rope: { name: "끈", price: 6, about: "섬유나 짚을 꼬아 만든 끈" },
   flint: { name: "부싯돌", price: 8, about: "모닥불, 횃불, 마른 풀과 짚, 기름에 불을 붙인다. 닳지 않는다" },
   torch: { name: "횃불", price: 6, place: "torch", about: "땅에 놓고 불을 붙인다. 끄면 남은 만큼 다시 쓴다" },

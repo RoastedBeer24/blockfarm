@@ -1,5 +1,6 @@
 // 물건의 툴팁: 툴바, 가방, 출하 상자, 만들기 창 어디서든 물건 위에 마우스를 올리면 무엇인지 곁에 띄운다.
 // 화면의 어느 요소든 data-thing에 이름을 적으면 저절로 된다.
+import { BOW } from "../sim/archery";
 import { perk } from "../sim/calling";
 import { RECIPES } from "../sim/craft";
 import { CROPS, isTag, type Item, ITEM, TAGS } from "../sim/items";
@@ -24,7 +25,7 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
     if (n !== undefined) {
       const q = WEAPONS[n], hits = [...new Set(q.blows.map((b) => KIND[b.kind]))].join(", ");
       facts.push(["피해", `${hits} ${[...new Set(q.blows.map((b) => b.power))].join(", ")}`]);
-      const one = q.blows[0], pace = one.free;
+      const one = q.blows[0], pace = one.free + (one.shot ? BOW.full : 0);
       facts.push(["무게", `${q.mass}kg`], ["공격 속도", `${pace < 0.45 ? "빠르다" : pace < 0.6 ? "보통" : pace < 0.72 ? "느리다" : "매우 느리다"} (1초에 ${(1 / pace).toFixed(1)}번)`], ["스태미나", `한 번에 ${one.cost}`]);
       for (const [m, k] of Object.entries(q.bite ?? {})) facts.push([MAT[m] ?? m, `${k}배`]);
       const s = p.blades[n];

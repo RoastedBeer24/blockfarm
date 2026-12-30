@@ -202,5 +202,7 @@ npm run build           # 타입 검사와 빌드
 ## 무기를 더할 때 (60판)
 - 있는 분류의 새 무기는 `sim/weapons.ts`에 `make(이름, 분류, {...})` 한 줄과 `Arm`의 이름, `TOOLS`의 맨 뒤(번호가 입력과 저장에 쓰인다)에 더한다. 무게와 길이는 분류의 범위 안이어야 하고 `tests/breeds.test.ts`가 잰다.
 - 화면은 `wear.ts`의 `held-…` 모델, `bag.ts`(`Tool`, `TOOLS`, `WIELD`), `ui.ts`의 그림, `main.ts`의 `PHOTOS`에 더한다.
+- 왼손에 드는 것은 뼈 `off`에 만든다(방패 `off-shield`, 활 `held-bow`). 활시위(`cordA`, `cordB`)와 메긴 화살(`nock`)은 `actor.ts`의 `string`이 당긴 만큼 움직인다.
+- 걸으면서 하는 자세(막기, 당기기)는 동작이 아니라 `rig.ts`의 `SHIELDED`, `DRAWN`을 `me.over`로 덧댄다. 각도를 조금씩 바꿀 때는 `overName`을 적어야 매 장마다 처음부터 섞이지 않는다.
 - 새 분류는 `BREEDS`에 한 줄과 `rig.ts`의 동작, `arts.ts`의 `fits`에 어느 스킬이 맞는지 적는다. 두 손 무기는 `hands: 2`로 적으면 서기, 걷기, 달리기가 두 손 자세(`idle-two`, `walk-two`, `run-two`)가 된다. 휘두르는 동작은 `toTwo`로 감싸 그 자세로 끝나게 한다.
 - `tools/grip-check.mjs`(이름, 번호, 스킬), `tools/deeds-check.mjs`, `tools/flicker.mjs`의 목록에도 더한다.

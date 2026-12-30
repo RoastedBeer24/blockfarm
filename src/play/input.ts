@@ -18,6 +18,13 @@ export class Controls {
   ready = -1;
   /** 밀치기를 겨누고 있는가. */
   shoving = false;
+  private shoveAt = 0;
+  /** 방패를 들었는가. 들었으면 밀치기 단추를 누르고 있는 동안 막는다. */
+  shield: () => boolean = () => false;
+  /** 방패로 막고 있는가. 톡 치는 것은 밀치기다. */
+  get guarding(): boolean {
+    return this.shoving && this.shield() && performance.now() - this.shoveAt > 170;
+  }
   /** 집중하고 있는가. */
   get focusing(): boolean {
     return options.bind.focus.some((k) => this.keys.has(k));
@@ -115,7 +122,7 @@ export class Controls {
     if (on("roll")) this.once.add("roll");
     // 겨누는 동안의 상호작용과 들기 단추는 겨누던 것을 거두기만 한다
     if ((on("act") || on("grab")) && !this.lower()) this.grab(x, y, code, t, on("grab"));
-    if (on("shove")) (this.ready = -1), (this.shoving = true);
+    if (on("shove")) (this.ready = -1), (this.shoving = true), (this.shoveAt = performance.now());
     if (on("eat")) this.meal = true;
     if (on("run")) this.shift = t;
     if (on("skill3") && this.onTwist()) return true;
@@ -127,7 +134,7 @@ export class Controls {
     if (!this.keys.delete(code)) return;
     if (options.bind.run.includes(code) && t - this.shift < 220) this.once.add("roll");
     if (this.hold?.by === code) this.release(t);
-    if (this.shoving && options.bind.shove.includes(code)) (this.shoving = false), (this.pushed = true);
+    if (this.shoving && options.bind.shove.includes(code)) (this.pushed = !this.guarding), (this.shoving = false);
     if (this.ready >= 0 && options.bind[`skill${this.ready + 1}` as Action].includes(code)) (this.skill = this.ready), (this.ready = -1);
   }
   private grab(x: number, y: number, by: string, t: number, lift: boolean): void {

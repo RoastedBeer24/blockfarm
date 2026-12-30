@@ -88,6 +88,10 @@ export class Walls {
     }
     return false;
   }
+  /** 그 점이 벽 속인가 (날아가는 화살). */
+  solid(x: number, z: number, y: number): boolean {
+    return (this.cells.get(Math.floor(z) * 1000 + Math.floor(x)) ?? []).some((b) => !b.off && b.hi > y && b.lo < y && over(x, z, 0.03, b.p));
+  }
   /** 머리 위에서 처음 닿는 것의 높이. */
   roof(x: number, z: number, r: number, y: number): number {
     let low = Infinity;
