@@ -260,7 +260,7 @@ describe("슬라임", () => {
     const b = w.bodies.find((q) => q.foe)!;
     Object.assign(b, { x: 15, z: 15 });
     Object.assign(b.foe!, { mood: "stun", t: 0, wait: 99 });
-    Object.assign(p, { x: 13.7, z: 15 });
+    Object.assign(p, { x: 13.7, z: 15, taught: ["dash", "spin"], sets: { ...p.sets, sword: ["dash", "spin", "pommel"] } });
     return { w, p, b };
   };
   it("저항: 참격이 가장 안 듣고 타격이 그나마 듣는다", () => {

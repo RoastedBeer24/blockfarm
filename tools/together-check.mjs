@@ -97,6 +97,11 @@ await until(c, () => window.__play.net.drift > 1);
 const had = await a.evaluate(() => Object.values(window.__play.world.now.ordered).reduce((q, v) => q + v, 0));
 await c.evaluate(() => { for (let i = 0; i < 5; i++) window.__play.bag.onTrade({ buy: "seedCarrot" }); });
 ok("손님이 씨앗 다섯 개를 한 번에 주문한다", await until(a, (n) => Object.values(window.__play.world.now.ordered).reduce((q, v) => q + v, 0) === n + 5, had));
+// 손님이 장비 탭에서 바꾼 스킬은 방장의 세상에서도 같다
+await c.evaluate(() => { const g = window.__play; g.bag.show("bag"), document.querySelector("#togear").click(); }), await wait(500);
+await c.click('#baggear [data-art="pommel"]'), await c.click('#baggear [data-slot="2"]');
+ok("손님이 끼운 스킬이 방장의 창에서도 같다", await until(a, () => window.__play.world.now.players.find((q) => q.id === 2).sets.sword.join() === ",,pommel"));
+await c.evaluate(() => window.__play.bag.show(""));
 // 방장이 방을 닫으면 손님은 방장의 세상에서도 떠나고, 밤이 넘어간다
 await a.bringToFront(), await a.evaluate(() => window.__play.host.open()), await wait(500);
 ok("방을 닫으면 방장만 남고 잠들 수 있다", await a.evaluate(() => { const w = window.__play.world.now, d = w.day; w.rest(w.me); return w.players.length === 1 && w.day === d + 1; }));

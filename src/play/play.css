@@ -396,3 +396,34 @@ body:has(#skills[hidden]):has(#power[hidden]) #offer { bottom: 92px; }
 #menu .born.shot img { position: absolute; left: 4px; top: calc(50% - 39px); width: 78px; height: 78px; image-rendering: pixelated; opacity: 0; }
 #menu .born.shot img.ok { opacity: 1; }
 #station .win header { position: sticky; top: -4px; background: #fdf1d3; z-index: 1; }
+/* 장비 탭 */
+#baggear { flex: 1; min-height: 0; display: grid; grid-template-columns: 152px 1fr; gap: 16px; padding: 0 14px; }
+#baggear[hidden] { display: none; }
+#baggear h4 { margin: 8px 0 4px; font-size: 13px; color: #b4475f; }
+#baggear .left p { margin: 8px 0 0; font-size: 12px; opacity: 0.8; }
+#baggear .doll { height: 132px; display: grid; place-items: center; overflow: hidden; background: #bfe0da; border: 2px solid var(--ink); }
+#baggear .doll img { width: 132px; height: 132px; }
+#baggear .row { display: flex; }
+#baggear .right { display: flex; flex-direction: column; min-height: 0; }
+#baggear h3 { margin: 0; font-size: 18px; color: #b4475f; }
+#baggear h3 small { display: inline; margin-left: 8px; font-size: 12px; color: var(--ink); opacity: 0.8; }
+#baggear .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 18px; margin: 4px 0 6px; font-size: 13px; }
+#baggear .facts div { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+#baggear .facts i { font-style: normal; font-weight: 700; }
+#baggear .sets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#baggear .sets button { min-width: 0; min-height: 46px; padding: 0 2px; gap: 5px; font-size: 13px; font-weight: 700; line-height: 1.15; text-align: left; word-break: keep-all; }
+#baggear .sets .none span { opacity: 0.45; font-weight: 500; }
+#baggear .sets .aim { border-image-source: var(--slot-on); }
+#baggear kbd { font: inherit; font-weight: 700; color: #b4475f; }
+#baggear .arts { flex: 1; min-height: 0; overflow-y: auto; }
+#baggear .art { display: grid; grid-template-columns: 26px 94px 1fr auto; align-items: center; gap: 8px; min-height: 33px; padding: 0 6px; font-size: 13px; border-bottom: 1px solid #43304a30; }
+#baggear .art[role] { cursor: pointer; }
+#baggear .art[role]:hover, #baggear .art.on { background: #ffeeb0; }
+#baggear .art i { line-height: 0; }
+#baggear .art small { word-break: keep-all; font-size: 12px; opacity: 0.85; line-height: 1.2; }
+#baggear .art em { font-style: normal; font-size: 12px; font-weight: 700; white-space: nowrap; }
+#baggear .art.no > :not(em) { opacity: 0.42; }
+#baggear .art.no em { color: #8a6a4a; }
+#baggear .art button { min-height: 26px; padding: 0 2px; font-size: 12px; }
+#skills button[hidden] { display: none; }
+#skills i { display: grid; }

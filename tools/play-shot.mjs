@@ -23,6 +23,8 @@ const RUNS = [
   { name: "axe-d", at: OPEN, aim: CAM, pick: 1, keys: { jump: [2], use: [14] }, shots: [20, 26, 32, 40], near: true },
   { name: "raze", at: [15.5, 15.2], yaw: Math.PI, warm: true, pick: 2, plot: true, keys: {}, deed: "raze", shots: [10, 18, 26, 40], near: true, dist: 6 },
   { name: "stump", at: [32.2, 13.9], yaw: E, stump: true, warm: true, pick: 1, keys: {}, deed: "chop", shots: [2, 30, 90, 130, 170], near: true, dist: 9 },
+  // 스킬: art는 [장비, 스킬]. 옆에서도 본다
+  ...[["sword", "rise"], ["sword", "crush"], ["sword", "parry"], ["sword", "flurry"], ["axe", "sweep"], ["axe", "rise"], ["axe", "leap"], ["axe", "crush"], ["axe", "hook"], ["axe", "flurry"], ["sickle", "hook"], ["sickle", "flurry"]].map((art) => ({ name: `art-${art.join("-")}`, at: OPEN, aim: CAM - 0.7, art, pick: { sword: 0, axe: 1, sickle: 3 }[art[0]], keys: { skill0: [30] }, shots: [38, 46, 52, 58, 64, 70, 78, 90, 104], near: true, dist: 5.5 })),
   { name: "jump", at: OPEN, aim: CAM, keys: { jump: [0] }, shots: [3, 10, 18, 26, 34, 40], near: true },
   { name: "air", at: OPEN, aim: CAM, keys: { jump: [0], use: [8, 26] }, shots: [14, 20, 25, 33, 41, 52], near: true },
   { name: "shove", at: [24.4, 18.4], aim: E, keys: { shove: [0] }, shots: [6, 12, 16, 24, 34, 60], near: true },
@@ -117,6 +119,8 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         if (r.set?.pail) w0.fillTo(w0.bodies.filter((b) => b.kind === "pail").at(-1), r.set.pail, "water");
         if (r.soak) Object.assign(w0.bodies.find((b) => b.foe && b.gone <= 0).foe, { soak: r.soak, full: 1 });
         if (r.blade) me.blade.burn = 14;
+        w0.teachAll(), (me.sets.sword = ["dash", "spin", "pommel"]);
+        if (r.art) me.sets[r.art[0]][0] = r.art[1];
         if (r.ignite) w0.bodies.find((b) => b.kind === r.ignite).state.burn = 9;
         if (r.light) w0.puddles.find((q) => q.liquid === "oil").burn = 5;
         for (const name of r.fire ?? []) w0.kindle(w0.bodies.filter((b) => b.fix?.name === name).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]);

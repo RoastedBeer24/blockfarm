@@ -21,6 +21,7 @@ import { combat } from "./combat";
 import { elements } from "./elements";
 import { liquid } from "./liquid";
 import { objects } from "./objects";
+import { artAt, arts, freshSets } from "./arts";
 import { kinOf, POWERS, powers } from "./species";
 import { slime } from "./slime";
 import { chest } from "./chest";
@@ -32,7 +33,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -117,7 +118,7 @@ export class World {
   }
   join(id: number, x: number, z: number, stats: Stats = plain()): Player {
     const p: Player = {
-      id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, stats, skills: { farm: 0, gather: 0, fight: 0 }, points: 0, still: 0,
+      id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, stats, skills: { farm: 0, gather: 0, fight: 0 }, points: 0, sets: freshSets(), taught: [], still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
       want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0, power: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, feels: 17, cold: 0, snug: 0, numb: false, sweat: false, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), ...this.startKit() }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
     };
@@ -251,6 +252,7 @@ export class World {
     if (p.tow && (p.want.use > 0 || p.want.roll > 0 || p.want.jump > 0 || p.want.shove > 0 || p.want.grab > 0 || p.later.deed || p.act !== "none")) (p.want.grab = 0), this.untow(p);
     if (i.trade) this.trade(p, i.trade);
     if (i.raise) this.raise1(p, i.raise);
+    if (i.fit) this.fitArt(p, i.fit);
     // 베기나 캐기는 끝날 때까지 이어진다. 움직이거나 다른 것을 하면 그친다
     if (p.chore) {
       const b = this.bodies[p.chore.target], stop = b.gone > 0 || !!b.stump !== p.chore.stump || go || held || p.want.roll > 0 || p.want.use > 0 || p.want.jump > 0 || p.act === "hurt" || Math.hypot(b.x - p.x, b.z - p.z) > b.r + 2;
@@ -314,9 +316,9 @@ export class World {
       this.events.push({ type: "shove", who: p.id });
     } else if (p.want.power > 0 && loose && !held && !p.air && this.invoke(p, i)) {
       p.combo = 0;
-    } else if (p.want.skill > 0 && loose && !held && !p.air && p.weapon.skills[p.pick] && this.spend(p, p.weapon.skills[p.pick].cost)) {
+    } else if (p.want.skill > 0 && loose && !held && !p.air && artAt(p, p.pick) && this.spend(p, artAt(p, p.pick)!.cost)) {
       p.combo = 0;
-      this.strike(p, p.weapon.skills[p.pick], 0, i, go ? yawOf(wx, wz) : p.yaw);
+      this.strike(p, artAt(p, p.pick)!, 0, i, go ? yawOf(wx, wz) : p.yaw);
     } else if (p.want.use > 0 && loose && !held) {
       if (p.air) {
         const next = p.weapon.air[p.airCombo];
@@ -351,7 +353,11 @@ export class World {
     } else if (p.act === "blow") {
       const q = p.move!, k = p.t > q.from * 0.6 && p.t < q.to ? q.step / (q.to - q.from * 0.6) : 0, ease = p.air ? (q.plunge ? 0.6 : 2) : 0.35;
       (vx = p.dx * k + wx * ease), (vz = p.dz * k + wz * ease);
-      if (p.t >= q.from && (p.t < q.to + TICK || (q.plunge && p.air))) this.reach(p, q);
+      // 여러 번 치는 것은 때마다 맞은 것을 잊는다
+      if (q.waves?.some((t) => p.t >= t && p.t - TICK < t)) p.struck = [];
+      if (q.slam && p.t >= q.from && !p.struck.includes(-8)) p.struck.push(-8), this.events.push({ type: "slam", who: p.id }), this.noise(p.x, p.z);
+      // 받아치기는 막아 낸 다음에만 벤다
+      if (p.t >= q.from && (p.t < q.to + TICK || (q.plunge && p.air)) && (!q.guard || p.struck.includes(-9))) this.reach(p, q);
     } else if (p.act === "shove") {
       const q = RULES.shove, k = p.t < q.to ? 0.35 / q.to : 0;
       (vx = p.dx * k), (vz = p.dz * k);

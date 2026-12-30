@@ -191,3 +191,10 @@ npm run build           # 타입 검사와 빌드
 - 나무마다 따로 있어야 하는 물건은 `items.ts`의 `WOODEN`에 적고, 모델은 `inWoods`로 만든다. 화면은 `main.ts`의 `GRAINED`에 종류를 더한다.
 - 아무것이나 되는 재료는 제작표에 태그(`"#trunk": 2`)로 적는다. 새 태그는 `TAGS`와 `TAG_NAMES`에 적는다.
 - 농장의 붙박이를 넣거나 빼면 저장의 차례가 밀린다. 새 것은 `farm.ts`의 `late`처럼 맨 뒤에 두고, 빼는 것은 `rim.beyond`처럼 표시만 해서 `Farm.moved`에 남긴다.
+
+## 무기 스킬을 더할 때 (59판)
+- `sim/arts.ts`의 `ARTS`에 한 줄(이름, 끼울 장비, 배우는 레벨, 움직임), `rig.ts`에 스킬 이름과 같은 동작, `ui.ts`에 그림을 더하고 `npx tsx tools/model.ts '^body$'`로 뽑는다. 저장, 함께하기, 장비 탭, 단추는 저절로 따라온다.
+- 동작에서 치는 때는 `from`과 `to`를 `time`으로 나눈 값에 맞춘다. 있는 동작의 때만 옮길 때는 `retime`을 쓴다.
+- 띄우기(`up`), 끌어오기(`pull`), 땅 울리기(`slam`), 언 것 깨기(`crack`), 막기(`guard`), 여러 번 치기(`waves`)는 표에 적기만 하면 된다.
+- NPC에게 배우는 스킬은 `level`을 비우고, 배울 때 `Player.taught`에 넣는다.
+- `tools/grip-check.mjs`와 `tools/deeds-check.mjs`의 스킬 목록에도 더한다.

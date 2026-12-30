@@ -158,7 +158,8 @@ const out = await p.evaluate(async () => {
     beside(q, 0.2);
     step(80, (i) => ({ wield: tool,  use: i % 40 === 0, skill: !tool && i === 60 ? 1 : -1, aim: Math.PI / 2 }));
   });
-  for (const s of [0, 1, 2]) test(`스킬 ${s}`, () => (reset(), step(70, (i) => ({ skill: i === 0 ? s : -1 }))));
+  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry"]], ["sickle", 3, ["spin", "hook", "flurry"]]])
+    for (const id of ids) test(`스킬 ${arm} ${id}`, () => (reset(), w.teachAll(), (me.sets[arm][0] = id), step(4, () => ({ wield: t })), step(90, (i) => ({ wield: t, skill: i === 0 ? 0 : -1 }))));
   test("공중 공격", () => (reset(), step(90, (i) => ({ jump: i === 0, use: i === 8 || i === 28 }))));
   // ---- 사라지고 돌아오기: 붙박이와 물건 전부
   for (const how of ["cut", "broke", "ash", "felled"]) for (const n of [...names, ...kinds, "grass"]) test(`${n} ${how}`, () => {

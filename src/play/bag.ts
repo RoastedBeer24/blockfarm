@@ -246,7 +246,9 @@ export class BagView {
     $("#bagname").textContent = ship ? "출하 상자" : into ? "보관 상자" : "가방";
     $("#bagwin").classList.toggle("shipping", ship);
     $("#bagwin").classList.toggle("storing", into), ($("#chest").hidden = !into);
-    ($("#toseed").hidden = !ship), ($("#seeds").hidden = !seeds), ($("#tidy").hidden = seeds);
+    ($("#toseed").hidden = !ship), ($("#seeds").hidden = !seeds);
+    // 가방 창에서는 연 탭이 정한다 (main.ts의 page)
+    if (this.open !== "bag") $("#tidy").hidden = seeds;
     $("#toseed").classList.toggle("on", seeds), ship && $("#bagname").classList.toggle("on", !seeds);
     // 가방 창의 탭(만들기, 도감, 인물)이 가린 것은 건드리지 않는다
     if (this.open !== "bag") $("#grid").hidden = $("#about").hidden = seeds;

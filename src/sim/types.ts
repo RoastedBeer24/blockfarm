@@ -1,5 +1,6 @@
 // 계산이 다루는 것들의 모양과 숫자. 함수는 두지 않는다.
 import type { ClassId, OriginId } from "./calling";
+import type { ArtId, Fit, Sets } from "./arts";
 import type { Power, SpeciesId } from "./species";
 import type { Rich } from "./manure";
 import type { Skill, Stat, Stats } from "./growth";
@@ -84,6 +85,8 @@ export interface Input {
   craft?: { make: Item; count: number } | null;
   /** 올릴 능력치. */
   raise?: Stat | null;
+  /** 장비의 칸에 스킬을 끼우거나 뺀다. */
+  fit?: Fit | null;
   /** 던질 곳을 고르는 동안 바라볼 쪽. */
   face: number | null;
   /** 겨눈 방향과 거리. 없으면 저절로 겨눈다. */
@@ -106,6 +109,8 @@ export interface Player {
   act: Act; t: number; blow: number; move: Blow | null; weapon: Weapon;
   /** 능력치와 기술 (growth.ts). points는 아직 쓰지 않은 능력치 점수. */
   stats: Stats; skills: Record<Skill, number>; points: number;
+  /** 장비마다 끼운 스킬 셋과, 레벨이 아닌 길로 배운 스킬 (arts.ts). */
+  sets: Sets; taught?: ArtId[];
   /** 맞는 순간의 멈춤. */
   still: number;
   health: number; hurtT: number; stamina: number; rest: number; tired: number;
@@ -344,7 +349,8 @@ export type Happening =
   | { type: "felled"; target: number; x: number; y: number; z: number; dx: number; dz: number; burnt?: boolean }
   | { type: "timber" | "logs"; x: number; z: number; dx: number; dz: number; coal: number }
   | { type: "pour"; who: number; liquid: Liquid; x: number; z: number; x1: number; z1: number }
-  | { type: "level"; who: number; skill: Skill; level: number }
+  | { type: "level"; who: number; skill: Skill; level: number; /** 이 레벨에서 배운 스킬. */ arts?: ArtId[] }
+  | { type: "parry"; who: number; x: number; z: number }
   | { type: "wriggle"; who: number; target: number }
   | { type: "plop"; x: number; y: number; z: number; power: number; liquid: Liquid }
   | { type: "drip"; x: number; y: number; z: number; liquid: Liquid }
@@ -396,7 +402,7 @@ export interface Save {
   /** 땅의 판. 1은 돌담이 생긴 뒤의 것이고, 적지 않은 것은 나무 울타리가 있던 때의 것이다. */
   lay?: number;
   v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?, Bed?, Rich?][];
-  stats?: Stats; skills?: Record<Skill, number>; points?: number;
+  stats?: Stats; skills?: Record<Skill, number>; points?: number; sets?: Sets; taught?: ArtId[];
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */

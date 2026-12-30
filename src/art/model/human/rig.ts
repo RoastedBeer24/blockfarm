@@ -833,4 +833,86 @@ const drop: AnimDef = {
     held: { rot: [[0, CARRY, 0, 0], [0.24, 24, 0, 0], [0.33, -50, 0, 0], [0.7, -44, 0, 0], [1, CARRY, 0, 0]] },
   },
 };
-export const anims: AnimDef[] = [idle, ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cast, breathe, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];
+// ---- 무기 스킬의 동작 (sim/arts.ts). 치는 때는 표의 from과 to에 맞춘다
+type Track = Partial<Record<"rot" | "pos", Key[]>>;
+/** 동작의 때를 옮긴다. map은 [앞의 때, 새 때]들이다. */
+const retime = (def: AnimDef, name: string, map: [number, number][], more: Record<string, Track> = {}): AnimDef => {
+  const to = (t: number): number => { const i = Math.max(1, map.findIndex(([a]) => a >= t)), [a, x] = map[i - 1], [b, y] = map[i]; return Math.round((x + ((t - a) / (b - a || 1)) * (y - x)) * 1000) / 1000; };
+  return { ...def, name, tracks: { ...Object.fromEntries(Object.entries(def.tracks as Record<string, Track>).map(([bone, t]) => [bone, Object.fromEntries(Object.entries(t).map(([ch, keys]) => [ch, keys!.map(([u, ...v]) => [to(u), ...v] as Key)]))])), ...more } };
+};
+/** 휩쓸기: 되돌려 휩쓰는 것보다 몸을 더 크게 튼다. */
+const sweep: AnimDef = { ...hew2, name: "sweep", tracks: { ...hew2.tracks,
+  tumble: { pos: [[0, 0, 0, 0], [0.36, 0, -1.8, 0.4], [0.55, 0, -1.6, -1], [0.7, 0, -1.4, -0.8], [1, 0, 0, 0]], rot: [[0, 0, 0, 0], [0.36, 0, 38, 0], [0.55, 0, -30, 0], [0.7, 0, -40, 0], [1, 0, 0, 0]] },
+} };
+/** 올려 베기: 몸을 낮춰 앞 아래에서 퍼 올린다. */
+const rise: AnimDef = {
+  name: "rise", length: 1, loop: "once",
+  tracks: {
+    tumble: { pos: [[0, 0, 0, 0], [0.33, 0, -2.6, 1], [0.48, 0, 0.6, -1.2], [0.68, 0, 0.4, -1], [1, 0, 0, 0]] },
+    body: { rot: [[0, 0, 0, 0], [0.33, -20, -34, 0], [0.48, 14, 26, 0], [0.68, 12, 28, 0], [1, 0, 0, 0]] },
+    head: { rot: [[0, 0, 0, 0], [0.33, 14, 28, 0], [0.48, -6, -20, 0], [0.68, -6, -20, 0], [1, 0, 0, 0]] },
+    armR: { rot: [[0, 20, 0, 5], [0.33, 26, -14, 16], [0.42, 84, 0, 4], [0.48, 140, 8, -8], [0.68, 146, 8, -10], [1, 0, 0, 5]] },
+    foreR: { rot: [[0, 14, 0, 0], [0.33, 20, 0, 0], [0.48, 4, 0, 0], [0.68, 10, 0, 0], [1, 14, 0, 0]] },
+    held: { rot: [[0, CARRY, 0, 0], [0.33, -34, 0, 0], [0.42, -58, 0, 0], [0.48, -52, 0, 0], [0.68, -30, 0, 0], [1, CARRY, 0, 0]] },
+    armL: { rot: [[0, 0, 0, -5], [0.33, 40, 0, -18], [0.48, -34, 0, -34], [0.68, -30, 0, -30], [1, 0, 0, -5]] },
+    foreL: { rot: [[0, 14, 0, 0], [0.33, 40, 0, 0], [0.48, 20, 0, 0], [1, 14, 0, 0]] },
+    legR: { rot: [[0, 0, 0, 0], [0.33, 34, 0, 4], [0.48, -14, 0, 3], [0.68, -12, 0, 3], [1, 0, 0, 0]] },
+    legL: { rot: [[0, 0, 0, 0], [0.33, 44, 0, -4], [0.48, 20, 0, -3], [0.68, 18, 0, -3], [1, 0, 0, 0]] },
+    shinR: { rot: [[0, 0, 0, 0], [0.33, -62, 0, 0], [0.48, -6, 0, 0], [1, 0, 0, 0]] },
+    shinL: { rot: [[0, 0, 0, 0], [0.33, -58, 0, 0], [0.48, -16, 0, 0], [1, 0, 0, 0]] },
+    hairBack: { rot: [[0, 0, 0, 0], [0.33, 10, 0, 0], [0.5, -34, 0, 0], [0.7, 6, 0, 0], [1, 0, 0, 0]] },
+    back: { rot: [[0, 0, 0, 0], [0.5, -30, 0, 0], [1, 0, 0, 0]] },
+  },
+};
+/** 뛰어 찍기: 무릎을 굽혔다가 높이 뛰어올라 온몸으로 내리찍는다. */
+const leap: AnimDef = retime(cleave, "leap", [[0, 0], [0.36, 0.34], [0.47, 0.48], [0.74, 0.74], [1, 1]], {
+  tumble: { pos: [[0, 0, 0, 0], [0.1, 0, -2.2, 0], [0.24, 0, 6.5, 0], [0.34, 0, 9.5, 0], [0.42, 0, 5, -0.6], [0.48, 0, -2.4, -1.4], [0.74, 0, -2.4, -1.4], [1, 0, 0, 0]] },
+  legR: { rot: [[0, 0, 0, 0], [0.1, 40, 0, 0], [0.24, 20, 0, 0], [0.36, 62, 0, 0], [0.48, 44, 0, 4], [0.74, 42, 0, 4], [1, 0, 0, 0]] },
+  legL: { rot: [[0, 0, 0, 0], [0.1, 40, 0, 0], [0.24, -20, 0, 0], [0.36, 30, 0, 0], [0.48, 10, 0, -4], [0.74, 10, 0, -4], [1, 0, 0, 0]] },
+  shinR: { rot: [[0, 0, 0, 0], [0.1, -64, 0, 0], [0.24, -30, 0, 0], [0.36, -92, 0, 0], [0.48, -52, 0, 0], [0.74, -50, 0, 0], [1, 0, 0, 0]] },
+  shinL: { rot: [[0, 0, 0, 0], [0.1, -64, 0, 0], [0.24, -20, 0, 0], [0.36, -80, 0, 0], [0.48, -62, 0, 0], [0.74, -60, 0, 0], [1, 0, 0, 0]] },
+  hairBack: { rot: [[0, 0, 0, 0], [0.24, 12, 0, 0], [0.44, -46, 0, 0], [0.6, 4, 0, 0], [1, 0, 0, 0]] },
+  back: { rot: [[0, 0, 0, 0], [0.44, -60, 0, 0], [0.6, -6, 0, 0], [1, 0, 0, 0]] },
+});
+/** 힘껏 내려치기: 오래 치켜들고 모았다가 쪼갠다. */
+const crush: AnimDef = retime(cleave, "crush", [[0, 0], [0.36, 0.34], [0.361, 0.5], [0.47, 0.58], [0.74, 0.8], [1, 1]]);
+/** 걸어 당기기: 팔을 길게 뻗어 걸고, 몸을 젖히며 끌어온다. */
+const hook: AnimDef = {
+  name: "hook", length: 1, loop: "once",
+  tracks: {
+    tumble: { pos: [[0, 0, 0, 0], [0.2, 0, -0.6, 0.8], [0.36, 0, -2, -1.6], [0.46, 0, -2, -1.4], [0.62, 0, -1.6, 1.6], [0.78, 0, -1.2, 1.2], [1, 0, 0, 0]] },
+    body: { rot: [[0, 0, 0, 0], [0.2, 4, -34, 0], [0.36, -20, 32, 0], [0.46, -18, 30, 0], [0.62, 14, -22, 0], [0.78, 10, -18, 0], [1, 0, 0, 0]] },
+    head: { rot: [[0, 0, 0, 0], [0.2, 0, 28, 0], [0.36, 16, -26, 0], [0.46, 14, -24, 0], [0.62, -8, 18, 0], [0.78, -6, 14, 0], [1, 0, 0, 0]] },
+    armR: { rot: [[0, 30, 0, 5], [0.2, 30, -20, 6], [0.36, 96, -24, 0], [0.46, 94, -24, 0], [0.62, 44, -20, 14], [0.78, 34, -14, 12], [1, 0, 0, 5]] },
+    foreR: { rot: [[0, 30, 0, 0], [0.2, 80, 0, 0], [0.36, 2, 0, 0], [0.46, 4, 0, 0], [0.62, 70, 0, 0], [0.78, 60, 0, 0], [1, 14, 0, 0]] },
+    held: { rot: [[0, -50, 0, 0], [0.2, -70, 0, 0], [0.36, -72, 0, 0], [0.46, -72, 0, 0], [0.62, -60, 0, 0], [0.78, -50, 0, 0], [1, CARRY, 0, 0]] },
+    armL: { rot: [[0, 0, 0, -5], [0.2, 40, 0, -16], [0.36, -46, 0, -28], [0.46, -42, 0, -26], [0.62, 30, 0, -30], [1, 0, 0, -5]] },
+    foreL: { rot: [[0, 14, 0, 0], [0.36, 24, 0, 0], [0.62, 50, 0, 0], [1, 14, 0, 0]] },
+    legR: { rot: [[0, 0, 0, 0], [0.36, -32, 0, 3], [0.46, -30, 0, 3], [0.62, 14, 0, 4], [0.78, 12, 0, 4], [1, 0, 0, 0]] },
+    legL: { rot: [[0, 0, 0, 0], [0.36, 38, 0, -3], [0.46, 36, 0, -3], [0.62, 30, 0, -4], [0.78, 26, 0, -4], [1, 0, 0, 0]] },
+    shinR: { rot: [[0, 0, 0, 0], [0.62, -40, 0, 0], [0.78, -34, 0, 0], [1, 0, 0, 0]] },
+    shinL: { rot: [[0, 0, 0, 0], [0.36, -34, 0, 0], [0.62, -44, 0, 0], [0.78, -38, 0, 0], [1, 0, 0, 0]] },
+    back: { rot: [[0, 0, 0, 0], [0.4, -34, 0, 0], [0.64, 0, 0, 0], [1, 0, 0, 0]] },
+  },
+};
+/** 받아치기: 날을 몸 앞에 비스듬히 세워 막고 버티다가, 되받아 벤다. */
+const parry: AnimDef = (() => {
+  const hit = retime(cut("parry", 1), "parry", [[0, 0.46], [0.36, 0.53], [0.53, 0.64], [0.68, 0.76], [1, 1]]), block: Record<string, Turn> = {
+    body: [4, 16, 0], head: [0, -14, 0], armR: [56, 26, 0], foreR: [44, 0, 0], held: [-6, 0, 38], armL: [62, -20, 0], foreL: [70, 0, 0], legR: [16, 0, 5], legL: [18, 0, -5], shinR: [-34, 0, 0], shinL: [-36, 0, 0],
+  };
+  return { ...hit, tracks: Object.fromEntries(Object.entries(hit.tracks as Record<string, Track>).map(([bone, t]) => {
+    const q = block[bone];
+    if (!q) return [bone, t];
+    return [bone, { ...t, rot: [[0, ...(bone === "held" ? [CARRY, 0, 0] : ([q[0] * 0.5, q[1] * 0.5, 0] as Turn))], [0.05, ...q], [0.47, ...q], ...t.rot!.filter(([u]) => u > 0.47), ...(bone === "held" ? [[0.53, ...FLAT] as Key] : [])].sort((a, b) => (a[0] as number) - (b[0] as number)) as Key[] }];
+  })) } as AnimDef;
+})();
+/** 몰아치기: 좌우로 세 번 이어 벤다. */
+const flurry: AnimDef = (() => {
+  const a = cut("a", 1).tracks as Record<string, Track>, b = cut("b", -1).tracks as Record<string, Track>;
+  /** 그때의 각도. */
+  const at = (keys: Key[], t: number): Turn => { const i = Math.max(1, keys.findIndex(([u]) => u >= t)), p = keys[i - 1], q = keys[i], k = (t - p[0]) / (q[0] - p[0] || 1); return [1, 2, 3].map((n) => p[n]! + (q[n]! - p[n]!) * k) as Turn; };
+  const beats: [number, Record<string, Track>, number][] = [[0, a, 0], [0.13, a, 0.36], [0.23, a, 0.53], [0.3, a, 0.68], [0.36, b, 0.36], [0.45, b, 0.53], [0.52, b, 0.68], [0.59, a, 0.36], [0.68, a, 0.53], [0.76, a, 0.68], [1, a, 1]];
+  const all = (ch: "rot" | "pos") => Object.fromEntries(Object.keys(a).filter((k) => k !== "held" && a[k][ch]).map((k) => [k, { [ch]: beats.map(([t, from, u]) => [t, ...at((from[k] ?? a[k])[ch] ?? a[k][ch]!, u)] as Key) }]));
+  return { name: "flurry", length: 1, loop: "once", tracks: { ...all("rot"), ...all("pos"), held: { rot: flat(0.76) } } };
+})();
+export const anims: AnimDef[] = [idle, ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cast, breathe, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, sweep, rise, leap, crush, hook, parry, flurry, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];

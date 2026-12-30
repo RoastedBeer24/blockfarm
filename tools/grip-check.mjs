@@ -161,7 +161,12 @@ const rows = await p.evaluate(async ([only, who]) => {
     await act(`${T}: 뛰어 치기`, t, open, 100, (k) => ({ jump: k === 0, use: k === 8 }));
     await act(`${T}: 뛰어 두 번 치기`, t, open, 110, (k) => ({ jump: k === 0, use: k === 6 || k === 26 }));
   }
-  for (const s of [0, 1, 2]) await act(`검: 스킬 ${["돌진 찌르기", "회전 베기", "칼자루 치기"][s]}`, 0, () => reset(), 80, once({ skill: s }));
+  // 스킬은 끼울 수 있는 장비마다 모두 잰다
+  w.teachAll();
+  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry"]], ["sickle", 3, ["spin", "hook", "flurry"]]])
+    for (const id of ids) await act(`${arm}: 스킬 ${id}`, t, () => { reset(), (me.sets[arm][0] = id); }, 110, once({ skill: 0 }));
+  await act("sword: 스킬 parry 되받기", 0, () => { reset(), (me.sets.sword[0] = "parry"); }, 90, (i) => { if (i === 14) w.wound(me, 1, me.x + 1, me.z, true); return once({ skill: 0 })(i); });
+  me.sets.sword = ["dash", "spin", "pommel"];
   // 종족의 힘
   for (const [s, k, gift] of [["drow", "요정 불"], ["tiefling", "불꽃"], ["aasimar", "치유의 손"], ["dragonkin", "숨결", "fire"], ["dragonkin", "냉기 숨결", "ice"]]) for (const t of [0, 1, 3, 4]) await act(`${NAMES[t]}: ${k}`, t, () => { reset(), Object.assign(me, { species: s, gift: gift ?? "", used: 0, health: 40 }); for (const o of w.solid) if (o.foe) o.gone = 1e9; if (s === "drow") { const o = w.add("slime", me.x, me.z - 3); o.foe = { mood: "stun", t: 0, wait: 1e9, cool: 0, zone: 0, tx: o.x, tz: o.z, cx: 0, cz: 0, jolt: 0, prey: 0, full: 0, soak: null, yaw: 0, alert: 0 }; } }, 70, once({ power: true, aim: 0 }));
   me.species = "";
@@ -241,7 +246,7 @@ const rows = await p.evaluate(async ([only, who]) => {
 await b.close();
 /** 칸(1/16) 단위. 이만큼까지는 옷이 접히거나 스치는 정도로 본다. */
 // 땅에 박거나 스치는 것이 맞는 동작
-const DIG = { "곡괭이: 구르기": 2.5, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "수확 감자": 5, "수확 얌": 5, "수확 카사바": 5, "곡괭이: 밭 없애기": 5 };
+const DIG = { "axe: 스킬 leap": 6, "axe: 스킬 crush": 6, "곡괭이: 구르기": 2.5, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "수확 감자": 5, "수확 얌": 5, "수확 카사바": 5, "곡괭이: 밭 없애기": 5 };
 const LIMIT = 1.2, all = process.argv.includes("all");
 let bad = 0;
 // (아무렇게나 섞을 때는 도구 끝이 두어 장 땅을 스치기도 한다)

@@ -63,7 +63,7 @@ const packet = (p: Painter, hue: string) => {
   p.rect(-1, -5, 2, 3, LEAF);
   for (const [x, y] of [[-4, 8], [0, 9], [4, 8]]) p.circle(x, y, 1, WOOD2);
 };
-type Drawn = "w-sun" | "w-rain" | "w-storm" | "w-wind" | "w-heat" | "w-snow" | "w-blizzard" | "undo" | "faerie" | "spark" | "heal" | "breath" | "frostbreath" | "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "mail" | "rot" | "dig" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "open" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "fiber" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "lay" | "swing" | "pump" | "stow" | "uproot" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
+type Drawn = "w-sun" | "w-rain" | "w-storm" | "w-wind" | "w-heat" | "w-snow" | "w-blizzard" | "undo" | "faerie" | "spark" | "heal" | "breath" | "frostbreath" | "sword" | "hot" | "roll" | "jump" | "shove" | "lift" | "put" | "throw" | "heat" | "burn" | "look" | "dash" | "spin" | "pommel" | "sweep" | "rise" | "leap" | "crush" | "hook" | "parry" | "flurry" | "gel" | "core" | "axe" | "pick" | "chop" | "mine" | "mail" | "rot" | "dig" | "clear" | "sickle" | "can" | "water" | "fill" | "shake" | "sleep" | "ship" | "open" | "read" | "bag" | "coin" | "sun" | "moon" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "pour" | "plank" | "coal" | "shard" | "stone" | "straw" | "fiber" | "seed" | "carrot" | "tomato" | "cabbage" | "sunflower" | "apple" | "roast" | "cook" | "coat" | "flame" | "ice" | "eat" | "till" | "raze" | "craft" | "place" | "lay" | "swing" | "pump" | "stow" | "uproot" | "light" | "snuff" | "rope" | "flint" | "torch" | "campfire" | "bench" | "crate" | "pail" | "tub" | "jar" | "hoe" | "seedCarrot" | "seedTomato" | "seedCabbage" | "seedSunflower" | "tar" | "wet" | "heart" | "bolt" | "sound" | "quiet" | "bare" | "shirt" | "gear" | "save" | "load" | "keys" | "home" | "play" | "menu" | "back" | "dice" | "mouse";
 export type Icon = Drawn | Item;
 const cloudy = (p: Painter, tone = WHITE, low = c("#c3cbe0")) => (p.circle(-4, -2, 4.6, tone), p.circle(3, -3, 5.6, tone), p.rect(-9, -2, 18, 5, tone), p.rect(-9, 1, 18, 2, low));
 const DRAW: Record<Drawn, (p: Painter) => void> = {
@@ -112,6 +112,16 @@ const DRAW: Record<Drawn, (p: Painter) => void> = {
     p.circle(4, -4, 2.8, RED);
     for (let i = 0; i < 5; i++) { const a = -0.8 + (i - 2) * 0.72; p.beam(4 + Math.cos(a) * 4.4, -4 + Math.sin(a) * 4.4, 4 + Math.cos(a) * 6.4, -4 + Math.sin(a) * 6.4, 1.6, GOLD); }
   },
+  sweep: (p) => { curl(p, 9.6, -3.1, 0, 3, SKY); p.beam(-7, 9, 3, 0, 3, WOOD); p.poly([[0, -5], [8, -3], [8, 5], [3, 3], [0, -1]], STEEL); },
+  rise: (p) => { sword(p, -8, 8, -1.05, 14); for (const [x, y] of [[5, 6], [8, 1]]) p.beam(x, y, x, y - 1, 2, SKY); arrow(p, 7, -3, 0, -1, 5.4, SKY); },
+  leap: (p) => { p.beam(0, -11, 0, 1, 2.8, WOOD); p.poly([[1, -5], [-9, -3], [-10, 4], [-6, 7], [1, 3]], STEEL); for (const s of [-1, 1]) p.beam(s * 3, 9, s * 10, 7, 2, GOLD); p.beam(-2, 10, 2, 10, 2, GOLD); },
+  crush: (p) => { sword(p, 0, -9, Math.PI / 2, 14); for (const s of [-1, 1]) p.beam(s * 4, 8, s * 10, 3, 2.4, GOLD), p.beam(s * 5, 10, s * 10, 10, 2, GOLD); },
+  // 갈고리처럼 굽은 날과, 이쪽으로 끌어오는 화살표
+  hook: (p) => { p.beam(-10, 7, 1, 7, 2.8, WOOD); p.beam(1, 8, 8, 5, 3, STEEL); p.beam(8, 5, 9, -1, 3, STEEL); p.beam(9, -1, 5, -3, 2.6, STEEL2); arrow(p, 0, -6, -1, 0, 6, GOLD); p.beam(1, -6, 6, -9, 2, GOLD); },
+  // 비스듬히 세운 날에 부딪혀 튀는 불똥
+  parry: (p) => { sword(p, -5, 9, -1.2, 15); for (const [x, y, u, v] of [[4, -2, 9, -4], [4, 1, 9, 2], [2, -6, 6, -10]]) p.beam(x, y, u, v, 2, GOLD); p.beam(10, -1, 6, -1, 2.4, RED); },
+  // 엇갈린 벤 자국 셋
+  flurry: (p) => { for (const [x, y, u, v] of [[-8, -7, 5, -10], [9, -3, -7, 1], [-8, 5, 8, 9]]) p.beam(x, y, u, v, 3, SKY), p.beam(x * 0.7, y, u * 0.7, v, 1.2, WHITE); },
   gel: (p) => (p.ellipse(0, 3, 9, 6.5, c("#2fae66")), p.ellipse(-1, 0.6, 6.8, 5.8, c("#58e08a")), p.line(-4, -2, 0, -3, WHITE)),
   core: (p) => (p.poly([[0, -10], [6, -2], [4, 7], [0, 10], [-4, 7], [-6, -2]], c("#b9d234")), p.poly([[0, -10], [1, 1], [-1, 9], [-4, 7], [-6, -2]], c("#eef98a"))),
   axe: (p) => (p.beam(-8, 9, 5, -6, 3, WOOD), p.poly([[1, -10], [10, -3], [8, 3], [4, -1], [0, -5]], STEEL), p.line(9, -3, 7, 2, WHITE)),

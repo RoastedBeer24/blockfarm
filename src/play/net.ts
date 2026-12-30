@@ -28,9 +28,9 @@ export function windows(room: string): Wire {
   ch.onmessage = (e) => wire.onMessage(e.data as Message & Tag);
   return wire;
 }
-/** 사고파는 말은 한 순간에 하나만 셈하므로, 두 번째부터는 다음 순간으로 넘긴다. */
+/** 사고파는 말과 스킬 끼우기는 한 순간에 하나만 셈하므로, 두 번째부터는 다음 순간으로 넘긴다. */
 function pull(list: Input[]): Input[] {
-  const first = list.findIndex((i) => i.trade), next = first < 0 ? -1 : list.findIndex((i, n) => n > first && i.trade);
+  const one = (i: Input) => i.trade || i.fit, first = list.findIndex(one), next = first < 0 ? -1 : list.findIndex((i, n) => n > first && one(i));
   return list.splice(0, next < 0 ? list.length : next);
 }
 /** 순간을 놓치지 않게 모은다: 누른 것은 하나라도 있으면 남기고, 이어지는 것은 마지막 것을 쓴다. */
@@ -46,6 +46,7 @@ function merge(list: Input[]): Input {
     if (i.eat && !last.eat) last.eat = i.eat;
     if (i.trade && !last.trade) last.trade = i.trade;
     if (i.raise && !last.raise) last.raise = i.raise;
+    if (i.fit && !last.fit) last.fit = i.fit;
     if (i.craft && !last.craft) last.craft = i.craft;
     if (i.use && i.pour) last.pour = true;
     if (i.swap && !last.swap) last.swap = i.swap;

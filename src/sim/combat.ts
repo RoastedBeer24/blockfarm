@@ -93,7 +93,7 @@ export const combat = {
       }
       const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz, ux = nx * 0.6 + fx * 0.4, uz = nz * 0.6 + fz * 0.4;
       // 무엇으로든 상한다. 다만 알맞은 연장은 몇 배로 잘 듣는다
-      const bite = p.weapon.bite?.[b.mat] ?? 0;
+      const bite = m.art ? 0 : p.weapon.bite?.[b.mat] ?? 0;
       const g = this.guardOf(b), crit = !!m.precise && !!b.foe && this.pierced(p, m, b);
       const force = m.power * might(p) * (b.foe ? perk(p, "hunt") : 1) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1) * (b.mat === "stone" && !b.foe ? perk(p, "mine") : 1);
       const amount = Math.max(1, Math.round(crit ? force * (CRIT + 0.1 * mod(p.stats.dex) + (isLit(this, b) ? 0.5 : 0)) * (1 + perk(p, "crit")) : bite ? force * bite : force * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire * perk(p, "fire")) : 0;
@@ -103,8 +103,14 @@ export const combat = {
       if (b.fixed) (b.wx += ux * m.push * 7), (b.wz += uz * m.push * 7);
       // 이어서 캐는 것은 밀려나지 않게 눌러 둔다
       else if (p.chore?.target !== b.id) this.kick(b, ux, uz, Math.sqrt(2 * RULES.drag * Math.min(1.2, (m.push * 9) / b.mass)), p.id);
+      if (m.pull && !b.fixed) {
+        // 날에 걸린 것을 앞까지 끌어온다. 무거운 것은 조금만 끌린다
+        const gap = Math.max(0, d - b.r - RULES.radius - 0.3), v = Math.sqrt(2 * RULES.drag * NATURE[b.mat].grip * gap) * Math.min(1, (p.stats.str * 4) / b.mass);
+        this.kick(b, -nx, -nz, v, p.id);
+      }
+      if (m.up && !b.fixed) (b.vy = m.up * Math.min(1, Math.sqrt(24 / b.mass))), (b.y += 0.01);
       if (b.foe) this.stagger(b, crit ? 0.7 : m.stun ?? (m.kind === "blunt" ? 0.35 : 0), p);
-      if (b.state.ice && m.kind === "blunt") this.shatter(b);
+      if (b.state.ice && (m.kind === "blunt" || m.crack)) this.shatter(b);
       if (hot) {
         // 불붙은 날은 마른 나무라면 한 번에, 산 나무나 집이라면 몇 번 만에 불을 옮긴다. 달군 날은 두 번쯤 지져야 붙고, 그 자리는 한동안 뜨겁다
         if (this.feed(b, flaming ? 1.45 : b.mat === "tree" ? 0.5 : 0.7)) continue;
@@ -244,8 +250,16 @@ export const combat = {
     if ((b.left -= n) <= 0) b.foe ? this.slay(b) : b.state.burn <= 0 ? this.lose(b, "broke") : b.fill?.liquid === "oil" && b.fill.kg > 1 ? this.blast(b) : this.lose(b, "ash");
   },
   /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */
-  wound(this: World, p: Player, n: number, x: number, z: number): void {
+  /** 다친다. blow면 막아 낼 수 있는 타격이다 (몬스터가 덮치거나 던진 것에 맞을 때). */
+  wound(this: World, p: Player, n: number, x: number, z: number, blow = false): void {
     if (safe(p) || p.mercy > 0 || p.down) return;
+    const g = blow && p.act === "blow" ? p.move?.guard : undefined;
+    if (g && p.t >= g[0] && p.t <= g[1] && !p.struck.includes(-9)) {
+      // 막아 내고, 그쪽으로 돌아서며 바로 되받아친다
+      p.struck.push(-9), (p.t = p.move!.from - TICK * 3), (p.mercy = 0.5);
+      if (Math.hypot(x - p.x, z - p.z) > 0.05) (p.yaw = yawOf(x - p.x, z - p.z)), ([p.dx, p.dz] = dirOf(p.yaw));
+      return void this.events.push({ type: "parry", who: p.id, x, z });
+    }
     n = Math.max(1, Math.round(n * this.guarded(p)));
     p.health -= n;
     p.hurtT = 0;

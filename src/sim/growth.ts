@@ -1,4 +1,5 @@
 // 성장: 여섯 능력치(D&D 방식)와 기술 레벨. 둘은 따로다. 능력치는 타고난 몸과 머리이고, 기술은 하면서 는다 (docs/combat.md 6장).
+import { ART_LIST } from "./arts";
 import { perk, sturdy } from "./calling";
 import { type Item, ITEM } from "./items";
 import type { Player } from "./types";
@@ -47,7 +48,8 @@ export const growth = {
     const now = levelOf(p.skills[k]);
     if (now <= was) return;
     if (k === "fight") (p.points += now - was), (p.health = Math.min(maxHealth(p), p.health + 5 * (now - was)));
-    this.events.push({ type: "level", who: p.id, skill: k, level: now });
+    const got = k === "fight" ? ART_LIST.filter(([, a]) => a.level !== undefined && a.level > was && a.level <= now).map(([id]) => id) : [];
+    this.events.push({ type: "level", who: p.id, skill: k, level: now, ...(got.length && { arts: got }) });
   },
   /** 남은 점수로 능력치를 올린다. */
   raise1(this: World, p: Player, k: Stat): void {

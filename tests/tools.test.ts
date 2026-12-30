@@ -1,4 +1,5 @@
 // 연장의 무게와 나무 밑동.
+import { ART_LIST, blowOf } from "../src/sim/arts";
 import { describe, expect, it } from "vitest";
 import { AXE, HOE_TOOL, LONGSWORD, PICK, SICKLE, TOOLS } from "../src/sim/weapons";
 import type { Block } from "../src/sim/shape";
@@ -20,7 +21,7 @@ describe("무게", () => {
     expect(AXE.blows[0].time).toBeGreaterThan(LONGSWORD.blows[0].time);
     expect(SICKLE.blows[0].cost).toBeLessThan(HOE_TOOL.blows[0].cost);
     expect(HOE_TOOL.blows[0].cost).toBeLessThan(PICK.blows[0].cost);
-    for (const w of TOOLS) for (const b of [...w.blows, ...w.air, ...w.skills]) expect(b.from < b.to && b.to < b.free && b.free <= b.time, `${w.name} ${b.clip}`).toBe(true);
+    for (const [t, w] of TOOLS.entries()) for (const b of [...w.blows, ...w.air, ...ART_LIST.filter(([, a]) => w.arm && a.fits.includes(w.arm)).map(([k]) => blowOf(k, t))]) expect(b.from < b.to && b.to < b.free && b.free <= b.time, `${w.name} ${b.clip}`).toBe(true);
   });
   it("도끼는 제 연격이 있고, 벌목은 따로 휘두른다", () => {
     const { w, p } = grove();
