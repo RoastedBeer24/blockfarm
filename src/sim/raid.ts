@@ -109,7 +109,8 @@ export const raid = {
       // 앞을 막은 울타리: 고라니는 뛰어넘고, 멧돼지와 곰은 들이받는다
       const to = f.path?.[0], wall = to && this.fenceAhead(b, to[0], to[1]);
       if (wall) return this.breach(b, f, kind, wall, to!);
-      this.stride(b, f, c, burning || !!r.leave ? 1.35 : 1.25);
+      // 크게 다친 것은 절뚝거려 따라잡을 수 있다
+      this.stride(b, f, c, (burning || !!r.leave ? 1.35 : 1.25) * (b.left < b.hp / 3 ? 0.62 : 1));
       // 걸은 자리에 발자국이 남는다
       if (Math.hypot(b.x - (f.px ?? 0), b.z - (f.pz ?? 0)) > 1.1) this.mark(b.x, b.z, f.yaw, kind), (f.px = b.x), (f.pz = b.z);
     }

@@ -17,9 +17,9 @@ describe("던지기", () => {
   it("가방의 물건은 무엇을 던져도 집에 흠이 나지 않는다", () => {
     for (const k of ALL.filter((q) => !ITEM[q].place)) { const { w, house } = make(); hurl(w, k); for (let i = 0; i < 50; i++) for (const b of w.solid) if (b.kind === "bit" && b.gone <= 0) w.drift(b); expect(house.left, k).toBe(600); }
   });
-  it("집은 도끼로만 상한다", () => {
+  it("집은 무엇으로 쳐도 상하지 않는다", () => {
     const hit = (wield: number) => { const { w, p, house } = make(); (p.x = 12.4), w.giveArms(); for (let i = 0; i < 60; i++) w.tick(new Map([[1, { ...IDLE, use: i === 2, aim: -Math.PI / 2, wield } as Input]])); return 600 - house.left; };
-    expect([hit(0), hit(3), hit(7)]).toEqual([0, 0, 0]), expect(hit(1)).toBeGreaterThan(20);
+    expect([hit(0), hit(1), hit(3), hit(5), hit(7)]).toEqual([0, 0, 0, 0, 0]);
   });
   it("모든 물건에 말이 되는 무게와 재질이 있다", () => {
     for (const k of ALL) { const [kg, m] = substance(k); expect(kg, k).toBeGreaterThan(0), expect(kg, k).toBeLessThan(15), expect(NATURE[m], k).toBeTruthy(); }

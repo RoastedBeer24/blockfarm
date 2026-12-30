@@ -8,7 +8,7 @@ import { calm } from "./matter";
 import { type Body, dirOf, level, type Player, TICK, turnTo, yawOf } from "./types";
 import { isLit } from "./species";
 import { type Blow, type BreedId, CRIT } from "./weapons";
-import { wild } from "./creatures";
+import { fair } from "./creatures";
 import type { World } from "./world";
 
 /** 날아가는 주문과 던진 단검. */
@@ -112,7 +112,7 @@ export const spells = {
     return this.players.filter((q) => !q.down && !q.bed && (q === p || (Math.hypot(q.x - p.x, q.z - p.z) < r && Math.abs(q.y - p.y) < 2)));
   },
   foesNear(this: World, x: number, z: number, r: number): Body[] {
-    return this.solid.filter((b) => wild(b) && b.gone <= 0 && !b.by && Math.hypot(b.x - x, b.z - z) < r + b.r);
+    return this.solid.filter((b) => fair(b) && b.gone <= 0 && !b.by && Math.hypot(b.x - x, b.z - z) < r + b.r);
   },
   /** 벽에 가리지 않은 둘레의 몬스터. */
   foesBy(this: World, p: Player, r: number): Body[] {

@@ -4,7 +4,7 @@ import { perk } from "./calling";
 import { maxHealth } from "./growth";
 import { soak } from "./matter";
 import { RECIPES } from "./craft";
-import { CROPS, type Crop, type Item, ITEM, RAW, FUELS, warming } from "./items";
+import { cooked, CROPS, type Crop, type Item, ITEM, RAW, FUELS, warming } from "./items";
 import { FLAME_EDGE } from "./stuff";
 import { type Body, type Deed, type Grip, nameOf, type Player } from "./types";
 import { isTile } from "./tiles";
@@ -60,7 +60,7 @@ export const JOBS: Record<Deed, JobDef> = {
     if (soak(p.state, 6)) w.events.push({ type: "change", what: "player", id: p.id, change: "out" });
     if (soak(p.blade, 3)) w.events.push({ type: "change", what: "blade", id: p.id, change: "hiss" });
   } },
-  cook: { name: "굽기", clip: "cook", time: 1.9, at: 1.6, near: 0.95, fire: true, uses: RAW, run: (_w, p, _b, j) => p.bag[j.item!] > 0 && (p.bag[j.item!]--, p.bag.roast++) },
+  cook: { name: "굽기", clip: "cook", time: 1.9, at: 1.6, near: 0.95, fire: true, uses: RAW, run: (_w, p, _b, j) => p.bag[j.item!] > 0 && (p.bag[j.item!]--, p.bag[cooked(j.item!)]++) },
   stoke: { name: "땔감 넣기", clip: "toss", time: 0.7, at: 0.34, near: 0.95, uses: FUELS, run: (w, p, b, j) => w.stoke(p, b!, j.item!) },
   coat: { name: "날에 기름 바르기", needs: "blade", clip: "coat", time: 1.05, at: 0.7, run: (w, p, b) => {
     if (b?.fill) w.fillTo(b, Math.max(0, b.fill.kg - 0.3));

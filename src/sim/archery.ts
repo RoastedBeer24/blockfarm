@@ -1,5 +1,6 @@
 // 활과 화살, 방패: 당기고, 쏘고, 날아가 박히고, 도로 줍고, 막는다. World에 붙는 함수들이다 (docs/gear.md 6-5).
 // 불은 따로 만들지 않는다. 불길을 지난 화살에 불이 붙고, 물에 떨어지면 꺼지고, 닿은 것에는 재질의 규칙대로 옮는다.
+import { aloft } from "./fowl";
 import { perk } from "./calling";
 import { might } from "./growth";
 import { NATURE } from "./matter";
@@ -9,7 +10,7 @@ import { type Body, dirOf, type Input, level, type Player, RULES, TICK, turnTo, 
 import { shielded } from "./arts";
 import { anyOf } from "./items";
 import { type Blow, SHIELD } from "./weapons";
-import { familyOf, wild } from "./creatures";
+import { familyOf, fair } from "./creatures";
 import type { World } from "./world";
 
 export interface Arrow {
@@ -46,9 +47,34 @@ export const archery = {
     this.events.push({ type: "nock", who: p.id });
     return true;
   },
-  /** 그쪽으로 쏠 때의 처음 빠르기. 가리킨 거리에 떨어지게 띄운다. */
+  /** 그쪽으로 겨눈 길에 있는 잡을 수 있는 생물. 가리킨 거리에 가까운 것을 고른다. 하늘의 새도 겨눌 수 있다. */
+  sighted(this: World, p: Player, yaw: number, far: number): Body | null {
+    const [fx, fz] = dirOf(yaw);
+    let best: Body | null = null, score = Infinity;
+    for (const b of this.solid) {
+      if (!fair(b) || b.gone > 0 || b.by || b.y - p.y > 6 || b.y - p.y < -2) continue;
+      const dx = b.x - p.x, dz = b.z - p.z, along = dx * fx + dz * fz, off = Number.isFinite(far) ? Math.abs(along - far) : along;
+      if (along < 0.5 || Math.abs(dx * fz - dz * fx) > b.r + 0.25 || (Number.isFinite(far) && off > 1.6 + b.r) || off >= score) continue;
+      (score = off), (best = b);
+    }
+    return best;
+  },
+  /** 빠르기 v로 던지거나 쏠 때 그 생물이 있을 자리(몸의 가운데)와 닿기까지의 시간. */
+  ahead0(this: World, p: Player, b: Body, v: number, skip: number): { x: number; y: number; z: number; t: number } {
+    let x = b.x, z = b.z, t = 0;
+    for (let k = 0; k < 3; k++) (t = Math.max(0.07, (Math.hypot(x - p.x, z - p.z) - skip) / v)), (x = b.x + b.vx * t), (z = b.z + b.vz * t);
+    const y = Math.max(this.walls.land(x, z), b.y + (aloft(b) ? b.vy * t : 0)) + b.h * 0.55;
+    return { x, y, z, t };
+  },
+  /** 그쪽으로 쏠 때의 처음 빠르기. 가리킨 거리에 떨어지게 띄우고, 거기에 생물이 있으면 그 몸을 겨눈다. */
   launch(this: World, p: Player, yaw: number, far: number, pull: number): { x: number; y: number; z: number; vx: number; vy: number; vz: number } {
-    const [fx, fz] = dirOf(yaw), v = mix(BOW.speed, pull), d = Math.max(0.8, Math.min(mix(BOW.far, pull), far)), t = d / v, to = this.walls.land(p.x + fx * d, p.z + fz * d) - p.y;
+    const [fx, fz] = dirOf(yaw), v = mix(BOW.speed, pull), foe = this.sighted(p, yaw, far), reach = foe ? Math.hypot(foe.x - p.x, foe.z - p.z) : far;
+    if (foe && reach <= mix(BOW.far, pull)) {
+      const q = this.ahead0(p, foe, v, 0.35), sx = p.x + fx * 0.35, sz = p.z + fz * 0.35, sy = p.y + BOW.high;
+      return { x: sx, y: sy, z: sz, vx: (q.x - sx) / q.t, vz: (q.z - sz) / q.t, vy: (q.y - sy) / q.t + (BOW.gravity * q.t) / 2 };
+    }
+    const d = Math.max(0.8, Math.min(mix(BOW.far, pull), reach)), t = d / v;
+    const to = this.walls.land(p.x + fx * d, p.z + fz * d) - p.y;
     return { x: p.x + fx * 0.35, y: p.y + BOW.high, z: p.z + fz * 0.35, vx: fx * v, vz: fz * v, vy: (to + 0.12 - BOW.high) / t + (BOW.gravity * t) / 2 };
   },
   /** 당긴 만큼 세고 멀리 쏜다. */
@@ -90,7 +116,7 @@ export const archery = {
       // 불화살은 지나는 덤불과 풀에 불을 옮긴다
       if (a.burn && n === 0) for (const b of this.shrubs(x, y, z)) this.kindle(b);
       for (const b of this.solid) {
-        if (b.gone > 0 || b.by || b.kind === "bush" || b.kind === "bit" || a.hit.includes(b.id) || y < b.y || y > b.y + b.h || Math.hypot(b.x - x, b.z - z) > b.r + 0.04) continue;
+        if (b.gone > 0 || b.by || b.kind === "bush" || b.kind === "bit" || a.hit.includes(b.id) || y < b.y - (b.life?.mood === "fly" ? 0.15 : 0) || y > b.y + b.h + (b.life?.mood === "fly" ? 0.15 : 0) || Math.hypot(b.x - x, b.z - z) > b.r + (b.life?.mood === "fly" ? 0.16 : 0.04)) continue;
         a.hit.push(b.id);
         this.pierce(a, b);
         if (a.pass-- <= 0) return this.spent(a, b);
@@ -204,7 +230,7 @@ export const archery = {
   },
   /** 뒤로 돌아갈 몬스터를 고른다. 도는 쪽은 겨눈 데서 가까운 쪽이다. */
   pickRound(this: World, p: Player, reach: number): void {
-    const near = this.solid.filter((b) => wild(b) && b.gone <= 0 && !b.by && Math.abs(b.y - p.y) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < reach + b.r && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) < 1.1).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    const near = this.solid.filter((b) => fair(b) && b.gone <= 0 && !b.by && Math.abs(b.y - p.y) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < reach + b.r && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) < 1.1).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     if (!near) return void (p.round = undefined);
     const side = turnTo(p.yaw, yawOf(near.x - p.x, near.z - p.z)) > 0 ? 1 : -1;
     p.round = { id: near.id, a: Math.atan2(p.z - near.z, p.x - near.x) + side * 2.9 };

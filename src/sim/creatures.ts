@@ -34,8 +34,8 @@ export interface CreatureDef {
   name: string; about: string; family: Family;
   /** 사람을 덮치고, 사람의 무기에 다친다. 아니면 온순하다: 무기에 닿으면 놀라 달아날 뿐이고, 크게 다치면 쓰러져 쉰다. */
   wild: boolean;
-  /** 싸우지만 죽지는 않는다. 크게 다치면 숲으로 달아난다. */
-  hardy?: boolean;
+  /** 덤비지는 않지만 잡을 수 있는 사냥감. 맞으면 다치고 달아난다. 이것도 wild도 아니면 온순한 가축이다. */
+  game?: boolean;
   /** 사람을 알아채는 거리와, 소리를 들은 뒤의 거리. */
   sight: [number, number];
   /** 보통 때, 쫓거나 달아날 때, 몸에 불이 붙었을 때의 빠르기. */
@@ -49,16 +49,18 @@ export const CREATURES: Record<Creature, CreatureDef> = {
   slime: { name: "초록 슬라임", about: "풀밭에 사는 슬라임. 가까이 가면 웅크렸다가 덮친다", family: "slime", wild: true, sight: [7.5, 11], pace: [2.4, 3.6, 4.6], drops: ["gel", "gel", "core"], learn: 15 },
   goat: { name: "염소", about: "풀을 뜯으며 돌아다닌다. 당근이나 사과를 들고 있으면 따라온다", family: "beast", wild: false, sight: [6, 6], pace: [1.1, 3.6, 4.2], drops: [], learn: 0, likes: ["carrot", "apple", "cabbage"] },
   // 농장에 들어오는 야생동물 (docs/wildlife.md)
-  crow: { name: "까마귀", about: "갓 심은 씨앗과 열매를 쪼아 먹는다. 허수아비 둘레에는 내려앉지 않는다", family: "fowl", wild: false, sight: [4, 6], pace: [1, 5, 5], drops: [], learn: 0 },
-  gorani: { name: "고라니", about: "잎을 뜯어 먹는다. 나무 울타리를 뛰어넘고, 등불 곁에는 오지 않는다. 밤에 비명 같은 소리를 지른다", family: "beast", wild: false, sight: [6, 9], pace: [1.6, 6.2, 6.4], drops: [], learn: 0 },
-  boar: { name: "멧돼지", about: "뿌리채소를 찾아 밭을 파헤친다. 나무 울타리는 부수지만 돌담 울타리는 넘지 못한다. 가까이 가면 들이받는다", family: "beast", wild: true, hardy: true, sight: [5, 8], pace: [1.5, 4.6, 5], drops: [], learn: 0 },
-  bear: { name: "곰", about: "과일나무와 상자의 먹을 것을 노린다. 울타리로는 막지 못하고 불을 무서워한다. 일어서면 물러나는 것이 좋다", family: "beast", wild: true, hardy: true, sight: [5, 8], pace: [1.3, 4.4, 5], drops: [], learn: 0 },
+  crow: { name: "까마귀", about: "갓 심은 씨앗과 열매를 쪼아 먹는다. 허수아비 둘레에는 내려앉지 않는다", family: "fowl", wild: false, game: true, sight: [4, 6], pace: [1, 5, 5], drops: ["feather", "feather"], learn: 4 },
+  gorani: { name: "고라니", about: "잎을 뜯어 먹는다. 나무 울타리를 뛰어넘고, 등불 곁에는 오지 않는다. 밤에 비명 같은 소리를 지른다", family: "beast", wild: false, game: true, sight: [6, 9], pace: [1.6, 6.2, 6.4], drops: ["meat", "meat", "hide", "fang"], learn: 10 },
+  boar: { name: "멧돼지", about: "뿌리채소를 찾아 밭을 파헤친다. 나무 울타리는 부수지만 돌담 울타리는 넘지 못한다. 가까이 가면 들이받는다", family: "beast", wild: true, sight: [5, 8], pace: [1.5, 4.6, 5], drops: ["meat", "meat", "meat", "hide", "tusk", "tusk"], learn: 25 },
+  bear: { name: "곰", about: "과일나무와 상자의 먹을 것을 노린다. 울타리로는 막지 못하고 불을 무서워한다. 일어서면 물러나는 것이 좋다", family: "beast", wild: true, sight: [5, 8], pace: [1.3, 4.4, 5], drops: ["meat", "meat", "meat", "meat", "pelt", "claw", "claw", "claw"], learn: 60 },
 };
 export const isCreature = (k: string): k is Creature => k in CREATURES;
 export const speciesOf = (b: Body): CreatureDef => CREATURES[b.kind as Creature] ?? CREATURES.slime;
 export const familyOf = (b: Body): FamilyDef => FAMILIES[speciesOf(b).family];
 /** 사람과 싸우는 생물인가. 저절로 겨누는 것과 몬스터에게만 거는 주문은 이것만 본다. */
 export const wild = (b: Body): boolean => !!b.life && speciesOf(b).wild;
+/** 잡을 수 있는 생물인가: 싸우는 것과 사냥감. 저절로 겨누기와 넓게 미치는 주문은 이것을 본다. */
+export const fair = (b: Body): boolean => !!b.life && (speciesOf(b).wild || !!speciesOf(b).game);
 /** 걸음을 떼기 앞서 길을 찾을 수 있는가. 한 순간에 몇 마리만 찾고 나머지는 다음 순간으로 미룬다. */
 const THINK = 2;
 /** 온순한 생물이 크게 다쳤을 때 누워 쉬는 시간 (초). */
@@ -102,9 +104,9 @@ export const creatures = {
     if (this.sought.n !== this.n) this.sought = { n: this.n, k: 0 };
     return this.sought.k < THINK && !!++this.sought.k;
   },
-  /** 사람이 겨눈 공격(무기, 화살, 주문)이 온순한 생물에 닿았다: 다치지 않고 놀라 비켜난다. 싸우는 생물이나 물건이면 거짓이다. */
+  /** 사람이 겨눈 공격(무기, 화살, 주문)이 온순한 가축에 닿았다: 다치지 않고 놀라 비켜난다. 잡을 수 있는 생물이나 물건이면 거짓이다. */
   spare(this: World, b: Body, x: number, z: number, push = 1.2): boolean {
-    if (!b.life || wild(b)) return false;
+    if (!b.life || fair(b)) return false;
     this.startle(b, x, z);
     if (push && !aloft(b)) this.kick(b, b.x - x || 0.01, b.z - z, push, 0);
     return true;
@@ -179,9 +181,8 @@ export const creatures = {
   slay(this: World, b: Body): void {
     if (b.gone > 0) return;
     const f = b.life!, c = speciesOf(b);
-    if (c.hardy) return (b.left = 1), void (f.raid && (f.raid.leave = true));
     // 온순한 것은 죽지 않는다. 쓰러져 쉬다가 일어난다
-    if (!c.wild) {
+    if (!fair(b)) {
       b.left = 1;
       if (f.mood !== "down") become(f, "down", REST), (f.path = []), (b.state = calm()), this.events.push({ type: "faint", target: b.id });
       return;
@@ -191,11 +192,14 @@ export const creatures = {
     // 곁에서 싸운 모두가 똑같이 배운다
     for (const p of this.players) if (!p.down && Math.hypot(p.x - b.x, p.z - b.z) < 14) this.gain(p, "fight", c.learn), (p.health = Math.min(maxHealth(p), p.health + perk(p, "reap")));
     this.events.push({ type: "slain", target: b.id });
+    const seared = b.state.burn > 0;
     b.gone = 1e9;
     b.state = calm();
     const q = this.zones[f.zone];
     if (q) q.t = Math.max(q.t, q.every);
-    for (const kind of c.drops) this.drop(kind, b.x, b.z);
+    // 담 밖으로 넘던 중이면 안쪽에 떨어뜨린다. 불타 쓰러진 것의 고기는 익어 있다
+    const gap = f.raid && this.gaps[f.raid.gap], out = gap && (b.x - gap.x) * gap.dx + (b.z - gap.z) * gap.dz > 0, [x, z] = out ? [gap.x, gap.z] : [b.x, b.z];
+    for (const kind of c.drops) this.drop(seared && kind === "meat" ? "steak" : kind, x, z, Math.min(b.y, 1.5));
     // 머금었던 것을 쏟는다
     if (f.soak && f.full > 0.2) this.spill(b.x, b.z, 9 * f.full, f.soak);
     (f.soak = null), (f.full = 0), (b.hp = KINDS[b.kind].hp);

@@ -1,5 +1,5 @@
 // 하기: 가리킨 것과 고르는 판, 살피기, 누른 것을 입력으로 옮기기(read).
-import { familyOf, speciesOf } from "../sim/creatures";
+import { fair, familyOf, speciesOf } from "../sim/creatures";
 import { type Deed, type Body, type Input, World, isBrush, level, yawOf, IDLE, RULES } from "../sim/world";
 import type { Grip } from "./input";
 import { type Fit, artAt } from "../sim/arts";
@@ -41,7 +41,7 @@ const TAP = 0.17, QUICK = 0.36, PULL = 26;
 const tapped = (g: Grip) => g.held < QUICK && Math.hypot(g.dx, g.dy) < 14;
 export let usedLast = false;
 /** 창에서 고른 일. 고르는 판에서 휠로 고른 대상. 마우스가 가리킨 땅과 방향. */
-export let ringMark: string | null = null, pointAt: [number, number] | null = null, aimYaw: number | null = null;
+export let ringMark: string | null = null, pointAt: [number, number] | null = null, aimYaw: number | null = null, aimFar: number | null = null;
 /** 겨눈 자리: 방향과 거리. */
 export let aiming: { yaw: number; far: number; pour: boolean } | null = null;
 const EMPTY = { soil: "빈 밭", paddy: "빈 논", shore: "빈 물가 밭", log: "빈 버섯 재배목", tree: "빈 나무 자리", pot: "빈 화분" } as const;
@@ -166,13 +166,25 @@ function chosen(w: World, o: Option[], g: Grip): Option | null {
 export const usual = (o: Option[]): Option | null => o.find((q) => q.ok && q.deed !== "stoke") ?? o[0] ?? null;
 /** 끼얹을 수 있는 거리. */
 const SPLASH = 2.4;
-/** 던질 자리. 가리킨 땅이다. 제자리로 되돌리면 던지지 않는다. */
+/** 마우스가 가리킨 생물. 화면에 보이는 몸의 크기로 고른다. 하늘의 새도 고를 수 있다. */
+function creatureAt(w: World, x: number, y: number): Body | null {
+  let best: Body | null = null, near = 1;
+  for (const b of w.solid) if (fair(b) && b.gone <= 0 && !b.by && Math.hypot(b.x - w.me.x, b.z - w.me.z) < 16) {
+    at.set(b.x, b.y + b.h / 2, b.z).project(camera);
+    const px = ((at.x + 1) / 2) * innerWidth, py = ((1 - at.y) / 2) * innerHeight;
+    at.set(b.x, b.y + b.h / 2 + 1, b.z).project(camera);
+    const one = Math.abs(((1 - at.y) / 2) * innerHeight - py) * 1.3, d = Math.hypot(px - x, py - y) / (one * (Math.max(b.r, b.h / 2) + (b.long ?? 0) + 0.12));
+    if (d < near) (near = d), (best = b);
+  }
+  return best;
+}
+/** 던질 자리. 생물을 가리키면 그 생물, 아니면 가리킨 땅이다. 제자리로 되돌리면 던지지 않는다. */
 function target(w: World, g: Grip): { yaw: number; far: number; pour: boolean } | null {
   // 들기 단추로는 통째로 던지고, 상호작용 단추로는 담긴 것을 끼얹는다
   const p = w.me, b = w.bodies[p.hold], max = g.lift ? w.castFar(p, b) : SPLASH;
   if (!g.lift && (b.fill?.kg ?? 0) <= 0.5) return null;
   const made = (yaw: number, far: number) => ({ yaw, far, pour: !g.lift });
-  const q = ground(g.x + g.dx, g.y + g.dy, p.y), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 0;
+  const foe = g.lift ? creatureAt(w, g.x + g.dx, g.y + g.dy) : null, q = foe ? foe : ground(g.x + g.dx, g.y + g.dy, p.y), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 0;
   return q && d > (g.lift ? 0.55 : 0.25) ? made(yawOf(q.x - p.x, q.z - p.z), Math.min(max, d)) : null;
 }
 
@@ -189,12 +201,12 @@ export function read(w: World): Input {
   const c = controls.read(), [mx, mz] = toWorld(c.x, c.y);
   const out: Input = { mx, mz, run: c.run, use: c.use, roll: c.roll, jump: c.jump, shove: false, grab: false, heat: false, skill: c.skill, high: c.high, ...(c.halt && { halt: true }), deed: null, pour: false, swap: 0, eat: c.eat, item: null, mark: null, at: null, wield: null, trade: null, face: null, aim: null, far: null };
   const at = (x: number, y: number) => {
-    const q = ground(x, y, 0.7);
+    const q = creatureAt(w, x, y) ?? ground(x, y, 0.7);
     if (q && Math.hypot(q.x - p.x, q.z - p.z) > 0.2) (out.aim = yawOf(q.x - p.x, q.z - p.z)), (out.far = Math.hypot(q.x - p.x, q.z - p.z));
   };
   if (controls.mouse) at(controls.mouse.x, controls.mouse.y);
   const g0 = controls.mouse ? ground(controls.mouse.x, controls.mouse.y, p.y) : null;
-  (pointAt = g0 ? [g0.x, g0.z] : null), (aimYaw = out.aim);
+  (pointAt = g0 ? [g0.x, g0.z] : null), (aimYaw = out.aim), (aimFar = out.far);
 
   // 툴바에서 고른 것으로 왼쪽 클릭이 하는 일이 달라진다
   const thing = bag.now, fresh = c.use && !usedLast;

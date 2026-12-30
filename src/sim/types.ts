@@ -206,7 +206,7 @@ export const KINDS: Record<Kind, Make> = {
   /** 붙박이: 나무, 울타리, 작물… 성질은 addFixture에서 준다. */
   fixture: { r: 0.4, h: 1, mass: 999, mat: "wood", hp: 40, fixed: true },
   slime: { r: 0.5, h: 0.78, mass: 30, mat: "gel", hp: 40, slips: true },
-  crow: { r: 0.18, h: 0.4, mass: 0.7, mat: "flesh", hp: 6, slips: true },
+  crow: { r: 0.18, h: 0.4, mass: 0.7, mat: "flesh", hp: 5, slips: true },
   gorani: { r: 0.32, long: 0.28, h: 0.95, mass: 14, mat: "flesh", hp: 30 },
   boar: { r: 0.42, long: 0.3, h: 0.9, mass: 90, mat: "flesh", hp: 90 },
   bear: { r: 0.82, long: 0.65, h: 2, mass: 420, mat: "flesh", hp: 340 },

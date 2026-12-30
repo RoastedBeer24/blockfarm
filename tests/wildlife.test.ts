@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { aloft } from "../src/sim/fowl";
 import { Pond } from "../src/sim/pond";
 import type { Crop } from "../src/sim/items";
-import { type Body, IDLE, type Input, World } from "../src/sim/world";
+import { BREEDS, TOOLS } from "../src/sim/weapons";
+import { type Body, IDLE, type Input, KINDS, World } from "../src/sim/world";
 import { CHANCE, type Guest, GUESTS, guestOf } from "../src/sim/visits";
 
 const box = (x0: number, z0: number, x1: number, z1: number) => ({ p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], lo: 0, hi: 99 });
@@ -50,9 +51,9 @@ describe("멧돼지와 곰", () => {
     const b = farm(); ring(b.w, "dike"); come(b.w, "boar"); run(b.w, 120), expect(live(b.w)).toBe(18);
   });
   it("멀리 둔 먹이를 먼저 먹는다", () => { const { w } = farm(); for (let i = 0; i < 3; i++) w.loot.push({ id: ++w.drops, kind: "apple", x: 22 + i, y: 0, z: 34, vx: 0, vy: 0, vz: 0, t: 9 }); come(w, "boar"); run(w, 100), expect(live(w)).toBe(18), expect(w.loot.filter((l) => l.kind === "apple").length).toBe(0); });
-  it("가까이 가면 예고하고 들이받는다. 크게 다치면 숲으로 달아나고 죽지 않는다", () => {
+  it("가까이 가면 예고하고 들이받는다. 크게 다치면 절뚝거리며 숲으로 달아난다", () => {
     const { w, p } = farm(); come(w, "boar"); run(w, 6); const b = of(w, "boar")[0]; Object.assign(p, { x: b.x + 1.8, z: b.z }); const e = run(w, 4); expect(e.some((q) => q.type === "warn")).toBe(true), expect(e.some((q) => q.type === "charge")).toBe(true), expect(p.health).toBeLessThan(100);
-    Object.assign(p, { x: 3, z: 3 }), w.damage(b, 999), expect([b.gone, b.left]).toEqual([0, 1]), run(w, 60), expect(b.gone).toBeGreaterThan(0), expect(live(w)).toBe(18);
+    Object.assign(p, { x: 3, z: 3 }), w.damage(b, b.left - 5), run(w, 1), expect(b.life!.raid!.leave).toBe(true), run(w, 60), expect(b.gone).toBeGreaterThan(0), expect(live(w)).toBe(18);
   });
   it("곰은 상자의 먹을 것을 뒤지고, 돌담 울타리도 넘고, 불 곁에는 오지 않는다", () => {
     const put = (w: World) => { const c = w.build("chest", 19.5, 25.5); c.store = { apple: 5, stone: 9 }; return c; };
@@ -149,5 +150,30 @@ describe("검토에서 나온 것 (68판)", () => {
   it("까마귀는 높은 건물 속이나 나무 밑에 내려앉지 않는다", () => {
     const w = new World({ w: 40, h: 40, high: () => false, blocks: [{ p: [[10, 10], [20, 10], [20, 20], [10, 20]], lo: 0, hi: 5 }] } as never); w.join(1, 3, 3);
     expect([w.lofty(15, 15), w.lofty(30, 30)]).toEqual([true, false]);
+  });
+});
+
+describe("잡기와 전리품 (69판)", () => {
+  const E = -Math.PI / 2;
+  const near = (k: Guest, d: number) => { const { w, p } = farm("carrot", 0.6, 0); w.arrive(k, 0); const [b, ...rest] = of(w, k); rest.forEach((o) => (o.gone = 1e9)); Object.assign(p, { x: 10, z: 10, yaw: E }), Object.assign(b, { x: 10 + d, z: 10, y: 0, vx: 0, vz: 0 }), Object.assign(b.life!, { mood: "idle", t: 0, wait: 99, cool: 9 }); return { w, p, b }; };
+  const hurl = (w: World, item: "stone" | "fiber" | "carrot") => { const p = w.me; p.bag[item] = 1; const o = w.palm(p, item); (o.by = 1), (p.hold = o.id), w.fling(p, o); };
+  it("쓰러뜨리면 저마다 알맞은 것이 나온다", () => {
+    const want: Record<Guest, string[]> = { crow: ["feather"], gorani: ["fang", "hide", "meat"], boar: ["hide", "meat", "tusk"], bear: ["claw", "meat", "pelt"] };
+    for (const k of GUESTS) { const { w, b } = near(k, 3); w.damage(b, 999); expect(b.gone).toBeGreaterThan(0), expect([...new Set(w.loot.map((l) => l.kind))].sort(), k).toEqual(want[k]); }
+  });
+  it("불에 타 쓰러진 것의 고기는 익어 있다", () => { const { w, b } = near("boar", 3); (b.state.burn = 9), w.damage(b, 999); expect(w.loot.some((l) => l.kind === "steak")).toBe(true), expect(w.loot.some((l) => l.kind === "meat")).toBe(false); });
+  it("담 밖으로 넘다 쓰러져도 전리품은 안쪽에 떨어진다", () => { const { w, b } = near("boar", 3); (b.x = 20), (b.z = 41.2), (b.life!.mood = "vault"), w.damage(b, 999); expect(w.loot.every((l) => l.z <= 38)).toBe(true); });
+  it("돌을 던지면 어느 거리에서나 몸에 맞고 다친다. 섬유와 당근은 아프지 않다", () => {
+    for (const k of GUESTS) for (const d of k === "crow" ? [4, 6, 8] : [2.6, 4, 6, 8]) {
+      const { w, p, b } = near(k, d), was = b.left; (p.far = d), hurl(w, "stone"), run(w, 1.2); expect(b.gone > 0 || was - b.left >= 3, `${k} ${d}`).toBe(true);
+      const q = near(k, d), full = q.b.left; (q.p.far = d), hurl(q.w, "carrot"), run(q.w, 1.2); expect(q.b.left, `${k} ${d} 당근`).toBe(full);
+    }
+  });
+  it("모든 무기가 고라니와 멧돼지와 곰을 다치게 한다", () => {
+    for (const k of ["gorani", "boar", "bear"] as Guest[]) TOOLS.forEach((_, wield) => {
+      const { w, p, b } = near(k, 1.3 + KINDS[k].r), was = b.left; w.giveArms(), (p.bag.arrow = 9);
+      run(w, 1.6, (i) => ({ wield, aim: E, use: i === 3, far: 2, ...(BREEDS[TOOLS[wield].breed!]?.name === "활" && { use: i > 2 && i < 60 }) }));
+      expect(b.gone > 0 || b.left < was, `${k} ${TOOLS[wield].name}`).toBe(true);
+    });
   });
 });

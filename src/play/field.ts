@@ -143,10 +143,21 @@ function vital(g: { bar: HTMLElement | null }, b: Body, p: THREE.Vector3, high: 
 /** 걷는 생물: 하는 일에 맞는 동작을 돌린다. 발은 실제로 나아가는 빠르기에 맞춘다. */
 export function beasts(dt: number, w: World, burning: Fire[]): void {
   const list = w.bodies.filter((b) => b.life && b.gone <= 0 && familyOf(b).gait !== "hop");
-  for (const [id, g] of herd) if (!list.some((b) => b.id === id)) g.actor.dispose(), g.bar?.remove(), herd.delete(id);
+  for (const [id, g] of herd) if (!list.some((b) => b.id === id)) {
+    // 쓰러뜨린 것은 옆으로 넘어가 잠깐 누웠다가 땅으로 꺼진다
+    if (g.fell !== undefined && (g.fell += dt) < 1.5) {
+      const o = g.actor.group, k = Math.min(1, g.fell / 0.32), land = w.walls.land(o.position.x, o.position.z), sink = Math.max(0, g.fell - 1) / 0.5;
+      g.bar?.remove(), (g.bar = null), g.actor.update(0);
+      (o.rotation.z = 1.35 * k * k), (o.position.y = sink > 0 ? land - sink * sink * 2 : Math.max(land, o.position.y - dt * 7));
+      continue;
+    }
+    g.actor.dispose(), g.bar?.remove(), herd.delete(id);
+  }
   for (const b of list) {
     const f = b.life!;
     let g = herd.get(b.id);
+    // 쓰러져 있던 몸이 새 동물로 다시 나왔다
+    if (g?.fell !== undefined) g.actor.dispose(), g.bar?.remove(), herd.delete(b.id), (g = undefined);
     if (!g) herd.set(b.id, (g = { actor: new Actor(), bar: null })), (g.actor.ghost = true), void g.actor.wear([b.kind]), (g.actor.group.rotation.y = f.yaw), scene.add(g.actor.group);
     const o = g.actor.group, v = Math.hypot(b.vx, b.vz), held = !!b.by;
     o.position.copy(glide(b.id, b, wade(b), dt));

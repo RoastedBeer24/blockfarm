@@ -171,7 +171,8 @@ export const gels = Array.from({ length: 5 }, () => {
   return { actor, id: -1, sy: 1, vy: 0, size: 1, pop: 0, bar: null as HTMLElement | null };
 });
 /** 걷는 생물의 몸. 열쇠는 몸의 번호다. */
-export const herd = new Map<number, { actor: Actor; bar: HTMLElement | null }>();
+/** 네발짐승과 새의 그림. fell은 쓰러진 뒤 지난 시간이다 (사라지기 전에 잠깐 누워 있다). */
+export const herd = new Map<number, { actor: Actor; bar: HTMLElement | null; fell?: number }>();
 export const lootA = new Map<number, THREE.Object3D>(), lootOf: Record<string, Actor[]> = {};
 /**
  * 사람 하나의 모습: 몸과 손에 드는 것들, 앞 순간의 자리. 그리는 함수들은 지금 그리는 사람(hero)의 것을 쓴다.

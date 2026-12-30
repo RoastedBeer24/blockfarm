@@ -10,7 +10,7 @@ import { type Act, type Body, dirOf, type Input, nameOf, type Player, RULES, saf
 import { type Blow, BREEDS, CRIT, TOOLS } from "./weapons";
 import { type Wood, woodOf } from "./woods";
 import { critical, hexed, magic, MANA, maxMana, SORE } from "./spells";
-import { familyOf, wild } from "./creatures";
+import { familyOf, fair } from "./creatures";
 import type { World } from "./world";
 export const combat = {
   begin(this: World, p: Player, act: Act): void {
@@ -50,7 +50,7 @@ export const combat = {
   lean(this: World, p: Player, yaw: number, reach: number, light = false, core = false): number {
     let best = yaw, score = Infinity;
     for (const b of this.solid) {
-      if (b.gone > 0 || b.by || b.kind === "campfire" || (!light && b.kind !== "dummy" && !wild(b)) || (b.life && !wild(b))) continue;
+      if (b.gone > 0 || b.by || b.kind === "campfire" || (!light && b.kind !== "dummy" && !fair(b)) || (b.life && !fair(b))) continue;
       const at = core ? b.life : undefined, dx = b.x + (at?.cx ?? 0) - p.x, dz = b.z + (at?.cz ?? 0) - p.z, d = Math.hypot(dx, dz), a = Math.abs(turnTo(yaw, yawOf(dx, dz)));
       if (d > reach + 1 || a > 1.3) continue;
       if (d + a < score) (score = d + a), (best = yawOf(dx, dz));
@@ -100,10 +100,9 @@ export const combat = {
       const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz, ux = nx * 0.6 + fx * 0.4, uz = nz * 0.6 + fz * 0.4;
       // 무엇으로든 상한다. 다만 알맞은 연장은 몇 배로 잘 듣는다
       const bite = m.art ? 0 : p.weapon.bite?.[b.mat] ?? 0;
-      // 집처럼 큰 나무 건물은 도끼가 아니면 흠이 나지 않는다. 뜨거운 날은 불을 옮긴다
-      if (b.mat === "wood" && b.hp >= 300 && !b.life && !p.weapon.bite?.[b.mat]) {
+      // 집과 우편함은 무엇으로도 상하지 않는다. 둔한 소리만 난다
+      if (KEPT.has(nameOf(b))) {
         this.events.push({ type: "bump", target: b.id, power: 5, x: b.x, y: p.y + 0.6, z: b.z }), (p.still = Math.max(p.still, m.stop));
-        if (hot && !this.feed(b, flaming ? 1.45 : 0.7)) b.state.fed = 1.5;
         continue;
       }
       const g = this.guardOf(b), crit = !!b.life && ((!!m.precise && this.pierced(p, m, b)) || (!!m.behind && Math.abs(turnTo(b.life.yaw, yawOf(p.x - b.x, p.z - b.z))) > 1.3) || (!!p.weapon.breed && !!BREEDS[p.weapon.breed].keen && !(b.state.ice! > 0) && (b.life.mood === "stun" || b.life.mood === "splat")));

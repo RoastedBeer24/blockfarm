@@ -405,6 +405,8 @@ export const farm = {
       if (o.lying) (b.lying = true), (b.h = b.rolls ? 0.72 : b.r * 2);
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
     });
+    // 집은 상하지 않는다. 예전에 타거나 상한 저장이면 새것으로 되돌린다
+    for (const b of this.rooted()) if (nameOf(b) === "house" && (b.gone > 0 || b.burnt || b.left < b.hp || b.state.burn > 0)) this.restore(b);
     // 우편함은 없어지지 않는다. 예전에 부서진 저장이면 도로 세운다
     if (!(q.made ?? []).some((o) => o.kind === "mailbox")) for (const b of this.rooted()) if (nameOf(b) === "mailbox" && b.gone > 0) this.restore(b);
     for (const o0 of q.made ?? []) {

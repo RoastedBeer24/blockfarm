@@ -70,8 +70,8 @@ export const fowl = {
     const want = yawOf(tx - b.x, tz - b.z), turn = Math.max(-1, Math.min(1, turnTo(f.yaw, want) * 3)) * 3.4 * TICK;
     f.yaw += r.phase === "land" ? turnTo(f.yaw, want) * 0.12 : turn;
     const [dx, dz] = r.phase === "land" && Math.hypot(tx - b.x, tz - b.z) < 2.5 ? [(tx - b.x) / (Math.hypot(tx - b.x, tz - b.z) || 1), (tz - b.z) / (Math.hypot(tx - b.x, tz - b.z) || 1)] : dirOf(f.yaw);
-    (b.x += dx * pace * TICK), (b.z += dz * pace * TICK), (b.y += Math.max(-3.2, Math.min(2.8, (high - b.y) * 2.4)) * TICK);
-    (b.vx = dx * pace), (b.vz = dz * pace), (b.vy = 0);
+    (b.x += dx * pace * TICK), (b.z += dz * pace * TICK), (b.vy = Math.max(-3.2, Math.min(2.8, (high - b.y) * 2.4))), (b.y += b.vy * TICK);
+    (b.vx = dx * pace), (b.vz = dz * pace);
   },
   /** 날아오른다. 두 번 쫓기면 돌아간다. */
   takeoff(this: World, b: Body, f: Life): void {

@@ -3,7 +3,7 @@
 import { BOW } from "../sim/archery";
 import { perk } from "../sim/calling";
 import { RECIPES } from "../sim/craft";
-import { CROPS, isTag, type Item, ITEM, TAGS } from "../sim/items";
+import { cooked, CROPS, isTag, type Item, ITEM, TAGS } from "../sim/items";
 import { WOODS } from "../sim/woods";
 import { CAN } from "../sim/stuff";
 import { TOOLS as WEAPONS } from "../sim/weapons";
@@ -38,7 +38,7 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
   const heals = (n: number) => Math.round(n * perk(p, "feast")), d = ITEM[t], used = [...new Set(RECIPES.filter((r) => Object.keys(r.needs).some((k) => k === t || (isTag(k) && TAGS[k].includes(t)))).map((r) => ITEM[r.make].name))];
   facts.push(["가진 것", `${p.bag[t]}개`]);
   if (d.food) facts.push(["먹으면", `체력 +${heals(d.food)}`]);
-  if (d.raw) facts.push(["구우면", `${ITEM.roast.name}, 체력 +${heals(ITEM.roast.food!)}`]);
+  if (d.raw) facts.push(["구우면", `${ITEM[cooked(t as Item)].name}, 체력 +${heals(ITEM[cooked(t as Item)].food!)}`]);
   if (d.fuel) facts.push(["땔감", span(d.fuel)]);
   if (d.seed) {
     const c = CROPS[d.seed], own = traits(d.seed);

@@ -1,6 +1,6 @@
 // 일하는 자리의 창: 모닥불에 굽거나 땔감을 넣을 때처럼, 무엇을 쓸지 골라야 하는 일. 쓸 수 있는 것은 JOBS의 uses에서 온다.
 import { perk } from "../sim/calling";
-import { type Item, ITEM } from "../sim/items";
+import { cooked, type Item, ITEM } from "../sim/items";
 import { JOBS } from "../sim/jobs";
 import { BIN, ROT, SCOOP } from "../sim/manure";
 import type { Body, Deed, World } from "../sim/world";
@@ -9,7 +9,7 @@ import { about, type Icon, icon } from "./ui";
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 /** 일마다 고른 것이 무엇이 되는지. 새 일을 더하면 여기에 한 줄 적는다. */
 const RESULT: Partial<Record<Deed, (k: Item, w: World, b: Body) => string>> = {
-  cook: (_, w) => `${icon("roast")}<span>${ITEM.roast.name}<small>체력 +${Math.round(ITEM.roast.food! * perk(w.me, "feast"))}, ${w.worth("roast")}골드</small></span>`,
+  cook: (k, w) => { const c = cooked(k); return `${icon(c as Icon)}<span>${ITEM[c].name}<small>체력 +${Math.round(ITEM[c].food! * perk(w.me, "feast"))}, ${w.worth(c)}골드</small></span>`; },
   stoke: (k) => `${icon("flame")}<span>${about(ITEM[k].fuel!)} 더 탄다</span>`,
   rot: (k, w, b) => `${icon("compost")}<span>퇴비 ${Math.min(SCOOP, w.me.bag[k], BIN - w.binOf(b).all)}개<small>${ROT}일 뒤</small></span>`,
 };

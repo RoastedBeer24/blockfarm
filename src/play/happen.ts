@@ -9,7 +9,7 @@ import { SKILLS } from "../sim/growth";
 import { ARTS } from "../sim/arts";
 import { JOBS } from "../sim/jobs";
 import { CAN } from "../sim/stuff";
-import { NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, rills, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now, withEul } from "./core";
+import { herd, NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, rills, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now, withEul } from "./core";
 import { read } from "./acts";
 import { dress } from "./room";
 import { number, say, peruse } from "./panel";
@@ -296,6 +296,11 @@ function advance(w: World, inputs: Map<number, Input>): void {
         if (near) sound.splat(), (now.shake = Math.max(now.shake, 0.05)), (now.shakeX = 0.2), (now.shakeZ = 1);
         if (g) g.vy = -7;
         fx.goo(b.x, 0.2, b.z, 0, 0, 16, b.life!.soak);
+      } else if (e.type === "slain" && !g && b.kind !== "slime") {
+        const q = herd.get(b.id);
+        if (q) q.fell = 0;
+        fx.dust(b.x, b.z, b.y), fx.slam(b.x, b.y, b.z, 0.5), sound.bump(b.kind === "bear" ? 16 : b.kind === "crow" ? 3 : 10), sound.crit(), b.kind === "crow" ? fx.leaves(b.x, b.y + 0.4, b.z, 14, ["#4a4763", "#6a6390"]) : 0;
+        if (near) say(`${NAMES[b.kind]}${b.kind === "bear" ? "을" : "를"} 쓰러뜨렸다`, 3);
       } else if (e.type === "slain") {
         sound.splat(), sound.crit();
         fx.goo(b.x, 0.4, b.z, 0, 0, 34, b.life!.soak), fx.slam(b.x, 0, b.z);

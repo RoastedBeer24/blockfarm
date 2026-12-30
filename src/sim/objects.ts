@@ -268,14 +268,26 @@ export const objects = {
   },
   /** 그 사람이 그것을 던질 수 있는 거리. */
   castFar(p: Player, b: Body): number { return throwFar(p.stats.str * perk(p, "fling"), b.mass) * flies(b.mass, b.mat); },
+  /**
+   * 던질 때의 처음 빠르기. 땅을 겨누면 그 자리에 떨어지게 띄운다.
+   * 생물을 겨누면 한 손에 드는 것(4kg까지)은 몸을 향해 곧고 세게 던지고, 무거운 것은 그 자리에 떨어지게 던진다.
+   */
+  heave(this: World, p: Player, b: Body, yaw: number, want: number): { vx: number; vy: number; vz: number } {
+    const [fx, fz] = dirOf(yaw), most = this.castFar(p, b), foe = this.sighted(p, yaw, want), d = foe ? Math.hypot(foe.x - p.x, foe.z - p.z) : 0;
+    if (foe && d <= most && b.mass <= 4 && !(b.kind === "bit" && flies(b.mass, b.mat) < 1)) {
+      const v = 15 / (1 + b.mass * 0.09), q = this.ahead0(p, foe, v, 0.3);
+      return { vx: (q.x - p.x - fx * 0.3) / q.t, vz: (q.z - p.z - fz * 0.3) / q.t, vy: (q.y - p.y - THROW.high) / q.t + (THROW.gravity * q.t) / 2 };
+    }
+    const far = Math.max(0.8, Math.min(most, foe && d <= most ? d : want));
+    return { vx: (fx * far) / flightTime, vz: (fz * far) / flightTime, vy: THROW.up };
+  },
   fling(this: World, p: Player, b: Body): void {
     // 모닥불은 던지지 못하고 앞에 내려놓는다
     if (b.fixed) return this.put(p, b);
-    const [fx, fz] = dirOf(p.yaw), { up, high } = THROW, t = flightTime;
-    const far = Math.max(0.8, Math.min(this.castFar(p, b), p.far));
+    const [fx, fz] = dirOf(p.yaw), go = this.heave(p, b, p.yaw, p.far);
     this.free(p, b);
-    (b.y = p.y + high), ([b.x, b.z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, b.y, b.h));
-    (b.vx = (fx * far) / t), (b.vz = (fz * far) / t), (b.vy = up), (b.thrower = p.id), (b.fly = 0.3);
+    (b.y = p.y + THROW.high), ([b.x, b.z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, b.y, b.h));
+    (b.vx = go.vx), (b.vz = go.vz), (b.vy = go.vy), (b.thrower = p.id), (b.fly = 0.3);
     if (b.life) (b.hurled = true), b.life.mood !== "down" && Object.assign(b.life, { mood: "stun", t: 0, wait: 1.4 });
   },
   /** 던지면 지나갈 길. 벽에 막히면 거기서 끝난다. 화면이 겨눌 때 쓴다. */
@@ -283,12 +295,11 @@ export const objects = {
     const b = this.bodies[p.hold], path: [number, number, number][] = [];
     if (!b) return { path, blocked: false };
     const [fx, fz] = dirOf(yaw), airy = b.kind === "bit" && flies(b.mass, b.mat) < 1;
-    let v = Math.max(0.8, Math.min(this.castFar(p, b), far)) / flightTime;
-    let y = p.y + THROW.high, vy = THROW.up, [x, z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, y, b.h);
+    let { vx, vy, vz } = this.heave(p, b, yaw, far), y = p.y + THROW.high, [x, z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, y, b.h);
     for (let n = 0; n < (airy ? 150 : 60); n++) {
       vy -= THROW.gravity * TICK;
-      if (airy) (vy = Math.max(vy, -FLOAT.fall)), (v *= FLOAT.keep);
-      const nx = x + fx * v * TICK, nz = z + fz * v * TICK, [sx, sz] = this.walls.sweep(x, z, fx * v * TICK, fz * v * TICK, b.r, y, b.h);
+      if (airy) (vy = Math.max(vy, -FLOAT.fall)), (vx *= FLOAT.keep), (vz *= FLOAT.keep);
+      const nx = x + vx * TICK, nz = z + vz * TICK, [sx, sz] = this.walls.sweep(x, z, vx * TICK, vz * TICK, b.r, y, b.h);
       if (Math.hypot(sx - nx, sz - nz) > 1e-3) return path.push([sx, y, sz]), { path, blocked: true };
       (x = nx), (z = nz);
       const floor = this.under(x, z, y, b);
@@ -419,7 +430,7 @@ export const objects = {
     this.trample(b);
     for (const o of this.solid) {
       if (o === b || o.gone > 0 || o.by || o.y > b.y + b.h - 0.02 || o.y + o.h < b.y + 0.02) continue;
-      const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), r = o.r + b.r;
+      const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), r = o.r + b.r + (o.life?.mood === "fly" ? 0.12 : 0);
       // 위에서 떨어진 것은 몬스터를 짓누르고 옆으로 구른다
       if (o.life && !b.life && b.vy < -3 && -b.vy > v && d < r * 0.8 && b.y > o.y + o.h * 0.35) {
         const got = Math.round(ache(-b.vy, b.mass, NATURE[b.mat].hard) * NATURE[o.mat].guard.blunt), [ux, uz] = d > 0.05 ? [-dx / d, -dz / d] : dirOf(b.id);

@@ -448,6 +448,49 @@ export const things: ModelDef[] = [
     h.add("root", [-11.6, 28.8, -1.2], [11.6, 30.8, 1.2], wood(C.wood));
   }),
   // 슬라임이 남기는 것: 젤리 조각과 코어
+  // ---- 야생동물의 전리품
+  make("loot-meat", (h) => {
+    // 뼈가 붙은 두툼한 살. 가장자리에 흰 기름이 돈다
+    const red = from("#c4525a"), fat = from("#f0d8c4"), bone = from("#f3ead6"), slab: Paint = (t) => (Math.abs(t.ny) > 0.5 && (Math.abs(t.x + 0.4) > 2.3 || Math.abs(t.z) > 1.6) ? pick(fat, cel(t)) : pick(red, cel(t) + (hash(Math.floor(t.x * 1.6), Math.floor(t.y), Math.floor(t.z * 1.6)) < 0.18 ? 0.3 : 0)));
+    h.add("root", [-3.4, 0, -2.2], [2.6, 2, 2.2], slab), h.add("root", [-2.6, 0.1, -2.8], [1.8, 1.9, 2.8], slab);
+    h.add("root", [2.2, 0.5, -0.7], [5, 1.6, 0.7], mat(bone)), h.add("root", [4.6, 0.2, -1.1], [5.8, 1.9, 1.1], mat(bone));
+  }),
+  make("loot-steak", (h) => {
+    const crust = from("#8a4a2a"), sear: Paint = (t) => (t.ny > 0.5 ? (Math.floor((t.x - t.z) * 0.9 + 40) % 3 === 0 ? crust[0] : pick(from("#b8703c"), 0.7)) : pick(crust, cel(t)));
+    h.add("root", [-3.6, 0, -2.6], [3.6, 0.5, 2.6], mat(C.leaf, { lift: -0.1 }), [0, 12, 0]);
+    h.add("root", [-3, 0.5, -2], [2.2, 2.3, 2], sear), h.add("root", [-2.3, 0.6, -2.5], [1.5, 2.2, 2.5], sear);
+    h.add("root", [1.9, 0.9, -0.6], [4.6, 1.8, 0.6], mat(from("#f3ead6"))), h.add("root", [4.2, 0.6, -1], [5.2, 2.1, 1], mat(from("#f3ead6")));
+  }),
+  make("loot-feather", (h) => {
+    const black = from("#4a4763"), sheen = from("#7a72a8"), vane: Paint = (t) => pick(Math.floor(t.z * 1.3 + Math.abs(t.x) * 1.4 + 40) % 4 === 0 ? sheen : black, cel(t));
+    h.add("root", [-0.25, 0.2, -4.6], [0.25, 0.6, 4.6], mat(from("#d8d0c0")));
+    h.add("root", [-1.3, 0.1, -2.6], [1.3, 0.45, 2.4], vane), h.add("root", [-0.9, 0.12, -4], [0.9, 0.42, -2.6], vane), h.add("root", [-0.8, 0.12, 2.4], [0.8, 0.42, 3.4], vane);
+  }),
+  make("loot-hide", (h) => {
+    // 둘둘 만 가죽. 끝이 풀려 안쪽의 옅은 빛이 보인다
+    const fur = from("#a06e48"), skin = from("#e0bd92"), coat: Paint = (t) => pick(Math.abs(t.nx) > 0.5 ? skin : fur, cel(t) - (hash(Math.floor(t.x * 1.5), Math.floor(t.y * 1.5), Math.floor(t.z * 1.5)) < 0.25 ? 0.25 : 0));
+    h.add("root", [-3.8, 0.2, -1.7], [3.8, 3.2, 1.7], coat), h.add("root", [-3.7, 0.7, -2.1], [3.7, 2.7, 2.1], coat), h.add("root", [-3.6, 0, 1.4], [3.6, 0.5, 4], (t) => pick(t.ny > 0.5 ? skin : fur, cel(t)));
+    for (const x of [-2.2, 1.6]) h.add("root", [x, 0, -2.3], [x + 0.7, 3.5, 2.3], mat(C.straw));
+  }),
+  make("loot-pelt", (h) => {
+    const fur = from("#5a3f33"), skin = from("#b98f6c"), coat: Paint = (t) => pick(Math.abs(t.nx) > 0.5 ? skin : fur, cel(t, { low: 0.7 }) - (hash(Math.floor(t.x), Math.floor(t.y * 0.8), Math.floor(t.z)) < 0.35 ? 0.25 : 0));
+    h.add("root", [-5, 0.2, -2.4], [5, 4.4, 2.4], coat), h.add("root", [-4.9, 0.9, -3], [4.9, 3.7, 3], coat), h.add("root", [-4.6, 0, 2.2], [4.6, 0.7, 5.4], coat);
+    // 앞발 하나가 늘어져 있다
+    h.add("root", [2.4, 0, 4.6], [4.8, 1.1, 7], coat); for (const x of [2.6, 3.4, 4.2]) h.add("root", [x, 0.1, 6.9], [x + 0.45, 0.6, 8], mat(from("#cfc3ae")));
+    for (const x of [-3, 1.8]) h.add("root", [x, 0, -3.2], [x + 0.9, 4.7, 3.2], mat(C.red, { lift: -0.1 }));
+  }),
+  make("loot-fang", (h) => {
+    const ivory = mat(from("#f6efe0"));
+    for (const [x, a] of [[-1.3, 14], [1.3, -20]]) h.add("root", [x - 0.6, 0.1, -2.6], [x + 0.6, 1.2, 0.4], ivory, [0, a, 0]), h.add("root", [x - 0.4, 0.15, 0.3], [x + 0.4, 1, 2.4], ivory, [0, a * 1.8, 0], [x, 0.5, 0.3]), h.add("root", [x - 0.7, 0, -3.3], [x + 0.7, 1.4, -2.4], mat(from("#c99a80")), [0, a, 0], [x, 0.5, -1]);
+  }),
+  make("loot-tusk", (h) => {
+    const ivory = mat(from("#efe4cc")), root = mat(from("#a87f5e"));
+    h.add("root", [-3.6, 0, -1], [-1.6, 1.9, 1], root), h.add("root", [-1.8, 0.1, -0.85], [1, 1.7, 0.85], ivory, [0, 14, 0], [-1.6, 0.9, 0]), h.add("root", [0.6, 0.2, -1.5], [2.8, 1.5, -0.2], ivory, [0, 40, 0], [0.8, 0.9, -0.8]), h.add("root", [2, 0.35, -2.9], [3.8, 1.3, -2.1], ivory, [0, 66, 0], [2.4, 0.8, -2.4]);
+  }),
+  make("loot-claw", (h) => {
+    const horn = mat(from("#8f8070")), tip = mat(from("#cfc3ae")), fur = mat(from("#5a3f33"));
+    h.add("root", [-3.2, 0, -1.2], [-1.2, 2.2, 1.2], fur), h.add("root", [-1.4, 0.3, -0.8], [0.8, 1.9, 0.8], horn, [0, 0, 8]), h.add("root", [0.5, 0.3, -0.6], [2.4, 1.5, 0.6], tip, [0, 0, -14], [0.6, 1.1, 0]), h.add("root", [2, 0, -0.4], [3.6, 0.8, 0.4], tip, [0, 0, -30], [2.1, 0.7, 0]);
+  }),
   make("loot-gel", (h) => {
     // 말랑하게 퍼진 방울: 아래는 넓고 위는 둥글다. 윗면에 빛이 맺힌다
     const g = from("#4fcf78"), jelly = (lift: number): Paint => (t) => (t.ny > 0.5 && on(t).side < 0.6 ? g[4] : pick(g, cel(t, { lift })));

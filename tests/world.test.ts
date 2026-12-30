@@ -419,13 +419,13 @@ describe("현실성", () => {
     expect(c.gone).toBe(0);
     expect(c.grown).toBeCloseTo(0.6);
   });
-  it("집도 탄다", () => {
+  it("집은 타지 않는다", () => {
     const w = make();
     w.join(1, 5, 5);
     const h = w.addFixture(18, 15, 0, 2, 3, "wood", 600, { name: "house", blocks: [], stump: true, tough: 3, fuel: 30 });
     w.add("torch", 15.9, 15);
     run(w, 60);
-    expect(h.gone).toBeGreaterThan(0);
+    expect([h.gone > 0, h.left, h.state.burn]).toEqual([false, 600, 0]);
   });
   it("던진 것에 맞으면 사람도 다친다", () => {
     const w = make(), p = w.join(1, 15, 15), b = w.add("boulder", 13.4, 15);

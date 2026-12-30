@@ -34,6 +34,14 @@ const GOODS = item({
   kebab: { name: "채소 꼬치구이", price: 85, food: 70, about: "채소 셋을 꿰어 노릇하게 구웠다" },
   kebabMush: { name: "버섯 꼬치구이", price: 95, food: 75, about: "버섯 셋을 꿰어 구웠다. 향이 짙다" },
   kebabFruit: { name: "과일 꼬치구이", price: 90, food: 65, about: "과일 셋을 꿰어 구웠다. 달고 따뜻하다" },
+  meat: { name: "생고기", price: 18, raw: true, about: "야생동물에게서 얻은 고기. 모닥불에 굽는다" },
+  steak: { name: "고기 구이", price: 60, food: 65, about: "모닥불에 구운 두툼한 고기" },
+  feather: { name: "검은 깃털", price: 4, about: "까마귀의 깃털. 가볍고 윤이 난다" },
+  hide: { name: "가죽", price: 24, about: "고라니나 멧돼지의 털가죽" },
+  fang: { name: "고라니 송곳니", price: 20, about: "뿔 대신 길게 자란 송곳니" },
+  tusk: { name: "멧돼지 엄니", price: 22, about: "휘어 올라간 단단한 엄니" },
+  pelt: { name: "곰 가죽", price: 120, about: "두껍고 무거운 곰의 털가죽" },
+  claw: { name: "곰 발톱", price: 26, about: "손가락보다 긴 발톱" },
   gel: { name: "젤리", price: 8, about: "슬라임이 남긴 끈적한 덩어리" },
   core: { name: "코어", price: 45, about: "슬라임의 속에 있던 결정" },
   coal: { name: "숯", price: 10, fuel: 300, about: "오래 타는 땔감" },
@@ -100,11 +108,13 @@ export const ALL = Object.keys(ITEM) as Item[];
 export type Bag = Record<Item, number>;
 export const emptyBag = (): Bag => Object.fromEntries(ALL.map((k) => [k, 0])) as Bag;
 export const SEEDS = ALL.filter((k) => ITEM[k].seed);
+/** 구우면 되는 것. */
+export const cooked = (k: Item): Item => (k === "meat" ? "steak" : "roast");
 export const RAW = ALL.filter((k) => ITEM[k].raw);
 export const FUELS = ALL.filter((k) => ITEM[k].fuel).sort((a, b) => ITEM[a].fuel! - ITEM[b].fuel!);
 /** 알아서 먹을 때의 차례: 많이 채우는 것부터. */
 /** 먹으면 몸이 데워지는 것: 갓 구운 음식. */
-export const warming = (k: Item): boolean => k === "roast" || k.startsWith("kebab");
+export const warming = (k: Item): boolean => k === "roast" || k === "steak" || k.startsWith("kebab");
 export const MEALS = ALL.filter((k) => ITEM[k].food).sort((a, b) => ITEM[b].food! - ITEM[a].food!);
 /** 태그에 드는 물건. */
 const veg = new Set(["root", "leaf", "fruit", "bean"]);
