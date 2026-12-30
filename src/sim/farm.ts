@@ -1,4 +1,5 @@
 // 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
+import { isArm } from "./weapons";
 import { isArt, readSets } from "./arts";
 import { perk, selfOf } from "./calling";
 import { DEPTH } from "./elements";
@@ -304,7 +305,7 @@ export const farm = {
       body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
       loot: this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1] : [l.kind, n3(l.x), n3(l.z)])),
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
-      self: selfOf(p), used: [p.used ?? 0, p.gritted ? 1 : 0], stats: { ...p.stats }, skills: { ...p.skills }, points: p.points, sets: structuredClone(p.sets), taught: [...(p.taught ?? [])],
+      self: selfOf(p), used: [p.used ?? 0, p.gritted ? 1 : 0], stats: { ...p.stats }, skills: { ...p.skills }, points: p.points, sets: structuredClone(p.sets), taught: [...(p.taught ?? [])], own: [...(p.own ?? [])],
       luck: this.luck, ice: n3(this.ice), snow: n3(this.snow),
       v: 3, lay: 1, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
@@ -326,7 +327,7 @@ export const farm = {
   load(this: World, q: Save): void {
     const p = this.players[0], bag = q.bag as Partial<Bag>;
     Object.assign(p, selfOf(q.self)), (p.used = q.used?.[0] ?? 0), (p.gritted = !!q.used?.[1]);
-    (p.stats = { ...(q.stats ?? statsOf(DEFAULT)) }), (p.skills = { farm: 0, gather: 0, fight: 0, ...q.skills }), (p.points = q.points ?? 0), (p.sets = readSets(q.sets)), (p.taught = (q.taught ?? []).filter(isArt)), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
+    (p.stats = { ...(q.stats ?? statsOf(DEFAULT)) }), (p.skills = { farm: 0, gather: 0, fight: 0, ...q.skills }), (p.points = q.points ?? 0), (p.sets = readSets(q.sets)), (p.taught = (q.taught ?? []).filter(isArt)), (p.own = (q.own ?? []).filter(isArm)), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     (this.day = q.day), (this.money = q.money), (p.can = q.can), (this.clock = q.clock ?? DAY.from);
     (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered }), (this.orders = []);
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;

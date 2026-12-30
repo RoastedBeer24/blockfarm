@@ -1,4 +1,5 @@
 // 툴바와 가방: 열두 칸씩 석 줄. 맨 윗줄이 툴바다. 무엇이 몇 개인지는 계산(World)이 갖고, 여기서는 칸의 차례와 고른 칸만 갖는다.
+import { owns } from "../sim/weapons";
 import { KINDS_OF, type Sort } from "../sim/crops";
 import { levelOf } from "../sim/growth";
 import { ALL, type Bag, CROPS, type Crop, isCrop, ITEM, type Item, SEEDS } from "../sim/items";
@@ -8,9 +9,10 @@ import type { Input, Player, World } from "../sim/world";
 import { keyShort, options } from "./options";
 import { type Icon, icon } from "./ui";
 
-export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can";
+export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can" | "greataxe" | "mace";
 export type Thing = Tool | Item;
 export const TOOLS: Record<Tool, [string, string]> = {
+  greataxe: ["큰 도끼", "두 손으로 드는 크고 무거운 도끼. 느리지만 맞아도 끝까지 휘두른다"], mace: ["철퇴", "쇠뭉치가 달린 무기. 맞은 것을 굳히고, 돌과 언 것을 잘 깬다"],
   sword: ["롱소드", "싸움에 쓴다. 나무나 바위에는 효과가 적다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무와 나무로 된 물건에 3배의 피해를 준다"], pick: ["곡괭이", "바위와 도자기에 3배의 피해를 준다. 깔아 둔 길을 걷어 낸다"], sickle: ["낫", "곡식과 양배추처럼 베어 거두는 작물을 수확한다. 풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 밭으로 만든다. 빈 밭에 다시 쓰면 원래 땅으로 되돌린다"], can: ["물뿌리개", "가리킨 곳에 물을 뿌린다. 빈 그릇도 채운다. 연못이나 우물에서 채운다"],
 };
 export const isTool = (t: Thing | null): t is Tool => !!t && t in TOOLS;
@@ -26,6 +28,8 @@ export const PLACES = { soil: "밭에 심는다", paddy: "논에 심는다 (밭�
 /** 처음 가방: 연장만 툴바에 있다. */
 export const freshSlots = (): (Thing | null)[] => [...(["sword", "axe", "pick", "sickle", "hoe", "can"] as Thing[]), ...Array(SIZE - 6).fill(null)];
 
+/** 가진 연장인가. 처음부터 있는 것과 얻은 무기. */
+export const holds = (p: Player, t: Tool): boolean => WIELD[t] === undefined || owns(p, WIELD[t]!);
 /** 갈래의 차례: 연장, 씨앗, 작물, 나머지. */
 const rank = (t: Thing | null): number => {
   if (!t) return 9e3;
@@ -212,8 +216,8 @@ export class BagView {
   }
   /** 새로 얻은 것에 칸을 주고, 다 쓴 것은 비운다. */
   sync(p: Player): void {
-    this.slots.forEach((t, i) => t && !isTool(t) && !p.bag[t] && (this.slots[i] = null));
-    for (const k of Object.keys(ITEM) as Item[]) if (p.bag[k] > 0 && !this.slots.includes(k)) {
+    this.slots.forEach((t, i) => t && (isTool(t) ? !holds(p, t) : !p.bag[t]) && (this.slots[i] = null));
+    for (const k of [...(p.own ?? []), ...(Object.keys(ITEM) as Item[]).filter((q) => p.bag[q] > 0)]) if (!this.slots.includes(k)) {
       let i = this.slots.indexOf(null);
       // 칸보다 종류가 많으면 한 줄을 더한다. 가진 것이 보이지 않는 일은 없다
       if (i < 0) (i = this.slots.length), this.slots.push(...Array(ROW).fill(null));
@@ -283,4 +287,4 @@ export class BagView {
   }
 }
 /** 툴바의 연장이 계산의 몇 번째 연장인가. */
-export const WIELD: Partial<Record<Thing, number>> = { sword: 0, axe: 1, pick: 2, sickle: 3, hoe: 4 };
+export const WIELD: Partial<Record<Thing, number>> = { sword: 0, axe: 1, pick: 2, sickle: 3, hoe: 4, greataxe: 5, mace: 6 };

@@ -1,6 +1,6 @@
 // 무기 스킬: 배우기, 끼우기, 저장과, 스킬마다 하는 일 (docs/gear.md 3-2).
 import { describe, expect, it } from "vitest";
-import { ART_LIST, artAt, type ArtId, ARTS, blowOf, knows, readSets, setOf } from "../src/sim/arts";
+import { ART_LIST, artAt, type ArtId, ARTS, blowOf, knows, readSets, setOf, suits } from "../src/sim/arts";
 import { needs } from "../src/sim/growth";
 import { TOOLS } from "../src/sim/weapons";
 import { IDLE, type Input, type Kind, World } from "../src/sim/world";
@@ -20,7 +20,7 @@ const foe = (w: World, x: number, z = 12) => { const b = w.add("slime", x, z); b
 describe("배우고 끼우기", () => {
   it("롱소드는 폼멜 타격 하나로, 도끼와 낫은 스킬 없이 시작한다", () => {
     const { p } = field();
-    expect(p.sets).toEqual({ sword: ["pommel", "", ""], axe: ["", "", ""], sickle: ["", "", ""] });
+    expect(p.sets).toMatchObject({ sword: ["pommel", "", ""], axe: ["", "", ""], sickle: ["", "", ""], greataxe: ["", "", ""], mace: ["", "", ""] });
     expect(ART_LIST.filter(([k]) => knows(p, k)).map(([k]) => k)).toEqual(["pommel"]);
     expect([setOf({ ...p, weapon: TOOLS[2] }), setOf({ ...p, weapon: TOOLS[4] })]).toEqual([[], []]);
   });
@@ -47,7 +47,7 @@ describe("배우고 끼우기", () => {
     const o = field();
     o.w.load(JSON.parse(JSON.stringify(w.save()))), expect([o.p.sets.sword, o.p.taught]).toEqual([["pommel", "", "spin"], ["parry"]]);
     const v = field(); v.w.restoreAll(w.snapshot()), expect(v.w.players[0].sets).toEqual(p.sets);
-    expect(readSets({ sword: ["leap", "spin", "spin"], axe: 3, sickle: ["없는 것"] })).toEqual({ sword: ["", "spin", ""], axe: ["", "", ""], sickle: ["", "", ""] });
+    expect(readSets({ sword: ["leap", "spin", "spin"], axe: 3, sickle: ["없는 것"] })).toMatchObject({ sword: ["", "spin", ""], axe: ["", "", ""], sickle: ["", "", ""] });
   });
   it("도구에는 스킬이 나가지 않고, 빈칸을 눌러도 아무 일이 없다", () => {
     const { w, p } = field();
@@ -57,7 +57,7 @@ describe("배우고 끼우기", () => {
   it("같은 스킬도 장비의 무게와 위력을 따른다", () => {
     const [s, a, k] = [0, 1, 3].map((t) => blowOf("spin", t));
     expect(a.time > s.time && s.time > k.time && a.power > s.power && s.power > k.power).toBe(true);
-    for (const [id, q] of ART_LIST) for (const [t, w] of TOOLS.entries()) if (w.arm && q.fits.includes(w.arm)) { const b = blowOf(id, t); expect(b.from < b.to && b.to < b.free && b.free <= b.time, `${w.name} ${id}`).toBe(true); }
+    for (const [id, q] of ART_LIST) for (const [t, w] of TOOLS.entries()) if (w.arm && suits(id, w.arm)) { const b = blowOf(id, t); expect(b.from < b.to && b.to < b.free && b.free <= b.time, `${w.name} ${id}`).toBe(true); }
   });
 });
 describe("스킬마다 하는 일", () => {
@@ -95,7 +95,7 @@ describe("스킬마다 하는 일", () => {
     expect(ev.filter((e) => e.type === "hit").length).toBe(3);
   });
   it("모든 스킬을 모든 장비로 써도 세상이 멀쩡하다", () => {
-    for (const [id, a] of ART_LIST) for (const [t, q] of TOOLS.entries()) if (q.arm && a.fits.includes(q.arm)) {
+    for (const [id, a] of ART_LIST) for (const [t, q] of TOOLS.entries()) if (q.arm && suits(id, q.arm)) {
       const w = village(), p = w.me;
       Object.assign(p, { tool: t, weapon: q, blade: p.blades[t], taught: [id] }), (p.sets[q.arm][0] = id);
       run(w, 120, (i) => ({ skill: i % 60 === 0 ? 0 : -1, aim: i / 20 }));

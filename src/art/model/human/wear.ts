@@ -781,6 +781,33 @@ export const wears: ModelDef[] = [
     h.add("held", [3.8, G - 5, -14.4], [4.4, G - 3, -8.4], mat(steel, { lift: 0.25 }));
     h.add("held", [3.5, G - 0.7, 3], [4.7, G + 0.7, 4.6], accent);
   }),
+  // 큰 도끼: 긴 자루에 양쪽으로 넓은 날. 두 손으로 쥐므로 자루가 뒤로도 길다
+  make("held-greataxe", (h) => {
+    const G = 9.3;
+    h.add("held", [3.5, G - 0.6, -17.5], [4.7, G + 0.6, 7.5], wood(from("#7d5240")));
+    for (const z of [-1.4, 5]) h.add("held", [3.35, G - 0.75, z], [4.85, G + 0.75, z + 2], mat(grip));
+    h.add("held", [3.1, G - 1.2, -17], [5.1, G + 1.2, -11.4], mat(steel, { lift: -0.25 }));
+    h.add("held", [3.3, G - 1, -19], [4.9, G + 1, -17], accent);
+    for (const s of [-1, 1]) {
+      h.add("held", [3.5, Math.min(G + s * 1, G + s * 3.4), -16.6], [4.7, Math.max(G + s * 1, G + s * 3.4), -11.8], mat(steel));
+      h.add("held", [3.65, Math.min(G + s * 3, G + s * 5.2), -17.6], [4.55, Math.max(G + s * 3, G + s * 5.2), -10.8], mat(steel, { lift: 0.1 }));
+      h.add("held", [3.8, Math.min(G + s * 5, G + s * 6.2), -18.4], [4.4, Math.max(G + s * 5, G + s * 6.2), -10], mat(steel, { lift: 0.3 }));
+    }
+    h.add("held", [3.3, G - 0.9, 7.2], [4.9, G + 0.9, 8.6], accent);
+  }),
+  // 철퇴: 짧은 쇠자루 끝에 날개 달린 머리
+  make("held-mace", (h) => {
+    const G = 9.3;
+    h.add("held", [3.6, G - 0.5, -9.6], [4.6, G + 0.5, 3], mat(steel, { lift: -0.25 }));
+    h.add("held", [3.45, G - 0.65, -2.6], [4.75, G + 0.65, 2.6], mat(grip));
+    h.add("held", [3.3, G - 0.8, 2.4], [4.9, G + 0.8, 3.8], accent);
+    h.add("held", [3.2, G - 0.9, -10], [5, G + 0.9, -9], accent);
+    h.add("held", [2.7, G - 1.4, -14.4], [5.5, G + 1.4, -9.9], mat(steel, { lift: -0.1 }));
+    // 날개는 네 쪽으로 난다
+    h.add("held", [3.7, G - 2.9, -13.8], [4.5, G + 2.9, -10.6], mat(steel, { lift: 0.25 }));
+    h.add("held", [1.2, G - 0.4, -13.8], [7, G + 0.4, -10.6], mat(steel, { lift: 0.25 }));
+    h.add("held", [3.5, G - 0.6, -15.8], [4.7, G + 0.6, -14.2], mat(steel, { lift: 0.3 }));
+  }),
   make("held-pick", (h) => {
     const G = 9.3;
     h.add("held", [3.6, G - 0.5, -13], [4.6, G + 0.5, 5], wood(from("#a9744c")));

@@ -843,6 +843,8 @@ const retime = (def: AnimDef, name: string, map: [number, number][], more: Recor
 /** 휩쓸기: 되돌려 휩쓰는 것보다 몸을 더 크게 튼다. */
 const sweep: AnimDef = { ...hew2, name: "sweep", tracks: { ...hew2.tracks,
   tumble: { pos: [[0, 0, 0, 0], [0.36, 0, -1.8, 0.4], [0.55, 0, -1.6, -1], [0.7, 0, -1.4, -0.8], [1, 0, 0, 0]], rot: [[0, 0, 0, 0], [0.36, 0, 38, 0], [0.55, 0, -30, 0], [0.7, 0, -40, 0], [1, 0, 0, 0]] },
+  // 자루가 긴 무기도 배에 닿지 않게 팔을 조금 더 들고 편다
+  armR: { rot: [[0, 78, 26, 0], [0.2, 97, 42, 0], [0.36, 97, 51, 0], [0.55, 80, -58, 0], [0.68, 74, -70, 0], [1, 14, 0, 5]] },
 } };
 /** 올려 베기: 몸을 낮춰 앞 아래에서 퍼 올린다. */
 const rise: AnimDef = {
@@ -915,4 +917,35 @@ const flurry: AnimDef = (() => {
   const all = (ch: "rot" | "pos") => Object.fromEntries(Object.keys(a).filter((k) => k !== "held" && a[k][ch]).map((k) => [k, { [ch]: beats.map(([t, from, u]) => [t, ...at((from[k] ?? a[k])[ch] ?? a[k][ch]!, u)] as Key) }]));
   return { name: "flurry", length: 1, loop: "once", tracks: { ...all("rot"), ...all("pos"), held: { rot: flat(0.76) } } };
 })();
-export const anims: AnimDef[] = [idle, ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cast, breathe, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, sweep, rise, leap, crush, hook, parry, flurry, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];
+// ---- 무기 분류의 동작 (sim/weapons.ts의 BREEDS). 같은 분류의 무기는 모두 이것을 쓴다
+const TWO: Record<string, Turn> = { armR: [24, 10, 8], foreR: [52, 0, 0], armL: [44, -34, 0], foreL: [46, 0, 0], held: [10, 0, -38] };
+/** 휘두르고 나서 두 손으로 쥔 자세로 돌아온다. from부터의 거두는 때를 바꾼다. */
+const toTwo = (def: AnimDef, name: string, from: number): AnimDef => ({ ...def, name, tracks: Object.fromEntries(Object.entries(def.tracks as Record<string, Track>).map(([k, t]) => [k, TWO[k] ? { ...t, rot: [...t.rot!.filter(([u]) => u <= from), [0.94, ...TWO[k]], [1, ...TWO[k]]] as Key[] } : t])) });
+/** 두 손으로 자루를 몸 앞에 비스듬히 쥔 채 서고 걷고 달린다. sway는 걸음에 흔들리는 정도. */
+const twohand = (a: AnimDef, name: string, sway: number): AnimDef => {
+  const L = a.length, still2 = (r: Turn, k: number, shift = 0): Track => ({ rot: k ? wave(L, r, [k, 0, 0], shift) : [[0, ...r], [L, ...r]] });
+  return { ...a, name, tracks: { ...a.tracks, armR: still2(TWO.armR, sway), foreR: still2(TWO.foreR, 0), armL: still2(TWO.armL, sway), foreL: still2(TWO.foreL, 0), held: still2(TWO.held, sway * 0.4, 0.1) } };
+};
+/** 큰 도끼 1: 두 손으로 오른쪽 위에서 왼쪽 아래로 크게 후린다. */
+const great1: AnimDef = toTwo({ ...hew1, name: "great1", tracks: { ...hew1.tracks,
+  tumble: { pos: [[0, 0, 0, 0], [0.38, 0, -0.8, 1.2], [0.54, 0, -2.2, -1.2], [0.74, 0, -2, -1], [1, 0, 0, 0]], rot: [[0, 0, 0, 0], [0.38, 0, -26, 0], [0.54, 0, 20, 0], [0.74, 0, 26, 0], [1, 0, 0, 0]] },
+  // 날이 넓어 끝이 땅에 닿지 않게 조금 든다
+  held: { rot: [[0, ...rolled(-50, -40)], [0.38, ...rolled(-20, -50)], [0.54, ...rolled(-40, -50)], [0.7, ...rolled(-28, -50)]] },
+} }, "great1", 0.72);
+/** 큰 도끼 2: 되돌려 왼쪽에서 오른쪽으로 휩쓴다. 두 손 그대로다. */
+const great2: AnimDef = toTwo({ ...sweep, name: "great2", tracks: { ...sweep.tracks,
+  armL: { rot: [[0, 60, 0, 0], [0.38, 92, 26, 0], [0.56, 78, -40, 0], [0.7, 70, -44, 0], [1, 0, 0, -5]] },
+  foreL: { rot: [[0, 20, 0, 0], [0.38, 14, 0, 0], [0.56, 22, 0, 0], [0.7, 30, 0, 0], [1, 14, 0, 0]] },
+} }, "great2", 0.7);
+/** 큰 도끼 3: 온몸으로 쪼갠다. */
+const great3: AnimDef = toTwo(cleave, "great3", 0.74);
+const ONE = cut("one", 1).tracks as Record<string, Track>;
+/** 철퇴 1: 한 손으로 오른쪽 위에서 비껴 친다. 왼손은 뒤로 빼 균형을 잡는다. */
+const mace1: AnimDef = { ...hew1, name: "mace1", tracks: { ...hew1.tracks, armL: ONE.armL, foreL: ONE.foreL } as AnimDef["tracks"] };
+/** 철퇴 3: 한 손으로 머리 위까지 들었다가 곧게 내려친다. */
+const mace3: AnimDef = { ...cleave, name: "mace3", tracks: { ...cleave.tracks,
+  body: { rot: [[0, 0, 0, 0], [0.36, 14, -26, 0], [0.47, -34, 20, 0], [0.74, -32, 18, 0], [1, 0, 0, 0]] },
+  armL: { rot: [[0, 0, 0, -8], [0.36, 50, 0, -22], [0.47, -40, 0, -34], [0.74, -36, 0, -32], [1, 0, 0, -5]] },
+  foreL: { rot: [[0, 20, 0, 0], [0.36, 50, 0, 0], [0.47, 26, 0, 0], [0.74, 26, 0, 0], [1, 14, 0, 0]] },
+} };
+export const anims: AnimDef[] = [idle, ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cast, breathe, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, great1, great2, great3, mace1, mace3, twohand(idle, "idle-two", 1), twohand(go("walk", 0.72, 0.8), "walk-two", 5), twohand(go("run", 0.5, 1.1), "run-two", 4), sweep, rise, leap, crush, hook, parry, flurry, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];

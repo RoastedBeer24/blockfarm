@@ -9,7 +9,7 @@ import { JOBS, timing } from "./jobs";
 import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
 import { level, type Body, dirOf, type Falling, type Stream, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
-import { LONGSWORD, TOOLS } from "./weapons";
+import { LONGSWORD, owns, TOOLS } from "./weapons";
 import type { Wood } from "./woods";
 import { type Pond, WADE } from "./pond";
 import { type Hole, season, type Sort, SWIM, type Weather } from "./season";
@@ -262,7 +262,7 @@ export class World {
         // 숨이 차면 잠깐 고르고 이어 한다
         if (p.stamina > m2.cost * 0.6 + 1 && this.spend(p, m2.cost * 0.6)) this.strike(p, m2, 0, { ...i, aim: yawOf(b.x - p.x, b.z - p.z) }, p.yaw), (p.combo = 0);
       }
-    } else if (i.wield !== null && loose && !held && i.wield !== p.tool) this.equip(p, i.wield);
+    } else if (i.wield !== null && loose && !held && i.wield !== p.tool && owns(p, i.wield)) this.equip(p, i.wield);
 
     if (p.want.roll > 0 && !p.air && (loose || early) && !(held && held.mass > 3) && this.spend(p, RULES.roll.cost)) {
       this.begin(p, "roll");
@@ -287,7 +287,9 @@ export class World {
       held ? this.put(p, held, i.at) : this.pick(p);
     } else if (p.later.swap && loose && !held) {
       this.end(p);
-      this.equip(p, (p.tool + p.later.swap + TOOLS.length) % TOOLS.length);
+      let to = p.tool;
+      do to = (to + p.later.swap + TOOLS.length) % TOOLS.length; while (!owns(p, to));
+      this.equip(p, to);
       p.later.swap = 0;
     } else if (i.eat && loose && !p.air && !held && this.eat(p, i.eat)) {
       // 먹기 시작했다

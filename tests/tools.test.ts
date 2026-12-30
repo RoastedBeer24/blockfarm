@@ -1,5 +1,5 @@
 // 연장의 무게와 나무 밑동.
-import { ART_LIST, blowOf } from "../src/sim/arts";
+import { ART_LIST, blowOf, suits } from "../src/sim/arts";
 import { describe, expect, it } from "vitest";
 import { AXE, HOE_TOOL, LONGSWORD, PICK, SICKLE, TOOLS } from "../src/sim/weapons";
 import type { Block } from "../src/sim/shape";
@@ -14,14 +14,14 @@ const grove = () => {
 describe("무게", () => {
   it("무거운 것일수록 느리고 스태미나를 더 쓴다", () => {
     const by = [...TOOLS].sort((a, b) => a.mass - b.mass);
-    expect(by.map((w) => w.name)).toEqual(["낫", "괭이", "롱소드", "도끼", "곡괭이"]);
+    expect(by.map((w) => w.name)).toEqual(["낫", "괭이", "롱소드", "도끼", "철퇴", "곡괭이", "큰 도끼"]);
     const pace = (w: typeof AXE) => (w.work ?? w.blows[0]).time;
     expect(pace(SICKLE)).toBeLessThan(LONGSWORD.blows[0].time);
     expect(pace(LONGSWORD)).toBeLessThan(pace(PICK));
     expect(AXE.blows[0].time).toBeGreaterThan(LONGSWORD.blows[0].time);
     expect(SICKLE.blows[0].cost).toBeLessThan(HOE_TOOL.blows[0].cost);
     expect(HOE_TOOL.blows[0].cost).toBeLessThan(PICK.blows[0].cost);
-    for (const [t, w] of TOOLS.entries()) for (const b of [...w.blows, ...w.air, ...ART_LIST.filter(([, a]) => w.arm && a.fits.includes(w.arm)).map(([k]) => blowOf(k, t))]) expect(b.from < b.to && b.to < b.free && b.free <= b.time, `${w.name} ${b.clip}`).toBe(true);
+    for (const [t, w] of TOOLS.entries()) for (const b of [...w.blows, ...w.air, ...ART_LIST.filter(([k]) => w.arm && suits(k, w.arm)).map(([k]) => blowOf(k, t))]) expect(b.from < b.to && b.to < b.free && b.free <= b.time, `${w.name} ${b.clip}`).toBe(true);
   });
   it("도끼는 제 연격이 있고, 벌목은 따로 휘두른다", () => {
     const { w, p } = grove();

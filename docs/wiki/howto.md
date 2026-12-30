@@ -198,3 +198,9 @@ npm run build           # 타입 검사와 빌드
 - 띄우기(`up`), 끌어오기(`pull`), 땅 울리기(`slam`), 언 것 깨기(`crack`), 막기(`guard`), 여러 번 치기(`waves`)는 표에 적기만 하면 된다.
 - NPC에게 배우는 스킬은 `level`을 비우고, 배울 때 `Player.taught`에 넣는다.
 - `tools/grip-check.mjs`와 `tools/deeds-check.mjs`의 스킬 목록에도 더한다.
+
+## 무기를 더할 때 (60판)
+- 있는 분류의 새 무기는 `sim/weapons.ts`에 `make(이름, 분류, {...})` 한 줄과 `Arm`의 이름, `TOOLS`의 맨 뒤(번호가 입력과 저장에 쓰인다)에 더한다. 무게와 길이는 분류의 범위 안이어야 하고 `tests/breeds.test.ts`가 잰다.
+- 화면은 `wear.ts`의 `held-…` 모델, `bag.ts`(`Tool`, `TOOLS`, `WIELD`), `ui.ts`의 그림, `main.ts`의 `PHOTOS`에 더한다.
+- 새 분류는 `BREEDS`에 한 줄과 `rig.ts`의 동작, `arts.ts`의 `fits`에 어느 스킬이 맞는지 적는다. 두 손 무기는 `hands: 2`로 적으면 서기, 걷기, 달리기가 두 손 자세(`idle-two`, `walk-two`, `run-two`)가 된다. 휘두르는 동작은 `toTwo`로 감싸 그 자세로 끝나게 한다.
+- `tools/grip-check.mjs`(이름, 번호, 스킬), `tools/deeds-check.mjs`, `tools/flicker.mjs`의 목록에도 더한다.

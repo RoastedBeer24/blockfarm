@@ -124,7 +124,7 @@ const trial = await p.evaluate(async () => {
   return { n, s: Math.floor((w.day - 1) / 28) % 4, forced: w.forced };
 });
 await shot("trial");
-ok("설정에서 계절과 날씨를 바꿔 본다", trial.n === 15 && trial.s === 2 && trial.forced === "wind", trial);
+ok("설정에서 계절과 날씨를 바꿔 본다", trial.n === 16 && trial.s === 2 && trial.forced === "wind", trial);
 ok("화면의 오류가 없다", !errs.length, errs.slice(0, 5));
 console.log(bad ? `실패 ${bad}` : "모두 통과");
 await b.close(), process.exit(bad ? 1 : 0);

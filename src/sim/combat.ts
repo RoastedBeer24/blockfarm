@@ -7,7 +7,7 @@ import { type Item, isCrop } from "./items";
 import { KEPT } from "./hoist";
 import { isLit } from "./species";
 import { type Act, type Body, dirOf, type Input, nameOf, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
-import { type Blow, CRIT, TOOLS } from "./weapons";
+import { type Blow, BREEDS, CRIT, TOOLS } from "./weapons";
 import { type Wood, woodOf } from "./woods";
 import type { World } from "./world";
 export const combat = {
@@ -270,6 +270,8 @@ export const combat = {
       this.free(p, b);
       (b.thrower = p.id), (b.fly = 0.4);
     }
+    // 큰 도끼처럼 무거운 것은 휘두르는 동안 맞아도 끝까지 휘두른다
+    if (p.act === "blow" && p.t < p.move!.free && p.weapon.breed && BREEDS[p.weapon.breed].poise) return void this.events.push({ type: "hurt", who: p.id, amount: n });
     this.begin(p, "hurt");
     (p.dx = (p.x - x) / l), (p.dz = (p.z - z) / l);
     this.events.push({ type: "hurt", who: p.id, amount: n });

@@ -403,7 +403,7 @@ body:has(#skills[hidden]):has(#power[hidden]) #offer { bottom: 92px; }
 #baggear .left p { margin: 8px 0 0; font-size: 12px; opacity: 0.8; }
 #baggear .doll { height: 132px; display: grid; place-items: center; overflow: hidden; background: #bfe0da; border: 2px solid var(--ink); }
 #baggear .doll img { width: 132px; height: 132px; }
-#baggear .row { display: flex; }
+#baggear .row { display: flex; flex-wrap: wrap; }
 #baggear .right { display: flex; flex-direction: column; min-height: 0; }
 #baggear h3 { margin: 0; font-size: 18px; color: #b4475f; }
 #baggear h3 small { display: inline; margin-left: 8px; font-size: 12px; color: var(--ink); opacity: 0.8; }

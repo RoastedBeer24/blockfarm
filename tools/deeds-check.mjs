@@ -152,13 +152,14 @@ const out = await p.evaluate(async () => {
   test("당근 쥐어 던지기", () => { reset(5 + 20.4, 24.6); for (const o of w.solid) if (o.made || (!o.fix && !o.fixed && Math.hypot(o.x - me.x, o.z - me.z) < 2.5)) o.gone = 1e9; (g.bag.slots[5] = "carrot"), g.bag.pick(5); let up = false; step(150, (i) => ((up ||= w.bodies[me.hold]?.kind === "bit"), { item: "carrot", grab: i === 5, use: i === 50, aim: 0.4, far: 3 })); g.bag.pick(0); return up && me.hold < 0; });
   for (const s of [water(), oil()]) for (const k of ["pail", "jar"]) test(`${s.liquid} 샘에서 ${k}로 뜨기`, () => { at(s); for (const o of w.bodies) if (o.foe || (!o.fix && !o.fixed && Math.hypot(o.x - me.x, o.z - me.z) < 1)) o.gone = 1e9; Object.assign(s, { r: s.spring, ice: 0, burn: 0 }); const q = w.bodies.find((q) => q.kind === k); (q.gone = 0), (me.hold = q.id), (q.by = 1), (q.fill.kg = 0), (q.left = q.hp), Object.assign(q.state, { ice: 0, burn: 0 }), (q.lying = false); return deed("draw"); });
   // ---- 때리기: 연장과 스킬마다
-  for (const tool of [0, 1, 2, 3, 4]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {
+  w.giveArms();
+  for (const tool of [0, 1, 2, 3, 4, 5, 6]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {
     const q = fix(n) ?? one(n);
     if (!q) return;
     beside(q, 0.2);
     step(80, (i) => ({ wield: tool,  use: i % 40 === 0, skill: !tool && i === 60 ? 1 : -1, aim: Math.PI / 2 }));
   });
-  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry"]], ["sickle", 3, ["spin", "hook", "flurry"]]])
+  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry"]], ["sickle", 3, ["spin", "hook", "flurry"]], ["greataxe", 5, ["spin", "sweep", "rise", "leap", "crush", "hook"]], ["mace", 6, ["sweep", "leap", "crush"]]])
     for (const id of ids) test(`스킬 ${arm} ${id}`, () => (reset(), w.teachAll(), (me.sets[arm][0] = id), step(4, () => ({ wield: t })), step(90, (i) => ({ wield: t, skill: i === 0 ? 0 : -1 }))));
   test("공중 공격", () => (reset(), step(90, (i) => ({ jump: i === 0, use: i === 8 || i === 28 }))));
   // ---- 사라지고 돌아오기: 붙박이와 물건 전부

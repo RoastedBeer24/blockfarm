@@ -15,7 +15,7 @@ export interface Snapshot { flat: Record<string, unknown>; players: Player[]; bo
 
 const edges = (l: Block[]): Edge[] => l.map(({ off, hi, full }) => ({ off, hi, full }));
 /** 동작 하나하나는 표에 있는 것이어야 한다. 이름과 몸짓으로 되찾는다. */
-const MOVES = TOOLS.flatMap((w, t) => [...w.blows, ...w.air, ...(w.arm ? ART_LIST.filter(([, a]) => a.fits.includes(w.arm!)).map(([k]) => blowOf(k, t)) : []), ...(w.work ? [w.work] : [])].map((m) => [t, m] as [number, Blow]));
+const MOVES = TOOLS.flatMap((w, t) => [...w.blows, ...w.air, ...(w.arm ? ART_LIST.filter(([, a]) => a.fits.includes(w.breed!)).map(([k]) => blowOf(k, t)) : []), ...(w.work ? [w.work] : [])].map((m) => [t, m] as [number, Blow]));
 export const sync = {
   leave(this: World, id: number): void {
     const p = this.players.find((q) => q.id === id);

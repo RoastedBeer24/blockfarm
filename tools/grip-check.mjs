@@ -145,7 +145,8 @@ const rows = await p.evaluate(async ([only, who]) => {
   const one = (k) => { const all = w.bodies.filter((q) => q.kind === k && !q.made); if (all.every((q) => q.gone > 0)) w.restore(all[0]); return all.find((q) => q.gone <= 0); };
   const by = (q, d = 0.35) => () => { const o = q(); reset(o.x + o.r + d + 0.3, o.z), (me.yaw = Math.PI / 2); };
   const once = (o) => (i) => (i === 0 ? o : {}), pool = (l) => () => { const q = w.puddles.find((k) => k.spring && k.liquid === l); reset(q.x, q.z); };
-  const NAMES = ["검", "도끼", "곡괭이", "낫", "괭이", "물뿌리개"], TOOL = [0, 1, 2, 3, 4, "can"];
+  const NAMES = ["검", "도끼", "곡괭이", "낫", "괭이", "물뿌리개", "큰 도끼", "철퇴"], TOOL = [0, 1, 2, 3, 4, "can", 5, 6];
+  w.giveArms(), g.bag.sync(me);
   for (const [i, t] of TOOL.entries()) {
     const T = NAMES[i], open = () => reset();
     await act(`${T}: 서 있기`, t, open, 150, () => ({}));
@@ -163,7 +164,7 @@ const rows = await p.evaluate(async ([only, who]) => {
   }
   // 스킬은 끼울 수 있는 장비마다 모두 잰다
   w.teachAll();
-  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry"]], ["sickle", 3, ["spin", "hook", "flurry"]]])
+  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry"]], ["sickle", 3, ["spin", "hook", "flurry"]], ["greataxe", 5, ["spin", "sweep", "rise", "leap", "crush", "hook"]], ["mace", 6, ["sweep", "leap", "crush"]]])
     for (const id of ids) await act(`${arm}: 스킬 ${id}`, t, () => { reset(), (me.sets[arm][0] = id); }, 110, once({ skill: 0 }));
   await act("sword: 스킬 parry 되받기", 0, () => { reset(), (me.sets.sword[0] = "parry"); }, 90, (i) => { if (i === 14) w.wound(me, 1, me.x + 1, me.z, true); return once({ skill: 0 })(i); });
   me.sets.sword = ["dash", "spin", "pommel"];
@@ -246,7 +247,7 @@ const rows = await p.evaluate(async ([only, who]) => {
 await b.close();
 /** 칸(1/16) 단위. 이만큼까지는 옷이 접히거나 스치는 정도로 본다. */
 // 땅에 박거나 스치는 것이 맞는 동작
-const DIG = { "axe: 스킬 leap": 6, "axe: 스킬 crush": 6, "곡괭이: 구르기": 2.5, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "수확 감자": 5, "수확 얌": 5, "수확 카사바": 5, "곡괭이: 밭 없애기": 5 };
+const DIG = { "큰 도끼: 휘두르기 이어서": 7, "철퇴: 휘두르기 이어서": 5, "greataxe: 스킬 leap": 8, "greataxe: 스킬 crush": 8, "mace: 스킬 leap": 6, "mace: 스킬 crush": 6, "axe: 스킬 leap": 6, "axe: 스킬 crush": 6, "곡괭이: 구르기": 2.5, "검: 뛰어 두 번 치기": 10, "도끼: 휘두르기 이어서": 5, "괭이: 밭 갈기": 5, "수확 감자": 5, "수확 얌": 5, "수확 카사바": 5, "곡괭이: 밭 없애기": 5 };
 const LIMIT = 1.2, all = process.argv.includes("all");
 let bad = 0;
 // (아무렇게나 섞을 때는 도구 끝이 두어 장 땅을 스치기도 한다)

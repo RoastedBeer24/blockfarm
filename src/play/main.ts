@@ -51,7 +51,7 @@ import { RICH, spreads, stepOf } from "../sim/manure";
 import { HAND, isTile, laysOut, tileItem } from "../sim/tiles";
 import { Station } from "./station";
 import { Workshop } from "./workshop";
-import { TOOLS } from "../sim/weapons";
+import { BREEDS, TOOLS } from "../sim/weapons";
 import { Sky } from "./sky";
 import { Sound } from "./sound";
 import { about, donut, DONUT, HUD, dressUi, type Icon, icon, photoLater, usePhotos } from "./ui";
@@ -156,7 +156,7 @@ function develop(): void {
 const PHOTOS: Record<string, Pose> = {
   ...Object.fromEntries(ALL.filter((k) => !LATER.has(k)).map((k) => [k, { model: modelOf(k) }])),
   sunflower: { model: "loot-sunflower", yaw: 0.25, pitch: 0.1 }, roast: { model: "loot-roast", yaw: 0.6, pitch: 0.5 }, kebab: { model: "loot-kebab", yaw: 0.6, pitch: 0.15 }, kebabMush: { model: "loot-kebabMush", yaw: 0.6, pitch: 0.15 }, kebabFruit: { model: "loot-kebabFruit", yaw: 0.6, pitch: 0.15 }, stick: { model: "loot-stick", yaw: 0.4, pitch: 0.6 }, firewood: { model: "loot-firewood", yaw: 0.5, pitch: 0.4 }, carrot: { model: "loot-carrot", pitch: 0.25 },
-  sword: { model: "held-sword", long: true }, axe: { model: "held-axe", long: true }, pick: { model: "held-pick", long: true }, sickle: { model: "held-sickle", long: true }, hoe: { model: "held-hoe", long: true }, can: { model: "can", yaw: 2.2, pitch: 0.35 },
+  sword: { model: "held-sword", long: true }, axe: { model: "held-axe", long: true }, greataxe: { model: "held-greataxe", long: true }, mace: { model: "held-mace", long: true }, pick: { model: "held-pick", long: true }, sickle: { model: "held-sickle", long: true }, hoe: { model: "held-hoe", long: true }, can: { model: "can", yaw: 2.2, pitch: 0.35 },
 };
 /**
  * 사람 하나의 모습: 몸과 손에 드는 것들, 앞 순간의 자리. 그리는 함수들은 지금 그리는 사람(hero)의 것을 쓴다.
@@ -1176,7 +1176,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "topple") sound.bump(9), fx.dust(body(e.target).x, body(e.target).z, 0);
     else if (e.type === "swing") {
       const b = e.move, thrust = b.kind === "pierce" && b.clip !== "swing", heavy = 1 / Math.sqrt(p.weapon.mass / 1.6);
-      const hew = b.clip === "hew1" ? [0.62, false] as const : b.clip === "hew2" ? [-0.12, true] as const : b.clip === "cleave" || b.clip === "swing" || b.clip === "crush" || b.clip === "leap" ? [1.45, false] as const : b.clip === "rise" ? [1.45, true] as const : b.clip === "sweep" ? [-0.06, true] as const : null, own = hero;
+      const hew = b.clip === "hew1" || b.clip === "great1" || b.clip === "mace1" ? [0.62, false] as const : b.clip === "hew2" ? [-0.12, true] as const : b.clip === "cleave" || b.clip === "swing" || b.clip === "crush" || b.clip === "leap" || b.clip === "mace3" || b.clip === "great3" ? [1.45, false] as const : b.clip === "rise" ? [1.45, true] as const : b.clip === "sweep" || b.clip === "great2" ? [-0.06, true] as const : null, own = hero;
       // 막는 동안은 소리도 베는 자국도 없다. 막아 내면 parry가 따로 알린다
       if (b.guard) (hero.pending = null), sound.lift();
       else if (b.waves) {
@@ -1197,8 +1197,8 @@ function advance(w: World, inputs: Map<number, Input>): void {
           sound.swing(false, heavy);
           fx.hew(p.x, p.y, p.z, e.yaw, hew[0], hew[1]);
           (p.blade.hot > 0 || p.blade.burn > 0) && fx.sparks(p.x + sx * 1.2, p.y + 0.8, p.z + sz * 1.2, 4);
-          if (b.clip === "sweep") fx.slash(p.x, p.y - 0.1, p.z, e.yaw, true);
-          if (b.clip === "cleave" || b.clip === "crush") fx.slam(p.x + sx * 1.25, p.y, p.z + sz * 1.25, 0.5), sound.land(true), p === p0 && ((shake = 0.05), (shakeX = 0.2), (shakeZ = 1));
+          if (b.clip === "sweep" || b.clip === "great2") fx.slash(p.x, p.y - 0.1, p.z, e.yaw, true);
+          if (b.clip === "cleave" || b.clip === "crush" || b.clip === "mace3" || b.clip === "great3") fx.slam(p.x + sx * 1.25, p.y, p.z + sz * 1.25, 0.5), sound.land(true), p === p0 && ((shake = 0.05), (shakeX = 0.2), (shakeZ = 1));
         } };
       } else if (b.pull) hero.pending = { t: b.from, go: () => (fx.thrust(p.x, p.y, p.z, e.yaw), sound.swing(true, heavy)) };
       else if (b.kind === "blunt") hero.pending = { t: b.from, go: () => sound.shove() };
@@ -1854,6 +1854,8 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   const digging = p.job?.deed === "harvest" && !!CROPS[w.bodies[p.job.target].fix!.name as Crop]?.hoe;
   me.sheathed = big || !!p.tow || (!p.chore && !p.job && WIELD[carried(p) as Thing] === undefined) || (reaping && p.job!.done && pt / timing(w, p.job!).time > 0.56) || (digging && p.job!.done) || (!!p.job && !reaping && !digging && p.job.deed !== "coat" && p.job.deed !== "till" && p.job.deed !== "raze") || (p.act === "throw" && !hero.light && pt < 0.3);
   me.hot += (Math.max(p.blade.burn > 0 ? 0.9 : 0, p.blade.hot > 0 ? 0.35 + Math.min(0.65, p.blade.hot / 12) : 0, p.act === "heat" ? p.blade.heat / 1.5 : 0) - me.hot) * Math.min(1, dt * 8);
+  // 두 손으로 드는 무기를 쥐고 있으면 서고 걷는 자세가 다르다
+  const two = !me.sheathed && p.weapon.breed && BREEDS[p.weapon.breed].hands === 2 ? "-two" : "";
   if (p.down) me.drive("cook", 0.5);
   else if (p.act === "blow") me.drive(p.move!.clip, pt / p.move!.time);
   else if (p.act === "roll") me.drive("roll", pt / RULES.roll.time);
@@ -1875,9 +1877,9 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   else if (p.act === "heat") me.play("heat");
   else if (p.air) me.drive("jump", 0.5 - p.vy / (RULES.jump.up * 2));
   else if (p.speed > 0.3 && big) me.play("haul", p.speed / RULES.walk * 1.2);
-  else if (p.speed > 4) me.play("run", p.speed / RULES.run * 1.15);
-  else if (p.speed > 0.3) me.play("walk", p.speed / RULES.walk * 1.2);
-  else me.play(big ? "hold" : me.stance);
+  else if (p.speed > 4) me.play(`run${two}`, p.speed / RULES.run * 1.15);
+  else if (p.speed > 0.3) me.play(`walk${two}`, p.speed / RULES.walk * 1.2);
+  else me.play(big ? "hold" : two ? "idle-two" : me.stance);
   // 쓰러진 사람은 주저앉아 있고 (누우면 곁의 물건에 파묻힌다), 잠자리에 든 사람은 보이지 않는다
   // 다친 뒤 잠깐은 깜박이며 다치지 않는다
   me.group.visible = !p.bed && !(p.mercy > 0 && p.act !== "hurt" && Math.floor(p.mercy * 14) % 2);
