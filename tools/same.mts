@@ -11,5 +11,5 @@ for(let round=0;round<8;round++){
  for(let i=0;i<60;i++){const b=w.build(K[Math.floor(R()*K.length)],2+R()*25,2+R()*30,0);[b.x,b.z]=w.walls.settle(b.x,b.z,b.r,b.y,b.h)}
  const h=createHash("sha1");
  for(let n=0;n<60*20;n++){const m=new Map();for(const p of ps)m.set(p.id,{...IDLE,mx:Math.cos(n/70+round+p.id),mz:Math.sin(n/50*p.id),run:R()<.5,use:R()<.06,grab:R()<.02,shove:R()<.02,jump:R()<.03,roll:R()<.01,skill:R()<.02?Math.floor(R()*3):-1,aim:R()*6,far:R()*6});
-  w.tick(m);for(const p of ps)p.health=Math.max(p.health,60);if(n%60===0)h.update(JSON.stringify(w.snapshot(),(k,v)=>v===Infinity?"inf":v))}
- console.log(round,h.digest("hex").slice(0,16),w.solid.filter((b:any)=>b.foe&&b.gone<=0).length)}
+  w.tick(m);for(const p of ps)p.health=Math.max(p.health,60);if(n%60===0)h.update(JSON.stringify(w.snapshot(),(k,v)=>v===Infinity?"inf":v).replaceAll('"foe":{','"life":{'))}
+ console.log(round,h.digest("hex").slice(0,16),w.solid.filter((b:any)=>(b.life??b.foe)&&b.gone<=0).length)}

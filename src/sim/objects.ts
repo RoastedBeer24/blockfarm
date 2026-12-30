@@ -46,7 +46,7 @@ export const objects = {
   },
   /** 무거운 것이 밀리거나 굴러가며 풀과 덤불과 작물을 짓밟는다. */
   trample(this: World, b: Body, fell = false): void {
-    if (b.foe || b.mass < 9 || b.y > 0.25 || (!fell && Math.hypot(b.vx, b.vz) < 1.3)) return;
+    if (b.life || b.mass < 9 || b.y > 0.25 || (!fell && Math.hypot(b.vx, b.vz) < 1.3)) return;
     for (const f of this.around(b.x, b.z, 1)) if (f.gone <= 0 && (f.kind === "grass" || f.mat === "leaf") && Math.hypot(f.x - b.x, f.z - b.z) < b.r + f.r * 0.4) {
       if (b.state.burn > 0) this.kindle(f);
       else this.lose(f, "cut");
@@ -70,7 +70,7 @@ export const objects = {
     // 양동이는 세게 차면 엎어져 쏟는다
     else if (b.kind === "pail" && v > 3.2 && !b.lying) (b.lying = true), (b.h = b.r * 2), (b.face = yawOf(dx, dz)), b.fill?.kg && (b.fill.leak = 1);
     // 미는 쪽의 빠르기만 바뀐다. 마주 오던 무거운 것은 그만큼 느려질 뿐이고, 몬스터는 덮치던 것을 멈추고 밀려난다
-    const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, along = b.vx * ux + b.vz * uz, more = b.foe || along > 0 ? Math.max(0, v - along) : v;
+    const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, along = b.vx * ux + b.vz * uz, more = b.life || along > 0 ? Math.max(0, v - along) : v;
     (b.vx += ux * more), (b.vz += uz * more), (b.thrower = who), (b.fly = 0.25);
   },
   /** 사라진다: 베이거나, 부서지거나, 다 탄다. 얼마 뒤 제자리에 돌아온다. */
@@ -148,7 +148,7 @@ export const objects = {
     }
     // 쌓여 있으면 손이 닿는 맨 위의 것부터 든다
     for (let k = 0; best && k < 3; k++) {
-      const low: Body = best, top = this.solid.find((o) => o.gone <= 0 && !o.by && !o.fixed && !o.foe && o.y > low.y && o.y - p.y < 1.6 && this.restsOn(o) === low);
+      const low: Body = best, top = this.solid.find((o) => o.gone <= 0 && !o.by && !o.fixed && !o.life && o.y > low.y && o.y - p.y < 1.6 && this.restsOn(o) === low);
       if (!top || best.fix) break;
       best = top;
     }
@@ -190,7 +190,7 @@ export const objects = {
     if (!canLift(p.stats.str, b.mass)) return void this.events.push({ type: "heavy", who: p.id, mass: b.mass, limit: p.stats.str * 4 });
     this.end(p);
     p.hold = b.id;
-    if (b.foe) (b.foe.t = 0), (b.hurled = false);
+    if (b.life) (b.life.t = 0), (b.hurled = false);
     if (b.lying) (b.lying = false), (b.h = KINDS[b.kind].h * (b.size ?? 1));
     b.by = p.id;
     b.vx = b.vy = b.vz = 0;
@@ -238,7 +238,7 @@ export const objects = {
     p.hold = -1;
     b.by = 0;
     // 살며시 놓은 몬스터는 곧 정신을 차린다 (던지면 fling이 더 어지럽게 한다)
-    if (b.foe) (b.foe.t = 0), (b.foe.wait = 0.5);
+    if (b.life) (b.life.t = 0), (b.life.wait = 0.5);
   },
   carry(this: World, p: Player, b: Body): void {
     const [fx, fz] = dirOf(p.yaw), small = b.mass < 3;
@@ -272,7 +272,7 @@ export const objects = {
     this.free(p, b);
     (b.y = p.y + high), ([b.x, b.z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, b.y, b.h));
     (b.vx = (fx * far) / t), (b.vz = (fz * far) / t), (b.vy = up), (b.thrower = p.id), (b.fly = 0.3);
-    if (b.foe) (b.hurled = true), Object.assign(b.foe, { mood: "stun", t: 0, wait: 1.4 });
+    if (b.life) (b.hurled = true), Object.assign(b.life, { mood: "stun", t: 0, wait: 1.4 });
   },
   /** 던지면 지나갈 길. 벽에 막히면 거기서 끝난다. 화면이 겨눌 때 쓴다. */
   preview(this: World, p: Player, yaw: number, far: number): { path: [number, number, number][]; blocked: boolean } {
@@ -295,19 +295,19 @@ export const objects = {
   /** 밑을 받치고 있는 물건. 땅이나 붙박이 위면 없다. */
   restsOn(this: World, b: Body): Body | null {
     if (b.y < 0.05) return null;
-    return this.solid.find((o) => o !== b && o.gone <= 0 && !o.by && !o.foe && Math.abs(o.y + o.h - b.y) < 0.04 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + 0.06) ?? null;
+    return this.solid.find((o) => o !== b && o.gone <= 0 && !o.by && !o.life && Math.abs(o.y + o.h - b.y) < 0.04 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + 0.06) ?? null;
   },
   /** 땅이나 밑의 물건에 끌려 느려진다. 누운 통은 옆으로만 구르고, 길이로 밀면 끌린다. */
   rub(this: World, b: Body): void {
     const on = this.restsOn(b), sx = on?.vx ?? 0, sz = on?.vz ?? 0;
     let vx = b.vx - sx, vz = b.vz - sz;
-    const v = Math.hypot(vx, vz), slick = (b.foe?.soak === "oil" && b.foe.full > 0.3) || this.slippery(b.x, b.z, b.y, b.mass);
+    const v = Math.hypot(vx, vz), slick = (b.life?.soak === "oil" && b.life.full > 0.3) || this.slippery(b.x, b.z, b.y, b.mass);
     if (on) {
       // 가장자리에 걸친 것은 기울어 떨어진다
       const dx = b.x - on.x, dz = b.z - on.z, d = Math.hypot(dx, dz);
       if (d > on.r * 0.94) return void ((b.vx = sx + (dx / d) * 0.9), (b.vz = sz + (dz / d) * 0.9));
       // 누운 통나무나 통의 둥근 등에 혼자 얹힌 것은 옆으로 미끄러져 내린다. 두 개에 걸치면 그대로 있다
-      if (on.lying && on.rolls && !this.solid.some((o) => o !== b && o !== on && o.gone <= 0 && !o.by && !o.foe && Math.abs(o.y + o.h - b.y) < 0.06 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + b.r * 0.8)) {
+      if (on.lying && on.rolls && !this.solid.some((o) => o !== b && o !== on && o.gone <= 0 && !o.by && !o.life && Math.abs(o.y + o.h - b.y) < 0.06 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + b.r * 0.8)) {
         const [fx, fz] = dirOf(on.face ?? 0), side = dx * fx + dz * fz >= 0 ? 1 : -1;
         return void ((b.vx = sx + fx * side * 0.9), (b.vz = sz + fz * side * 0.9));
       }
@@ -373,7 +373,7 @@ export const objects = {
     b.fly = Math.max(0, b.fly - TICK);
     let afloat = false;
     // 못에 빠진 것: 가벼우면 떠서 물가로 밀려 나오고, 무거우면 물의 저항에 느려지며 가라앉아 그 자리에 남는다
-    if (this.pond && b.y < 0.05 && !b.foe && !this.bears(b.x, b.z, b.mass)) {
+    if (this.pond && b.y < 0.05 && !b.life && !this.bears(b.x, b.z, b.mass)) {
       const e = this.pond.edge(b.x, b.z);
       // 받치지 못하는 얼음 위로 미끄러져 오면 깨진다
       if (this.frozen(b.x, b.z) > 0 && (b.vx || b.vz)) this.sinkHole(b, 0);
@@ -403,7 +403,7 @@ export const objects = {
       // 벽에 부딪혔다: 벽 쪽으로 가던 몫을 튕긴다
       const ux = hx / hit, uz = hz / hit, into = -(b.vx * ux + b.vz * uz);
       if (into > 0) {
-        const hard = into > 1.2 && (!b.foe || b.hurled) ? this.slamInto(b, nx, nz, ux, uz, into) : PAVED;
+        const hard = into > 1.2 && (!b.life || b.hurled) ? this.slamInto(b, nx, nz, ux, uz, into) : PAVED;
         (b.vx += ux * into * (1 + bounce)), (b.vz += uz * into * (1 + bounce));
         this.crash(b, into, hard);
         if (b.gone > 0) return;
@@ -414,7 +414,7 @@ export const objects = {
       if (o === b || o.gone > 0 || o.by || o.y > b.y + b.h - 0.02 || o.y + o.h < b.y + 0.02) continue;
       const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), r = o.r + b.r;
       // 위에서 떨어진 것은 몬스터를 짓누르고 옆으로 구른다
-      if (o.foe && !b.foe && b.vy < -3 && -b.vy > v && d < r * 0.8 && b.y > o.y + o.h * 0.35) {
+      if (o.life && !b.life && b.vy < -3 && -b.vy > v && d < r * 0.8 && b.y > o.y + o.h * 0.35) {
         const got = Math.max(1, Math.round(impact(-b.vy, b.mass) * NATURE[o.mat].guard.blunt)), [ux, uz] = d > 0.05 ? [-dx / d, -dz / d] : dirOf(b.id);
         this.events.push({ type: "hit", who: b.thrower, target: o.id, kind: "blunt", precise: false, crit: false, weak: false, amount: got, fire: 0, x: b.x, y: Math.max(0, b.y - 0.4), z: b.z, dx: -ux, dz: -uz });
         if (b.state.burn > 0) this.feed(o, 1.3);
@@ -434,15 +434,15 @@ export const objects = {
       // 불타는 것이 날아와 부딪히면 불똥이 옮는다
       if (b.state.burn > 0 && into > 1.2) this.feed(o, 1.3);
       if (o.gone > 0) continue;
-      const m = o.fixed ? 1 : o.mass / (o.mass + b.mass), hurt = Math.hypot(into, b.vy * 0.5), n = o.foe || o.gem || !Number.isFinite(o.hp) ? impact(hurt, b.mass) : WHOLE.has(o.kind) ? 0 : jar(hurt, b.mass, o.mat, NATURE[b.mat].hard, Math.min(o.mat === "stone" ? 8 : 5.5, frail(o)));
+      const m = o.fixed ? 1 : o.mass / (o.mass + b.mass), hurt = Math.hypot(into, b.vy * 0.5), n = o.life || o.gem || !Number.isFinite(o.hp) ? impact(hurt, b.mass) : WHOLE.has(o.kind) ? 0 : jar(hurt, b.mass, o.mat, NATURE[b.mat].hard, Math.min(o.mat === "stone" ? 8 : 5.5, frail(o)));
       // 둘의 힘의 합은 그대로다. 되튀는 정도는 두 재질의 가운데다
       const back = 1 + (bounce + NATURE[o.mat].bounce) / 2;
       (b.vx -= ux * into * m * back), (b.vz -= uz * into * m * back);
       if (o.fixed) (o.wx += ux * into * Math.min(1.4, b.mass / 16)), (o.wz += uz * into * Math.min(1.4, b.mass / 16));
       else (o.vx += ux * into * (1 - m) * back), (o.vz += uz * into * (1 - m) * back), (o.thrower = b.thrower), (o.fly = 0.2), o.rolls && !o.lying && b.mass > 5 && into > 2.8 && this.topple(o, ux, uz);
-      if (o.foe && (!b.foe || b.hurled) && into > 1.5) this.stagger(o, 0.5, null);
-      if (n > 0 && !(o.foe && b.foe && !b.hurled && !o.hurled)) {
-        const got = Math.max(1, Math.round(o.foe || !Number.isFinite(o.hp) ? n * NATURE[o.mat].guard.blunt : n));
+      if (o.life && (!b.life || b.hurled) && into > 1.5) this.stagger(o, 0.5, null);
+      if (n > 0 && !(o.life && b.life && !b.hurled && !o.hurled)) {
+        const got = Math.max(1, Math.round(o.life || !Number.isFinite(o.hp) ? n * NATURE[o.mat].guard.blunt : n));
         o.still = 0.05;
         if (o.gem) {
           this.burst(o, b.thrower);
@@ -455,7 +455,7 @@ export const objects = {
         this.damage(o, got);
         this.crash(b, into, NATURE[o.mat].hard);
         if (b.gone > 0) return;
-      } else if (into > 1.5 && !o.foe) {
+      } else if (into > 1.5 && !o.life) {
         if (o.state.ice && into > 4) this.shatter(o);
         this.crash(b, into, NATURE[o.mat].hard);
         if (b.gone > 0) return;
@@ -465,7 +465,7 @@ export const objects = {
     for (const p of this.players) {
       // 위에서 떨어진 것에 머리를 맞는다
       const hx = b.x - p.x, hz = b.z - p.z, hd = Math.hypot(hx, hz);
-      if (b.vy < -4 && !b.foe && b.fly <= 0 && hd < b.r + RULES.radius && b.y > p.y + 0.9 && b.y + b.vy * TICK < p.y + RULES.tall) {
+      if (b.vy < -4 && !b.life && b.fly <= 0 && hd < b.r + RULES.radius && b.y > p.y + 0.9 && b.y + b.vy * TICK < p.y + RULES.tall) {
         this.wound(p, Math.round(impact(-b.vy, b.mass) * 0.6), b.x + 0.01, b.z);
         (b.vy *= -0.15), (b.vx += (hd > 0.05 ? hx / hd : 1) * 2.4), (b.vz += hd > 0.05 ? (hz / hd) * 2.4 : 0);
         continue;
@@ -474,13 +474,13 @@ export const objects = {
       const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = RULES.radius + b.r, into = d > 1e-6 ? (b.vx * dx + b.vz * dz) / d : 0;
       if (d >= r || into <= 0) continue;
       // 사람도 무게만큼만 버틴다. 무거운 것은 덜 튕기고 사람이 더 밀린다
-      const heft = b.foe ? 1 : RULES.mass / (RULES.mass + b.mass), gain = b.foe ? 0 : into * 1.2 * (1 - heft);
+      const heft = b.life ? 1 : RULES.mass / (RULES.mass + b.mass), gain = b.life ? 0 : into * 1.2 * (1 - heft);
       (b.vx -= (dx / d) * into * 1.2 * heft), (b.vz -= (dz / d) * into * 1.2 * heft);
       if (gain > 0.4 && (p.act === "none" || p.act === "guard")) (p.gx += (dx / d) * gain), (p.gz += (dz / d) * gain);
       // 던지거나 굴린 것에 맞으면 사람도 다친다
-      const n = b.foe && !b.hurled ? 0 : Math.round(impact(Math.hypot(into, b.vy * 0.5), b.mass) * 0.6);
+      const n = b.life && !b.hurled ? 0 : Math.round(impact(Math.hypot(into, b.vy * 0.5), b.mass) * 0.6);
       // 제가 치거나 끌어온 것에는 다치지 않는다
-      if (n > 2 && b.thrower !== p.id) this.wound(p, n, b.x, b.z, true, b.foe ? 1 : Math.max(0.5, Math.min(2, gain / 2)));
+      if (n > 2 && b.thrower !== p.id) this.wound(p, n, b.x, b.z, true, b.life ? 1 : Math.max(0.5, Math.min(2, gain / 2)));
       if (into > 2) this.events.push({ type: "bump", target: b.id, power: into * 2, x: b.x, y: b.y, z: b.z });
     }
     b.y += b.vy * TICK;
@@ -494,7 +494,7 @@ export const objects = {
       if (v2 > 0) (b.vx *= 0.75), (b.vz *= 0.75);
       if (v2 > 3 && b.fill?.kg && !b.rolls && !(b.state.ice! > 0)) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, b.vx * 0.7, b.vz * 0.7, Math.min(1.3, 0.3 + v2 * 0.1)), this.fillTo(b, 0);
       // 울타리처럼 좁은 것 위에는 얹히지 않고, 상하게 하며 굴러떨어진다
-      if (v2 > 2.5 && floor > 0.3 && !b.foe) {
+      if (v2 > 2.5 && floor > 0.3 && !b.life) {
         const d = Math.hypot(b.vx, b.vz), sides = d < 0.1 && !this.restsOn(b) ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [];
         // 곧게 떨어졌으면 낮은 쪽으로 기운다
         const [ux, uz] = d >= 0.1 ? [b.vx / d, b.vz / d] : sides.find(([x, z]) => this.walls.floor(b.x + x * b.r, b.z + z * b.r, b.y) < floor - 0.2) ?? [0, 0];
@@ -561,9 +561,9 @@ export const objects = {
   },
   /** 부딪힌 물건 스스로도 상한다. hard는 부딪힌 상대의 단단함이다. */
   crash(this: World, b: Body, speed: number, hard = 1): void {
-    if (b.foe && !b.hurled) return;
+    if (b.life && !b.hurled) return;
     if (speed > 3) this.noise(b.x, b.z);
-    const n = b.foe ? impact(speed, b.mass) * NATURE[b.mat].guard.blunt : WHOLE.has(b.kind) ? 0 : jar(speed, b.mass, b.mat, hard, frail(b));
+    const n = b.life ? impact(speed, b.mass) * NATURE[b.mat].guard.blunt : WHOLE.has(b.kind) ? 0 : jar(speed, b.mass, b.mat, hard, frail(b));
     if (speed > 2 && hard > WATER) this.events.push({ type: "bump", target: b.id, power: Math.min(20, speed * Math.sqrt(b.mass) * 0.35 * (0.6 + hard * 0.5)), x: b.x, y: b.y, z: b.z });
     if (n > 0) this.damage(b, n);
   },
@@ -598,11 +598,11 @@ export const objects = {
         l.vy -= RULES.jump.gravity * 0.7 * TICK;
         [l.x, l.z] = this.walls.settle(l.x + l.vx * TICK, l.z + l.vz * TICK, 0.15, l.y, 0.4);
         // 놓인 물건에 파묻히지 않고 위에 얹히거나 옆으로 비킨다
-        for (const o of this.solid) if (o.gone <= 0 && !o.by && !o.foe && o.kind !== "dummy" && o.kind !== "torch" && l.y < o.y + o.h - 0.12 && l.y + 0.2 > o.y) {
+        for (const o of this.solid) if (o.gone <= 0 && !o.by && !o.life && o.kind !== "dummy" && o.kind !== "torch" && l.y < o.y + o.h - 0.12 && l.y + 0.2 > o.y) {
           const dx = l.x - o.x, dz = l.z - o.z, d = Math.hypot(dx, dz), r = o.r + 0.13;
           if (d < r) [l.x, l.z] = this.walls.settle(o.x + (d > 1e-6 ? dx / d : 1) * r, o.z + (d > 1e-6 ? dz / d : 0) * r, 0.15, l.y, 0.4);
         }
-        const floor = Math.max(this.walls.land(l.x, l.z), ...this.solid.filter((o) => o.gone <= 0 && !o.by && !o.foe && o.kind !== "dummy" && o.kind !== "torch" && l.y >= o.y + o.h - 0.12 && Math.hypot(l.x - o.x, l.z - o.z) < o.r).map((o) => o.y + o.h));
+        const floor = Math.max(this.walls.land(l.x, l.z), ...this.solid.filter((o) => o.gone <= 0 && !o.by && !o.life && o.kind !== "dummy" && o.kind !== "torch" && l.y >= o.y + o.h - 0.12 && Math.hypot(l.x - o.x, l.z - o.z) < o.r).map((o) => o.y + o.h));
         if ((l.y += l.vy * TICK) < floor) (l.y = floor), (l.vy = l.vy < -2 ? -l.vy * 0.35 : 0), (l.vx *= 0.5), (l.vz *= 0.5);
       }
       // 못에 떨어진 것은 물가로 떠밀려 나온다

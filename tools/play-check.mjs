@@ -85,7 +85,7 @@ const pc = async () => {
   ok("G를 톡 치면 놓는다", await hold(false));
   await p.waitForTimeout(400);
   // 가리킨 자리에 놓였으므로 그 옆으로 가서 다시 든다
-  await p.evaluate(() => { const w = window.__play.world.now, m = w.me, q = w.solid.filter((o) => o.gone <= 0 && !o.foe && !o.fixed).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; Object.assign(m, { x: q.x - q.r - 0.45, z: q.z, yaw: -Math.PI / 2 }); });
+  await p.evaluate(() => { const w = window.__play.world.now, m = w.me, q = w.solid.filter((o) => o.gone <= 0 && !o.life && !o.fixed).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; Object.assign(m, { x: q.x - q.r - 0.45, z: q.z, yaw: -Math.PI / 2 }); });
   await p.keyboard.press("KeyG", { delay: 50 });
   await hold(true);
   await p.mouse.move(420, 200);

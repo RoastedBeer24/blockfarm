@@ -39,7 +39,7 @@ describe("직업과 출신", () => {
     const { w, p } = make(), q = w.join(2, 11, 10);
     Object.assign(q, self("paladin")), w.wound(p, 20, 9, 10), expect(maxHealth(p) - p.health).toBe(18);
     const s = w.add("slime", 13, 10);
-    s.foe = { mood: "stun", t: 0, wait: 9, cool: 0, zone: 0, tx: 13, tz: 10, cx: 0, cz: 0, jolt: 0, prey: 0, full: 0, soak: null, yaw: 0, alert: 0 } as never;
+    s.life = { mood: "stun", t: 0, wait: 9, cool: 0, zone: 0, tx: 13, tz: 10, cx: 0, cz: 0, jolt: 0, prey: 0, full: 0, soak: null, yaw: 0, alert: 0 } as never;
     Object.assign(p, self("warlock")), (p.health = 50), w.slay(s), expect(p.health).toBe(62);
     const run = (c: ClassId | "") => { const { w: v, p: r } = make(); Object.assign(r, self(c)); for (let i = 0; i < 90; i++) v.tick(new Map([[1, { ...IDLE, mx: 1, run: true }]])); return r.x - 10; };
     expect(run("monk") / run("")).toBeCloseTo(1.1, 1);

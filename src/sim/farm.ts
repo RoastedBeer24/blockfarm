@@ -35,7 +35,7 @@ export const farm = {
     const old = this.plotAt(x, z), cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
     if (old) return old.gone > 0;
     if (!this.tillable(cx, cz) || this.floorAt(cx, cz) || this.plots.length >= MAX_PLOTS) return false;
-    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !b.fix.once && (b.until ?? 0) < 1e8 && !isCrop(b.fix.name) && b.mat !== "tree")) && !b.by && !b.foe && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
+    for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !b.fix.once && (b.until ?? 0) < 1e8 && !isCrop(b.fix.name) && b.mat !== "tree")) && !b.by && !b.life && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
     return !this.puddles.some((q) => q.spring && Math.hypot(q.x - cx, q.z - cz) < q.spring + 0.6);
   },
   till(this: World, x: number, z: number): void {
@@ -239,7 +239,7 @@ export const farm = {
     this.day++;
     this.clock = DAY.from;
     for (const b of this.bodies) {
-      if (b.foe) {
+      if (b.life) {
         b.gone = 1e9;
         continue;
       }
@@ -326,7 +326,7 @@ export const farm = {
     return this.bodies.filter((b) => b.fix && !plots.has(b) && !isCrop(b.fix.name) && !isTile(b));
   },
   loose(this: World): Body[] {
-    return this.bodies.filter((b) => !b.fix && !b.foe && b.kind !== "grass" && !b.made);
+    return this.bodies.filter((b) => !b.fix && !b.life && b.kind !== "grass" && !b.made);
   },
   load(this: World, q: Save): void {
     const p = this.players[0], bag = q.bag as Partial<Bag>;

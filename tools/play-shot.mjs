@@ -109,15 +109,15 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         const w0 = g.world.now;
         if (r.foe) {
           for (let k = 0; k < 90; k++) g.tick();
-          const f = w0.bodies.find((b) => b.foe);
-          for (const b of w0.bodies) if (b.foe && b !== f) b.gone = 1e9;
+          const f = w0.bodies.find((b) => b.life);
+          for (const b of w0.bodies) if (b.life && b !== f) b.gone = 1e9;
           for (const q of w0.zones) q.t = 1e9;
           Object.assign(f, { x: r.foe[0], z: r.foe[1], y: 0, vx: 0, vz: 0 });
-          Object.assign(f.foe, { mood: r.foe[2] ?? "idle", t: 0, wait: r.foe[2] ? 2.2 : 0.4, cool: 0 });
+          Object.assign(f.life, { mood: r.foe[2] ?? "idle", t: 0, wait: r.foe[2] ? 2.2 : 0.4, cool: 0 });
           [me.x, me.z] = r.at;
         }
         if (r.set?.pail) w0.fillTo(w0.bodies.filter((b) => b.kind === "pail").at(-1), r.set.pail, "water");
-        if (r.soak) Object.assign(w0.bodies.find((b) => b.foe && b.gone <= 0).foe, { soak: r.soak, full: 1 });
+        if (r.soak) Object.assign(w0.bodies.find((b) => b.life && b.gone <= 0).life, { soak: r.soak, full: 1 });
         if (r.blade) me.blade.burn = 14;
         w0.teachAll(), (me.sets.sword = ["dash", "spin", "pommel"]);
         if (r.art) me.sets[r.art[0]][0] = r.art[1];

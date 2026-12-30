@@ -26,7 +26,7 @@ import { options } from "./options";
 import { maxMana } from "../sim/spells";
 import { type Item, ITEM } from "../sim/items";
 import { dateName } from "../sim/season";
-import { controls, $, bag, START, YARD, SPRINGS, farm, plants, felling, props, gels, renderer, world, ZONES, POND, PLACES, stage, works, pools, above, fx, weather, lootA, scene, lootOf, myself, builds, bowls, filled, flames, bowl, look, look0, sound, view, me, now } from "./core";
+import { controls, $, bag, START, YARD, SPRINGS, farm, plants, felling, props, gels, herd, renderer, world, ZONES, POND, PLACES, stage, works, pools, above, fx, weather, lootA, scene, lootOf, myself, builds, bowls, filled, flames, bowl, look, look0, sound, view, me, now } from "./core";
 import { dress, apply, dressDoll, booth, eye } from "./room";
 import { PHOTOS, say } from "./panel";
 import { rippleAt, tick } from "./happen";
@@ -76,6 +76,7 @@ export const ready = Promise.all([farm.fill(clear, extra), plants.load(), fellin
     lootA.clear();
     (sooty.length = rolled.length = 0), (now.left = 0), (myself.pending = null), (now.stoke = false), (now.order = null), (now.making = null), (now.sales = []), (now.fits = []), (now.zone = ""), (now.fade = 0);
     for (const g of gels) (g.id = -1), (g.actor.group.visible = false);
+    for (const [id, g] of herd) g.actor.dispose(), g.bar?.remove(), herd.delete(id);
     for (const d of props) d.stand.rotation.set(0, 0, 0);
     for (const [id, d] of builds) scene.remove(d.stand), d.actor.dispose(), bowls.get(id)?.drop(), bowls.delete(id);
     builds.clear(), filled.clear(), moving.clear(), flames.clear(), trail.clear();

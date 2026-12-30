@@ -13,7 +13,7 @@ const run = (w: World, n: number, f: (i: number) => Partial<Input> = () => ({}))
 const at = (name: string) => TOOLS.findIndex((w) => w.arm === name);
 const mage = (arm: string, art: ArtId, blocks?: unknown[]) => { const q = field(blocks); q.w.giveArms(), q.w.teachAll(), run(q.w, 2, () => ({ wield: at(arm) })), (q.p.sets[arm as "wand"][0] = art), (q.p.mana = 100); return q; };
 const cast = (w: World, n = 90, more: Partial<Input> = {}) => run(w, n, (i) => ({ skill: i === 0 ? 0 : -1, ...more }));
-const foe = (w: World, x: number, z = 12, mood = "idle") => { w.zones = [{ name: "", x0: 0, z0: 0, x1: 40, z1: 40, foe: "slime", max: 0, every: 1e9, t: 1e9 }] as never; const b = w.add("slime", x, z); b.foe = { mood, t: 0, wait: 1e9, yaw: Math.PI / 2, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: 0, cool: 1e9, jolt: 0, soak: null, full: 0, alert: 0 } as never; b.hp = b.left = 1e4; return b; };
+const foe = (w: World, x: number, z = 12, mood = "idle") => { w.zones = [{ name: "", x0: 0, z0: 0, x1: 40, z1: 40, foe: "slime", max: 0, every: 1e9, t: 1e9 }] as never; const b = w.add("slime", x, z); b.life = { mood, t: 0, wait: 1e9, yaw: Math.PI / 2, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: 0, cool: 1e9, jolt: 0, soak: null, full: 0, alert: 0 } as never; b.hp = b.left = 1e4; return b; };
 
 describe("주문", () => {
   it("주문은 촉매에만 끼우고, 레벨로는 배우지 않는다", () => {
@@ -40,7 +40,7 @@ describe("주문", () => {
     const q = mage("orb", "fireball", [{ p: [[14, 9], [14.3, 9], [14.3, 15], [14, 15]], lo: 0, hi: 3 }]), d = foe(q.w, 17.2); cast(q.w, 90, { far: 5 }); expect(d.left).toBe(1e4);
   });
   it("뿌리는 붙들고, 불에 탄다", () => {
-    const a = mage("oak", "roots"), b = foe(a.w, 15); cast(a.w, 45), (b.foe!.cool = 0), run(a.w, 90, () => ((b.foe!.wait = Math.min(b.foe!.wait, 0.4)), {})); expect([a.w.fields.length, b.foe!.mood, Math.abs(b.x - 15) < 0.3]).toEqual([1, "stun", true]);
+    const a = mage("oak", "roots"), b = foe(a.w, 15); cast(a.w, 45), (b.life!.cool = 0), run(a.w, 90, () => ((b.life!.wait = Math.min(b.life!.wait, 0.4)), {})); expect([a.w.fields.length, b.life!.mood, Math.abs(b.x - 15) < 0.3]).toEqual([1, "stun", true]);
     a.w.flames.push({ x: 15, z: 12, r: 0.3 }); a.w.lingering(); expect(a.w.fields.length).toBe(0);
   });
   it("치유의 비는 낫게 하고 불을 끈다", () => {
@@ -51,8 +51,8 @@ describe("주문", () => {
     (p.sets.seal[0] = "ward"), (p.mana = 100), cast(w, 60), (p.health = o.health = 100), (p.mercy = o.mercy = 0), w.wound(o, 20, 14, 12), expect(Math.round(100 - o.health)).toBe(12);
   });
   it("자장가는 재우고, 맞으면 깬다. 잠든 적은 단검에 치명타를 맞는다", () => {
-    const { w, p } = mage("harp", "lullaby"), b = foe(w, 13.6), c = foe(w, 12, 14); cast(w, 90); expect(b.foe!.nap! > 0 && b.foe!.mood === "stun").toBe(true);
-    const keep = c.foe!.nap; run(w, 2, () => ({ wield: at("dagger") })), (p.x = 12.4); expect(run(w, 25, (i) => ({ use: i === 0 })).some((e) => e.type === "hit" && e.crit)).toBe(true), expect([b.foe!.nap, c.foe!.nap]).toEqual([0, keep]);
+    const { w, p } = mage("harp", "lullaby"), b = foe(w, 13.6), c = foe(w, 12, 14); cast(w, 90); expect(b.life!.nap! > 0 && b.life!.mood === "stun").toBe(true);
+    const keep = c.life!.nap; run(w, 2, () => ({ wield: at("dagger") })), (p.x = 12.4); expect(run(w, 25, (i) => ({ use: i === 0 })).some((e) => e.type === "hit" && e.crit)).toBe(true), expect([b.life!.nap, c.life!.nap]).toEqual([0, keep]);
   });
   it("불협화음은 항아리를 깨고, 저주는 피해를 늘리고, 생명 흡수는 회복시킨다", () => {
     const a = mage("harp", "discord"), j = a.w.build("jar", 14, 12); cast(a.w, 60); expect(j.gone).toBeGreaterThan(0);

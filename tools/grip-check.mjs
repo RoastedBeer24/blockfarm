@@ -120,7 +120,7 @@ const rows = await p.evaluate(async ([only, who]) => {
     for (const k of ["burn", "wet", "oil", "ice", "hot", "heat"]) (me.state[k] = 0), (me.blade[k] = 0);
     for (const k in me.bag) me.bag[k] = 5;
     w.flowing = false;
-    for (const o of w.bodies) if (o.foe) o.gone = 1e9;
+    for (const o of w.bodies) if (o.life) o.gone = 1e9;
   };
   /** 한 가지를 해 본다. pre는 재지 않고 자세를 잡는 시간. */
   const act = async (name, tool, ready, n, f) => {
@@ -179,7 +179,7 @@ const rows = await p.evaluate(async ([only, who]) => {
   await act("sword: 스킬 parry 되받기", 0, () => { reset(), (me.sets.sword[0] = "parry"); }, 90, (i) => { if (i === 14) w.wound(me, 1, me.x + 1, me.z, true); return once({ skill: 0 })(i); });
   me.sets.sword = ["dash", "spin", "pommel"];
   // 종족의 힘
-  for (const [s, k, gift] of [["drow", "요정 불"], ["tiefling", "불꽃"], ["aasimar", "치유의 손"], ["dragonkin", "숨결", "fire"], ["dragonkin", "냉기 숨결", "ice"]]) for (const t of [0, 1, 3, 4]) await act(`${NAMES[t]}: ${k}`, t, () => { reset(), Object.assign(me, { species: s, gift: gift ?? "", used: 0, health: 40 }); for (const o of w.solid) if (o.foe) o.gone = 1e9; if (s === "drow") { const o = w.add("slime", me.x, me.z - 3); o.foe = { mood: "stun", t: 0, wait: 1e9, cool: 0, zone: 0, tx: o.x, tz: o.z, cx: 0, cz: 0, jolt: 0, prey: 0, full: 0, soak: null, yaw: 0, alert: 0 }; } }, 70, once({ power: true, aim: 0 }));
+  for (const [s, k, gift] of [["drow", "요정 불"], ["tiefling", "불꽃"], ["aasimar", "치유의 손"], ["dragonkin", "숨결", "fire"], ["dragonkin", "냉기 숨결", "ice"]]) for (const t of [0, 1, 3, 4]) await act(`${NAMES[t]}: ${k}`, t, () => { reset(), Object.assign(me, { species: s, gift: gift ?? "", used: 0, health: 40 }); for (const o of w.solid) if (o.life) o.gone = 1e9; if (s === "drow") { const o = w.add("slime", me.x, me.z - 3); o.life = { mood: "stun", t: 0, wait: 1e9, cool: 0, zone: 0, tx: o.x, tz: o.z, cx: 0, cz: 0, jolt: 0, prey: 0, full: 0, soak: null, yaw: 0, alert: 0 }; } }, 70, once({ power: true, aim: 0 }));
   me.species = "";
   await act("검: 달구기", 0, by(() => one("campfire")), 60, (i) => ({ heat: i < 45 }));
   await act("검: 기름 바르기", 0, pool("oil"), 80, once({ deed: "coat" }));

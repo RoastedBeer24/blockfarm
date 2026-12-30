@@ -9,7 +9,7 @@ import { IDLE, type Input, World } from "../src/sim/world";
 const EAST = -Math.PI / 2, at = (name: string) => TOOLS.findIndex((w) => w.arm === name);
 const run = (w: World, n: number, f: (i: number) => Partial<Input> = () => ({})) => { const out: World["events"] = []; for (let i = 0; i < n; i++) w.tick(new Map([[1, { ...IDLE, aim: EAST, far: 3, ...f(i) } as Input]])), out.push(...w.events); return out; };
 const make = (arm: string, art: ArtId | "" = "") => { const w = new World({ w: 40, h: 40, high: () => false, blocks: [], zones: [{ name: "", x0: 0, z0: 0, x1: 40, z1: 40, foe: "slime", max: 0, every: 1e9 }] } as never); w.flowing = false; const p = w.join(1, 12, 12); w.giveArms(), w.teachAll(), run(w, 2, () => ({ wield: at(arm) })), (p.sets[arm as "bow"][0] = art), (p.mana = 100); return { w, p }; };
-const foe = (w: World, x: number) => { const b = w.add("slime", x, 12); b.foe = { mood: "idle", t: 0, wait: 1e9, yaw: 1.5, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: 0, cool: 1e9, jolt: 0, soak: null, full: 0, alert: 0 } as never; b.hp = b.left = 1e4; return b; };
+const foe = (w: World, x: number) => { const b = w.add("slime", x, 12); b.life = { mood: "idle", t: 0, wait: 1e9, yaw: 1.5, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: 0, cool: 1e9, jolt: 0, soak: null, full: 0, alert: 0 } as never; b.hp = b.left = 1e4; return b; };
 const cast = (w: World, n = 100) => run(w, n, (i) => ({ skill: i === 0 ? 0 : -1 }));
 
 describe("불과 재질", () => {
@@ -35,6 +35,6 @@ describe("힘과 대상", () => {
   });
   it("포효는 몬스터를 한 칸 넘게 물린다", () => { const { w } = make("axe", "roar"), b = foe(w, 13.6); cast(w, 60); expect(b.x).toBeGreaterThan(14.5); });
   it("대상이 없으면 저주와 생명 흡수의 마나를 돌려준다", () => { for (const art of ["curse", "drain"] as const) { const { w, p } = make("tome", art); const ev = cast(w, 60); expect([Math.round(p.mana!), ev.some((e) => e.type === "lack")], art).toEqual([100, true]); } });
-  it("저주에 걸린 몬스터는 보이는 숫자만큼 다친다", () => { const { w } = make("sword"), b = foe(w, 13.3); b.foe!.hex = 1e9; const e = run(w, 30, (i) => ({ use: i === 0 })).find((q) => q.type === "hit"); expect(e?.type === "hit" && e.amount).toBe(1e4 - b.left); });
+  it("저주에 걸린 몬스터는 보이는 숫자만큼 다친다", () => { const { w } = make("sword"), b = foe(w, 13.3); b.life!.hex = 1e9; const e = run(w, 30, (i) => ({ use: i === 0 })).find((q) => q.type === "hit"); expect(e?.type === "hit" && e.amount).toBe(1e4 - b.left); });
   it("레인저가 드나들어도 화살이 늘지 않는다", () => { const { w } = make("sword"); for (let i = 0; i < 3; i++) { const p = w.join(2, 20, 20); w.welcome(p, { calling: "ranger", origin: "", spread: 0, species: "", gift: "" }, p.stats), expect(p.bag.arrow).toBe(20), w.leave(2); } expect(w.loot.filter((l) => l.kind === "arrow").length).toBe(0); });
 });

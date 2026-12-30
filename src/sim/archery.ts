@@ -9,6 +9,7 @@ import { type Body, dirOf, type Input, level, type Player, RULES, TICK, turnTo, 
 import { shielded } from "./arts";
 import { anyOf } from "./items";
 import { type Blow, SHIELD } from "./weapons";
+import { familyOf, wild } from "./creatures";
 import type { World } from "./world";
 
 export interface Arrow {
@@ -103,10 +104,10 @@ export const archery = {
   },
   /** 화살이 물건이나 몬스터에 꽂힌다. */
   pierce(this: World, a: Arrow, b: Body): void {
-    const v = Math.hypot(a.vx, a.vz) || 1, ux = a.vx / v, uz = a.vz / v, p = this.players.find((q) => q.id === a.who), f = b.foe, g = this.guardOf(b);
+    const v = Math.hypot(a.vx, a.vz) || 1, ux = a.vx / v, uz = a.vz / v, p = this.players.find((q) => q.id === a.who), f = b.life, g = this.guardOf(b);
     if (b.gem) return this.burst(b, a.who);
     // 날아온 길이 코어를 지나면 약점이다
-    const cx = f ? b.x + f.cx - a.x : 0, cz = f ? b.z + f.cz - a.z : 0, crit = !!f && Math.abs(cx * uz - cz * ux) < (f.mood === "splat" ? 0.36 : f.mood === "stun" ? 0.28 : 0.19);
+    const cx = f ? b.x + f.cx - a.x : 0, cz = f ? b.z + f.cz - a.z : 0, crit = !!f && !!familyOf(b).core && Math.abs(cx * uz - cz * ux) < (f.mood === "splat" ? 0.36 : f.mood === "stun" ? 0.28 : 0.19);
     const force = a.power * (f && p ? perk(p, "hunt") : 1), n = Math.max(1, Math.round(force * (crit ? critical(this, p ?? null, b) : g.pierce))), fire = a.burn ? Math.round(a.power * FLAME_EDGE.share * g.fire * (p ? perk(p, "fire") : 1)) : 0;
     b.still = 0.05;
     this.events.push({ type: "hit", who: a.who, target: b.id, kind: "pierce", precise: true, crit, weak: !crit && g.pierce < 0.5, amount: n, fire, x: a.x, y: Math.max(0, a.y - 0.95), z: a.z, dx: ux, dz: uz });
@@ -202,7 +203,7 @@ export const archery = {
   },
   /** 뒤로 돌아갈 몬스터를 고른다. 도는 쪽은 겨눈 데서 가까운 쪽이다. */
   pickRound(this: World, p: Player, reach: number): void {
-    const near = this.solid.filter((b) => b.foe && b.gone <= 0 && !b.by && Math.abs(b.y - p.y) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < reach + b.r && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) < 1.1).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    const near = this.solid.filter((b) => wild(b) && b.gone <= 0 && !b.by && Math.abs(b.y - p.y) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < reach + b.r && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) < 1.1).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     if (!near) return void (p.round = undefined);
     const side = turnTo(p.yaw, yawOf(near.x - p.x, near.z - p.z)) > 0 ? 1 : -1;
     p.round = { id: near.id, a: Math.atan2(p.z - near.z, p.x - near.x) + side * 2.9 };

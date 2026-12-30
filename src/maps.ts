@@ -5,7 +5,7 @@ import type { Crop, Item } from "./sim/items";
 import type { Kind, Place, Zone } from "./sim/types";
 import type { Liquid } from "./sim/stuff";
 
-export type Loose = Exclude<Kind, "grass" | "fixture" | "slime" | "branch" | "stone" | "rock" | "bush" | "sign" | "mailbox" | "bin" | "giant" | "bit">;
+export type Loose = Exclude<Kind, "grass" | "fixture" | "slime" | "goat" | "branch" | "stone" | "rock" | "bush" | "sign" | "mailbox" | "bin" | "giant" | "bit">;
 /** 자리를 하나하나 적지 않고 흩뿌리는 것: 이름들, 수, 크기의 범위, 서로 띄우는 거리. */
 export interface Strewn { names: string[]; n: number; size: [number, number]; gap: number; /** 울타리 밖에만 놓는다. */ outside?: boolean }
 export interface MapDef {
@@ -140,7 +140,7 @@ export const YARD: MapDef = {
     spark: [[24.9, 21.9, 0.4], [33.2, 30.8, 1]],
     frost: [[21, 22, 0.8], [30.4, 28.2, 2]],
   },
-  zones: [{ name: "슬라임 풀밭", x0: 29, z0: 25.6, x1: 39.5, z1: 36, foe: "slime", max: 3, every: 14 }],
+  zones: [{ name: "슬라임 풀밭", x0: 29, z0: 25.6, x1: 39.5, z1: 36, foe: "slime", max: 3, every: 14 }, { name: "염소 풀밭", x0: 15.5, z0: 27.5, x1: 26, z1: 35, foe: "goat", max: 1, every: 5 }],
   springs: [{ x: 31.4, z: 30.6, r: 1.3, liquid: "water" }, { x: 34.6, z: 32.4, r: 1.1, liquid: "oil" }],
   places: [{ kind: "well", x: 4.2, z: 11.6, r: 0.6 }, { kind: "door", x: 8, z: 9, r: 0.55 }],
   pond: null, once: [],

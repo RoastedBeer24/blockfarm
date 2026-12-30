@@ -257,9 +257,9 @@ describe("슬라임", () => {
   const still = () => {
     const w = field(), p = w.join(1, 3, 3);
     run(w, 1);
-    const b = w.bodies.find((q) => q.foe)!;
+    const b = w.bodies.find((q) => q.life)!;
     Object.assign(b, { x: 15, z: 15 });
-    Object.assign(b.foe!, { mood: "stun", t: 0, wait: 99 });
+    Object.assign(b.life!, { mood: "stun", t: 0, wait: 99 });
     Object.assign(p, { x: 13.7, z: 15, taught: ["dash", "spin"], sets: { ...p.sets, sword: ["dash", "spin", "pommel"] } });
     return { w, p, b };
   };
@@ -286,9 +286,9 @@ describe("슬라임", () => {
     expect(e.some((q) => q.type === "crouch")).toBe(true);
     expect(e.some((q) => q.type === "splat")).toBe(true);
     expect(e.some((q) => q.type === "hurt")).toBe(true);
-    const b = w.bodies.find((q) => q.foe)!;
+    const b = w.bodies.find((q) => q.life)!;
     b.left = 1;
-    Object.assign(b.foe!, { mood: "stun", t: 0, wait: 2 });
+    Object.assign(b.life!, { mood: "stun", t: 0, wait: 2 });
     Object.assign(p, { x: b.x - 1, z: b.z, health: 100, yaw: E });
     const last = run(w, 3, (n) => ({ use: n % 30 === 0 }));
     expect(last.some((q) => q.type === "slain")).toBe(true);
@@ -300,7 +300,7 @@ describe("슬라임", () => {
     let out = 0;
     run(w, 60, () => {
       p.health = 100;
-      for (const b of w.bodies) if (b.foe && b.gone <= 0) out = Math.max(out, 10 - b.x, b.x - 20, 10 - b.z, b.z - 20);
+      for (const b of w.bodies) if (b.life && b.gone <= 0) out = Math.max(out, 10 - b.x, b.x - 20, 10 - b.z, b.z - 20);
       return {};
     });
     expect(out).toBeLessThan(1.2);
@@ -674,7 +674,7 @@ describe("슬라임과 액체", () => {
     const w = new World({ w: 30, h: 30, high: () => false, blocks: [], zones: [{ name: "들", x0: 10, z0: 10, x1: 20, z1: 20, foe: "slime", max: 1, every: 99 }] });
     w.join(1, 3, 3);
     run(w, 1);
-    const b = w.bodies.find((q) => q.foe)!;
+    const b = w.bodies.find((q) => q.life)!;
     Object.assign(b, { x: 15, z: 15 });
     if (liquid) w.puddles.push({ id: 99, x: 15.6, z: 15, r: 1.5, t: 60, liquid });
     return { w, b };
@@ -683,7 +683,7 @@ describe("슬라임과 액체", () => {
     const { w, b } = field("water");
     const e = run(w, 6);
     expect(e.some((q) => q.type === "drink")).toBe(true);
-    expect(b.foe!.soak).toBe("water");
+    expect(b.life!.soak).toBe("water");
     expect(b.hp).toBeGreaterThan(50);
     expect(w.guardOf(b).fire).toBeLessThan(0.7);
   });
@@ -691,7 +691,7 @@ describe("슬라임과 액체", () => {
     const { w, b } = field("oil");
     run(w, 6);
     const g = w.guardOf(b);
-    expect(b.foe!.soak).toBe("oil");
+    expect(b.life!.soak).toBe("oil");
     expect(g.blunt).toBeLessThan(0.45);
     expect(g.fire).toBeGreaterThan(1.8);
   });
@@ -740,7 +740,7 @@ describe("번개와 얼음과 폭발", () => {
     const w = new World({ w: 30, h: 30, high: () => false, blocks: [], zones: [{ name: "들", x0: 10, z0: 10, x1: 20, z1: 20, foe: "slime", max: 1, every: 99 }] });
     w.join(1, 3, 3);
     run(w, 1);
-    const b = w.bodies.find((q) => q.foe)!, c = w.add("campfire", 16, 16);
+    const b = w.bodies.find((q) => q.life)!, c = w.add("campfire", 16, 16);
     Object.assign(b, { x: 15, z: 15 });
     w.puddles.push({ id: 9, x: 15.5, z: 14, r: 1, t: 30 });
     w.frost(15, 15, 2);

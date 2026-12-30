@@ -34,7 +34,7 @@ export const soaking = {
     let top = null as Omit<Film, "kg" | "liquid" | "drip" | "n"> | null;
     for (const b of this.solid) {
       const y = b.y + b.h;
-      if (b.gone > 0 || b.by || b.foe || b.kind === "dummy" || b.kind === "torch" || b.kind === "bit" || b.fire || (b.cap && !b.lying) || y < from + LOW || y > from + HIGH || Math.hypot(b.x - x, b.z - z) > b.r * 0.95) continue;
+      if (b.gone > 0 || b.by || b.life || b.kind === "dummy" || b.kind === "torch" || b.kind === "bit" || b.fire || (b.cap && !b.lying) || y < from + LOW || y > from + HIGH || Math.hypot(b.x - x, b.z - z) > b.r * 0.95) continue;
       if (!top || y > top.y) top = { id: b.id, x: b.x, z: b.z, r: b.r, y };
     }
     for (const b of this.around(x, z, 2)) {

@@ -68,7 +68,7 @@ const out = await p.evaluate(async (seed) => {
   };
   const check = () => {
     for (const q of w.solid) {
-      if (q.foe) continue;
+      if (q.life) continue;
       const d = show(q.id);
       if (!d) { if (q.gone <= 0 && q.kind !== "fixture" && !q.fix) note("모습이 없는 물건", [1, q.kind]); continue; }
       if (d.stand.visible !== q.gone <= 0 && !(q.by && w.players.some((o) => o.id === q.by && o.bed))) note("보이고 안 보이고가 다르다", [1, `${q.kind} 사라짐 ${q.gone}`]);

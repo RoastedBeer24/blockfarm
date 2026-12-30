@@ -229,7 +229,7 @@ export const work = {
     // 빈 그릇을 고르고 있으면 뜰 수 있는 곳에서 뜨기가 먼저다
     const cup = p.hold < 0 ? this.inBag(p) : null, dip = !!cup && !!this.canDraw(p), tub = cup && this.tub(p, cup);
     for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
-      if (b.by || b.kind === "grass" || b.foe || Math.abs(b.y - p.y) > 1.1 || this.asleep(b)) continue;
+      if (b.by || b.kind === "grass" || b.life || Math.abs(b.y - p.y) > 1.1 || this.asleep(b)) continue;
       const name = nameOf(b);
       if (b.fix && isCrop(name) && (b.gone <= 0 || this.plots.includes(b) || !this.plots.length)) {
         const v = near(b.x, b.z, 0.25, 1.15), dry = !b.moist && !fed(b.bed) && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");

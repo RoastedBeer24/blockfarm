@@ -1,4 +1,5 @@
 // 일어난 일: 한 순간 나아가고, 계산이 알려 준 사건을 소리와 이펙트로 옮긴다.
+import { familyOf } from "../sim/creatures";
 import { RISE } from "../sim/shape";
 import { type Input, World, type Body, TICK, type Player } from "../sim/world";
 import { type Item, isCrop, ITEM, CROPS } from "../sim/items";
@@ -8,7 +9,7 @@ import { SKILLS } from "../sim/growth";
 import { ARTS } from "../sim/arts";
 import { JOBS } from "../sim/jobs";
 import { CAN } from "../sim/stuff";
-import { above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now } from "./core";
+import { NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now } from "./core";
 import { read } from "./acts";
 import { dress } from "./room";
 import { number, say, peruse } from "./panel";
@@ -275,23 +276,25 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "many") number(e.x, e.z, `+${e.n}`, "heal", 0.2);
     else if (e.type === "giant") say(`밤사이 큰 작물로 뭉쳤다: ${ITEM[e.crop as Item].name}`, 6);
     else if (e.type === "heavy") say(`너무 무겁다 (${e.mass}kg, ${e.limit}kg까지)`);
+    else if (e.type === "faint") { const b = body(e.target); fx.dust(b.x, b.z, b.y), sound.bump(6), Math.hypot(b.x - p.x, b.z - p.z) < 11 && say(`${NAMES[b.kind]}가 쓰러졌다. 조금 쉬면 일어난다`, 4); }
+    else if (e.type === "rise") { const b = body(e.target); fx.motes(b.x, b.y + 0.6, b.z, 8, HOLY); }
     else if (e.type === "spawn" || e.type === "hop" || e.type === "crouch" || e.type === "leap" || e.type === "splat" || e.type === "slain") {
       const b = body(e.target), g = gelOf(e.target), near = Math.hypot(b.x - p.x, b.z - p.z) < 11;
       if (e.type === "splat") {
         if (near) sound.splat(), (now.shake = Math.max(now.shake, 0.05)), (now.shakeX = 0.2), (now.shakeZ = 1);
         if (g) g.vy = -7;
-        fx.goo(b.x, 0.2, b.z, 0, 0, 16, b.foe!.soak);
+        fx.goo(b.x, 0.2, b.z, 0, 0, 16, b.life!.soak);
       } else if (e.type === "slain") {
         sound.splat(), sound.crit();
-        fx.goo(b.x, 0.4, b.z, 0, 0, 34, b.foe!.soak), fx.slam(b.x, 0, b.z);
+        fx.goo(b.x, 0.4, b.z, 0, 0, 34, b.life!.soak), fx.slam(b.x, 0, b.z);
         if (g) (g.id = -1), (g.actor.group.visible = false);
       } else if (e.type !== "spawn" && near) sound.jelly(e.type === "crouch" ? 0.7 : e.type === "leap" ? 1.3 : 1);
     } else if (e.type === "got") sound.got(e.loot === "core" ? 1 : 0), fx.sparks(p.x, p.y + 0.9, p.z, 3), e.n && number(p.x, p.z, `+${e.n}`, "heal", 0.2);
     else if (e.type === "first") e.who === w.self && say(`도감에 새로 적었다: ${CROPS[e.crop].name}`, 4);
     else if (e.type === "hit") {
-      const foe = !!body(e.target).foe, g = gelOf(e.target);
+      const foe = !!body(e.target).life && familyOf(body(e.target)).soaks, g = gelOf(e.target);
       fx.hit(e.x, e.y, e.z, e.dx, e.dz, e.precise && !e.weak);
-      if (foe) fx.goo(e.x, e.y + 0.4, e.z, e.dx, e.dz, e.crit ? 20 : e.weak ? 4 : 10, body(e.target).foe!.soak);
+      if (foe) fx.goo(e.x, e.y + 0.4, e.z, e.dx, e.dz, e.crit ? 20 : e.weak ? 4 : 10, body(e.target).life!.soak);
       if (g) (g.vy += e.crit ? -9 : e.weak ? -3 : -6), (g.pop = e.crit ? 1 : 0.4);
       if (e.crit) fx.sparks(e.x, e.y + 0.4, e.z, 16), sound.crit();
       else if (e.weak) sound.dull(), sound.jelly(0.8);

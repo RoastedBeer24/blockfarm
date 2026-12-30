@@ -92,7 +92,7 @@ describe("가방의 그릇", () => {
 /** 어지러워 가만히 있는 몬스터 한 마리. */
 const foe = (w: World, slips: boolean) => {
   const b = w.add("slime", 15, 14.2);
-  (b.foe = { mood: "stun", t: 0, wait: 9, cool: 0, zone: 0, tx: 15, tz: 14.2, cx: 0, cz: 0, jolt: 0, prey: 0, full: 0, soak: null, yaw: 0, alert: 0 } as never), (b.slips = slips);
+  (b.life = { mood: "stun", t: 0, wait: 9, cool: 0, zone: 0, tx: 15, tz: 14.2, cx: 0, cz: 0, jolt: 0, prey: 0, full: 0, soak: null, yaw: 0, alert: 0 } as never), (b.slips = slips);
   return b;
 };
 describe("몬스터 들기", () => {
@@ -167,7 +167,7 @@ describe("점검에서 찾은 것", () => {
     expect(p.hold).toBe(b.id);
     run(w, 0.3, (n) => ({ grab: n === 1 }));
     run(w, 0.6);
-    expect(b.foe!.mood).not.toBe("stun");
+    expect(b.life!.mood).not.toBe("stun");
   });
   it("젖은 몸은 불 곁에서 빨리 마른다", () => {
     const dry = (fire: boolean) => {

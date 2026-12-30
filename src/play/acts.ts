@@ -1,4 +1,5 @@
 // 하기: 가리킨 것과 고르는 판, 살피기, 누른 것을 입력으로 옮기기(read).
+import { familyOf, speciesOf } from "../sim/creatures";
 import { type Deed, type Body, type Input, World, isBrush, level, yawOf, IDLE, RULES } from "../sim/world";
 import type { Grip } from "./input";
 import { type Fit, artAt } from "../sim/arts";
@@ -47,7 +48,7 @@ const EMPTY = { soil: "빈 밭", paddy: "빈 논", shore: "빈 물가 밭", log:
 function nameOf(b: Body): string {
   if (b.stump) return b.burnt ? "불탄 그루터기" : "나무 그루터기";
   if (b.burnt) return "불탄 나무";
-  if (b.foe?.soak && b.foe.full > 0.15) return `${LIQUIDS[b.foe.soak].into.name} 슬라임`;
+  if (b.life?.soak && b.life.full > 0.15) return `${LIQUIDS[b.life.soak].into.name} 슬라임`;
   if (b.kind === "jar") return b.fill!.kg > 0.5 ? `${LIQUIDS[b.fill!.liquid].name} 항아리` : "항아리";
   if (b.fill) return b.kind === "pail" ? `${b.fill.kg > 0.5 ? LIQUIDS[b.fill.liquid].name + " 든 " : "빈 "}양동이` : b.fill.kg > 0.5 ? `${LIQUIDS[b.fill.liquid].name}통` : "빈 통";
   if (b.fix && isCrop(b.fix.name)) return b.gone > 0 ? EMPTY[b.bed ?? "soil"] : ITEM[CROPS[b.fix.name].item].name;
@@ -75,7 +76,8 @@ const resting = (b: Body): string => { const d = ripeOn(w0(), b); return d ? `�
 /** 살펴본 것을 말로 옮긴다: 첫 줄은 이름, 나머지는 알아본 것. */
 function describe(b: Body): string[] {
   const s = b.state, out = [`${nameOf(b)}${b.fixed ? "" : ` ${kg(b.mass)}`}`];
-  if (b.foe?.soak && b.foe.full > 0.15) out.push(LIQUIDS[b.foe.soak].into.about);
+  if (b.life?.soak && b.life.full > 0.15) out.push(LIQUIDS[b.life.soak].into.about);
+  else if (b.life) out.push(speciesOf(b).about, `${familyOf(b).name}. ${familyOf(b).about}`), b.life.mood === "down" && out.push("쓰러져 쉬고 있다. 조금 있으면 일어난다");
   else out.push(ABOUT[b.mat]);
   if (b.gem) out[1] = b.gem === "spark" ? "치면 번개가 튄다. 물을 타고 번지니 젖은 몸으로 가까이 서면 위험하다" : "치면 냉기가 퍼져 불을 끄고 물을 얼린다";
   if (b.store) out.push(storedKinds(b) ? `${storedKinds(b)}가지가 들어 있다` : "비어 있다");
@@ -83,8 +85,8 @@ function describe(b: Body): string[] {
   if (b.fill?.liquid === "oil" && b.fill.kg > 1) out.push("불이 붙으면 터진다");
   if (b.kind === "campfire" || b.kind === "torch") out[1] = s.burn > 0 ? `${about(s.burn)}쯤 더 탄다` : (b.fuel ?? 0) > 0 ? `꺼져 있다. 부싯돌이나 다른 불로 붙인다. ${Math.max(1, Math.round(b.fuel! / 60))}분쯤 탄다` : "땔감이 다 탔다";
   else if (s.burn > 0) out.push("타고 있다");
-  if (s.wet > 0 && !b.foe) out.push("젖어 있어 불이 붙지 않는다");
-  if ((s.oil ?? 0) > 0 && !b.foe) out.push("기름이 묻어 불이 쉽게 붙는다");
+  if (s.wet > 0 && !b.life) out.push("젖어 있어 불이 붙지 않는다");
+  if ((s.oil ?? 0) > 0 && !b.life) out.push("기름이 묻어 불이 쉽게 붙는다");
   if (b.dead) out.push("시들었다. 낫으로 치운다");
   else if (b.fix && isCrop(b.fix.name) && (b.grown ?? 1) < 1) out.push(!w0().grows(b.fix.name) && b.bed !== "pot" ? resting(b) : fed(b.bed) ? `${daysLeft(b)}일 더 자라야 한다` : `물 준 날로 ${daysLeft(b)}일 더 자라야 한다. 땅이 ${b.moist ? "젖어 있다" : "말라 있다"}`);
   const tool = b.mat === "tree" ? "도끼" : b.mat === "stone" && !b.gem ? "곡괭이" : b.fix && isBrush(b.fix.name) ? "낫" : "";
@@ -95,7 +97,7 @@ function describe(b: Body): string[] {
   if (isPipe(b)) out.push(b.fill!.kg > 0.05 ? `${LIQUIDS[b.fill!.liquid].name} ${b.fill!.kg.toFixed(1)}kg` : "비어 있다");
   if (isTile(b)) out.push(`${keyOf("grab")} 키로 뽑아서 가방에 넣는다`);
   else if (tool) out.push(`${withEul(tool)} 들면 이어서 ${b.mat === "tree" ? "벨" : b.mat === "stone" ? "캘" : "베어 낼"} 수 있다`);
-  if (b.hp < 1e6 && b.left < b.hp * 0.6 && !b.foe) out.push("금이 갔다");
+  if (b.hp < 1e6 && b.left < b.hp * 0.6 && !b.life) out.push("금이 갔다");
   return out;
 }
 /** 집중해서 가리킨 것. 표시할 자리와 말. */

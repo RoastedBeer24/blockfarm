@@ -12,7 +12,7 @@ const make = (species: SpeciesId | "" = "", gift = "") => {
 };
 const AIM = -Math.PI / 2; // +x 쪽
 const cast = (w: World, n = 60, i: Partial<Input> = {}) => { const out: World["events"] = []; for (let k = 0; k < n; k++) w.tick(new Map([[1, { ...IDLE, power: k === 0, aim: AIM, ...i }]])), out.push(...w.events); return out; };
-const foe = (w: World, x: number, z: number) => { const b = w.add("slime", x, z); b.foe = { mood: "stun", t: 0, wait: 99, cool: 0, zone: 0, tx: x, tz: z, cx: 0, cz: 0, jolt: 0, prey: 0, full: 0, soak: null, yaw: 0, alert: 0 } as never; return b; };
+const foe = (w: World, x: number, z: number) => { const b = w.add("slime", x, z); b.life = { mood: "stun", t: 0, wait: 99, cool: 0, zone: 0, tx: x, tz: z, cx: 0, cz: 0, jolt: 0, prey: 0, full: 0, soak: null, yaw: 0, alert: 0 } as never; return b; };
 
 describe("종족", () => {
   it("열하나이고, 힘과 고를 것이 표에 있다. 능력치는 건드리지 않는다", () => {

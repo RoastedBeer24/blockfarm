@@ -15,7 +15,7 @@ const cast = (id: ArtId, tool = 0, set: (w: World) => void = () => {}, n = 110) 
   (p.taught = [id]), (p.tool = tool), (p.weapon = TOOLS[tool]), (p.blade = p.blades[tool]), w.fitArt(p, { arm: p.weapon.arm!, at: 0, art: id }), set(w);
   return { w, p, ev: run(w, n, (i) => ({ skill: i === 0 ? 0 : -1 })) };
 };
-const foe = (w: World, x: number, z = 12) => { const b = w.add("slime", x, z); b.foe = { mood: "stun", t: 0, wait: 99, cool: 9, zone: 0, yaw: 0, prey: 0, tx: x, tz: z, cx: 0, cz: 0, jolt: 0, soak: null, full: 0, alert: 0 } as never; return b; };
+const foe = (w: World, x: number, z = 12) => { const b = w.add("slime", x, z); b.life = { mood: "stun", t: 0, wait: 99, cool: 9, zone: 0, yaw: 0, prey: 0, tx: x, tz: z, cx: 0, cz: 0, jolt: 0, soak: null, full: 0, alert: 0 } as never; return b; };
 
 describe("배우고 끼우기", () => {
   it("롱소드는 폼멜 타격 하나로, 도끼와 낫은 스킬 없이 시작한다", () => {
@@ -71,7 +71,7 @@ describe("스킬마다 하는 일", () => {
   });
   it("휩쓸기는 여럿을 밀어내고, 올려 베기는 띄우고, 뛰어 찍기는 2칸을 나아가 둘레를 친다", () => {
     const s = cast("sweep", 1, (w) => { foe(w, 13.2, 11.2), foe(w, 13.2, 12.8); });
-    expect(s.w.solid.filter((b) => b.foe).every((b) => b.left < b.hp && Math.hypot(b.x - 12, b.z - 12) > 1.6)).toBe(true);
+    expect(s.w.solid.filter((b) => b.life).every((b) => b.left < b.hp && Math.hypot(b.x - 12, b.z - 12) > 1.6)).toBe(true);
     let top = 0; const { w, p } = field(), b = w.build("crate", 13.1, 12); (p.taught = ["rise"]), (p.sets.sword[0] = "rise");
     for (let i = 0; i < 90; i++) run(w, 1, () => ({ skill: i === 0 ? 0 : -1 })), (top = Math.max(top, b.y));
     expect(top).toBeGreaterThan(0.4), expect(b.y).toBeLessThan(0.01);

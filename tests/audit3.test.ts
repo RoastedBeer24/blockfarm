@@ -11,7 +11,7 @@ const make = (arm: string, art: ArtId | "" = "", land: Land = {}) => {
   const w = new World({ w: 40, h: 40, high: () => false, blocks: [], ...land, zones: [{ name: "", x0: 0, z0: 0, x1: 40, z1: 40, foe: "slime", max: 0, every: 1e9 }] } as never);
   w.flowing = false; const p = w.join(1, 12, 12); w.giveArms(), w.teachAll(), run(w, 2, () => ({ wield: at(arm) })), (p.sets[arm as "bow"][0] = art), (p.mana = 100); return { w, p };
 };
-const foe = (w: World, x: number, z = 12) => { const b = w.add("slime", x, z); b.foe = { mood: "idle", t: 0, wait: 1e9, yaw: 1.5, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: 0, cool: 1e9, jolt: 0, soak: null, full: 0, alert: 0 } as never; b.hp = b.left = 1e4; return b; };
+const foe = (w: World, x: number, z = 12) => { const b = w.add("slime", x, z); b.life = { mood: "idle", t: 0, wait: 1e9, yaw: 1.5, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: 0, cool: 1e9, jolt: 0, soak: null, full: 0, alert: 0 } as never; b.hp = b.left = 1e4; return b; };
 const cast = (w: World, n = 100, far = 3) => run(w, n, (i) => ({ skill: i === 0 ? 0 : -1, far }));
 const wall = (x: number) => [{ p: [[x, 8], [x + 0.3, 8], [x + 0.3, 16], [x, 16]], lo: 0, hi: 3 }];
 
@@ -36,14 +36,14 @@ describe("세기", () => {
     for (const [arm, art] of [["oak", "thorn"], ["seal", "smite"]] as const) { const low = dealt(arm, art, (p) => (p.stats = { ...p.stats, wis: 10, cha: 10 })), top = dealt(arm, art, (p) => (p.stats = { ...p.stats, wis: 18, cha: 10 })); expect(low, art).toBeGreaterThan(0), expect(top, art).toBeGreaterThan(low); }
   });
   it("던진 단검의 치명타는 로그에게 더 아프다", () => {
-    const hit = (calling: string) => dealt("dagger", "knife", (p, b) => { p.calling = calling as never; b.foe!.mood = "stun"; });
+    const hit = (calling: string) => dealt("dagger", "knife", (p, b) => { p.calling = calling as never; b.life!.mood = "stun"; });
     expect(hit("rogue")).toBeGreaterThan(hit("fighter"));
   });
   it("저주는 타는 피해에도 붙고, 숫자와 줄어든 체력이 같다", () => {
-    const burnt = (hex: number) => { const { w } = make("sword"), b = foe(w, 20); b.state.burn = 5; b.foe!.hex = hex; const e = run(w, 120), n = e.reduce((s, q) => s + (q.type === "scorch" && q.target === b.id ? q.amount : 0), 0); expect(n).toBe(1e4 - b.left); return n; };
+    const burnt = (hex: number) => { const { w } = make("sword"), b = foe(w, 20); b.state.burn = 5; b.life!.hex = hex; const e = run(w, 120), n = e.reduce((s, q) => s + (q.type === "scorch" && q.target === b.id ? q.amount : 0), 0); expect(n).toBe(1e4 - b.left); return n; };
     const plain = burnt(0); expect(plain).toBeGreaterThan(0), expect(burnt(1e9)).toBeGreaterThan(plain);
   });
-  it("굳은 적을 다시 때려도 굳은 시간이 짧아지지 않는다", () => { const { w, p } = make("sword"), b = foe(w, 20); w.stagger(b, 2, p), w.stagger(b, 0.2, p), run(w, 60), expect(b.foe!.mood).toBe("stun"); });
+  it("굳은 적을 다시 때려도 굳은 시간이 짧아지지 않는다", () => { const { w, p } = make("sword"), b = foe(w, 20); w.stagger(b, 2, p), w.stagger(b, 0.2, p), run(w, 60), expect(b.life!.mood).toBe("stun"); });
   it("팔라딘은 타는 피해도 덜 받는다", () => { const left = (c: string) => { const { w, p } = make("sword"); p.calling = c as never; p.state.burn = 3; run(w, 60); return p.health; }; expect(left("paladin")).toBeGreaterThan(left("fighter")); });
 });
 describe("저장", () => {

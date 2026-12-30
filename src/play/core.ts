@@ -33,6 +33,7 @@ import { copyLook } from "./saves";
 import { tell } from "./hint";
 import type { Fit } from "../sim/arts";
 import type { Near } from "./booth";
+import { CREATURES } from "../sim/creatures";
 import type { Stat } from "../sim/growth";
 
 dressUi();
@@ -168,6 +169,8 @@ export const gels = Array.from({ length: 5 }, () => {
   scene.add(actor.group);
   return { actor, id: -1, sy: 1, vy: 0, size: 1, pop: 0, bar: null as HTMLElement | null };
 });
+/** 걷는 생물의 몸. 열쇠는 몸의 번호다. */
+export const herd = new Map<number, { actor: Actor; bar: HTMLElement | null }>();
 export const lootA = new Map<number, THREE.Object3D>(), lootOf: Record<string, Actor[]> = {};
 /**
  * 사람 하나의 모습: 몸과 손에 드는 것들, 앞 순간의 자리. 그리는 함수들은 지금 그리는 사람(hero)의 것을 쓴다.
@@ -263,7 +266,7 @@ export const look0: Look = copyLook(PRESETS[0].look), doll = new Actor();
 // ---- 설정과 조작을 화면에 옮긴다
 export const keyOf = (a: keyof typeof options.bind) => keyName(options.bind[a].find((k) => !k.startsWith("Mouse")) ?? options.bind[a][0]);
 
-export const NAMES: Record<Kind, string> = { fixture: "", slime: "초록 슬라임", dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", bench: "작업대", campfire: "모닥불", crate: "나무 상자", chest: "보관 상자", log: "통나무", saw: "톱질대", branch: "나뭇가지", stone: "돌", rock: "바위", bush: "덤불", sign: "팻말", mailbox: "우편함", bin: "출하 상자", giant: "큰 작물", bit: "", spark: "번개 수정", frost: "서리 수정" };
+export const NAMES: Record<Kind, string> = { fixture: "", slime: CREATURES.slime.name, goat: CREATURES.goat.name, dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", bench: "작업대", campfire: "모닥불", crate: "나무 상자", chest: "보관 상자", log: "통나무", saw: "톱질대", branch: "나뭇가지", stone: "돌", rock: "바위", bush: "덤불", sign: "팻말", mailbox: "우편함", bin: "출하 상자", giant: "큰 작물", bit: "", spark: "번개 수정", frost: "서리 수정" };
 bag.tell = (t) => tell(t, world.now!);
 controls.onSlot = (i) => bag.pick(i);
 controls.onWheel = (by) => bag.pick(bag.at + by);

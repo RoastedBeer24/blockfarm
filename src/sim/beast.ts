@@ -1,0 +1,83 @@
+// 짐승류의 움직임: 풀을 뜯고, 돌아다니고, 먹이를 든 사람을 따라가고, 놀라면 달아난다. World에 붙는 함수들이다.
+import { become, type CreatureDef } from "./creatures";
+import type { Item } from "./items";
+import { type Body, dirOf, type Life, type Player, RULES, TICK, turnTo, yawOf } from "./types";
+import { NATURE } from "./matter";
+import type { World } from "./world";
+
+/** 한 번에 달아나는 거리, 먹이를 든 사람에게 다가가 서는 거리, 따라가던 사람을 잊는 거리. */
+const BOLT = 5, HEEL = 1.15, FOLLOW = 13;
+export const beast = {
+  /** 그쪽에서 놀라 달아난다. */
+  startle(this: World, b: Body, x: number, z: number): void {
+    const f = b.life!;
+    if (f.mood === "down") return;
+    (f.tx = x), (f.tz = z), (f.shy = 1.4);
+  },
+  /** 무서운 자리에서 먼 데로 달아날 길. */
+  escape(this: World, b: Body, f: Life): [number, number][] {
+    const away = Math.hypot(b.x - f.tx, b.z - f.tz) > 0.05 ? yawOf(b.x - f.tx, b.z - f.tz) : f.yaw;
+    for (const far of [BOLT, BOLT * 0.5]) for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3]) {
+      const [dx, dz] = dirOf(away + turn), x = b.x + dx * far, z = b.z + dz * far;
+      if (!this.roams(f, x, z)) continue;
+      const way = this.route(b, x, z);
+      if (way) return way;
+    }
+    return [];
+  },
+  walking(this: World, b: Body, f: Life, c: CreatureDef): void {
+    const burning = b.state.burn > 0;
+    if (f.mood === "down") {
+      if (f.t >= f.wait) (b.left = Math.ceil(b.hp / 2)), become(f, "idle", 2), this.events.push({ type: "rise", target: b.id });
+      return;
+    }
+    // 물에는 들어가지 않는다. 밀려 들어갔으면 나온다
+    if (this.pond && b.y < 0.05 && this.pond.edge(b.x, b.z) < 0 && !this.bears(b.x, b.z, b.mass)) { const [ux, uz] = this.pond.out(b.x, b.z); (b.vx += ux * 24 * TICK), (b.vz += uz * 24 * TICK); }
+    if (f.mood === "stun") return void (f.t >= f.wait && become(f, "idle", 0.2));
+    // 던져지거나 밀려 나는 동안은 발을 딛지 못한다
+    if (b.y > this.under(b.x, b.z, b.y, b) + 0.03 || b.hurled) return;
+    f.shy = Math.max(0, (f.shy ?? 0) - TICK);
+    // 불이 가까우면 그쪽에서 달아난다. 몸에 불이 붙으면 아무 데로나 내닫는다
+    const fire = this.flames.find((q) => Math.hypot(q.x - b.x, q.z - b.z) < q.r + 1.6 && !this.walls.between(b.x, b.z, q.x, q.z, b.y + 0.6));
+    if (fire && !burning) (f.tx = fire.x), (f.tz = fire.z), (f.shy = 0.6);
+    if (burning && f.mood !== "run") { const [dx, dz] = dirOf(this.dice() * 6.28); (f.tx = b.x + dx), (f.tz = b.z + dz), (f.shy = 0.6); }
+    const go = (m: "walk" | "run", way: [number, number][]) => ((f.path = way), (f.stuck = 0), become(f, m));
+    if (f.shy! > 0 && f.mood !== "run") return void go("run", this.escape(b, f));
+    // 좋아하는 것을 든 사람을 따라간다. 길은 반 초마다 다시 찾는다
+    const holds = (p: Player) => !p.down && !!c.likes?.includes(p.grip as Item), was = this.players.find((p) => p.id === f.prey), [who] = this.notice(b, f, c);
+    // 따라가던 사람은 울타리를 돌아가느라 멀어져도 잊지 않는다
+    const lure = f.mood === "run" ? null : was && holds(was) && Math.hypot(was.x - b.x, was.z - b.z) < FOLLOW ? was : who && holds(who) ? who : null, near = lure ? Math.hypot(lure.x - b.x, lure.z - b.z) : Infinity;
+    f.prey = lure?.id ?? 0;
+    if (lure) {
+      if (near < HEEL) {
+        f.path = [];
+        if (f.mood === "walk") become(f, "idle", 1);
+        f.wait = Math.max(f.wait, f.t + 0.6), (f.yaw += turnTo(f.yaw, yawOf(lure.x - b.x, lure.z - b.z)) * 0.1);
+      } else if ((this.n + b.id) % 30 === 0 || (f.mood === "idle" && !f.path?.length && (this.n + b.id) % 10 === 0)) {
+        const way = this.route(b, lure.x, lure.z, HEEL);
+        if (way) go("walk", way);
+      }
+    } else if (f.mood === "idle" && f.t >= f.wait) {
+      const a = this.dice() * 6.28, far = 1.5 + this.dice() * 4, [dx, dz] = dirOf(a), x = b.x + dx * far, z = b.z + dz * far, way = this.roams(f, x, z) ? this.route(b, x, z) : null;
+      way ? go("walk", way) : become(f, "idle", 0.5);
+    }
+    if (f.mood !== "walk" && f.mood !== "run") return;
+    const to = f.path?.[0];
+    if (!to || (lure && near < HEEL)) return become(f, "idle", f.mood === "run" ? 0.8 : 2 + this.dice() * 4);
+    const dx = to[0] - b.x, dz = to[1] - b.z, d = Math.hypot(dx, dz);
+    if (d < 0.14) return void f.path!.shift();
+    f.yaw += Math.max(-1, Math.min(1, turnTo(f.yaw, yawOf(dx, dz)) * 6)) * (f.mood === "run" ? 9 : 5) * TICK;
+    // 막 돌아서는 동안은 느리다. 땅에 끌리는 만큼을 더해 준다
+    // 먹이를 든 사람이 멀면 서둘러 온다
+    let rest = d;
+    for (let i = 1; lure && i < f.path!.length; i++) rest += Math.hypot(f.path![i][0] - f.path![i - 1][0], f.path![i][1] - f.path![i - 1][1]);
+    const v = c.pace[burning ? 2 : f.mood === "run" ? 1 : 0] * (lure && rest > 3 ? 1.75 : 1) * Math.max(0.15, 1 - Math.abs(turnTo(f.yaw, yawOf(dx, dz))) / 1.6) * (b.state.wet > 0 ? 0.9 : 1), drag = this.slippery(b.x, b.z, b.y, b.mass) ? 0 : RULES.drag * NATURE[b.mat].grip * TICK, k = Math.min(v, d / TICK) + drag;
+    // 막혀서 나아가지 못하면 길을 다시 찾는다
+    const gone = Math.hypot(b.x - (f.lx ?? b.x), b.z - (f.lz ?? b.z)) / TICK;
+    (f.stuck = gone < v * 0.3 && f.t > 0.15 ? (f.stuck ?? 0) + TICK : 0), (f.lx = b.x), (f.lz = b.z);
+    if (f.stuck > 0.5) return (f.path = []), become(f, "idle", 0.4);
+    // 옆에서 밀린 힘은 남긴다: 제 발로는 가려는 빠르기까지만 바꾼다
+    const gx = (dx / d) * k - b.vx, gz = (dz / d) * k - b.vz, g = Math.hypot(gx, gz), most = 0.6 + drag;
+    (b.vx += g > most ? (gx / g) * most : gx), (b.vz += g > most ? (gz / g) * most : gz), (b.thrower = 0);
+  },
+};

@@ -26,6 +26,9 @@ import { MANA, maxMana, spells, type Bolt, type Field } from "./spells";
 import { archery, type Arrow, BOW, guards } from "./archery";
 import { kinOf, POWERS, powers } from "./species";
 import { slime } from "./slime";
+import { beast } from "./beast";
+import { creatures } from "./creatures";
+import { route } from "./route";
 import { chest } from "./chest";
 import { craft, RECIPES } from "./craft";
 import { hoist, STANDS } from "./hoist";
@@ -35,7 +38,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -198,7 +201,7 @@ export class World {
       if (this.clock >= DAY.to) this.dawn("late");
     }
     for (const p of this.players) this.step(p, inputs.get(p.id) ?? IDLE);
-    for (const b of this.solid) b.foe && b.gone <= 0 && (b.by ? this.wriggle(b, b.foe) : this.mind(b, b.foe)), this.drift(b);
+    for (const b of this.solid) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), this.drift(b);
     for (const q of this.zones) this.stock(q);
     this.volley();
     if (this.bolts.length) this.bolting();
@@ -375,7 +378,7 @@ export class World {
       // 몸으로 들이받은 가벼운 것은 굴러가거나 엎어진다
       for (const b of this.solid) {
         const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
-        if (b.gone > 0 || b.by || b.fixed || b.foe || b.mass > p.stats.str * 3 || Math.abs(b.y - p.y) > 0.6 || d > RULES.radius + b.r + 0.1 || dx * p.dx + dz * p.dz < d * 0.4 || p.struck.includes(b.id)) continue;
+        if (b.gone > 0 || b.by || b.fixed || b.life || b.mass > p.stats.str * 3 || Math.abs(b.y - p.y) > 0.6 || d > RULES.radius + b.r + 0.1 || dx * p.dx + dz * p.dz < d * 0.4 || p.struck.includes(b.id)) continue;
         p.struck.push(b.id);
         this.kick(b, p.dx + dx * 0.5, p.dz + dz * 0.5, Math.min(6, (v * 9) / (4 + b.mass)), p.id);
         // 던진 것과 달리 몸이 지나치지 못한다
@@ -524,7 +527,7 @@ export class World {
         const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
         if (d < r - 1e-4) {
           // 가벼운 것은 걸어가는 몸에 밀려 조금씩 움직인다
-          if (round === 0 && !b.fixed && !b.foe && b.kind !== "torch" && b.mass <= (b.lying && b.rolls ? 35 : 12) && !STANDS.has(b.kind) && !p.air && d > 1e-6 && p.act === "none") {
+          if (round === 0 && !b.fixed && !b.life && b.kind !== "torch" && b.mass <= (b.lying && b.rolls ? 35 : 12) && !STANDS.has(b.kind) && !p.air && d > 1e-6 && p.act === "none") {
             const v = (-(p.gx * dx + p.gz * dz) / d) * 0.6 * (1 - b.mass / (b.lying && b.rolls ? 60 : 16)), into = v + (b.vx * dx + b.vz * dz) / d;
             if (v > 0.4 && into > 0) (b.vx -= (dx / d) * into), (b.vz -= (dz / d) * into), (b.thrower = p.id);
           }
@@ -555,7 +558,7 @@ export class World {
   under(x: number, z: number, y: number, but?: Body): number {
     let top = this.walls.floor(x, z, y);
     for (const b of this.solid) {
-      if (b === but || b.gone > 0 || b.by || b.kind === "dummy" || b.kind === "torch" || b.kind === "sign" || b.kind === "bush" || b.kind === "bit" || b.foe || (b.kind === "campfire" && !but)) continue;
+      if (b === but || b.gone > 0 || b.by || b.kind === "dummy" || b.kind === "torch" || b.kind === "sign" || b.kind === "bush" || b.kind === "bit" || b.life || (b.kind === "campfire" && !but)) continue;
       const t = b.y + b.h;
       if (t > top && t <= y + 0.26 && Math.hypot(x - b.x, z - b.z) < b.r + 0.06) top = t;
     }

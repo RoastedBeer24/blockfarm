@@ -150,7 +150,7 @@ const out = await p.evaluate(async () => {
   });
   test("바위 끌기", () => { reset(); for (const o of w.solid) if (o.made) o.gone = 1e9; const q = w.build("rock", 26.4, 24.6); (me.x = q.x - q.r - 0.36), (me.yaw = -Math.PI / 2); step(90, (i) => ({ grab: i === 0, mx: i ? -1 : 0 })); const ok = !!me.tow && q.x < 26.1; step(10, (i) => ({ grab: i === 0 })); return ok && !me.tow; });
   test("당근 쥐어 던지기", () => { reset(5 + 20.4, 24.6); for (const o of w.solid) if (o.made || (!o.fix && !o.fixed && Math.hypot(o.x - me.x, o.z - me.z) < 2.5)) o.gone = 1e9; (g.bag.slots[5] = "carrot"), g.bag.pick(5); let up = false; step(150, (i) => ((up ||= w.bodies[me.hold]?.kind === "bit"), { item: "carrot", grab: i === 5, use: i === 50, aim: 0.4, far: 3 })); g.bag.pick(0); return up && me.hold < 0; });
-  for (const s of [water(), oil()]) for (const k of ["pail", "jar"]) test(`${s.liquid} 샘에서 ${k}로 뜨기`, () => { at(s); for (const o of w.bodies) if (o.foe || (!o.fix && !o.fixed && Math.hypot(o.x - me.x, o.z - me.z) < 1)) o.gone = 1e9; Object.assign(s, { r: s.spring, ice: 0, burn: 0 }); const q = w.bodies.find((q) => q.kind === k); (q.gone = 0), (me.hold = q.id), (q.by = 1), (q.fill.kg = 0), (q.left = q.hp), Object.assign(q.state, { ice: 0, burn: 0 }), (q.lying = false); return deed("draw"); });
+  for (const s of [water(), oil()]) for (const k of ["pail", "jar"]) test(`${s.liquid} 샘에서 ${k}로 뜨기`, () => { at(s); for (const o of w.bodies) if (o.life || (!o.fix && !o.fixed && Math.hypot(o.x - me.x, o.z - me.z) < 1)) o.gone = 1e9; Object.assign(s, { r: s.spring, ice: 0, burn: 0 }); const q = w.bodies.find((q) => q.kind === k); (q.gone = 0), (me.hold = q.id), (q.by = 1), (q.fill.kg = 0), (q.left = q.hp), Object.assign(q.state, { ice: 0, burn: 0 }), (q.lying = false); return deed("draw"); });
   // ---- 때리기: 연장과 스킬마다
   w.giveArms();
   for (const tool of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {
@@ -183,9 +183,9 @@ const out = await p.evaluate(async () => {
     reset(34, 28);
     for (const z of w.zones) z.t = 0;
     step(60);
-    const q = w.bodies.find((q) => q.foe && q.gone <= 0);
+    const q = w.bodies.find((q) => q.life && q.gone <= 0);
     if (!q) return false;
-    if (soak) w.drink(q, q.foe, soak, 1);
+    if (soak) w.drink(q, q.life, soak, 1);
     if (s) q.state[s] = 4;
     step(120, (i) => ({ use: i % 40 === 0, mx: q.x - me.x, mz: q.z - me.z }));
     if (q.gone <= 0) w.damage(q, 999);

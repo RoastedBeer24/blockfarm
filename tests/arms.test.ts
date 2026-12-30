@@ -12,7 +12,7 @@ const run = (w: World, n: number, f: (i: number) => Partial<Input> = () => ({}))
 const at = (name: string) => TOOLS.findIndex((w) => w.arm === name);
 const wield = (w: World, name: string) => run(w, 2, () => ({ wield: at(name) }));
 /** 가만히 서 있는 몬스터. */
-const foe = (w: World, x: number, z = 12, mood = "idle") => { w.zones = [{ name: "", x0: 0, z0: 0, x1: 40, z1: 40, foe: "slime", max: 0, every: 1e9, t: 1e9 }] as never; const b = w.add("slime", x, z); b.foe = { mood, t: 0, wait: 1e9, yaw: Math.PI / 2, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: 0, cool: 1e9, jolt: 0, soak: null, full: 0, alert: 0 } as never; b.hp = b.left = 1e4; return b; };
+const foe = (w: World, x: number, z = 12, mood = "idle") => { w.zones = [{ name: "", x0: 0, z0: 0, x1: 40, z1: 40, foe: "slime", max: 0, every: 1e9, t: 1e9 }] as never; const b = w.add("slime", x, z); b.life = { mood, t: 0, wait: 1e9, yaw: Math.PI / 2, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: 0, cool: 1e9, jolt: 0, soak: null, full: 0, alert: 0 } as never; b.hp = b.left = 1e4; return b; };
 
 describe("단검과 자검", () => {
   it("단검은 굳은 적에게 치명타가 나고, 멀쩡한 적의 가장자리를 베면 나지 않는다", () => {

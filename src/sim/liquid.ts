@@ -4,6 +4,7 @@ import { isPipe } from "./channel";
 import { DEPTH } from "./elements";
 import { type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Body, dirOf, level, type Player, type Puddle, TICK } from "./types";
+import { familyOf } from "./creatures";
 import type { World } from "./world";
 
 export const weigh = (r: number): number => (r / POOL) ** 2 * POUR;
@@ -54,7 +55,7 @@ export const liquid = {
     this.drench(x, z, area + (kg > 4 ? 0.4 : 0), liquid, 0, DEPTH.ring);
     this.drench(x, z, Math.min(area, 0.26 + kg * 0.06), liquid, 0, fall);
     // 슬라임에게 바로 끼얹으면 그만큼 빨아들인다
-    if (kg > 1.2) for (const b of this.solid) if (b.foe && b.gone <= 0 && Math.abs(b.y - y) < 0.9 && Math.hypot(b.x - x, b.z - z) < area + b.r) this.drink(b, b.foe, liquid, Math.min(0.5, kg * 0.065));
+    if (kg > 1.2) for (const b of this.solid) if (b.life && familyOf(b).soaks && b.gone <= 0 && Math.abs(b.y - y) < 0.9 && Math.hypot(b.x - x, b.z - z) < area + b.r) this.drink(b, b.life, liquid, Math.min(0.5, kg * 0.065));
   },
   /** 쏟아지는 줄기. 날아가는 동안(LAG)이 지나면 땅에 닿아 고이기 시작한다. */
   stream(this: World): void {

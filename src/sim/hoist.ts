@@ -49,7 +49,7 @@ export const hoist = {
     if (!this.graspable(b)) return "";
     const kg = this.heft(b), rooted = !!b.fix && (isTile(b) || !!LOOSE[b.fix.name]?.rooted);
     if (canLift(p.stats.str, kg * (rooted ? ROOT : 1))) return rooted ? "pull" : "lift";
-    return !rooted && !b.foe && kg <= p.stats.str * HAUL ? "haul" : "";
+    return !rooted && !b.life && kg <= p.stats.str * HAUL ? "haul" : "";
   },
   /** 붙박이를 뽑아 움직이는 물건으로 바꾼다. 옛 자리는 치운 것이 된다. */
   loosen(this: World, b: Body): Body {
@@ -145,7 +145,7 @@ export const hoist = {
       const n = Math.max(1, Math.round(force * this.guardOf(o).blunt));
       if (o.state.ice) this.shatter(o);
       this.events.push({ type: "hit", who: p.id, target: o.id, kind: "blunt", precise: false, crit: false, weak: false, amount: n, fire: 0, x: o.x - fx * o.r, y: p.y, z: o.z - fz * o.r, dx: fx, dz: fz });
-      if (o.foe) this.stagger(o, 0.5, p);
+      if (o.life) this.stagger(o, 0.5, p);
       if (!o.fixed) this.kick(o, fx, fz, Math.min(5, (b.mass * 7) / (o.mass + 4)), p.id);
       this.damage(o, n);
     }

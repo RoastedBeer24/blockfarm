@@ -141,7 +141,7 @@ export const season = {
   /** 돌풍에 가벼운 것이 밀린다. */
   blowAway(this: World): void {
     this.events.push({ type: "gust" });
-    for (const b of this.solid) if (b.gone <= 0 && !b.by && !b.fixed && !b.foe && b.mass < 4 && b.kind !== "torch") this.kick(b, BREEZE[0], BREEZE[1], 1.6 + this.dice() * 1.2, 0);
+    for (const b of this.solid) if (b.gone <= 0 && !b.by && !b.fixed && !b.life && b.mass < 4 && b.kind !== "torch") this.kick(b, BREEZE[0], BREEZE[1], 1.6 + this.dice() * 1.2, 0);
   },
   /** 밤사이 하늘이 한 일. 날짜가 바뀐 뒤에 부른다. */
   turn(this: World): void {

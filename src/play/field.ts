@@ -1,6 +1,7 @@
 // 물건 그리기: 슬라임, 화살, 주문, 떨어진 것, 작물, 붙박이, 계절의 옷.
+import { familyOf } from "../sim/creatures";
 import { type ArtId, shielded } from "../sim/arts";
-import { World, type Body, type Foe, TICK } from "../sim/world";
+import { World, type Body, type Life, TICK } from "../sim/world";
 import * as THREE from "three";
 import { SURFACE } from "../sim/pond";
 import { sinks, draft, heavyItem } from "../sim/soak";
@@ -16,7 +17,7 @@ import { HUD } from "./ui";
 import { Actor } from "../render/actor";
 import type { Arrow } from "../sim/archery";
 import { hexed, napping } from "../sim/spells";
-import { props, farm, myself, others, sinkAt, world, plants, POND, works, sky, gels, $, at, camera, scene, fx, beats, lootA, lootOf, modelOf, view, YAW, type Prop, bag, now } from "./core";
+import { props, farm, myself, others, sinkAt, world, plants, POND, works, sky, gels, herd, $, at, camera, scene, fx, beats, lootA, lootOf, modelOf, view, YAW, type Prop, bag, now } from "./core";
 import { frozen } from "./flow";
 
 export const SPELLS: Record<string, string[]> = { frost: ["#ffffff", "#bfeaff", "#8fd3f0"], volt: ["#fff6c0", "#ffe27a", "#bfeaff"], fire: ["#ffe27a", "#ffb23e", "#f5792a"], dark: ["#8a5cc0", "#5a3a78", "#c9a7ff"], leaf: ["#8cc653", "#63b257", "#c4e08a"], holy: ["#fff3c4", "#ffe08a", "#ffffff"], song: ["#ffd0e0", "#ffe08a", "#c9e8ff"], smoke: ["#8d93a8", "#b7bccd", "#d9dce8"] };
@@ -125,12 +126,44 @@ export function crops(dt: number, w: World, burning: Fire[]): void {
   plants.pave(w.floors, w.floorsN);
   plants.draw(list);
 }
+const drawnAt = (): number => now.drawn[1];
+/** 다친 생물의 머리 위에 남은 체력을 띄운다. */
+function vital(g: { bar: HTMLElement | null }, b: Body, p: THREE.Vector3, high: number): void {
+  if (b.left < b.hp) {
+    if (!g.bar) $("#foes").append((g.bar = document.createElement("i")));
+    at.set(p.x, p.y + high, p.z).project(camera);
+    g.bar.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -50%) scale(${HUD.k})`;
+    g.bar.style.setProperty("--k", String(Math.max(0, b.left / b.hp)));
+  }
+  if (g.bar) g.bar.hidden = b.left >= b.hp;
+}
+/** 걷는 생물: 하는 일에 맞는 동작을 돌린다. 발은 실제로 나아가는 빠르기에 맞춘다. */
+export function beasts(dt: number, w: World, burning: Fire[]): void {
+  const list = w.bodies.filter((b) => b.life && b.gone <= 0 && familyOf(b).gait === "walk");
+  for (const [id, g] of herd) if (!list.some((b) => b.id === id)) g.actor.dispose(), g.bar?.remove(), herd.delete(id);
+  for (const b of list) {
+    const f = b.life!;
+    let g = herd.get(b.id);
+    if (!g) herd.set(b.id, (g = { actor: new Actor(), bar: null })), (g.actor.ghost = true), void g.actor.wear([b.kind]), (g.actor.group.rotation.y = f.yaw), scene.add(g.actor.group);
+    const o = g.actor.group, v = Math.hypot(b.vx, b.vz), held = !!b.by;
+    o.position.copy(glide(b.id, b, wade(b), dt));
+    if (b.still > 0) o.position.x += Math.sin(performance.now() / 9) * 0.03;
+    o.rotation.y += Math.atan2(Math.sin(f.yaw - o.rotation.y), Math.cos(f.yaw - o.rotation.y)) * Math.min(1, dt * 12);
+    // 붙잡히면 버둥거리고, 쉬는 동안은 풀을 뜯다가 가끔 고개를 든다. 사람을 보고 있을 때는 뜯지 않는다
+    const go = held ? "run" : f.mood === "down" ? "down" : v > 2 ? "run" : v > 0.25 && f.mood !== "stun" ? "walk" : f.mood === "idle" && !f.prey && (Math.floor(drawnAt() / 4) + b.id) % 3 ? "graze" : "idle";
+    g.actor.play(go, go === "run" ? (held ? 0.8 : v / 3.4) : go === "walk" ? v / 1.05 : 1, 0.2);
+    g.actor.tint(b.state.ice ? "ice" : null, 1);
+    g.actor.update(b.still > 0 || b.state.ice ? 0 : dt);
+    if (b.state.burn > 0) for (const k of [-1, 1]) burning.push({ x: o.position.x + Math.sin(f.yaw) * 0.25 * k, y: o.position.y + 0.6, z: o.position.z + Math.cos(f.yaw) * 0.25 * k, s: 0.55, key: `b${b.id}${k}` });
+    vital(g, b, o.position, 1.35);
+  }
+}
 /** 슬라임의 몸: 용수철처럼 눌리고 늘어난다. 부피는 그대로다. */
 export function jelly(dt: number, w: World, burning: Fire[], marks: Parameters<Fx["aim"]>[0]): void {
-  const foes = w.bodies.filter((b) => b.foe && b.gone <= 0);
+  const foes = w.bodies.filter((b) => b.life && b.gone <= 0 && familyOf(b).gait === "hop");
   for (const g of gels) if (g.id >= 0 && !foes.some((b) => b.id === g.id)) (g.id = -1), (g.actor.group.visible = false);
   for (const b of foes) {
-    const f = b.foe as Foe;
+    const f = b.life as Life;
     let g = gels.find((q) => q.id === b.id);
     if (!g) {
       if (!(g = gels.find((q) => q.id < 0))) continue;
@@ -138,7 +171,7 @@ export function jelly(dt: number, w: World, burning: Fire[], marks: Parameters<F
       g.actor.group.rotation.y = f.yaw;
       g.actor.group.visible = true;
     }
-    const rest = { idle: 1, ready: 0.74, hop: 1 + Math.min(0.28, Math.abs(b.vy) * 0.05), crouch: 0.56, leap: 1.08 + Math.min(0.24, Math.abs(b.vy) * 0.035), splat: 0.44, stun: 0.84 }[f.mood];
+    const rest = { idle: 1, ready: 0.74, hop: 1 + Math.min(0.28, Math.abs(b.vy) * 0.05), crouch: 0.56, leap: 1.08 + Math.min(0.24, Math.abs(b.vy) * 0.035), splat: 0.44, stun: 0.84, walk: 1, run: 1, down: 0.44 }[f.mood];
     if (b.still <= 0 && !b.state.ice) {
       const n = 4;
       for (let k = 0; k < n; k++) (g.vy += ((rest - g.sy) * 190 - g.vy * 9) * (dt / n)), (g.sy = Math.max(0.28, Math.min(1.6, g.sy + g.vy * (dt / n))));
@@ -162,13 +195,7 @@ export function jelly(dt: number, w: World, burning: Fire[], marks: Parameters<F
     }
     if (f.mood === "crouch" || f.mood === "leap") marks.push({ x: f.tx, y: 0, z: f.tz, r: f.mood === "leap" ? w.splash(b) : w.splash(b) * Math.min(1, 0.3 + f.t / f.wait), kind: "danger" });
     if (b.state.burn > 0) burning.push({ x: o.position.x + 0.2, y: o.position.y + 0.4, z: o.position.z + 0.2, s: 0.6, key: `s${b.id}` }, { x: o.position.x - 0.2, y: o.position.y + 0.5, z: o.position.z, s: 0.5, key: `s${b.id}a` });
-    if (b.left < b.hp) {
-      if (!g.bar) $("#foes").append((g.bar = document.createElement("i")));
-      at.set(o.position.x, o.position.y + 1.25 * g.size, o.position.z).project(camera);
-      g.bar.style.transform = `translate(${((at.x + 1) / 2) * innerWidth}px, ${((1 - at.y) / 2) * innerHeight}px) translate(-50%, -50%) scale(${HUD.k})`;
-      g.bar.style.setProperty("--k", String(Math.max(0, b.left / b.hp)));
-    }
-    if (g.bar) g.bar.hidden = b.left >= b.hp;
+    vital(g, b, o.position, 1.25 * g.size);
   }
   for (const g of gels) if (g.id < 0 && g.bar) g.bar.hidden = true;
 }
@@ -226,7 +253,7 @@ export function magicks(w: World, dt: number, k: number, burning: Fire[]): void 
   }
   for (const [id, a] of grownRoots) if (!w.fields.some((q) => q.id === id)) scene.remove(a.group), a.dispose(), grownRoots.delete(id);
   if (beats(10)) {
-    for (const b of w.solid) if (b.foe && b.gone <= 0) hexed(w, b) ? fx.motes(b.x, b.y + 0.3, b.z, 1, SPELLS.dark) : napping(w, b) && fx.motes(b.x, b.y + 0.7, b.z, 1, ["#c9d0ff", "#ffffff"]);
+    for (const b of w.solid) if (b.life && b.gone <= 0) hexed(w, b) ? fx.motes(b.x, b.y + 0.3, b.z, 1, SPELLS.dark) : napping(w, b) && fx.motes(b.x, b.y + 0.7, b.z, 1, ["#c9d0ff", "#ffffff"]);
     for (const q of w.players) if ((q.ward ?? 0) > 0) fx.motes(q.x, q.y + 0.2, q.z, 1, SPELLS.holy);
   }
   for (const q of w.players) if ((q.blaze ?? 0) > 0 && shielded(q)) {

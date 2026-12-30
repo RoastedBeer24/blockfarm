@@ -1,10 +1,11 @@
 // 탈 수 있는 것은 어떻게 불을 대든 짐작한 만큼의 시간 안에 붙어야 한다. 빈칸이 있으면 부자연스럽다.
 import { expect, it } from "vitest";
+import { isCreature } from "../src/sim/creatures";
 import { NATURE } from "../src/sim/matter";
 import { type Body, IDLE, type Input, type Kind, KINDS, TICK, World, yawOf } from "../src/sim/world";
 
 const E = yawOf(1, 0);
-const BURNS = (Object.keys(KINDS) as Kind[]).filter((k) => !["fixture", "grass", "slime", "mailbox"].includes(k) && NATURE[KINDS[k].mat].ignite && !KINDS[k].fire);
+const BURNS = (Object.keys(KINDS) as Kind[]).filter((k) => !isCreature(k) && !["fixture", "grass", "mailbox"].includes(k) && NATURE[KINDS[k].mat].ignite && !KINDS[k].fire);
 type Way = { limit: number; set: (w: World, b: Body) => (n: number) => Partial<Input> };
 const touch = (b: Body, r: number) => b.x + b.r + r + 0.05;
 const WAYS: Record<string, Way> = {

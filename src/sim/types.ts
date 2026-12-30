@@ -173,7 +173,7 @@ export interface Player {
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
   ox?: number; oz?: number;
 }
-export type Kind = "fixture" | "slime" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "chest" | "log" | "saw" | "spark" | "frost"
+export type Kind = "fixture" | "slime" | "goat" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "chest" | "log" | "saw" | "spark" | "frost"
   // 농장에 놓여 있던 것을 든 것과, 손에 쥔 작은 물건
   | "branch" | "stone" | "rock" | "bush" | "sign" | "mailbox" | "bin" | "giant" | "bit";
 interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
@@ -193,6 +193,7 @@ export const KINDS: Record<Kind, Make> = {
   /** 붙박이: 나무, 울타리, 작물… 성질은 addFixture에서 준다. */
   fixture: { r: 0.4, h: 1, mass: 999, mat: "wood", hp: 40, fixed: true },
   slime: { r: 0.5, h: 0.78, mass: 30, mat: "gel", hp: 40, slips: true },
+  goat: { r: 0.42, h: 1, mass: 35, mat: "flesh", hp: 40 },
   dummy: { r: 0.36, h: 1.7, mass: 60, mat: "straw", hp: Infinity, fixed: true },
   grass: { r: 0.2, h: 0.3, mass: 0.1, mat: "grass", hp: 1, fixed: true },
   barrel: { r: 0.36, h: 0.95, mass: 20, mat: "wood", hp: 30, rolls: true },
@@ -234,7 +235,7 @@ export interface Body extends Make {
   state: State; ache: number;
   /** 붙박이의 이름과, 막는 모양과, 헤치고 가는 자리. */
   fix?: Fixture;
-  foe?: Foe;
+  life?: Life;
   /** 다 타서 숯이 된 채 서 있는 나무. 다시 붙지 않고, 베면 숯이 나온다. */
   burnt?: boolean;
   /** 베어 밑동만 남은 나무. 한 번 더 베면 뽑힌다. tall은 베기 전의 키. */
@@ -282,8 +283,11 @@ export const nameOf = (b: Body): string => b.fix?.name ?? (b.kind === "bit" ? b.
 /** 낫으로 치우는 것: 덤불과 잡초, 연못의 부들과 연잎. */
 export const isBrush = (name: string): boolean => name === "bush" || name === "reed" || name === "lily" || name.startsWith("weed");
 export interface Fixture { name: string; /** 놓인 크기와 돌린 각도. */ size?: number; turn?: number; blocks: Block[]; thicket?: Thicket; /** 불이 옮겨붙는 거리를 더한다 (큰 나무). */ wide?: number; /** 무기에 상하지 않는다. */ safe?: boolean; /** 불이 붙는 데 드는 시간의 배수와, 타는 시간. */ tough?: number; fuel?: number; /** 다 타도 밑동은 남는다. */ stump?: boolean; /** 치우면 다시 나지 않는다. */ once?: boolean }
-export type Mood = "idle" | "ready" | "hop" | "crouch" | "leap" | "splat" | "stun";
-export interface Foe {
+export type Mood = "idle" | "ready" | "hop" | "crouch" | "leap" | "splat" | "stun"
+  // 걷는 생물: 걷기, 달아나기, 쓰러져 쉬기
+  | "walk" | "run" | "down";
+/** 생물의 마음. 무엇인지는 몸의 kind가 정한다 (creatures.ts). */
+export interface Life {
   mood: Mood; t: number; wait: number; yaw: number; prey: number;
   /** 덮칠 자리. */
   tx: number; tz: number;
@@ -297,9 +301,11 @@ export interface Foe {
   hex?: number; nap?: number;
   /** 소리를 듣고 경계하는 시간. */
   alert: number;
+  /** 걷는 생물: 앞으로 지날 자리, 놀라 있는 시간, 막혀 있던 시간과 앞 순간의 자리. */
+  path?: [number, number][]; shy?: number; stuck?: number; lx?: number; lz?: number;
 }
-/** 던전 태그가 달린 지역. 몹은 여기서만 나오고 밖으로 쫓아 나오지 않는다. */
-export interface Zone { name: string; x0: number; z0: number; x1: number; z1: number; foe: "slime"; max: number; every: number }
+/** 던전 태그가 달린 지역. 몬스터는 여기서만 나오고 밖으로 쫓아 나오지 않는다. 동물의 풀밭도 같은 틀을 쓴다. */
+export interface Zone { name: string; x0: number; z0: number; x1: number; z1: number; /** 나오는 생물. */ foe: "slime" | "goat"; max: number; every: number }
 export interface Loot { id: number; kind: Item; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number;
   /** 일부러 떨군 사람. 한 번 물러났다 와야 그 사람에게 도로 끌려온다. */
   shy?: number;
@@ -330,6 +336,7 @@ export interface Puddle { id: number; x: number; z: number; r: number; t: number
 export type Happening =
   | { type: "swing"; who: number; move: Blow; yaw: number }
   | { type: "knock"; target: number; x: number; y: number; z: number }
+  | { type: "faint" | "rise"; target: number }
   | { type: "crouch" | "leap" | "splat" | "hop" | "slain" | "spawn"; target: number }
   | { type: "got"; who: number; loot: Loot["kind"]; n?: number }
   | { type: "first"; who: number; crop: Crop }

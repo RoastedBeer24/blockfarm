@@ -20,7 +20,7 @@ describe("위에서 떨어진 것", () => {
   });
   it("몬스터도 다친다", () => {
     const { w } = make(), b = w.add("slime", 10, 10);
-    b.foe = { mood: "idle", t: 0, wait: 1e9, yaw: 1.5, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: 0, cool: 1e9, jolt: 0, soak: null, full: 0, alert: 0 } as never;
+    b.life = { mood: "idle", t: 0, wait: 1e9, yaw: 1.5, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: 0, cool: 1e9, jolt: 0, soak: null, full: 0, alert: 0 } as never;
     w.build("boulder", 10.05, 10, 2.4), run(w, 60), expect(b.left).toBeLessThan(b.hp);
   });
   it("팻말 끝에는 얹히지 않고, 얇은 벽 위에서는 굴러떨어진다", () => {

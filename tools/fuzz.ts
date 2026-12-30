@@ -28,7 +28,7 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
     const i:any={...IDLE,...keep}; const q=R();
     if(q<.05)i.use=true; else if(q<.08)i.grab=true; else if(q<.1)i.shove=true; else if(q<.11)i.roll=true; else if(q<.13)i.jump=true; else if(q<.19)i.deed=DEEDS[I(DEEDS.length)]; else if(q<.2)i.skill=I(3); else if(q<.205)i.craft={make:RECIPES[I(RECIPES.length)].make,count:1+I(3)};
     if(R()<.02){ const k=ALL[I(ALL.length)]; i.trade=[{toss:k},{sell:k},{back:k}][I(3)]; } if(R()<.004) i.raise=["str","dex","con","int","wis","cha"][I(6)];
-    if(grippy) for(const b of W.solid) if(b.foe) b.slips=false;
+    if(grippy) for(const b of W.solid) if(b.life) b.slips=false;
     if(n%20===0) had=Object.fromEntries(KIN.map(k=>[k,tally(k)])), day=W.day;
     i.pour=R()<.5; i.far=R()*6; i.aim=R()*6.28; i.at=[p.x+R()*3-1.5,p.z+R()*3-1.5];
     if(i.deed==="place")i.item=ALL.filter(k=>ITEM[k].place)[I(6)];
@@ -46,7 +46,7 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
       for(const v of [b.x,b.y,b.z,b.vx,b.vy,b.vz,b.mass])if(!Number.isFinite(v))note("물건 숫자 "+b.kind);
       if(b.fill&&(b.fill.kg<-1e-6||b.fill.kg>b.cap+1e-6||Math.abs(b.mass-KINDS[b.kind as "jar"].mass*WOODS[(b.wood??"oak") as "oak"].mass-b.fill.kg)>1e-6))note("담긴 양 "+b.kind+" "+b.fill.kg.toFixed(2));
       if(b.y<-0.01||b.y>12)note("높이 "+b.kind+" "+b.y.toFixed(1));
-      if(b.y>0.05&&!b.by&&!b.vy&&!b.vx&&!b.vz&&!b.foe&&!(b.still>0)&&!(b.fly>0)&&W.under(b.x,b.z,b.y,b)<b.y-0.05){ if(hung.get(b.id)===b.y)note("떠 있음 "+b.kind); hung.set(b.id,b.y); } else hung.delete(b.id); }
+      if(b.y>0.05&&!b.by&&!b.vy&&!b.vx&&!b.vz&&!b.life&&!(b.still>0)&&!(b.fly>0)&&W.under(b.x,b.z,b.y,b)<b.y-0.05){ if(hung.get(b.id)===b.y)note("떠 있음 "+b.kind); hung.set(b.id,b.y); } else hung.delete(b.id); }
     for(const b of W.tiles) if(b.gone<=0&&(W.tileAt(b.x,b.z)!==b||(b.fix.blocks.length&&b.fix.blocks.every((q:any)=>q.off)))&&!(b.fix.name==="gate"&&b.open)) note("지은 것 어긋남 "+b.fix.name);
     for(const b of W.tiles) if(b.gone<=0&&((b.fix.name==="mulch")!==!!W.plotAt(b.x,b.z)||(b.fix.name==="mulch"&&W.plotAt(b.x,b.z).rich)||(b.brew&&W.binOf(b).all>30))) note("거름 어긋남 "+b.fix.name);
     for(const l of W.loot)if(!Number.isFinite(l.x+l.y+l.z)||l.y<-0.01)note("전리품");

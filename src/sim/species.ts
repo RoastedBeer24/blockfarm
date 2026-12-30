@@ -4,6 +4,7 @@ import { type Perk, perk } from "./calling";
 import { maxHealth } from "./growth";
 import { NATURE } from "./matter";
 import { type Body, dirOf, type Input, level, type Player, TICK, turnTo, yawOf } from "./types";
+import { wild } from "./creatures";
 import type { World } from "./world";
 
 export type Power = "faerie" | "spark" | "heal" | "breath";
@@ -38,7 +39,7 @@ export const ELEMENTS: Record<string, [string, Perk]> = { fire: ["불", { burn: 
 export const left = (p: Player): number => { const k = kinOf(p)?.power; return k ? POWERS[k].uses - (p.used ?? 0) : 0; };
 const LIT = 12;
 /** 빛이 붙어 있는가. */
-export const isLit = (w: World, b: Body): boolean => (b.foe?.lit ?? 0) > w.n * TICK;
+export const isLit = (w: World, b: Body): boolean => (b.life?.lit ?? 0) > w.n * TICK;
 /** 숨결이 지나는 세 자리: 떨어진 거리와 너비. */
 const PUFFS = [[0.95, 0.5], [1.85, 0.72], [2.8, 0.95]] as const;
 
@@ -63,7 +64,7 @@ export const powers = {
   /** 앞에 보이는 몬스터. */
   glimpse(this: World, p: Player, yaw: number): Body[] {
     const { reach, arc } = POWERS.faerie;
-    return this.solid.filter((b) => b.foe && b.gone <= 0 && !b.by && Math.hypot(b.x - p.x, b.z - p.z) < reach + b.r && Math.abs(turnTo(yaw, yawOf(b.x - p.x, b.z - p.z))) < arc / 2 && !this.walls.between(p.x, p.z, b.x, b.z, p.y + 0.9, 0, b.r));
+    return this.solid.filter((b) => wild(b) && b.gone <= 0 && !b.by && Math.hypot(b.x - p.x, b.z - p.z) < reach + b.r && Math.abs(turnTo(yaw, yawOf(b.x - p.x, b.z - p.z))) < arc / 2 && !this.walls.between(p.x, p.z, b.x, b.z, p.y + 0.9, 0, b.r));
   },
   /** 손이 닿는 사람 가운데 가장 급한 사람. 모두 멀쩡하면 없다. */
   patient(this: World, p: Player): Player | null {
@@ -77,7 +78,7 @@ export const powers = {
     if (now(q.at)) p.used = (p.used ?? 0) + 1;
     if (k === "breath") PUFFS.forEach(([far, r], n) => { if (now(q.at + n * 0.09)) this.puff(p, far, r, n); });
     else if (!now(q.at)) return;
-    else if (k === "faerie") for (const b of this.glimpse(p, p.yaw)) (b.foe!.lit = this.n * TICK + LIT), this.events.push({ type: "lit", target: b.id });
+    else if (k === "faerie") for (const b of this.glimpse(p, p.yaw)) (b.life!.lit = this.n * TICK + LIT), this.events.push({ type: "lit", target: b.id });
     else if (k === "spark") this.ember(p);
     else {
       const o = this.patient(p);
@@ -94,7 +95,7 @@ export const powers = {
     if (this.walls.between(p.x, p.z, x, z, p.y + 0.9)) return;
     this.events.push({ type: "puff", x, y: p.y, z, r, ice });
     ice ? this.frost(x, z, r, p.id) : this.scald(x, z, r, p.y);
-    for (const b of this.solid) if (b.foe && b.gone <= 0 && !b.by && !p.struck.includes(b.id) && Math.abs(b.y - p.y) < 1.2 && Math.hypot(b.x - x, b.z - z) < r + b.r) {
+    for (const b of this.solid) if (b.life && b.gone <= 0 && !b.by && !p.struck.includes(b.id) && Math.abs(b.y - p.y) < 1.2 && Math.hypot(b.x - x, b.z - z) < r + b.r) {
       p.struck.push(b.id);
       const amount = Math.max(1, Math.round((heat ? perk(p, "hunt") : 1) * (ice ? 9 : (heat || 16) * this.guardOf(b).fire)));
       this.events.push({ type: "scorch", target: b.id, amount }), this.damage(b, amount);
@@ -127,7 +128,7 @@ export const powers = {
     }
     const x = x0 + fx * d, z = z0 + fz * d;
     this.events.push({ type: "ember", x: x0 + fx * 0.4, y: high, z: z0 + fz * 0.4, x1: x, y1: hit ? high : this.walls.land(x, z) + 0.05, z1: z });
-    if (hit?.foe) {
+    if (hit?.life) {
       const amount = Math.max(1, Math.round(11 * this.guardOf(hit).fire));
       this.events.push({ type: "scorch", target: hit.id, amount }), this.damage(hit, amount);
       if (hit.gone <= 0) this.feed(hit, 0.8);

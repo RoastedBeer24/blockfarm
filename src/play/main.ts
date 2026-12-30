@@ -33,7 +33,7 @@ import { drawRoom, shieldOn, dress, dressDoll } from "./room";
 import { say, mark, armed, hud, mailTag, offer } from "./panel";
 import { tick, rippleAt } from "./happen";
 import { crowd, seen, pose, tags, LIFT, dipping, hefting, moving, SHIFT, arc } from "./folk";
-import { glide, wade, rolled, QX, AX, QZ, afloat, sways, depths, slim, raise, sooty, TONGUES, jelly, fixtures, loot, volley, magicks, SOOT, treeAt, coat, crops, FAERIE, growing } from "./field";
+import { glide, wade, rolled, QX, AX, QZ, afloat, sways, depths, slim, raise, sooty, TONGUES, jelly, beasts, fixtures, loot, volley, magicks, SOOT, treeAt, coat, crops, FAERIE, growing } from "./field";
 import "./play.css";
 
 net.onWorld = (s, id, again) => {
@@ -224,7 +224,7 @@ function draw(dt: number, k: number): void {
     if (b.state.burn > 0 && b.gone <= 0) burning.push({ x: b.x, y: b.y + 0.02, z: b.z, s: 0.42 + Math.sin(n * 7) * 0.08, key: `g${n}` });
   });
   const marks: Parameters<Fx["aim"]>[0] = [];
-  jelly(dt, w, burning, marks);
+  jelly(dt, w, burning, marks), beasts(dt, w, burning);
   fixtures(dt, w, burning);
   loot(w);
   volley(w, burning, k);

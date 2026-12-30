@@ -10,6 +10,7 @@ import { type Act, type Body, dirOf, type Input, nameOf, type Player, RULES, saf
 import { type Blow, BREEDS, CRIT, TOOLS } from "./weapons";
 import { type Wood, woodOf } from "./woods";
 import { critical, hexed, magic, MANA, maxMana, SORE } from "./spells";
+import { familyOf, wild } from "./creatures";
 import type { World } from "./world";
 export const combat = {
   begin(this: World, p: Player, act: Act): void {
@@ -49,8 +50,8 @@ export const combat = {
   lean(this: World, p: Player, yaw: number, reach: number, light = false, core = false): number {
     let best = yaw, score = Infinity;
     for (const b of this.solid) {
-      if (b.gone > 0 || b.by || b.kind === "campfire" || (!light && b.kind !== "dummy" && !b.foe)) continue;
-      const at = core ? b.foe : undefined, dx = b.x + (at?.cx ?? 0) - p.x, dz = b.z + (at?.cz ?? 0) - p.z, d = Math.hypot(dx, dz), a = Math.abs(turnTo(yaw, yawOf(dx, dz)));
+      if (b.gone > 0 || b.by || b.kind === "campfire" || (!light && b.kind !== "dummy" && !wild(b)) || (b.life && !wild(b))) continue;
+      const at = core ? b.life : undefined, dx = b.x + (at?.cx ?? 0) - p.x, dz = b.z + (at?.cz ?? 0) - p.z, d = Math.hypot(dx, dz), a = Math.abs(turnTo(yaw, yawOf(dx, dz)));
       if (d > reach + 1 || a > 1.3) continue;
       if (d + a < score) (score = d + a), (best = yawOf(dx, dz));
     }
@@ -80,6 +81,8 @@ export const combat = {
         continue;
       }
       p.struck.push(b.id);
+      // 온순한 생물은 무기에 다치지 않고 놀라 비켜난다
+      if (b.life && !wild(b)) { this.startle(b, p.x, p.z), this.kick(b, dx, dz, 1.2, p.id); continue; }
       if (b.gem) {
         this.burst(b, p.id);
         p.still = Math.max(p.still, m.stop);
@@ -97,8 +100,8 @@ export const combat = {
       const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz, ux = nx * 0.6 + fx * 0.4, uz = nz * 0.6 + fz * 0.4;
       // 무엇으로든 상한다. 다만 알맞은 연장은 몇 배로 잘 듣는다
       const bite = m.art ? 0 : p.weapon.bite?.[b.mat] ?? 0;
-      const g = this.guardOf(b), crit = !!b.foe && ((!!m.precise && this.pierced(p, m, b)) || (!!m.behind && Math.abs(turnTo(b.foe.yaw, yawOf(p.x - b.x, p.z - b.z))) > 1.3) || (!!p.weapon.breed && !!BREEDS[p.weapon.breed].keen && !(b.state.ice! > 0) && (b.foe.mood === "stun" || b.foe.mood === "splat")));
-      const force = m.power * (m.mana ? magic(p) : might(p)) * (b.foe ? perk(p, "hunt") : 1) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1) * (b.mat === "stone" && !b.foe ? perk(p, "mine") : 1);
+      const g = this.guardOf(b), crit = !!b.life && ((!!m.precise && this.pierced(p, m, b)) || (!!m.behind && Math.abs(turnTo(b.life.yaw, yawOf(p.x - b.x, p.z - b.z))) > 1.3) || (!!p.weapon.breed && !!BREEDS[p.weapon.breed].keen && !(b.state.ice! > 0) && (b.life.mood === "stun" || b.life.mood === "splat")));
+      const force = m.power * (m.mana ? magic(p) : might(p)) * (b.life ? perk(p, "hunt") : 1) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1) * (b.mat === "stone" && !b.life ? perk(p, "mine") : 1);
       const amount = Math.max(1, Math.round(force * (crit ? critical(this, p, b) : bite || g[m.kind]))), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire * perk(p, "fire")) : 0;
       p.still = Math.max(p.still, crit ? m.stop + 0.07 : m.stop);
       b.still = crit ? m.stop + 0.07 : m.stop;
@@ -112,15 +115,15 @@ export const combat = {
         this.kick(b, -nx, -nz, v, p.id);
       }
       if (m.up && !b.fixed) (b.vy = m.up * Math.min(1, Math.sqrt(24 / b.mass))), (b.y += 0.01);
-      if (b.foe && p.weapon.breed && BREEDS[p.weapon.breed].focus && !m.mana) p.mana = Math.min(maxMana(p), (p.mana ?? 0) + MANA.hit);
-      if (b.foe) this.stagger(b, crit ? 0.7 : m.stun ?? (m.kind === "blunt" ? 0.35 : 0), p);
+      if (b.life && p.weapon.breed && BREEDS[p.weapon.breed].focus && !m.mana) p.mana = Math.min(maxMana(p), (p.mana ?? 0) + MANA.hit);
+      if (b.life) this.stagger(b, crit ? 0.7 : m.stun ?? (m.kind === "blunt" ? 0.35 : 0), p);
       if (b.state.ice && (m.kind === "blunt" || m.crack)) this.shatter(b);
       if (hot) {
         // 불붙은 날은 마른 나무라면 한 번에, 산 나무나 집이라면 몇 번 만에 불을 옮긴다. 달군 날은 두 번쯤 지져야 붙고, 그 자리는 한동안 뜨겁다
         if (this.feed(b, flaming ? 1.45 : b.mat === "tree" ? 0.5 : 0.7)) continue;
         b.state.fed = 1.5;
       }
-      if (fire && b.foe?.soak === "water") b.foe.full = Math.max(0, b.foe.full - 0.2);
+      if (fire && b.life?.soak === "water") b.life.full = Math.max(0, b.life.full - 0.2);
       if (b.mat === "tree" && b.fix && b.left <= amount + fire) {
         this.gain(p, "gather", b.stump ? 6 : 14);
         b.stump ? this.uproot(b) : this.fell(b, fx, fz, p.id);
@@ -132,7 +135,7 @@ export const combat = {
   },
   /** 받는 피해의 비율. 슬라임은 빨아들인 만큼 달라진다. */
   guardOf(this: World, b: Body) {
-    const g = NATURE[b.mat].guard, f = b.foe;
+    const g = NATURE[b.mat].guard, f = b.life;
     // 언 것은 날이 미끄러지고 타격에 깨진다
     if (f && b.state.ice) return { slash: 0.4, pierce: 0.5, blunt: 1.7, fire: 0.8 };
     if (!f?.soak || f.full <= 0) return g;
@@ -193,12 +196,13 @@ export const combat = {
     // 타면서 넘어간 나무는 누운 자리에 불을 옮긴다
     if (f.coal === 2) for (const b of this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)) if (b.gone <= 0 && (b.kind === "grass" || b.mat === "leaf") && hit(b.x, b.z, b.r)) this.kindle(b);
     this.noise(f.x, f.z);
-    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.kind !== "log" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? b.state.burn <= 0 && this.lose(b, "cut") : (this.damage(b, 40), b.gone <= 0 && !b.fixed && !b.foe && Math.abs(b.y - land) < 1 && this.kick(b, (b.x - f.x) * f.dz - (b.z - f.z) * f.dx > 0 ? f.dz : -f.dz, (b.x - f.x) * f.dz - (b.z - f.z) * f.dx > 0 ? -f.dx : f.dx, Math.min(3, 60 / b.mass), 0));
+    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.kind !== "log" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? b.state.burn <= 0 && this.lose(b, "cut") : (this.damage(b, 40), b.gone <= 0 && !b.fixed && !b.life && Math.abs(b.y - land) < 1 && this.kick(b, (b.x - f.x) * f.dz - (b.z - f.z) * f.dx > 0 ? f.dz : -f.dz, (b.x - f.x) * f.dz - (b.z - f.z) * f.dx > 0 ? -f.dx : f.dx, Math.min(3, 60 / b.mass), 0));
     for (const p of this.players) if (Math.abs(p.y - land) < 1.2 && hit(p.x, p.z, 0.2)) this.wound(p, 25, f.x, f.z);
   },
   /** 날 끝이 지나는 곧은 길에 코어가 있는가. 퍼져 있을 때는 코어가 커져 맞히기 쉽다. */
   pierced(this: World, p: Player, m: Blow, b: Body): boolean {
-    const f = b.foe!, x = b.x + f.cx - p.x, z = b.z + f.cz - p.z, wide = f.mood === "splat" ? 0.36 : f.mood === "stun" ? 0.28 : 0.19;
+    if (!familyOf(b).core) return false;
+    const f = b.life!, x = b.x + f.cx - p.x, z = b.z + f.cz - p.z, wide = f.mood === "splat" ? 0.36 : f.mood === "stun" ? 0.28 : 0.19;
     if (m.plunge) return Math.hypot(x, z) < wide + 0.22;
     const [fx, fz] = dirOf(p.yaw), along = x * fx + z * fz;
     return along > 0 && along < m.reach + 0.2 && Math.abs(x * fz - z * fx) < wide;
@@ -231,7 +235,7 @@ export const combat = {
       if (b.gem) this.burst(b, p.id);
       p.still = b.still = 0.04;
       this.events.push({ type: "bump", target: b.id, power: 8, x: b.x - fx * b.r, y: b.y + 0.6, z: b.z - fz * b.r });
-      if (b.foe) this.stagger(b, 0.6, p);
+      if (b.life) this.stagger(b, 0.6, p);
       if (b.fixed) (b.wx += fx * 9), (b.wz += fz * 9);
       else this.kick(b, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str * perk(p, "fling"), b.mass)), p.id);
     }
@@ -262,14 +266,14 @@ export const combat = {
   damage(this: World, b: Body, n: number): void {
     if (KEPT.has(nameOf(b))) return;
     // 맞으면 잠이 깬다
-    if (b.foe?.nap) b.foe.nap = 0;
+    if (b.life?.nap) b.life.nap = 0;
     // 저주에 걸렸으면 무엇에 맞든 더 아프다. 막 알린 숫자에도 더한다
-    if (b.foe && hexed(this, b)) {
+    if (b.life && hexed(this, b)) {
       const more = Math.max(1, Math.round(n * (SORE - 1))), e = [...this.events].reverse().find((q) => (q.type === "hit" || q.type === "scorch") && q.target === b.id);
       if (e && "amount" in e) e.amount += more;
       n += more;
     }
-    if ((b.left -= n) <= 0) b.foe ? this.slay(b) : b.state.burn <= 0 ? this.lose(b, "broke") : b.fill?.liquid === "oil" && b.fill.kg > 1 ? this.blast(b) : this.lose(b, "ash");
+    if ((b.left -= n) <= 0) b.life ? this.slay(b) : b.state.burn <= 0 ? this.lose(b, "broke") : b.fill?.liquid === "oil" && b.fill.kg > 1 ? this.blast(b) : this.lose(b, "ash");
   },
   /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */
   /** 다친다. blow면 막아 낼 수 있는 타격이다 (몬스터가 덮치거나 던진 것에 맞을 때). */
