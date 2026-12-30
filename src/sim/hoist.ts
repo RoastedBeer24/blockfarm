@@ -160,7 +160,9 @@ export const hoist = {
     const b = this.build("bit", p.x, p.z, p.y, undefined, { form: k });
     ([b.mass, b.mat] = substance(k)), p.bag[k]--;
     const old = p.worn[k]?.pop();
-    if (old) (b.left = old[0]), (b.fuel = old[1]), (b.worn = { [k]: [old] });
+    // 같은 몸을 다시 쓰므로 앞서 던진 낡은 것의 흠을 지운다
+    (b.left = old?.[0] ?? b.hp), (b.worn = old && { [k]: [old] });
+    if (old) b.fuel = old[1];
     return b;
   },
   /** 던진 작은 물건은 멎으면 주울 수 있는 것이 된다. */

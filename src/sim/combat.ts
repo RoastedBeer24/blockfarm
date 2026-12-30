@@ -27,7 +27,7 @@ export const combat = {
     p.blow = n;
     p.yaw = i.aim ?? this.lean(p, face, move.reach + (move.step > 2 ? 2 : 0), false, !!move.precise);
     [p.dx, p.dz] = dirOf(p.yaw);
-    if (move.shot || move.spell) p.far = i.far ?? Infinity;
+    if (move.shot || move.spell) (p.far = i.far ?? Infinity), (p.foe = i.foe ?? null);
     if (move.behind) this.pickRound(p, move.reach + 0.6);
     this.events.push({ type: "swing", who: p.id, move, yaw: p.yaw });
   },

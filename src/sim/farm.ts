@@ -12,7 +12,7 @@ import { type Bed, fed } from "./crops";
 import { type Bag, type Crop, type CropDef, CROPS, isCrop, type Item, ITEM } from "./items";
 import { seasonOf, WINTER } from "./season";
 import type { Block } from "./shape";
-import { LASTING } from "./hoist";
+import { KEPT, LASTING } from "./hoist";
 import { CAN, DASH, SHOWER, DAY, type Liquid } from "./stuff";
 import { type Body, fold, nameOf, type Night, type Player, RULES, type Save, TICK } from "./types";
 import { isTile, TILES } from "./tiles";
@@ -140,7 +140,7 @@ export const farm = {
     const on = b.bed === "pot" || this.grows(c.item);
     if (!on && (!c.year || (this.seasons && seasonOf(this.day) === WINTER))) return;
     b.grown = Math.min(on ? 1 : 1 - (c.again ?? 1) / c.days, (b.grown ?? 1) + stepOf(c, b.grown ?? 1, b.rich));
-    if (b.grown > 1 - 1e-6) b.grown = 1;
+    if (b.grown > 0.995) b.grown = 1; // 예전 저장은 셋째 자리에서 잘려 있다
   },
   sow(this: World, p: Player, x: number, z: number, seed: Item): void {
     const { seed: crop, bed } = ITEM[seed], cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
@@ -325,7 +325,7 @@ export const farm = {
       luck: this.luck, ice: n3(this.ice), snow: n3(this.snow),
       v: 3, lay: 1, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
-      plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0) + (b.kept ? 8 : 0), b.bed, b.rich]),
+      plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, Math.round((b.grown ?? 0) * 1e6) / 1e6, (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0) + (b.kept ? 8 : 0), b.bed, b.rich]),
       made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, ...(b.gone > 0 ? { gone: b.until, x: n3(b.homeX), y: n3(b.homeY), z: n3(b.homeZ), left: 0 } : { x: n3(b.x), y: n3(b.by ? this.walls.land(b.x, b.z) : b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left }), fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }), ...(b.kind === "bit" && b.worn && { worn: agedOf(b.worn) }) })),
       tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0, b.brew?.map((q) => [...q])]), floors: { ...this.floors },
       herd: this.solid.filter((b) => b.life && !wild(b) && !b.life.raid && b.gone <= 0).map((b) => [b.kind, n3(b.x), n3(b.z), Math.max(1, Math.round(b.left)), b.life!.zone]),
@@ -438,7 +438,7 @@ export const farm = {
     for (const [key, i, state, cool] of states) {
       const b = lists[key][i];
       if (!b || b.gone > 0) continue;
-      if (state) Object.assign(b.state, state);
+      if (state) Object.assign(b.state, state, KEPT.has(nameOf(b)) && { burn: 0, heat: 0 });
       if (cool) b.cool = this.n * TICK + cool;
       if (b.fix) this.busy.add(b);
     }

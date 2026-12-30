@@ -153,3 +153,22 @@ describe("심고 기르고 거둔다", () => {
     expect(buy("seedWasabi")).toBe(true);
   });
 });
+
+describe("자라는 중의 저장 (69판)", () => {
+  it("저장하고 불러와도 익는 날이 같다", () => {
+    const late: string[] = [];
+    for (const k of ALL.filter((q) => CROPS[q].bed === "soil")) {
+      const days = (load: boolean): number => {
+        let w = new World({ w: 20, h: 20, high: () => false, blocks: [], tillable: () => true } as never); w.join(1, 3, 3); w.raise(w.addPlot(10.5, 10.5), k, 0);
+        for (let d = 1; d < 60; d++) {
+          const b = w.plotAt(10.5, 10.5)!; (b.moist = true), w.grow(b, CROPS[k]);
+          if ((b.grown ?? 0) >= 1) return d;
+          if (load) { const q = new World({ w: 20, h: 20, high: () => false, blocks: [], tillable: () => true } as never); q.join(1, 3, 3), q.load(JSON.parse(JSON.stringify(w.save()))), (w = q); }
+        }
+        return 99;
+      };
+      if (days(true) !== days(false)) late.push(k);
+    }
+    expect(late).toEqual([]);
+  });
+});

@@ -28,7 +28,7 @@ import { tell } from "./hint";
 import { SLOTS, PRESETS } from "../looks";
 import { bag, myself, controls, $, sound, world, others, enact, yard, type Prop, props, builds, scaleOf, me, hand, fx, rills, beats, bowls, VESSEL, filled, YAW, camera, at, farm, felling, works, ghosts, modelOf, scene, wellWater, sky, weather, porch, flames, lamps, FIRELIGHT, POND, pondView, view, pools, above, renderer, look, plants, stage, now } from "./core";
 import { net, build, host, settleScars, front, enterView, title, station, paused, shop, frozen, autosave, guide, ready, endNight } from "./flow";
-import { setting, rotate, menu, aiming, pointAt, aimFar, aimYaw, ring, laid, spin, razed, ringMark, hover, shoveYaw, foreseen, focused, focus } from "./acts";
+import { setting, rotate, menu, aiming, pointAt, aimFar, aimFoe, aimYaw, ring, laid, spin, razed, ringMark, hover, shoveYaw, foreseen, focused, focus } from "./acts";
 import { drawRoom, shieldOn, dress, dressDoll } from "./room";
 import { say, mark, armed, hud, mailTag, offer } from "./panel";
 import { tick, rippleAt } from "./happen";
@@ -234,13 +234,13 @@ function draw(dt: number, k: number): void {
   felling.update(p.still > 0 ? 0 : dt, (a, b, c, burnt) => fx.leaves(a, b, c, 1, burnt ? SOOT : treeAt(a, c)));
   let path: [number, number, number][] = [];
   if (aiming && held) {
-    const v = w.preview(p, aiming.yaw, aiming.far), end = v.path.at(-1);
+    const v = w.preview(p, aiming.yaw, aiming.far, aiming.foe), end = v.path.at(-1);
     path = v.path;
     if (end) marks.push({ x: end[0], y: v.blocked ? 0 : end[1], z: end[2], r: aiming.pour ? POOL * Math.sqrt(Math.min(10, held.fill!.kg) / POUR) : held.r + 0.12, kind: v.blocked ? "halt" : "good" });
   }
   if (p.act === "draw" && !paused()) {
     // 지금 놓으면 화살이 날아갈 길
-    const far = aimFar ?? Infinity, q = w.launch(p, aimYaw ?? p.yaw, far, pulled(p));
+    const far = aimFar ?? Infinity, q = w.launch(p, aimYaw ?? p.yaw, far, pulled(p), aimFoe);
     for (let n = 0, { x: ax, y: ay, z: az, vx, vy, vz } = q; n < 90 && ay > p.y && !w.walls.solid(ax, az, ay); n++) (vy -= BOW.gravity * TICK), (ax += vx * TICK), (ay += vy * TICK), (az += vz * TICK), n % 3 === 2 && path.push([ax, ay, az]);
     const end = path.at(-1);
     if (end) marks.push({ x: end[0], y: p.y, z: end[2], r: 0.24, kind: "good" });

@@ -272,8 +272,8 @@ export const objects = {
    * 던질 때의 처음 빠르기. 땅을 겨누면 그 자리에 떨어지게 띄운다.
    * 생물을 겨누면 한 손에 드는 것(4kg까지)은 몸을 향해 곧고 세게 던지고, 무거운 것은 그 자리에 떨어지게 던진다.
    */
-  heave(this: World, p: Player, b: Body, yaw: number, want: number): { vx: number; vy: number; vz: number } {
-    const [fx, fz] = dirOf(yaw), most = this.castFar(p, b), foe = this.sighted(p, yaw, want), d = foe ? Math.hypot(foe.x - p.x, foe.z - p.z) : 0;
+  heave(this: World, p: Player, b: Body, yaw: number, want: number, id: number | null | undefined = p.foe): { vx: number; vy: number; vz: number } {
+    const [fx, fz] = dirOf(yaw), most = this.castFar(p, b), foe = this.sighted(p, yaw, id), d = foe ? Math.hypot(foe.x - p.x, foe.z - p.z) : 0;
     if (foe && d <= most && b.mass <= 4 && !(b.kind === "bit" && flies(b.mass, b.mat) < 1)) {
       const v = 15 / (1 + b.mass * 0.09), q = this.ahead0(p, foe, v, 0.3);
       return { vx: (q.x - p.x - fx * 0.3) / q.t, vz: (q.z - p.z - fz * 0.3) / q.t, vy: (q.y - p.y - THROW.high) / q.t + (THROW.gravity * q.t) / 2 };
@@ -291,11 +291,11 @@ export const objects = {
     if (b.life) (b.hurled = true), b.life.mood !== "down" && Object.assign(b.life, { mood: "stun", t: 0, wait: 1.4 });
   },
   /** 던지면 지나갈 길. 벽에 막히면 거기서 끝난다. 화면이 겨눌 때 쓴다. */
-  preview(this: World, p: Player, yaw: number, far: number): { path: [number, number, number][]; blocked: boolean } {
+  preview(this: World, p: Player, yaw: number, far: number, id: number | null = null): { path: [number, number, number][]; blocked: boolean } {
     const b = this.bodies[p.hold], path: [number, number, number][] = [];
     if (!b) return { path, blocked: false };
-    const [fx, fz] = dirOf(yaw), airy = b.kind === "bit" && flies(b.mass, b.mat) < 1;
-    let { vx, vy, vz } = this.heave(p, b, yaw, far), y = p.y + THROW.high, [x, z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, y, b.h);
+    const foe = this.sighted(p, yaw, id), [fx, fz] = dirOf(yaw), airy = b.kind === "bit" && flies(b.mass, b.mat) < 1;
+    let { vx, vy, vz } = this.heave(p, b, yaw, far, id), y = p.y + THROW.high, [x, z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, y, b.h);
     for (let n = 0; n < (airy ? 150 : 60); n++) {
       vy -= THROW.gravity * TICK;
       if (airy) (vy = Math.max(vy, -FLOAT.fall)), (vx *= FLOAT.keep), (vz *= FLOAT.keep);
@@ -306,6 +306,8 @@ export const objects = {
       y += vy * TICK;
       if (y <= floor && vy < 0) return path.push([x, floor, z]), { path, blocked: false };
       path.push([x, y, z]);
+      // 겨눈 생물에 닿으면 거기서 끝난다
+      if (foe && Math.hypot(x - foe.x, z - foe.z) < foe.r + b.r && y < foe.y + foe.h && y + b.h > foe.y) return { path, blocked: false };
     }
     return { path, blocked: false };
   },

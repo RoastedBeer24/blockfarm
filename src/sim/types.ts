@@ -99,6 +99,8 @@ export interface Input {
   face: number | null;
   /** 겨눈 방향과 거리. 없으면 저절로 겨눈다. */
   aim: number | null; far: number | null;
+  /** 가리킨 생물의 번호. 있으면 던지기와 활이 그 몸을 겨누고, 없으면 가리킨 땅이다. */
+  foe?: number | null;
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
@@ -109,6 +111,8 @@ export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: str
 export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "pound" | "heat" | "hurt" | "power" | "draw" | "guard";
 
 export interface Player {
+  /** 던지거나 쏠 때 겨눈 생물. */
+  foe?: number | null;
   /** 쓰레기통에 마지막으로 버린 것. 다음 것을 버리거나 날이 바뀌면 아주 없어진다. */
   trash?: { k: Item; n: number; old: [number, number][] } | null;
   id: number; x: number; y: number; z: number; vy: number; air: boolean; airV: number; yaw: number;

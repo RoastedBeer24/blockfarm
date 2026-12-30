@@ -41,9 +41,9 @@ const TAP = 0.17, QUICK = 0.36, PULL = 26;
 const tapped = (g: Grip) => g.held < QUICK && Math.hypot(g.dx, g.dy) < 14;
 export let usedLast = false;
 /** 창에서 고른 일. 고르는 판에서 휠로 고른 대상. 마우스가 가리킨 땅과 방향. */
-export let ringMark: string | null = null, pointAt: [number, number] | null = null, aimYaw: number | null = null, aimFar: number | null = null;
+export let ringMark: string | null = null, pointAt: [number, number] | null = null, aimYaw: number | null = null, aimFar: number | null = null, aimFoe: number | null = null;
 /** 겨눈 자리: 방향과 거리. */
-export let aiming: { yaw: number; far: number; pour: boolean } | null = null;
+export let aiming: { yaw: number; far: number; pour: boolean; foe: number | null } | null = null;
 const EMPTY = { soil: "빈 밭", paddy: "빈 논", shore: "빈 물가 밭", log: "빈 버섯 재배목", tree: "빈 나무 자리", pot: "빈 화분" } as const;
 function nameOf(b: Body): string {
   if (b.stump) return b.burnt ? "불탄 그루터기" : "나무 그루터기";
@@ -179,12 +179,13 @@ function creatureAt(w: World, x: number, y: number): Body | null {
   return best;
 }
 /** 던질 자리. 생물을 가리키면 그 생물, 아니면 가리킨 땅이다. 제자리로 되돌리면 던지지 않는다. */
-function target(w: World, g: Grip): { yaw: number; far: number; pour: boolean } | null {
+function target(w: World, g: Grip): { yaw: number; far: number; pour: boolean; foe: number | null } | null {
   // 들기 단추로는 통째로 던지고, 상호작용 단추로는 담긴 것을 끼얹는다
   const p = w.me, b = w.bodies[p.hold], max = g.lift ? w.castFar(p, b) : SPLASH;
   if (!g.lift && (b.fill?.kg ?? 0) <= 0.5) return null;
-  const made = (yaw: number, far: number) => ({ yaw, far, pour: !g.lift });
-  const foe = g.lift ? creatureAt(w, g.x + g.dx, g.y + g.dy) : null, q = foe ? foe : ground(g.x + g.dx, g.y + g.dy, p.y), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 0;
+  const foe = g.lift ? creatureAt(w, g.x + g.dx, g.y + g.dy) : null;
+  const made = (yaw: number, far: number) => ({ yaw, far, pour: !g.lift, foe: foe?.id ?? null });
+  const q = foe ? foe : ground(g.x + g.dx, g.y + g.dy, p.y), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 0;
   return q && d > (g.lift ? 0.55 : 0.25) ? made(yawOf(q.x - p.x, q.z - p.z), Math.min(max, d)) : null;
 }
 
@@ -201,12 +202,13 @@ export function read(w: World): Input {
   const c = controls.read(), [mx, mz] = toWorld(c.x, c.y);
   const out: Input = { mx, mz, run: c.run, use: c.use, roll: c.roll, jump: c.jump, shove: false, grab: false, heat: false, skill: c.skill, high: c.high, ...(c.halt && { halt: true }), deed: null, pour: false, swap: 0, eat: c.eat, item: null, mark: null, at: null, wield: null, trade: null, face: null, aim: null, far: null };
   const at = (x: number, y: number) => {
-    const q = creatureAt(w, x, y) ?? ground(x, y, 0.7);
+    const foe = creatureAt(w, x, y), q = foe ?? ground(x, y, 0.7);
+    out.foe = foe?.id ?? null;
     if (q && Math.hypot(q.x - p.x, q.z - p.z) > 0.2) (out.aim = yawOf(q.x - p.x, q.z - p.z)), (out.far = Math.hypot(q.x - p.x, q.z - p.z));
   };
   if (controls.mouse) at(controls.mouse.x, controls.mouse.y);
   const g0 = controls.mouse ? ground(controls.mouse.x, controls.mouse.y, p.y) : null;
-  (pointAt = g0 ? [g0.x, g0.z] : null), (aimYaw = out.aim), (aimFar = out.far);
+  (pointAt = g0 ? [g0.x, g0.z] : null), (aimYaw = out.aim), (aimFar = out.far), (aimFoe = out.foe ?? null);
 
   // 툴바에서 고른 것으로 왼쪽 클릭이 하는 일이 달라진다
   const thing = bag.now, fresh = c.use && !usedLast;
@@ -291,7 +293,7 @@ export function read(w: World): Input {
   const done = controls.taken();
   if (done && held) {
     const t = tapped(done) ? null : target(w, done);
-    if (t) (out.use = true), (out.aim = t.yaw), (out.far = t.far), (out.pour = t.pour);
+    if (t) (out.use = true), (out.aim = t.yaw), (out.far = t.far), (out.foe = t.foe), (out.pour = t.pour);
     else if (tapped(done)) {
       // 가리킨 자리에 놓는다
       if (done.lift) (out.grab = true), (out.at = laid(w));

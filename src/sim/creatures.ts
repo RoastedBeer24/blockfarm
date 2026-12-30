@@ -178,6 +178,13 @@ export const creatures = {
     [b.x, b.z] = this.walls.settle(p.x - Math.sin(p.yaw) * (RULES.radius + b.r + 0.05), p.z - Math.cos(p.yaw) * (RULES.radius + b.r + 0.05), b.r, b.y, b.h);
     this.events.push({ type: "wriggle", who: p.id, target: b.id });
   },
+  /** 사람이 갈 수 있는 가장 가까운 자리: 농장 안이고 절벽 위가 아닌 곳. */
+  within0(this: World, x0: number, z0: number): [number, number] {
+    const e = this.edge ?? { x1: this.wide, z1: this.deep }, cx = this.wide / 2, cz = this.deep / 2, l = Math.hypot(cx - x0, cz - z0) || 1;
+    let x = Math.max(0.6, Math.min(e.x1 - 1, x0)), z = Math.max(0.6, Math.min(e.z1 - 1, z0));
+    if (this.edge) for (let k = 0; k < 40 && this.walls.land(x, z) > 0; k++) (x += ((cx - x0) / l) * 0.4), (z += ((cz - z0) / l) * 0.4);
+    return [x, z];
+  },
   slay(this: World, b: Body): void {
     if (b.gone > 0) return;
     const f = b.life!, c = speciesOf(b);
@@ -198,7 +205,7 @@ export const creatures = {
     const q = this.zones[f.zone];
     if (q) q.t = Math.max(q.t, q.every);
     // 담 밖으로 넘던 중이면 안쪽에 떨어뜨린다. 불타 쓰러진 것의 고기는 익어 있다
-    const gap = f.raid && this.gaps[f.raid.gap], out = gap && (b.x - gap.x) * gap.dx + (b.z - gap.z) * gap.dz > 0, [x, z] = out ? [gap.x, gap.z] : [b.x, b.z];
+    const gap = f.raid && this.gaps[f.raid.gap], out = gap && (b.x - gap.x) * gap.dx + (b.z - gap.z) * gap.dz > 0, [x, z] = out ? [gap.x, gap.z] : this.within0(b.x, b.z);
     for (const kind of c.drops) this.drop(seared && kind === "meat" ? "steak" : kind, x, z, Math.min(b.y, 1.5));
     // 머금었던 것을 쏟는다
     if (f.soak && f.full > 0.2) this.spill(b.x, b.z, 9 * f.full, f.soak);

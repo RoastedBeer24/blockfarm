@@ -47,17 +47,10 @@ export const archery = {
     this.events.push({ type: "nock", who: p.id });
     return true;
   },
-  /** 그쪽으로 겨눈 길에 있는 잡을 수 있는 생물. 가리킨 거리에 가까운 것을 고른다. 하늘의 새도 겨눌 수 있다. */
-  sighted(this: World, p: Player, yaw: number, far: number): Body | null {
-    const [fx, fz] = dirOf(yaw);
-    let best: Body | null = null, score = Infinity;
-    for (const b of this.solid) {
-      if (!fair(b) || b.gone > 0 || b.by || b.y - p.y > 6 || b.y - p.y < -2) continue;
-      const dx = b.x - p.x, dz = b.z - p.z, along = dx * fx + dz * fz, off = Number.isFinite(far) ? Math.abs(along - far) : along;
-      if (along < 0.5 || Math.abs(dx * fz - dz * fx) > b.r + 0.25 || (Number.isFinite(far) && off > 1.6 + b.r) || off >= score) continue;
-      (score = off), (best = b);
-    }
-    return best;
+  /** 가리킨 생물. 이미 쓰러졌거나, 들렸거나, 겨눈 쪽에서 크게 벗어났으면 없다. */
+  sighted(this: World, p: Player, yaw: number, id: number | null | undefined): Body | null {
+    const b = id === null || id === undefined ? undefined : this.bodies[id];
+    return b && fair(b) && b.gone <= 0 && !b.by && b.y - p.y < 6 && b.y - p.y > -2 && Math.abs(turnTo(yaw, yawOf(b.x - p.x, b.z - p.z))) < 0.5 ? b : null;
   },
   /** 빠르기 v로 던지거나 쏠 때 그 생물이 있을 자리(몸의 가운데)와 닿기까지의 시간. */
   ahead0(this: World, p: Player, b: Body, v: number, skip: number): { x: number; y: number; z: number; t: number } {
@@ -66,12 +59,13 @@ export const archery = {
     const y = Math.max(this.walls.land(x, z), b.y + (aloft(b) ? b.vy * t : 0)) + b.h * 0.55;
     return { x, y, z, t };
   },
-  /** 그쪽으로 쏠 때의 처음 빠르기. 가리킨 거리에 떨어지게 띄우고, 거기에 생물이 있으면 그 몸을 겨눈다. */
-  launch(this: World, p: Player, yaw: number, far: number, pull: number): { x: number; y: number; z: number; vx: number; vy: number; vz: number } {
-    const [fx, fz] = dirOf(yaw), v = mix(BOW.speed, pull), foe = this.sighted(p, yaw, far), reach = foe ? Math.hypot(foe.x - p.x, foe.z - p.z) : far;
+  /** 그쪽으로 쏠 때의 처음 빠르기. 가리킨 거리에 떨어지게 띄우고, 가리킨 것이 생물이면 그 몸을 겨눈다. off는 부채꼴로 벌리는 각도다. */
+  launch(this: World, p: Player, yaw: number, far: number, pull: number, id: number | null | undefined = p.foe, off = 0): { x: number; y: number; z: number; vx: number; vy: number; vz: number } {
+    const foe = this.sighted(p, yaw, id), [fx, fz] = dirOf(yaw + off), v = mix(BOW.speed, pull), reach = foe ? Math.hypot(foe.x - p.x, foe.z - p.z) : far;
     if (foe && reach <= mix(BOW.far, pull)) {
       const q = this.ahead0(p, foe, v, 0.35), sx = p.x + fx * 0.35, sz = p.z + fz * 0.35, sy = p.y + BOW.high;
-      return { x: sx, y: sy, z: sz, vx: (q.x - sx) / q.t, vz: (q.z - sz) / q.t, vy: (q.y - sy) / q.t + (BOW.gravity * q.t) / 2 };
+      const vx = (q.x - sx) / q.t, vz = (q.z - sz) / q.t, c = Math.cos(off), n = Math.sin(off);
+      return { x: sx, y: sy, z: sz, vx: vx * c + vz * n, vz: vz * c - vx * n, vy: (q.y - sy) / q.t + (BOW.gravity * q.t) / 2 };
     }
     const d = Math.max(0.8, Math.min(mix(BOW.far, pull), reach)), t = d / v;
     const to = this.walls.land(p.x + fx * d, p.z + fz * d) - p.y;
@@ -79,6 +73,7 @@ export const archery = {
   },
   /** 당긴 만큼 세고 멀리 쏜다. */
   release(this: World, p: Player, i: Input): void {
+    p.foe = i.foe ?? null;
     const pull = pulled(p), m = p.weapon.blows[0], yaw = i.aim ?? this.lean(p, p.yaw, mix(BOW.far, pull), false, true);
     this.strike(p, m, 0, { ...i, aim: yaw }, yaw);
     this.shoot(p, m, yaw, i.far ?? Infinity, pull);
@@ -91,7 +86,7 @@ export const archery = {
     // 활에 붙인 불은 화살촉의 불이라 한 번 쏘면 없다
     if (p.blade.burn > 0) p.blade.burn = 0;
     for (let k = 0; k < n; k++) {
-      const go = this.launch(p, yaw + (k - (n - 1) / 2) * 0.26, far, pull);
+      const go = this.launch(p, yaw, far, pull, p.foe, (k - (n - 1) / 2) * 0.26);
       this.arrows.push({ id: ++this.drops, who: p.id, ...go, ...(q.pass && { y: p.y + 0.62, vy: 0, sink: 0.12 }), t: 0, power: Math.round(m.power * (0.35 + 0.65 * pull) * might(p)), push: m.push, pass: q.pass ?? 0, hit: [], ...(lit && { burn: true }) });
     }
     this.events.push({ type: "shot", who: p.id, pull, x: p.x, y: p.y + BOW.high, z: p.z });

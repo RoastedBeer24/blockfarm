@@ -340,7 +340,7 @@ export class World {
       if (this.spend(p, Math.min(40, 6 + held.mass * 0.5))) {
         this.begin(p, "throw");
         p.yaw = i.aim ?? this.lean(p, go ? yawOf(wx, wz) : p.yaw, this.castFar(p, held));
-        p.far = i.far ?? Infinity;
+        (p.far = i.far ?? Infinity), (p.foe = i.foe ?? null);
         p.pouring = i.pour && (held.fill?.kg ?? 0) > 0;
         this.events.push({ type: "throw", who: p.id });
       }
