@@ -93,3 +93,13 @@ describe("우편함", () => {
     expect([b.gone, f.gone, b.state.burn, f.state.burn]).toEqual([0, 0, 0, 0]);
   });
 });
+describe("물뿌리개 (68판)", () => {
+  it("홈통에 뿌리면 담기고, 물건에서 흘러내린 물은 몇 덩이로 모인다", () => {
+    const w = new World({ w: 24, h: 24, high: () => false, blocks: [], tillable: () => true } as never), p = w.join(1, 10, 10); p.can = 20;
+    const t = w.setTile("trough", 12.5, 10.5); w.link(12.5, 10.5), w.sprinkle(p, 12.5, 10.5);
+    expect(w.puddles.length).toBe(0), expect(t.gone).toBeLessThanOrEqual(0);
+    w.build("crate", 16.5, 10.5, 0);
+    for (let k = 0; k < 4; k++) { w.sprinkle(p, 16.5, 10.5); for (let i = 0; i < 120; i++) w.tick(new Map()); }
+    expect(w.puddles.length).toBeGreaterThan(0), expect(w.puddles.length).toBeLessThan(9);
+  });
+});

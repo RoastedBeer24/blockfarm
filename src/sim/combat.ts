@@ -100,6 +100,12 @@ export const combat = {
       const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz, ux = nx * 0.6 + fx * 0.4, uz = nz * 0.6 + fz * 0.4;
       // 무엇으로든 상한다. 다만 알맞은 연장은 몇 배로 잘 듣는다
       const bite = m.art ? 0 : p.weapon.bite?.[b.mat] ?? 0;
+      // 집처럼 큰 나무 건물은 도끼가 아니면 흠이 나지 않는다. 뜨거운 날은 불을 옮긴다
+      if (b.mat === "wood" && b.hp >= 300 && !b.life && !bite) {
+        this.events.push({ type: "bump", target: b.id, power: 5, x: b.x, y: p.y + 0.6, z: b.z }), (p.still = Math.max(p.still, m.stop));
+        if (hot && !this.feed(b, flaming ? 1.45 : 0.7)) b.state.fed = 1.5;
+        continue;
+      }
       const g = this.guardOf(b), crit = !!b.life && ((!!m.precise && this.pierced(p, m, b)) || (!!m.behind && Math.abs(turnTo(b.life.yaw, yawOf(p.x - b.x, p.z - b.z))) > 1.3) || (!!p.weapon.breed && !!BREEDS[p.weapon.breed].keen && !(b.state.ice! > 0) && (b.life.mood === "stun" || b.life.mood === "splat")));
       const force = m.power * (m.mana ? magic(p) : might(p)) * (b.life ? perk(p, "hunt") : 1) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1) * (b.mat === "stone" && !b.life ? perk(p, "mine") : 1);
       const amount = Math.max(1, Math.round(force * (crit ? critical(this, p, b) : bite || g[m.kind]))), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire * perk(p, "fire")) : 0;

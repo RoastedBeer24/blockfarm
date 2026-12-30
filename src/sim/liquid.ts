@@ -36,7 +36,7 @@ export const liquid = {
       this.drench(x, z, Math.min(area, 0.26 + kg * 0.06), liquid, 0, fall);
       return;
     }
-    const near = kg < 1 ? this.puddles.find((q) => !q.spring && !(q.ice! > 0) && level(q, y) && kind(q) === liquid && weigh(q.r) < DROP * 1.6 && Math.hypot(q.x - x, q.z - z) < q.r) : undefined;
+    const near = kg < 1 ? this.puddles.find((q) => !q.spring && !(q.ice! > 0) && level(q, y) && kind(q) === liquid && weigh(q.r) < DROP * 1.6 && Math.hypot(q.x - x, q.z - z) < q.r + (kg < 0.3 ? 0.4 : 0)) : undefined;
     if (near) {
       // 조금 부은 것은 있던 덩이에 섞인다
       const was = weigh(near.r), k = kg / (was + kg);
