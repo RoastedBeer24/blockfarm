@@ -1,5 +1,5 @@
 // 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
-import { selfOf } from "./calling";
+import { perk, selfOf } from "./calling";
 import { DEPTH } from "./elements";
 import { DEFAULT, levelOf, maxHealth, maxStamina, mod, statsOf } from "./growth";
 import { calm } from "./matter";
@@ -197,7 +197,7 @@ export const farm = {
     if (!this.book[name]) this.events.push({ type: "first", who: p.id, crop: name });
     this.book[name] = (this.book[name] ?? 0) + n;
     // 덤: 지혜로운 눈과 익은 솜씨가 하나 더 찾아낸다
-    if (this.dice() < 0.05 * Math.max(0, mod(p.stats.wis)) + 0.02 * levelOf(p.skills.farm) + (b.rich === "ash" ? ASHY : 0)) p.bag[c.item]++, this.events.push({ type: "got", who: p.id, loot: c.item });
+    if (this.dice() < 0.05 * Math.max(0, mod(p.stats.wis)) + 0.02 * levelOf(p.skills.farm) + (b.rich === "ash" ? ASHY : 0) + perk(p, "luck")) p.bag[c.item]++, this.events.push({ type: "got", who: p.id, loot: c.item });
     if (c.form !== "tree" && c.form !== "shrub" && this.dice() < (c.again ? 0.12 : 0.4)) p.bag[c.seed]++;
     this.exhaust(b);
     if (c.again && !b.giant) b.grown = 1 - c.again / c.days;

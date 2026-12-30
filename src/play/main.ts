@@ -42,7 +42,7 @@ import { LANTERN, Works } from "./works";
 import { isPipe } from "../sim/channel";
 import { draft, heavyItem, sinks } from "../sim/soak";
 import { clearFilms, drawFilms } from "../render/film";
-import { type Self, selfOf, settleSelf } from "../sim/calling";
+import { NOBODY, type Self, selfOf, settleSelf } from "../sim/calling";
 import { RICH, spreads, stepOf } from "../sim/manure";
 import { HAND, isTile, laysOut, tileItem } from "../sim/tiles";
 import { Station } from "./station";
@@ -719,7 +719,7 @@ const dabble = (x: number, z: number): void => { if (POND && POND.edge(x, z) < 0
 
 // ---- 저장과 시작
 const host = {
-  look: look0, name: PRESETS[0].name, slot: -1, stats: plain(), self: { calling: "", origin: "" } as Self,
+  look: look0, name: PRESETS[0].name, slot: -1, stats: plain(), self: { ...NOBODY } as Self,
   save: (i: number) => {
     if (net.role === "guest") return;
     const w = world.now!;

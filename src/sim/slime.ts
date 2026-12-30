@@ -1,5 +1,6 @@
 // 슬라임. World에 붙는 함수들이다 (world.ts가 모은다).
-import { mod } from "./growth";
+import { perk } from "./calling";
+import { maxHealth, mod } from "./growth";
 import { calm, soak } from "./matter";
 import { type Liquid, LIQUIDS, POOL } from "./stuff";
 import { type Item, isCrop } from "./items";
@@ -73,7 +74,7 @@ export const slime = {
     for (const p of this.players) {
       const d = Math.hypot(p.x - b.x, p.z - b.z);
       // 몸이 가벼운 사람은 늦게 알아챈다
-      if (!p.down && d < near && d < (f.alert > 0 ? 11 : 7.5) - 0.4 * mod(p.stats.dex) && inside(p.x, p.z, 1.2)) (near = d), (prey = p);
+      if (!p.down && d < near && d < (f.alert > 0 ? 11 : 7.5) - 0.4 * mod(p.stats.dex) - perk(p, "hush") && inside(p.x, p.z, 1.2)) (near = d), (prey = p);
     }
     f.prey = prey?.id ?? 0;
     const go = (m: Mood, wait = 0) => ((f.mood = m), (f.t = 0), (f.wait = wait));
@@ -157,7 +158,7 @@ export const slime = {
     const bearer = b.by ? this.players.find((q) => q.hold === b.id) : undefined;
     if (bearer) this.free(bearer, b);
     // 곁에서 싸운 모두가 똑같이 배운다
-    for (const p of this.players) if (!p.down && Math.hypot(p.x - b.x, p.z - b.z) < 14) this.gain(p, "fight", 15);
+    for (const p of this.players) if (!p.down && Math.hypot(p.x - b.x, p.z - b.z) < 14) this.gain(p, "fight", 15), (p.health = Math.min(maxHealth(p), p.health + perk(p, "reap")));
     this.events.push({ type: "slain", target: b.id });
     b.gone = 1e9;
     b.state = calm();

@@ -139,7 +139,7 @@ export interface Player {
   bed?: boolean; down?: boolean;
   /** 끌고 있는 것과, 잡은 자리에서 그것까지의 거리. 번호가 음수면 쓰러진 친구다. */
   /** 직업과 출신 (calling.ts). 비어 있으면 정하지 않았다. */
-  calling?: ClassId | ""; origin?: OriginId | "";
+  calling?: ClassId | ""; origin?: OriginId | ""; spread?: number;
   tow?: { id: number; dx: number; dz: number } | null;
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
   ox?: number; oz?: number;
@@ -376,7 +376,7 @@ export interface Save {
   /** 이 농장의 날씨를 정하는 수, 연못의 얼음과 쌓인 눈. */
   luck?: number; ice?: number; snow?: number;
   /** 직업과 출신. */
-  self?: { calling: ClassId | ""; origin: OriginId | "" };
+  self?: { calling: ClassId | ""; origin: OriginId | ""; spread?: number };
   /** 땅의 판. 1은 돌담이 생긴 뒤의 것이고, 적지 않은 것은 나무 울타리가 있던 때의 것이다. */
   lay?: number;
   v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?, Bed?, Rich?][];

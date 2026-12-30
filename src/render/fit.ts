@@ -29,8 +29,27 @@ export interface Piece { name: string; bone: string; skin: THREE.BufferGeometry;
 const spots = (g: THREE.BufferGeometry) => g.attributes.position as THREE.BufferAttribute;
 const mid = (l: number[], k: number) => l.sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))];
 
+/** 치마 위에 겹치는 자락: 하의, 상의, 허리 차례로 한 겹씩 바깥에 놓는다. 자락마다 벌어진 정도가 달라 그대로 두면 서로 뚫고 나온다. */
+function hems(pieces: Piece[]): void {
+  for (const [bone, s] of [["skirtF", -1], ["skirtB", 1]] as const) {
+    const on = pieces.filter((p) => p.bone === bone), cut = (y: number) => Math.max(0, Math.min(39, Math.round(y * U * 2)));
+    const reach = (l: Piece[]) => { const o = new Array<number>(40).fill(0); for (const p of l) sift(p, (_, y, z) => { const k = cut(y); o[k] = Math.max(o[k], z * s * U); }); return o; };
+    const under = reach(on.filter((p) => p.name.startsWith("bottom-")));
+    for (const slot of ["top-", "waist-"]) {
+      const mine = on.filter((p) => p.name.startsWith(slot));
+      if (!mine.length) continue;
+      const was = reach(mine), need = was.map((v, k) => (v && under[k] ? Math.max(0, Math.min(3.6, under[k] + 0.3 - v)) : 0));
+      if (need.some((v) => v > 0)) for (const p of mine) for (const g of [p.skin, p.hull]) for (let a = spots(g), i = 0; i < a.count; i++) a.setZ(i, a.getZ(i) + (s * Math.max(...[-1, 0, 1].map((d) => need[cut(a.getY(i)) + d] ?? 0))) / U);
+      // 자락의 가운데가 아직 안쪽이면 통째로 조금 더 낸다
+      const rest = Math.min(1.6, Math.max(0, ...reach(mine).map((v, k) => (v && under[k] ? under[k] + 0.25 - v : 0))));
+      if (rest) for (const p of mine) for (const g of [p.skin, p.hull]) for (let a = spots(g), i = 0; i < a.count; i++) a.setZ(i, a.getZ(i) + (s * rest) / U);
+      reach(mine).forEach((v, k) => (under[k] = Math.max(under[k], v)));
+    }
+  }
+}
 export function fit(pieces: Piece[], hide: string[]): void {
-  const pins = pieces.filter((p) => /^pin-(?!band|braidband|ribbon)/.test(p.name)), bow = pieces.filter((p) => p.name === "pin-ribbon"), hat = pieces.filter((p) => p.name.startsWith("hat-") || p.name === "pin-band" || p.name === "pin-braidband"), ears = pieces.filter((p) => p.name.startsWith("ear-")), hair = pieces.filter((p) => /^(hair|bang|lock)-/.test(p.name) && !hide.includes(p.bone));
+  hems(pieces);
+  const pins = pieces.filter((p) => /^pin-(feather|comb)/.test(p.name)), badge = pieces.filter((p) => /^pin-(bow|clip|flower|star|leaf)/.test(p.name)), bow = pieces.filter((p) => p.name === "pin-ribbon"), hat = pieces.filter((p) => p.name.startsWith("hat-") || p.name === "pin-band" || p.name === "pin-braidband"), ears = pieces.filter((p) => p.name.startsWith("ear-")), hair = pieces.filter((p) => /^(hair|bang|lock)-/.test(p.name) && !hide.includes(p.bone));
   // 등에 멘 것이 두꺼우면 긴 뒷머리는 그 바깥으로 흘러내린다. 어깨 위에서는 그대로고 아래로 갈수록 밀려난다
   const load = pieces.filter((p) => p.name.startsWith("extra-") && p.bone === "back"), tail = hair.filter((p) => p.bone === "hairBack" || p.bone === "hairEnd");
   if (load.length && tail.length) {
@@ -46,7 +65,7 @@ export function fit(pieces: Piece[], hide: string[]): void {
       }
     }
   }
-  if (!hat.length && !ears.length && !pins.length && !bow.length) return;
+  if (!hat.length && !ears.length && !pins.length && !badge.length && !bow.length) return;
   // 모자가 닿는 높이에서 머리의 반폭을 잰다. 삐친 가닥 하나에 끌려가지 않게 거의 바깥쪽 값을 쓴다
   const xs = [5.55], zs = [5.05], tops = [10.05], sides = [5.6];
   for (const p of hair) {
@@ -80,6 +99,8 @@ export function fit(pieces: Piece[], hide: string[]): void {
           let x = a.getX(i) * U, z = a.getZ(i) * U;
           x = Math.max(-h.x * sx - open, Math.min(h.x * sx + open, x));
           z = Math.max(-h.front * sz - open - (h.kind === "shell" ? 0 : 0.6), Math.min(h.back * sz + open, z));
+          // 투구는 모서리를 깎은 여덟 모라 앞 모서리의 가닥은 조금 더 눌러 넣는다
+          if (h.kind === "shell" && h.from > 2 && y > 8.6 + dy) (x = Math.max(-5.55 * sx, Math.min(5.55 * sx, x))), (z = Math.max(-5.4 * sz - slack, Math.min(5.4 * sz + slack, z)));
           a.setXYZ(i, x / U, below ? a.getY(i) : (N + Math.min(y, h.top + dy + out - slack)) / U, z / U);
         }
       }
@@ -89,6 +110,14 @@ export function fit(pieces: Piece[], hide: string[]): void {
   if (pins.length) {
     const near = Math.min(...pins.flatMap((p) => { const a = spots(p.skin); return Array.from({ length: a.count }, (_, i) => Math.abs(a.getX(i))); })), out = Math.max(under(pins, hair, -4), 5.75 - near * U);
     for (const p of pins) for (const g of [p.skin, p.hull]) { const a = spots(g); for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) - out / U); }
+  }
+  if (badge.length) {
+    // 앞을 보는 장식은 그 자리의 앞머리 바로 앞에 붙는다. 이마가 드러난 머리면 이마에 붙는다
+    const rect = { x0: 99, x1: -99, y0: 99, y1: -99, z: -99 };
+    for (const p of badge) for (let a = spots(p.skin), i = 0; i < a.count; i++) (rect.x0 = Math.min(rect.x0, a.getX(i))), (rect.x1 = Math.max(rect.x1, a.getX(i))), (rect.y0 = Math.min(rect.y0, a.getY(i))), (rect.y1 = Math.max(rect.y1, a.getY(i))), (rect.z = Math.max(rect.z, a.getZ(i)));
+    let far = -5.1 / U;
+    for (const p of hair) sift(p, (x, y, z) => { if (x > rect.x0 && x < rect.x1 && y > rect.y0 && y < rect.y1) far = Math.min(far, z); });
+    for (const p of badge) for (const g of [p.skin, p.hull]) { const a = spots(g); for (let i = 0; i < a.count; i++) a.setZ(i, a.getZ(i) + far - rect.z + 0.12 / U); }
   }
   if (bow.length) {
     // 뒤통수의 리본: 그 높이의 머리카락 가운데 가장 뒤로 나온 데에 단다
@@ -110,16 +139,17 @@ function under(ears: Piece[], hair: Piece[], least = 0): number {
   let y0 = 99, y1 = -99, z0 = 99, z1 = -99, x0 = 99;
   for (const p of ears) for (let a = spots(p.skin), i = 0; i < a.count; i++) (y0 = Math.min(y0, a.getY(i))), (y1 = Math.max(y1, a.getY(i))), (z0 = Math.min(z0, a.getZ(i))), (z1 = Math.max(z1, a.getZ(i))), (x0 = Math.min(x0, Math.abs(a.getX(i))));
   let far = 0;
-  for (const p of hair) {
-    const a = spots(p.skin), at = p.skin.index, n = at ? at.count : a.count, v = (i: number) => (at ? at.getX(i) : i);
-    for (let i = 0; i < n; i += 3) {
-      const [q, r, s] = [v(i), v(i + 1), v(i + 2)];
-      // 가닥은 길어서 모서리만으로는 지나치는 것을 모른다. 면 위를 고루 짚는다
-      for (let b = 0; b <= 8; b++) for (let c = 0; c <= 8 - b; c++) {
-        const m = b / 8, k = c / 8, o = 1 - m - k, y = a.getY(q) * o + a.getY(r) * m + a.getY(s) * k, z = a.getZ(q) * o + a.getZ(r) * m + a.getZ(s) * k;
-        if (y > y0 && y < y1 && z > z0 && z < z1) far = Math.max(far, Math.abs(a.getX(q) * o + a.getX(r) * m + a.getX(s) * k));
-      }
+  for (const p of hair) sift(p, (x, y, z) => { if (y > y0 && y < y1 && z > z0 && z < z1) far = Math.max(far, Math.abs(x)); });
+  return Math.max(least, Math.min(3.4, (far - x0) * U - 0.12));
+}
+/** 조각의 면 위를 고루 짚는다. 가닥은 길어서 모서리만으로는 지나치는 것을 모른다. */
+function sift(p: Piece, f: (x: number, y: number, z: number) => void): void {
+  const a = spots(p.skin), at = p.skin.index, n = at ? at.count : a.count, v = (i: number) => (at ? at.getX(i) : i);
+  for (let i = 0; i < n; i += 3) {
+    const [q, r, s] = [v(i), v(i + 1), v(i + 2)];
+    for (let b = 0; b <= 8; b++) for (let c = 0; c <= 8 - b; c++) {
+      const m = b / 8, k = c / 8, o = 1 - m - k;
+      f(a.getX(q) * o + a.getX(r) * m + a.getX(s) * k, a.getY(q) * o + a.getY(r) * m + a.getY(s) * k, a.getZ(q) * o + a.getZ(r) * m + a.getZ(s) * k);
     }
   }
-  return Math.max(least, Math.min(3.4, (far - x0) * U - 0.12));
 }

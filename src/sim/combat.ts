@@ -94,7 +94,7 @@ export const combat = {
       // 무엇으로든 상한다. 다만 알맞은 연장은 몇 배로 잘 듣는다
       const bite = p.weapon.bite?.[b.mat] ?? 0;
       const g = this.guardOf(b), crit = !!m.precise && !!b.foe && this.pierced(p, m, b);
-      const force = m.power * might(p) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1);
+      const force = m.power * might(p) * (b.foe ? perk(p, "hunt") : 1) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1);
       const amount = Math.max(1, Math.round(crit ? force * (CRIT + 0.1 * mod(p.stats.dex) + perk(p, "crit")) : bite ? force * bite : force * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire * perk(p, "fire")) : 0;
       p.still = Math.max(p.still, crit ? m.stop + 0.07 : m.stop);
       b.still = crit ? m.stop + 0.07 : m.stop;
@@ -202,7 +202,7 @@ export const combat = {
     Object.assign(w, { events: [], players: [], solid: this.solid.filter((o) => o !== b && !o.by && Math.hypot(o.x - b.x, o.z - b.z) < 6).map(twin).concat(me) });
     for (const k of ["slamInto", "trample", "crash", "damage", "burst", "spill", "feed", "noise", "age", "shatter", "stagger"] as const) (w as unknown as Record<string, unknown>)[k] = none;
     const [fx, fz] = dirOf(yaw), path: [number, number, number][] = [[b.x, b.y, b.z]];
-    w.kick(me, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str, b.mass)), p.id);
+    w.kick(me, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str * perk(p, "fling"), b.mass)), p.id);
     for (let n = 0; n < 240 && (n < 2 || Math.hypot(me.vx, me.vz) > 0.05 || me.vy); n++) w.drift(me), n % 4 === 3 && path.push([me.x, me.y, me.z]);
     return path.push([me.x, me.y, me.z]), path;
   },
@@ -216,7 +216,7 @@ export const combat = {
       this.events.push({ type: "bump", target: b.id, power: 8, x: b.x - fx * b.r, y: b.y + 0.6, z: b.z - fz * b.r });
       if (b.foe) this.stagger(b, 0.6, p);
       if (b.fixed) (b.wx += fx * 9), (b.wz += fz * 9);
-      else this.kick(b, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str, b.mass)), p.id);
+      else this.kick(b, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str * perk(p, "fling"), b.mass)), p.id);
     }
     // 친구는 다치지 않고 한 걸음쯤 밀려난다
     for (const o of this.players) {
@@ -245,6 +245,7 @@ export const combat = {
   /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */
   wound(this: World, p: Player, n: number, x: number, z: number): void {
     if (safe(p) || p.mercy > 0 || p.down) return;
+    n = Math.max(1, Math.round(n * this.guarded(p)));
     p.health -= n;
     p.hurtT = 0;
     p.mercy = RULES.hurt.mercy;

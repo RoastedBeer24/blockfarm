@@ -20,6 +20,18 @@ const round = (h: Hand, rx: number, rz: number, lo: number, hi: number, cz: numb
   h.add("head", [cx - rx * 0.6, N + lo + 0.02, cz - rz], [cx + rx * 0.6, N + hi - 0.02, cz + rz], paint, rot, pivot);
   h.add("head", [cx - rx * 0.86, N + lo + 0.04, cz - rz * 0.86], [cx + rx * 0.86, N + hi - 0.04, cz + rz * 0.86], paint, rot, pivot);
 };
+/** 수염의 결: 세로로 내려오며 군데군데 짙다. */
+const whisker: Paint = (t) => pick(D.hair, cel(t) - (hash(Math.floor(t.x * 2), Math.floor(t.y / 2)) < 0.16 ? 0.25 : 0));
+/** 콧수염: 입 바로 위에 두 갈래로 짧게. */
+const lip = (h: Hand): void => h.pair("head", [0.05, N + 1.95, -5.85], [2.2, N + 2.65, -5.17], mat(D.hair, { lift: 0.12 }), [0, 0, -8]);
+/** 턱을 덮는 수염: 가운데로 갈수록 길어지는 세로 가닥. 입은 가리지 않는다. low는 가운데부터 바깥까지 가닥 끝의 높이. */
+export const whiskers = (h: Hand, low: number[]): void => {
+  const top = [0.85, 0.95, 1.6, 2.4, 3.2];
+  h.pair("head", [4.75, N + 2.4, -5.42], [5.74, N + 5.4, -2.8], whisker);
+  h.add("head", [-0.62, N + low[0], -5.8], [0.62, N + top[0], -4], whisker);
+  for (let i = 1; i < 5; i++) h.pair("head", [i * 1.06 - 0.5, N + low[i], -5.72 + (i % 2) * 0.14], [Math.min(i * 1.06 + 0.62, 5.1), N + top[i], -3.7 + (i % 2) * 0.1], i % 2 ? mat(D.hair, { lift: -0.08 }) : whisker);
+  lip(h);
+};
 export const wears: ModelDef[] = [
   // 모험가: 허리띠를 맨 튜닉, 한쪽 어깨 갑옷, 짧은 망토
   make("top-tunic", (h) => {
@@ -368,21 +380,15 @@ export const wears: ModelDef[] = [
     h.add("head", [-0.8, N + 4.6, -5.75], [0.8, N + 5.1, -5.3], glass);
   }),
   make("deco-patch", (h) => {
-    // 안대: 모서리를 깎은 천과 비스듬한 끈
+    // 안대: 모서리를 깎은 천과 비스듬한 끈. 끈은 살에 붙여 머리카락 밖으로 비어져 나오지 않게 한다
     h.add("head", [1.1, N + 2.9, -5.75], [4.3, N + 6.1, -5.2], mat(dark));
     h.add("head", [1.6, N + 2.4, -5.72], [3.8, N + 6.6, -5.22], mat(dark));
-    h.add("head", [-5.8, N + 7.4, -5.6], [5.9, N + 8, -5.2], mat(dark), [0, 0, -13]);
-    h.pair("head", [5.55, N + 6.2, -5.4], [6, N + 6.9, 4.6], mat(dark));
+    h.add("head", [-5.3, N + 7.4, -5.42], [5.3, N + 8, -5.16], mat(dark), [0, 0, -11]);
+    h.add("head", [5.44, N + 6, -5.2], [5.64, N + 6.7, 4.6], mat(dark));
+    h.add("head", [-5.64, N + 8.2, -5.2], [-5.44, N + 8.9, 4.6], mat(dark));
   }),
   make("beard-full", (h) => {
-    // 구레나룻에서 턱까지 이어진 수염. 결은 가운데로 모이고, 콧수염이 입을 덮는다
-    const hair: Paint = (t) => pick(D.hair, cel(t) - (hash(Math.floor(t.x * 2), Math.floor(t.y / 2)) < 0.16 ? 0.25 : 0));
-    h.pair("head", [4.6, N + 1.4, -5.6], [5.9, N + 5, -3], hair);
-    h.add("head", [-5, N - 0.4, -5.85], [5, N + 1.5, -3.4], hair);
-    h.pair("head", [2.9, N + 1.2, -5.75], [5.2, N + 2.6, -4.4], hair);
-    h.add("head", [-3.8, N - 1.9, -5.75], [3.8, N - 0.2, -3.5], hair);
-    h.add("head", [-2.2, N - 3.2, -5.6], [2.2, N - 1.7, -3.8], hair);
-    h.pair("head", [0, N + 2, -5.95], [2.9, N + 3, -5.2], mat(D.hair, { lift: 0.12 }), [0, 0, -9]);
+    whiskers(h, [-2.6, -2.2, -1.4, -0.5, 0.3]);
   }),
   make("extra-scarf", (h) => {
     const knit: Paint = (t) => (on(t).n !== 1 && Math.floor(on(t).u * 2) % 6 < 2 ? D.trim[2] : pick(D.cloak, cel(t)));
@@ -621,29 +627,25 @@ export const wears: ModelDef[] = [
   }),
   // ---- 수염
   make("beard-mustache", (h) => {
-    h.pair("head", [0.1, N + 1.9, -5.9], [2.8, N + 2.9, -5.15], mat(D.hair), [0, 0, -10]);
-    h.pair("head", [2.3, N + 1.9, -5.85], [3.6, N + 2.8, -5.2], mat(D.hair, { lift: 0.15 }), [0, 0, 22]);
+    lip(h);
+    h.pair("head", [2, N + 1.2, -5.72], [2.7, N + 2.3, -5.18], mat(D.hair), [0, 0, 10]);
   }),
   make("beard-goatee", (h) => {
-    h.add("head", [-1.5, N - 1, -5.8], [1.5, N + 0.9, -4.4], mat(D.hair));
-    h.add("head", [-0.8, N - 2.6, -5.6], [0.8, N - 0.8, -4.5], mat(D.hair));
+    // 턱 끝에서 뾰족하게 모인다
+    h.add("head", [-0.75, N - 2.2, -5.75], [0.75, N + 0.7, -4.5], whisker);
+    h.pair("head", [0.6, N - 1.2, -5.6], [1.6, N + 0.5, -4.4], whisker);
+    h.pair("head", [1.5, N - 0.4, -5.5], [2.4, N + 0.3, -4.3], mat(D.hair, { lift: -0.1 }));
   }),
   make("beard-side", (h) => {
-    // 귀 밑에서 뺨으로 좁아진다
-    h.pair("head", [4.7, N + 3, -5.6], [5.9, N + 6, -2.6], mat(D.hair));
-    h.pair("head", [4.1, N + 1.6, -5.65], [5.8, N + 3.4, -3], mat(D.hair, { lift: -0.08 }));
-    h.pair("head", [3.4, N + 0.9, -5.6], [5, N + 2, -3.6], mat(D.hair, { lift: -0.12 }));
+    // 귀 앞에서 턱선을 따라 뺨으로 좁아진다
+    h.pair("head", [4.7, N + 3, -5.46], [5.74, N + 6.4, -2.8], whisker);
+    h.pair("head", [4, N + 2, -5.52], [5.7, N + 3.3, -3], mat(D.hair, { lift: -0.06 }));
+    h.pair("head", [3.4, N + 1.05, -5.46], [4.7, N + 2.3, -3.4], mat(D.hair, { lift: -0.12 }));
   }),
   make("beard-long", (h) => {
-    const hair: Paint = (t) => pick(D.hair, cel(t) - (hash(Math.floor(t.x * 2), Math.floor(t.y / 2)) < 0.16 ? 0.25 : 0));
-    h.pair("head", [4.6, N + 1.4, -5.7], [5.9, N + 5, -3], hair);
-    h.add("head", [-5, N - 0.6, -5.95], [5, N + 1.5, -3.5], hair);
-    h.add("head", [-4, N - 3.4, -5.9], [4, N - 0.4, -3.8], hair);
-    h.add("head", [-3, N - 5.8, -5.75], [3, N - 3.2, -4], hair);
-    h.add("head", [-1.9, N - 7, -5.95], [1.9, N - 5.6, -4], accent);
-    h.add("head", [-1.7, N - 9, -5.6], [1.7, N - 6.9, -4.2], hair);
-    h.add("head", [-0.9, N - 10.2, -5.5], [0.9, N - 8.8, -4.4], hair);
-    h.pair("head", [0, N + 2, -6.15], [3.1, N + 3.1, -5.3], mat(D.hair, { lift: 0.12 }), [0, 0, -9]);
+    whiskers(h, [-6.6, -5.6, -3.6, -1.5, 0]);
+    h.add("head", [-1.75, N - 5.6, -6], [1.75, N - 4.5, -4.1], accent);
+    h.add("head", [-1, N - 8, -5.6], [1, N - 6.4, -4.4], whisker);
   }),
   // ---- 얼굴 장식
   make("deco-round", (h) => {
@@ -664,12 +666,12 @@ export const wears: ModelDef[] = [
   }),
   // 눈가면: 눈구멍을 비워 둔다
   make("deco-mask", (h) => {
-    const felt = mat(D.accent);
-    h.add("head", [-5.8, N + 5.9, -5.75], [5.8, N + 7.4, -5.2], felt);
-    h.add("head", [-0.75, N + 2.6, -5.8], [0.75, N + 6, -5.25], felt);
-    h.pair("head", [4.35, N + 2.8, -5.7], [5.8, N + 6, -5.22], felt);
-    h.pair("head", [0.6, N + 2, -5.72], [4.6, N + 2.9, -5.24], felt);
-    h.pair("head", [4.6, N + 7, -5.9], [6.6, N + 8.8, -5.3], mat(D.accent, { lift: 0.15 }), [0, 0, -30]);
+    const felt = mat(D.accent), edge = mat(D.accent, { lift: 0.15 });
+    h.add("head", [-5.6, N + 5.6, -5.75], [5.6, N + 7.6, -5.2], felt);
+    h.add("head", [-0.85, N + 2.7, -5.8], [0.85, N + 5.8, -5.25], felt);
+    h.pair("head", [3.65, N + 2.6, -5.7], [5.62, N + 5.8, -5.22], felt);
+    h.pair("head", [0.8, N + 2.05, -5.72], [4.7, N + 3.05, -5.24], felt);
+    h.pair("head", [3.8, N + 6.9, -5.68], [5.5, N + 8.5, -5.23], edge, [0, 0, -18]);
   }),
   make("deco-goggles", (h) => {
     const strap = mat(D.shoe), brass = mat(from("#d9a63c"));
@@ -705,11 +707,12 @@ export const wears: ModelDef[] = [
     h.add("body", [-0.6, HIP + 0.8, -3.1], [0.6, N + 0.4, -2.55], mat(D.shoe, { lift: -0.2 }), [0, 0, 38]);
   }),
   make("extra-shield", (h) => {
-    const face: Paint = (t) => (t.nz > 0.5 && (Math.abs(t.x) < 0.6 || Math.abs(t.y - HIP - 5.4) < 0.6) ? D.trim[2] : pick(D.cloak, cel(t)));
+    // 아래로 뾰족한 방패: 쇠 테를 두르고 가운데에 쇠 장식을 박았다. 문장은 위쪽의 띠 하나
+    const face: Paint = (t) => (on(t).side < 0.5 || Math.abs(t.nz) < 0.5 || t.y > N - 1.1 ? steel[cel(t) > 0.5 ? 2 : 1] : t.nz > 0.5 && t.y > HIP + 5.4 && t.y < HIP + 6.4 ? D.trim[2] : pick(D.cloak, cel(t)));
     h.add("back", [-4.2, HIP + 2.4, 3.4], [4.2, N - 0.6, 4.5], face);
     h.add("back", [-3.1, HIP + 0.4, 3.45], [3.1, HIP + 2.6, 4.45], face);
     h.add("back", [-1.6, HIP - 1.2, 3.5], [1.6, HIP + 0.6, 4.4], face);
-    h.add("back", [-1.1, HIP + 4.3, 4.3], [1.1, HIP + 6.5, 5.2], accent);
+    h.add("back", [-1.2, HIP + 3.4, 4.3], [1.2, HIP + 5.8, 5.2], mat(steel, { lift: 0.12 }));
     h.add("body", [-0.6, HIP + 0.8, -3.1], [0.6, N + 0.4, -2.55], mat(D.shoe, { lift: -0.2 }), [0, 0, -38]);
   }),
   make("extra-mantle", (h) => {

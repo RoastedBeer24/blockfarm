@@ -48,8 +48,10 @@ await p.evaluate(() => { const w = window.__play.world.now; w.lose(w.bodies[wind
 ok("상자가 부서지면 창이 닫히고 든 것이 쏟아진다", (await until(() => window.__play.bag.open === "")) && (await p.evaluate(() => window.__play.world.now.loot.some((l) => l.kind === "carrot" && l.n === 3))));
 // ---- 도감
 await p.evaluate(() => { const g = window.__play, w = g.world.now, q = w.addPlot(w.me.x, w.me.z + 0.95); w.raise(q, "radish", 1), (w.me.yaw = Math.PI), (window.name = g.CROPS.radish.name), (w.loot = []); });
-await p.waitForTimeout(400), await p.keyboard.press("KeyF", { delay: 60 });
-ok("처음 거두면 알린다", await until(() => document.body.innerText.includes(`도감에 새로 적었다: ${window.name}`)));
+// 다른 점검과 나란히 돌면 한 장이 0.3초를 넘기도 해서, 앞의 동작이 끝나기 전에 누른 것이 버려진다. 거둘 때까지 다시 누른다
+let told = false;
+for (let i = 0; i < 4 && !told; i++) await p.waitForTimeout(400), await p.keyboard.press("KeyF", { delay: 60 }), (told = await until(() => document.body.innerText.includes(`도감에 새로 적었다: ${window.name}`), 3000));
+ok("처음 거두면 알린다", told);
 await p.keyboard.press("KeyI").catch(() => {}), await p.evaluate(() => window.__play.bag.open || window.__play.bag.show("bag")), await p.click("#tobook"), await p.waitForTimeout(400);
 const seen = await p.evaluate(() => { const C = window.__play.CROPS, q = (s) => document.querySelectorAll(`#bagbook ${s}`); return { n: q(".pages .slot").length, spring: Object.values(C).filter((c) => c.when.includes(0)).length, got: q(".pages .slot:not(.unknown)").length, shown: !document.querySelector("#bagbook").hidden && document.querySelector("#grid").hidden }; });
 ok("이번 계절의 작물이 모두 있고 거둔 것만 채워진다", seen.shown && seen.n === seen.spring && seen.got === 1, seen);

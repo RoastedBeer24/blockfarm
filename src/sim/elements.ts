@@ -168,11 +168,11 @@ export const elements = {
     if (pass(p.state, TICK) === "out") this.events.push({ type: "change", what: "player", id: p.id, change: "out" });
     p.hurtT += TICK;
     if (was) {
-      const got = NATURE.flesh.hurt! * TICK * (1 - 0.08 * mod(p.stats.con));
+      const got = NATURE.flesh.hurt! * TICK * (1 - 0.08 * mod(p.stats.con)) * perk(p, "burn");
       p.health -= got;
       p.hurtT = 0;
       if (this.n % 30 === 0) this.events.push({ type: "hurt", who: p.id, amount: Math.max(1, Math.round((got / TICK) / 2)) });
-    } else if (p.hurtT > 5) p.health = Math.min(maxHealth(p), p.health + 2 * perk(p, "heal") * TICK);
+    } else if (p.hurtT > 5 * perk(p, "rest")) p.health = Math.min(maxHealth(p), p.health + 2 * this.blessed(p, "heal") * TICK);
     if (p.health <= 0) {
       this.events.push({ type: "fell", who: p.id });
       // 함께 할 때는 모두 쓰러져야 날이 넘어간다. 지금은 혼자다

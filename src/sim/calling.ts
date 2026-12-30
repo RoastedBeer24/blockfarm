@@ -1,64 +1,119 @@
-// 직업과 출신: 새 모험가를 만들 때 고른다. 직업은 싸우고 움직이는 특기 하나를, 출신은 능력치와 처음에 익힌 기술과 짐을 준다 (docs/combat.md 6장).
-// 새 직업이나 출신은 여기에 한 줄이면 된다. 특기의 셈은 perk를 읽는 자리(아래 적은 곳)에 있다.
+// 직업과 출신: D&D의 클래스와 배경을 따른다. 새 모험가를 만들 때 고른다 (docs/combat.md 6장).
+// 직업은 생명 주사위(체력)와 어울리는 능력치, 특기 하나를 준다. 출신은 능력치 셋 가운데 +2와 +1(또는 셋에 +1씩), 익힌 기술 하나, 시작 재주 하나, 짐을 준다.
+// 아직 없는 것(주문, 판정, 내성)은 지금 있는 규칙(불, 추위, 회복, 만들기)에 맞춰 옮겼다. 새 직업이나 출신은 여기에 한 줄이면 된다.
 import { type Item, ITEM } from "./items";
-import { MOST_STAT, needs, type Skill, type Stat, type Stats, statsOf } from "./growth";
+import { MOST_STAT, needs, type Skill, SKILLS, type Stat, type Stats, statsOf } from "./growth";
 import type { Player } from "./types";
+import type { World } from "./world";
 
-/** 특기가 바꾸는 값. 모두 곱하는 몫이고, 적지 않으면 1이다. */
+/** 특기와 재주가 바꾸는 값. PLUS에 있는 것은 더하고, 나머지는 곱하는 몫이다. */
 export interface Perk {
-  /** 무기 피해 (growth.might), 약점 피해의 더함, 뜨거운 날의 화염 피해 (combat). */
-  hurt?: number; crit?: number; fire?: number;
-  /** 저절로 차는 체력 (elements.feel)과 스태미나 (world.step). */
-  heal?: number; wind?: number;
-  /** 덤불, 작물, 물을 헤칠 때 느려지는 몫 (world.step). */
-  wade?: number;
-  /** 추위에 어는 빠르기 (climate), 음식으로 차는 체력 (jobs.eat), 만드는 시간 (craft). */
-  chill?: number; feast?: number; craft?: number;
+  /** 무기 피해 (growth.might), 체력이 절반 아래일 때의 무기 피해, 몬스터에게 주는 피해, 뜨거운 무기의 화염 피해 (combat). */
+  hurt?: number; rage?: number; hunt?: number; fire?: number;
+  /** 저절로 차는 체력 (elements.feel)과 다친 뒤 회복이 시작되기까지, 스태미나 회복 (world.step). */
+  heal?: number; rest?: number; wind?: number;
+  /** 덤불, 작물, 물을 헤칠 때 느려지는 몫, 걷고 뛰는 빠르기 (world.step). */
+  wade?: number; pace?: number;
+  /** 불에 다치는 몫, 추위에 어는 빠르기, 음식으로 차는 체력, 만드는 시간, 던지고 밀치는 힘, 기술 경험치. */
+  burn?: number; chill?: number; feast?: number; craft?: number; fling?: number; learn?: number;
+  /** 더하는 것: 약점 피해의 배수, 추가 수확의 확률, 몬스터가 알아채는 거리(칸, 준다), 최대 체력, 몬스터를 쓰러뜨리면 차는 체력. */
+  crit?: number; luck?: number; hush?: number; tough?: number; reap?: number;
 }
-export interface Calling { name: string; about: string; trait: string; perk: Perk; /** 어울리는 능력치 (STATS의 차례). */ stats: number[] }
+const PLUS = new Set<keyof Perk>(["crit", "luck", "hush", "tough", "reap"]);
+export interface Calling { name: string; about: string; /** 생명 주사위. */ die: 6 | 8 | 10 | 12; trait: string; effect: string; perk: Perk; /** 곁(AURA)의 동료에게도 미치는 것. */ aura?: Perk; /** 어울리는 능력치 (STATS의 차례). */ stats: number[] }
+export const AURA = 6;
 export const CLASSES = {
-  fighter: { name: "전사", about: "무기를 가장 잘 다룬다. 앞에 서서 버틴다", trait: "무기 피해 +10%", perk: { hurt: 1.1 }, stats: [15, 13, 14, 8, 12, 10] },
-  rogue: { name: "도적", about: "빈틈을 찾아 정확히 찌른다", trait: "약점 공격 피해 +25%", perk: { crit: 0.25 }, stats: [10, 15, 13, 14, 12, 8] },
-  ranger: { name: "사냥꾼", about: "숲과 물가를 제집처럼 다닌다", trait: "덤불, 작물, 얕은 물에서 절반만 느려진다", perk: { wade: 0.5 }, stats: [12, 15, 13, 10, 14, 8] },
-  wizard: { name: "마법사", about: "불과 원소의 성질을 배웠다", trait: "달구거나 불붙인 무기의 화염 피해 +40%", perk: { fire: 1.4 }, stats: [8, 13, 14, 15, 12, 10] },
-  cleric: { name: "성직자", about: "기도로 몸을 다스린다", trait: "저절로 회복하는 체력 두 배", perk: { heal: 2 }, stats: [13, 8, 14, 10, 15, 12] },
-  bard: { name: "음유시인", about: "노래로 지치지 않고 길을 간다", trait: "스태미나 회복 +30%", perk: { wind: 1.3 }, stats: [8, 14, 13, 12, 10, 15] },
+  barbarian: { name: "바바리안", about: "분노를 힘으로 바꾸는 전사", die: 12, trait: "분노", effect: "체력이 절반 아래면 무기 피해 +25%", perk: { rage: 1.25 }, stats: [15, 13, 14, 10, 12, 8] },
+  bard: { name: "바드", about: "노래로 동료의 기운을 북돋운다", die: 8, trait: "고취", effect: "스태미나 회복 +20%. 곁의 동료도 +15%", perk: { wind: 1.2 }, aura: { wind: 1.15 }, stats: [8, 14, 12, 13, 10, 15] },
+  cleric: { name: "클레릭", about: "신의 힘을 빌려 상처를 돌본다", die: 8, trait: "치유의 기도", effect: "저절로 회복하는 체력 두 배. 곁의 동료는 +50%", perk: { heal: 2 }, aura: { heal: 1.5 }, stats: [14, 8, 13, 10, 15, 12] },
+  druid: { name: "드루이드", about: "자연과 하나가 되어 살아간다", die: 8, trait: "자연의 걸음", effect: "덤불, 작물, 얕은 물에서 거의 느려지지 않는다", perk: { wade: 0.3 }, stats: [8, 12, 14, 13, 15, 10] },
+  fighter: { name: "파이터", about: "모든 무기를 갈고닦은 싸움꾼", die: 10, trait: "재기의 숨", effect: "다친 뒤 5초가 아니라 2초 만에 회복이 시작된다", perk: { rest: 0.4 }, stats: [15, 14, 13, 8, 10, 12] },
+  monk: { name: "몽크", about: "몸과 마음을 수련한 무술가", die: 8, trait: "날랜 발", effect: "걷고 뛰는 속도 +10%", perk: { pace: 1.1 }, stats: [12, 15, 13, 10, 14, 8] },
+  paladin: { name: "팔라딘", about: "맹세를 지키는 성스러운 기사", die: 10, trait: "수호의 기운", effect: "무기 피해 +5%. 곁의 동료와 함께 받는 피해 -10%", perk: { hurt: 1.05 }, aura: {}, stats: [15, 10, 13, 8, 12, 14] },
+  ranger: { name: "레인저", about: "사냥감을 끝까지 쫓는 야생의 추적자", die: 10, trait: "사냥꾼의 눈", effect: "몬스터에게 주는 피해 +15%", perk: { hunt: 1.15 }, stats: [12, 15, 13, 8, 14, 10] },
+  rogue: { name: "로그", about: "빈틈을 노리는 재주꾼", die: 8, trait: "급소 찌르기", effect: "약점 공격 피해 +25%", perk: { crit: 0.25 }, stats: [12, 15, 13, 14, 10, 8] },
+  sorcerer: { name: "소서러", about: "핏줄에 용의 마력이 흐른다", die: 6, trait: "용의 핏줄", effect: "불에 절반만 다치고, 뜨거운 무기의 화염 피해 +15%", perk: { burn: 0.5, fire: 1.15 }, stats: [10, 13, 14, 8, 12, 15] },
+  warlock: { name: "워락", about: "이계의 존재와 계약해 힘을 얻었다", die: 8, trait: "계약의 축복", effect: "몬스터를 쓰러뜨리면 체력 12 회복", perk: { reap: 12 }, stats: [8, 14, 13, 12, 10, 15] },
+  wizard: { name: "위저드", about: "책으로 원소의 이치를 익힌 학자", die: 6, trait: "원소 부여", effect: "달구거나 불붙인 무기의 화염 피해 +40%", perk: { fire: 1.4 }, stats: [8, 12, 13, 15, 14, 10] },
 } satisfies Record<string, Calling>;
 export type ClassId = keyof typeof CLASSES;
+/** 생명 주사위가 바꾸는 최대 체력. 8면이 보통이다. */
+const DIE = { 6: -10, 8: 0, 10: 10, 12: 20 };
 
-export interface Origin { name: string; about: string; /** 더하는 능력치: 앞은 2, 뒤는 1. */ up: [Stat, Stat]; /** 1레벨로 시작하는 기술. */ skill?: Skill; trait?: string; perk?: Perk; /** 가지고 오는 것. */ kit: Partial<Record<Item, number>> }
+/** 시작 재주. 여러 출신이 같은 재주를 줄 수 있다. */
+export const FEATS = {
+  faith: ["마법 입문: 신성", "저절로 회복하는 체력 +25%", { heal: 1.25 }], nature: ["마법 입문: 자연", "추위에 절반만 빠르게 언다", { chill: 0.5 }], arcane: ["마법 입문: 비전", "뜨거운 무기의 화염 피해 +20%", { fire: 1.2 }],
+  crafter: ["제작자", "만드는 시간 -20%", { craft: 0.8 }], skilled: ["다재다능", "기술 경험치 +20%", { learn: 1.2 }], alert: ["경계", "몬스터가 1칸 더 가까이 와야 알아챈다", { hush: 1 }], musician: ["연주자", "스태미나 회복 +10%", { wind: 1.1 }],
+  tough: ["강골", "최대 체력 +15", { tough: 15 }], healer: ["치료사", "음식으로 회복하는 체력 +25%", { feast: 1.25 }], lucky: ["행운", "추가 수확 확률 +5%", { luck: 0.05 }], brawler: ["선술집 싸움꾼", "던지고 밀치는 힘 +20%", { fling: 1.2 }], savage: ["맹렬한 공격", "무기 피해 +5%", { hurt: 1.05 }],
+} satisfies Record<string, [string, string, Perk]>;
+export interface Origin { name: string; about: string; /** 올릴 수 있는 능력치 셋. */ up: [Stat, Stat, Stat]; feat: keyof typeof FEATS; /** 1레벨로 시작하는 기술. */ skill: Skill; /** 가지고 오는 것. */ kit: Partial<Record<Item, number>> }
 export const ORIGINS = {
-  farmer: { name: "농부", about: "평생 흙을 만지며 자랐다", up: ["con", "wis"], skill: "farm", kit: { compost: 6 } },
-  woodcutter: { name: "나무꾼", about: "깊은 숲에서 나무를 베어 살았다", up: ["str", "con"], skill: "gather", kit: { trunk: 3 } },
-  miner: { name: "광부", about: "어두운 굴에서 돌을 캤다", up: ["str", "wis"], skill: "gather", kit: { stone: 10, coal: 3 } },
-  soldier: { name: "병사", about: "성벽을 지키던 사람", up: ["con", "str"], skill: "fight", kit: { torch: 3 } },
-  smith: { name: "대장장이", about: "망치와 불 곁에서 손이 여물었다", up: ["str", "int"], trait: "만드는 시간 -15%", perk: { craft: 0.85 }, kit: { flint: 1, coal: 5 } },
-  cook: { name: "요리사", about: "여관 부엌에서 일했다", up: ["cha", "wis"], trait: "음식으로 회복하는 체력 +25%", perk: { feast: 1.25 }, kit: { skewer: 6 } },
-  scholar: { name: "학자", about: "책 더미 속에서 세상을 배웠다", up: ["int", "wis"], trait: "만드는 시간 -10%", perk: { craft: 0.9 }, kit: { lamp: 1 } },
-  drifter: { name: "떠돌이", about: "사철 길 위에서 잤다", up: ["dex", "con"], trait: "추위에 절반만 빠르게 언다", perk: { chill: 0.5 }, kit: { campfire: 1, flint: 1 } },
+  acolyte: { name: "수행사제", about: "사원에서 기도하며 밭을 돌보았다", up: ["int", "wis", "cha"], feat: "faith", skill: "farm", kit: { lamp: 1 } },
+  artisan: { name: "장인", about: "공방에서 손기술을 익혔다", up: ["str", "dex", "int"], feat: "crafter", skill: "gather", kit: { plank: 8, rope: 2 } },
+  charlatan: { name: "사기꾼", about: "그럴듯한 말로 여러 신분을 살았다", up: ["dex", "con", "cha"], feat: "skilled", skill: "gather", kit: { rope: 3 } },
+  criminal: { name: "범죄자", about: "뒷골목에서 눈에 띄지 않는 법을 배웠다", up: ["dex", "con", "int"], feat: "alert", skill: "fight", kit: { rope: 2, torch: 2 } },
+  entertainer: { name: "예능인", about: "장터와 축제를 돌며 무대에 섰다", up: ["str", "dex", "cha"], feat: "musician", skill: "fight", kit: { torch: 4 } },
+  farmer: { name: "농부", about: "흙을 일구며 튼튼하게 자랐다", up: ["str", "con", "wis"], feat: "tough", skill: "farm", kit: { compost: 6 } },
+  guard: { name: "경비병", about: "성문 위에서 밤을 새웠다", up: ["str", "int", "wis"], feat: "alert", skill: "fight", kit: { torch: 3 } },
+  guide: { name: "길잡이", about: "길 없는 들과 숲으로 사람을 이끌었다", up: ["dex", "con", "wis"], feat: "nature", skill: "gather", kit: { campfire: 1, flint: 1 } },
+  hermit: { name: "은둔자", about: "외딴 오두막에서 약초를 키웠다", up: ["con", "wis", "cha"], feat: "healer", skill: "farm", kit: { skewer: 4, flint: 1 } },
+  merchant: { name: "상인", about: "마차를 끌고 도시를 오갔다", up: ["con", "int", "cha"], feat: "lucky", skill: "gather", kit: { crate: 1, rope: 1 } },
+  noble: { name: "귀족", about: "저택에서 예법과 검술을 배웠다", up: ["str", "int", "cha"], feat: "skilled", skill: "fight", kit: { lamp: 1 } },
+  sage: { name: "현자", about: "도서관과 약초원에서 세월을 보냈다", up: ["con", "int", "wis"], feat: "arcane", skill: "farm", kit: { coal: 4 } },
+  sailor: { name: "선원", about: "거친 바다와 항구의 싸움판을 겪었다", up: ["str", "dex", "wis"], feat: "brawler", skill: "gather", kit: { rope: 4 } },
+  scribe: { name: "서기", about: "조용한 방에서 글을 옮겨 적었다", up: ["dex", "int", "wis"], feat: "skilled", skill: "farm", kit: { lamp: 1 } },
+  soldier: { name: "병사", about: "전장에서 살아남는 법을 몸으로 익혔다", up: ["str", "dex", "con"], feat: "savage", skill: "fight", kit: { torch: 2, coal: 2 } },
+  wayfarer: { name: "방랑자", about: "거리에서 자라 정처 없이 떠돌았다", up: ["dex", "wis", "cha"], feat: "lucky", skill: "gather", kit: { campfire: 1 } },
 } satisfies Record<string, Origin>;
 export type OriginId = keyof typeof ORIGINS;
-/** 고른 것. 비어 있으면 정하지 않았다. */
-export interface Self { calling: ClassId | ""; origin: OriginId | "" }
+/** 출신의 능력치를 나누는 법: [+2, +1]의 자리. 마지막은 셋에 +1씩이다. */
+export const SPREADS: [number, number][] = [[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1], [-1, -1]];
+/** 고른 것. 비어 있으면 정하지 않았다. spread는 SPREADS의 차례다. */
+export interface Self { calling: ClassId | ""; origin: OriginId | ""; spread: number }
+export const NOBODY: Self = { calling: "", origin: "", spread: 0 };
 export const CLASS_LIST = Object.entries(CLASSES) as [ClassId, Calling][], ORIGIN_LIST = Object.entries(ORIGINS) as [OriginId, Origin][];
 export const isClass = (k: unknown): k is ClassId => typeof k === "string" && Object.hasOwn(CLASSES, k);
 export const isOrigin = (k: unknown): k is OriginId => typeof k === "string" && Object.hasOwn(ORIGINS, k);
+/** 53판의 출신을 가장 가까운 것으로 옮긴다. */
+const OLD: Record<string, OriginId> = { woodcutter: "guide", miner: "artisan", smith: "artisan", cook: "hermit", scholar: "sage", drifter: "wayfarer" };
 /** 망가지거나 모르는 값은 정하지 않은 것으로 읽는다. */
-export const selfOf = (q?: { calling?: unknown; origin?: unknown } | null): Self => ({ calling: isClass(q?.calling) ? q.calling : "", origin: isOrigin(q?.origin) ? q.origin : "" });
-/** 직업과 출신의 특기를 곱한 몫. crit만은 더한다. */
+export const selfOf = (q?: { calling?: unknown; origin?: unknown; spread?: unknown } | null): Self => {
+  const o = typeof q?.origin === "string" ? OLD[q.origin] ?? q.origin : "";
+  return { calling: isClass(q?.calling) ? q.calling : "", origin: isOrigin(o) ? o : "", spread: typeof q?.spread === "number" && SPREADS[q.spread] ? q.spread : 0 };
+};
+/** 직업의 특기와 출신의 재주를 합친 몫. */
 export function perk(p: Partial<Self>, k: keyof Perk): number {
-  const a = (p.calling ? (CLASSES[p.calling] as Calling).perk[k] : undefined), b = p.origin ? (ORIGINS[p.origin] as Origin).perk?.[k] : undefined;
-  return k === "crit" ? (a ?? 0) + (b ?? 0) : (a ?? 1) * (b ?? 1);
+  const plus = PLUS.has(k), a = p.calling ? (CLASSES[p.calling] as Calling).perk[k] : undefined, b = p.origin ? (FEATS[ORIGINS[p.origin].feat][2] as Perk)[k] : undefined;
+  return plus ? (a ?? 0) + (b ?? 0) : (a ?? 1) * (b ?? 1);
 }
+/** 최대 체력에 더하는 몫: 생명 주사위와 강골. */
+export const sturdy = (p: Partial<Self>): number => (p.calling ? DIE[CLASSES[p.calling].die] : 0) + perk(p, "tough");
 /** 출신이 더하는 능력치. */
-export const bonus = (o: OriginId | ""): Partial<Stats> => (o ? { [ORIGINS[o].up[0]]: 2, [ORIGINS[o].up[1]]: 1 } : {});
-export const natural = (c: ClassId | ""): Stats => statsOf(c ? CLASSES[c].stats : CLASSES.fighter.stats);
+export function bonus(q: Self): Partial<Stats> {
+  if (!q.origin) return {};
+  const up = ORIGINS[q.origin].up, [a, b] = SPREADS[q.spread] ?? SPREADS[0];
+  return a < 0 ? Object.fromEntries(up.map((k) => [k, 1])) : { [up[a]]: 2, [up[b]]: 1 };
+}
+export const natural = (c: ClassId | ""): Stats => statsOf(CLASSES[c || "fighter"].stats);
 /** 새 모험가에게 직업과 출신을 준다: 능력치, 처음 기술, 짐. */
 export function settleSelf(p: Player, self: Self, stats: Stats, kit = true): void {
-  (p.calling = self.calling), (p.origin = self.origin), (p.stats = { ...stats });
+  Object.assign(p, self), (p.stats = { ...stats });
   if (!self.origin) return;
   const o: Origin = ORIGINS[self.origin];
-  for (const [k, n] of Object.entries(bonus(self.origin)) as [Stat, number][]) p.stats[k] = Math.min(MOST_STAT, p.stats[k] + n);
-  if (o.skill) p.skills[o.skill] = Math.max(p.skills[o.skill], needs(1));
+  for (const [k, n] of Object.entries(bonus(self)) as [Stat, number][]) p.stats[k] = Math.min(MOST_STAT, p.stats[k] + n);
+  p.skills[o.skill] = Math.max(p.skills[o.skill], needs(1));
   if (kit) for (const [k, n] of Object.entries(o.kit) as [Item, number][]) if (k in ITEM) p.bag[k] += n;
 }
+export const callings = {
+  /** 제 몫에, 곁에 있는 동료의 기운을 곱한다. 같은 직업이 여럿이어도 한 번만 친다. */
+  blessed(this: World, p: Player, k: keyof Perk): number {
+    let best = 1;
+    for (const q of this.players) if (q !== p && !q.down && q.calling && Math.hypot(q.x - p.x, q.z - p.z) < AURA) best = Math.max(best, (CLASSES[q.calling] as Calling).aura?.[k] ?? 1);
+    return perk(p, k) * best;
+  },
+  /** 받는 피해의 몫. 팔라딘과 그 곁에 있으면 준다. */
+  guarded(this: World, p: Player): number {
+    return this.players.some((q) => !q.down && q.calling === "paladin" && Math.hypot(q.x - p.x, q.z - p.z) < AURA) ? 0.9 : 1;
+  },
+};
+export const skillName = (k: Skill): string => SKILLS.find(([q]) => q === k)![1];

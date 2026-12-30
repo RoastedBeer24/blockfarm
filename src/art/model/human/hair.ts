@@ -7,7 +7,7 @@ import type { ModelDef, Texel, V3 } from "../types";
 import { bones, N } from "./rig";
 
 /** front에는 앞머리가 모인다. 앞머리와 뒷머리는 따로 고른다. */
-type Hand = ReturnType<typeof sculpt> & { front: ReturnType<typeof sculpt> };
+type Hand = ReturnType<typeof sculpt> & { front: ReturnType<typeof sculpt>; /** 바탕이 옆에서 내려온 높이와, 귀 앞 가닥의 끝 (오른쪽, 왼쪽). */ side?: number; ear?: Partial<Record<Side, [at: number, tip: number]>>; /** 면마다의 가닥 [자리, 너비, 끝]. */ rows?: Partial<Record<Side, [number, number, number][]>> };
 /** 가마(머리카락이 도는 중심)의 자리. */
 const WHORL = [0.6, 1.4];
 /** 가닥의 색: 한쪽 모서리는 빛, 반대쪽은 그늘이라 가닥마다 부피가 생긴다. 끝으로 갈수록 어둡다. */
@@ -38,6 +38,8 @@ interface Clump { at: number; w: number; top: number; tip: number; tilt?: number
 /** 가닥 하나: 넓은 몸통에 좁은 끝을 잇는다. at은 면을 따라간 자리(앞뒤는 x, 옆은 z), tilt는 끝이 쏠리는 각도, out은 머리에서 뜬 정도. */
 function clump(hand: Hand, side: Side, c: Clump): void {
   const h = side === "F" ? hand.front : hand;
+  if (c.top > 8 && Math.abs(c.tilt ?? 0) < 24) ((hand.rows ??= {})[side] ??= []).push([c.at, c.w, c.tip]);
+  if ((side === "R" || side === "L") && c.at < -1.5 && c.top > 8 && c.at < (hand.ear?.[side]?.[0] ?? 0)) (hand.ear ??= {})[side] = [c.at, c.tip];
   const thick = c.thick ?? 1.3, out = c.out ?? 0, tilt = c.tilt ?? 0, len = c.top - c.tip, cut = c.tip + Math.min(2.6, len * 0.3), k = c.taper ?? 0.68, w = c.w / 2, s = Math.sign(tilt);
   const face = { F: -4.9, B: 4.5, R: 5.4, L: -5.4 }[side], dir = side === "F" || side === "L" ? -1 : 1;
   const box = (a: number, b: number, lo: number, hi: number, d0: number, d1: number): [V3, V3] => {
@@ -57,6 +59,7 @@ const both = (h: Hand, c: Clump): void => {
 };
 /** 머리통을 덮는 바탕. side와 back은 옆과 뒤에서 내려오는 높이 (N에서 잰다). */
 function base(h: Hand, side: number, back: number): void {
+  h.side = side;
   h.add("head", [-5.8, N + side, -4.3], [5.8, N + 10.6, 5], strand({ ring: true }));
   h.add("head", [-5.6, N + back, 2.2], [5.6, N + side + 0.5, 5.1], strand({ lift: -0.2 }));
   h.add("head", [-5.4, N + 9.4, -4.9], [5.4, N + 11, 5.1], strand());
@@ -94,6 +97,8 @@ function tint(name: string, h: Hand): void {
   const at = mid(front.reduce((a, b) => (far(b) < far(a) ? b : a)));
   for (const b of front) if (Math.abs(mid(b) - at) < 0.7) b.paint = recolor(b.paint, D.streak, () => true);
 }
+/** 가닥을 성기게 드리운 앞머리. */
+const LOOSE = new Set(["thin", "strands", "lock", "back", "split", "rise", "curly"]);
 const BALD = ["bald", "shaved", "crop"];
 /** 이름 하나로 뒷머리(hair-)와 앞머리(bang-)를 만든다. 비어 있는 쪽은 만들지 않는다. */
 const make = (name: string, fn: (h: Hand) => void): ModelDef[] => {
@@ -101,6 +106,23 @@ const make = (name: string, fn: (h: Hand) => void): ModelDef[] => {
   fn(h);
   // 앞머리가 드리운 그늘. 이마를 드러낸 머리에는 없다
   if (h.front.boxes.length > 4 && !["back", "lock"].includes(name)) h.front.add("head", [-5.45, N + 7.6, -5.2], [5.45, N + 9.8, -5.05], () => D.skin[1]);
+  // 관자놀이: 앞머리와 옆의 가닥이 만나는 모서리를 메운다. 어떤 앞머리와 짝지어도 그 사이로 살이 비치지 않는다
+  if (h.side !== undefined) for (const [s, k] of [["R", 1], ["L", -1]] as const) {
+    const lo = Math.min(7.6, (h.ear?.[s]?.[1] ?? h.side) + 0.7), dark = strand({ lift: -0.2, tip: true });
+    h.add("head", [k > 0 ? 4.95 : -6.05, N + lo, -5.35], [k > 0 ? 6.05 : -4.95, N + 10.5, -2.9], dark);
+  }
+  // 이웃한 가닥 사이로 살이 실처럼 비치지 않게 어두운 머리칼을 받친다. 일부러 성기게 드리운 앞머리는 그대로 둔다
+  for (const s of ["F", "R", "L"] as const) {
+    const row = [...(h.rows?.[s] ?? [])].sort((a, b) => a[0] - b[0]);
+    if (s === "F" && LOOSE.has(name)) continue;
+    row.slice(1).forEach(([at, w, tip], i) => {
+      const [a0, , t0] = row[i], lo = Math.max(tip, t0) + 0.5, hi = s === "F" ? 10.4 : Math.max(lo + 1, (h.side ?? 5) + 1);
+      if (lo > hi - 0.6 || at - a0 > w + 1.6) return;
+      const deep = 0.02 * (i % 4), dark = strand({ lift: -0.22, tip: true });
+      if (s === "F") h.front.add("head", [a0, N + lo, -5.34 - deep], [at, N + hi, -5.12 - deep], dark);
+      else { const k = s === "R" ? 1 : -1, x = [k * 5.42, k * (5.66 + deep)].sort((p, q) => p - q); h.add("head", [x[0], N + lo, a0], [x[1], N + hi, at], dark); }
+    });
+  }
   tint(name, h);
   return ([["hair", h.boxes], ["bang", h.front.boxes]] as const).filter(([, b]) => b.length).map(([k, boxes]) => ({ name: `${k}-${name}`, bones, boxes, anims: [], density: 2 }));
 };
@@ -264,6 +286,7 @@ const made: ModelDef[] = [
   // 곱슬: 크고 작은 덩이가 뭉게뭉게 얹혔다
   ...make("curly", (h) => {
     base(h, 4.6, 1.6);
+    h.ear = { R: [-4, 2], L: [-4, 2] };
     [[4.9, 7, 1.5], [3, 8.6, 1.75], [0.6, 9, 1.8], [-1.9, 8.7, 1.75], [-4.3, 7.8, 1.7]].forEach(([x, y, r], i) => curl(h.front, "head", x, y, -5.2, r, i));
     for (const s of [-1, 1]) [[-3.4, 7.6, 1.9], [-3.2, 4.4, 1.6], [-0.4, 8.2, 2], [0, 4.8, 2], [2.6, 7, 2.1], [2.8, 3.2, 1.9], [4.4, 1.2, 1.6]].forEach(([z, y, r], i) => curl(h, "head", s * 6, y, z, r, i + 3));
     [[-4.4, 7.6, 2.1], [-1.6, 8.2, 2.1], [1.4, 7.8, 2.2], [4.3, 7.4, 2], [-3.2, 4.2, 2.1], [0, 4.4, 2.2], [3.2, 4, 2.1], [-4.4, 1.2, 1.8], [-1.6, 0.8, 1.9], [1.5, 1, 1.9], [4.3, 1.2, 1.7]].forEach(([x, y, r], i) => curl(h, "head", x, y, 5.2, r, i));
@@ -302,6 +325,7 @@ const made: ModelDef[] = [
   }),
   // 짧게 친 머리
   ...make("crop", (h) => {
+    h.side = 5.4;
     h.add("head", [-5.75, N + 5.4, -4.4], [5.75, N + 10.4, 4.95], strand({ ring: true }));
     h.add("head", [-5.55, N + 3, 1.6], [5.55, N + 5.8, 5], strand({ lift: -0.22 }));
     h.add("hairCrown", [-5.3, N + 9.6, -5], [5.3, N + 11.4, 5], strand());
@@ -449,6 +473,7 @@ const made: ModelDef[] = [
   // 부푼: 크게 부풀린 곱슬
   ...make("puff", (h) => {
     base(h, 4.6, 1.6);
+    h.ear = { R: [-4, 2.2], L: [-4, 2.2] };
     // 공 모양으로 고르게 박은 덩이. 얼굴 앞은 비운다
     let k = 0;
     for (let i = 0; i < 46; i++) {
@@ -549,6 +574,10 @@ const made: ModelDef[] = [
   // 옆을 민: 한쪽은 짧게 밀고 반대쪽으로 넘겼다
   ...make("undercut", (h) => {
     buzz(h, 5);
+    // 민 쪽의 관자놀이까지 짧은 털이 이어진다
+    h.pair("head", [4.95, N + 3.6, -5.32], [5.74, N + 10.3, -2.5], (t) => pick(D.hair, on(t).low < 0.5 ? 0.25 : 0.38));
+    // 넘긴 쪽의 뒤 모서리
+    h.add("head", [-5.9, N + 3, 3.2], [-4.6, N + 10.2, 5.2], strand({ lift: -0.2, tip: true }));
     h.add("hairCrown", [-5.4, N + 9.4, -5], [5.2, N + 11.6, 5], strand());
     for (const [z, y, w] of [[-3.6, 2.2, 2.7], [-1, 1.2, 2.9], [1.8, 1.8, 2.9], [4.1, 3, 2.4]]) clump(h, "L", { at: z, w, top: 10.6, tip: y, out: 0.3, tilt: -4, taper: 0.6 });
     for (const [i, z] of [-3.4, -0.6, 2.2, 4.2].entries()) h.bar("hairTop", [3.6, N + 11.4, z], [-5, N + 12 + (i % 2) * 0.25, z + 0.3], 2.8, 1.5, strand({ lift: i % 2 ? 0.08 : 0 }));
@@ -633,6 +662,7 @@ const made: ModelDef[] = [
   // 굵게 꼰: 여러 줄을 굵게 꼬아 늘어뜨렸다
   ...make("dread", (h) => {
     base(h, 4.6, 2);
+    h.ear = { R: [-4, 0], L: [-4, 0] };
     const rope = (bone: string, x: number, z: number, y0: number, y1: number, i: number) => {
       const n = 3, d = (y0 - y1) / n;
       for (let k = 0; k < n; k++) h.add(bone, [x - 0.85, N + y0 - d * (k + 1) - 0.2, z - 0.85], [x + 0.85, N + y0 - d * k, z + 0.85], strand({ ring: false, lift: (i + k) % 2 ? 0.1 : -0.08, tip: k === n - 1 }), [0, (i * 31 + k * 40) % 90, 0]);
@@ -674,7 +704,7 @@ const made: ModelDef[] = [
   ...make("slick", (h) => {
     base(h, 5.2, 1.6);
     for (const [at, tip] of [[-2.8, 5], [0, 3.8], [2.8, 2.6]]) both(h, { at, w: 2.9, top: 10.4, tip, tilt: -40, out: 0.05, thick: 0.8, taper: 0.9 });
-    for (const [at, tip, out] of [[-4, 0.6, 0], [-1.4, 0, 0.25], [1.4, 0, 0.25], [4, 0.6, 0]]) clump(h, "B", { at, w: 2.9, top: 10.2, tip, out, thick: 0.9, taper: 0.85 });
+    for (const [at, tip, out] of [[-4, 0.6, 0], [-1.4, 0, 0.25], [1.4, 0, 0.4], [4, 0.6, 0.1]]) clump(h, "B", { at, w: 2.9, top: 10.2, tip, out, thick: 0.9, taper: 0.85 });
     for (const [i, x] of [-4, -2, 0, 2, 4].entries()) h.bar("hairTop", [x, N + 10.9, -4.2], [x * 0.94, N + 11.3 + (i % 2) * 0.16, 4.4], 2.1, 1, strand({ lift: i % 2 ? 0.12 : 0 }));
   }),
   // 풍성하게 묶은: 높이 묶은 갈래가 크게 부풀어 허리까지 내려온다

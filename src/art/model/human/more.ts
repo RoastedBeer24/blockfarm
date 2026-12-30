@@ -4,6 +4,7 @@
 import { cel, cloth, D, flat, from, hash, mat, on, type Paint, pick, sculpt, wood } from "../kit";
 import type { ModelDef } from "../types";
 import { bones, HIP, N } from "./rig";
+import { whiskers } from "./wear";
 
 type Hand = ReturnType<typeof sculpt>;
 type Trio = [number, number, number];
@@ -42,19 +43,21 @@ export const more: ModelDef[] = [
     h.add("head", [-1, N + 7.2, 6.1], [1, N + 9.4, 7.8], mat(D.accent, { lift: 0.2 }));
     h.pair("head", [0.4, N + 1.2, 6.4], [2.4, N + 7.8, 7.1], silk, [0, 0, 12], [0.8, N + 7.6, 6.8]);
   }),
+  // 여기부터 다섯은 앞을 보고 단다: 정면과 비스듬한 쪽에서 제 모양이 보인다
   left("pin-bow", (h) => {
     const silk = cloth(D.accent, { fold: 0.25 });
-    for (const s of [-1, 1]) h.add("head", [6.4, N + 7.6, -1 + s * 1.5 - 1.3], [7.5, N + 10, -1 + s * 1.5 + 1.3], silk, [s * -18, 0, 0], [7, N + 8.8, -1]);
-    h.add("head", [6.5, N + 8.1, -1.7], [7.9, N + 9.6, -0.3], mat(D.accent, { lift: 0.2 }));
-    for (const s of [-1, 1]) h.add("head", [6.6, N + 4.6, -1 + s * 0.9 - 0.6], [7.2, N + 8.4, -1 + s * 0.9 + 0.6], silk, [s * -10, 0, 0], [7, N + 8.4, -1]);
+    for (const s of [-1, 1]) h.add("head", [4.4 + s * 1.5 - 1.2, N + 7.8, -7.1], [4.4 + s * 1.5 + 1.2, N + 10, -6.2], silk, [0, 0, s * 20], [4.4, N + 8.9, -6.6]);
+    for (const s of [-1, 1]) h.add("head", [4.4 + s * 0.8 - 0.55, N + 5.4, -6.9], [4.4 + s * 0.8 + 0.55, N + 8.4, -6.3], silk, [0, 0, s * 12], [4.4, N + 8.6, -6.6]);
+    h.add("head", [3.7, N + 8.1, -7.5], [5.1, N + 9.6, -6.25], mat(D.accent, { lift: 0.22 }));
   }),
   left("pin-clip", (h) => {
-    h.add("head", [6.4, N + 7.8, -4], [7.2, N + 8.7, -0.8], mat(D.accent)), h.add("head", [6.42, N + 6.3, -3.8], [7.18, N + 7.2, -0.9], mat(D.accent, { lift: 0.15 }));
+    h.add("head", [2.9, N + 8.2, -6.9], [6, N + 9, -6.2], mat(D.accent), [0, 0, -14]), h.add("head", [2.9, N + 6.8, -6.88], [6, N + 7.6, -6.2], mat(D.accent, { lift: 0.18 }), [0, 0, 14]);
   }),
   left("pin-flower", (h) => {
-    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2, y = Math.cos(a) * 1.35, z = Math.sin(a) * 1.35; h.add("head", [6.5, N + 8.4 + y - 0.95, -2 + z - 0.95], [7.3 + (i % 2) * 0.1, N + 8.4 + y + 0.95, -2 + z + 0.95], mat(D.accent, { lift: i % 2 ? 0.1 : 0 }), [(i * 72) % 90, 0, 0]); }
-    h.add("head", [6.7, N + 7.7, -2.7], [7.9, N + 9.1, -1.3], mat(gold));
-    h.add("head", [6.5, N + 6.1, -0.9], [7.1, N + 7.5, 1.3], mat(from("#63b257")), [28, 0, 0]);
+    // 꽃잎 다섯이 가운데를 둘러 벌어지고, 노란 수술이 앞으로 나온다
+    for (let i = 0; i < 5; i++) h.add("head", [3.62, N + 9.3, -7 - (i % 2) * 0.12], [5.18, N + 11, -6.3 - (i % 2) * 0.05], (t) => pick(D.accent, on(t).top < 0.5 ? 0.8 : on(t).low < 0.5 ? 0.3 : 0.6), [0, 0, i * 72 + 18], [4.4, N + 8.7, -6.6]);
+    h.add("head", [3.75, N + 8.05, -7.6], [5.05, N + 9.35, -6.35], mat(gold), [0, 0, 18]);
+    for (const [r, z] of [[-122, -6.62], [-58, -6.7]]) h.add("head", [3.95, N + 9.9, z], [4.85, N + 12, z + 0.4], mat(from("#63b257"), { lift: 0.05 }), [0, 0, r], [4.4, N + 8.7, -6.5]);
   }),
   left("pin-feather", (h) => {
     const plume: Paint = (t) => (Math.abs(on(t).u - on(t).w / 2) < 0.3 ? D.trim[2] : cloth(D.accent)(t));
@@ -73,13 +76,16 @@ export const more: ModelDef[] = [
     for (const z of [1, 2.2, 3.4]) h.add("head", [6.6, N + 9.4, z - 0.45], [7.4, N + 10.3, z + 0.45], mat(D.accent), [45, 0, 0]);
   }),
   left("pin-star", (h) => {
-    for (const a of [0, 45]) h.add("head", [6.5 + a / 400, N + 7.2, -3], [7.2 + a / 400, N + 9.6, -0.6], mat(D.accent, { lift: a ? 0.12 : 0 }), [a, 0, 0]);
-    h.add("head", [6.6, N + 7.8, -2.4], [7.6, N + 9, -1.2], mat(D.trim));
+    // 다섯 갈래의 별: 가운데에서 뻗은 끝이 뾰족하게 좁아진다
+    for (let i = 0; i < 5; i++) for (const [w, a, b, z] of [[0.75, 0.2, 1.3, 0], [0.38, 1.2, 2.1, 0.06]]) h.add("head", [4.4 - w, N + 8.6 + a, -6.95 + z + (i % 2) * 0.05], [4.4 + w, N + 8.6 + b, -6.25 - z - (i % 2) * 0.03], mat(D.accent, { lift: 0.12 }), [0, 0, i * 72], [4.4, N + 8.6, -6.6]);
+    h.add("head", [3.8, N + 8, -7.2], [5, N + 9.2, -6.3], mat(D.trim), [0, 0, 45]);
   }),
   left("pin-leaf", (h) => {
+    // 가지 하나에 잎 셋과 열매 둘
     const leaf = from("#63b257");
-    for (const [i, [y, z, r]] of [[7.4, -3.2, 20], [8.8, -1.2, -12], [7.6, 0.8, 32], [9.2, 1.8, -30]].entries()) h.add("head", [6.45 + i * 0.05, N + y - 0.6, z - 1.3], [7.1 + i * 0.05, N + y + 0.6, z + 1.3], mat(leaf, { lift: i % 2 ? 0.14 : 0 }), [r, 0, 0]);
-    h.add("head", [6.6, N + 8, -0.9], [7.6, N + 9, 0.1], mat(D.accent));
+    h.bar("head", [2.4, N + 9.8, -6.5], [6, N + 7.6, -6.5], 0.5, 0.5, mat(brown));
+    for (const [i, [x, y, r]] of [[2.9, 10.4, 34], [4.6, 9.6, 8], [5.6, 6.9, -40]].entries()) h.add("head", [x - 1.25, N + y - 0.55, -6.95 - i * 0.05], [x + 1.25, N + y + 0.55, -6.4 - i * 0.03], mat(leaf, { lift: i % 2 ? 0.16 : 0 }), [0, 0, r]);
+    for (const [x, y] of [[3.7, 8], [4.9, 7.7]]) h.add("head", [x - 0.5, N + y - 0.5, -7.2], [x + 0.5, N + y + 0.5, -6.3], mat(D.accent));
   }),
   // ---- 손과 팔
   make("hand-short", (h) => {
@@ -434,39 +440,37 @@ export const more: ModelDef[] = [
     h.pair("head", [6.05, N + 0.4, -0.7], [6.45, N + 2.6, -0.3], mat(steel, { lift: 0.15 }));
   }),
   make("beard-stubble", (h) => {
-    // 까칠하게 자란 짧은 수염: 얼굴에 붙은 얇은 한 겹
-    const dot: Paint = (t) => (hash(Math.floor(t.x * 2), Math.floor(t.y * 2), Math.floor(t.z * 2)) < 0.5 ? D.hair[1] : D.skin[1]);
-    h.pair("head", [3.2, N + 1, -5.24], [4.55, N + 2, -4], dot);
-    h.add("head", [-3.05, N - 0.06, -5.24], [3.05, N + 0.55, -4], dot);
-    h.pair("head", [4.3, N + 1.9, -5.22], [5.56, N + 3.4, -4], dot);
+    // 까칠하게 자란 짧은 수염: 얼굴에 붙은 얇은 한 겹. 살빛이 그늘지고 군데군데 털이 보인다
+    const dot: Paint = (t) => (hash(Math.floor(t.x * 2), Math.floor(t.y * 2), Math.floor(t.z * 2)) < 0.16 ? D.hair[1] : D.skin[1]);
+    h.pair("head", [2.9, N + 1, -5.24], [4.54, N + 2, -3.6], dot);
+    h.add("head", [-3.04, N - 0.04, -5.24], [3.04, N + 1, -3.4], dot);
+    h.pair("head", [4.5, N + 1.96, -5.22], [5.54, N + 3, -3.2], dot);
+    h.pair("head", [0.4, N + 2, -5.24], [1.6, N + 2.5, -5.1], dot);
   }),
   make("beard-braided", (h) => {
     // 두 갈래로 땋은 수염
-    const hair: Paint = (t) => pick(D.hair, cel(t) - (hash(Math.floor(t.x * 2), Math.floor(t.y / 2)) < 0.16 ? 0.25 : 0));
-    h.pair("head", [4.6, N + 1.4, -5.7], [5.9, N + 5, -3], hair);
-    h.add("head", [-5, N - 0.6, -5.95], [5, N + 1.5, -3.5], hair);
-    h.add("head", [-3.6, N - 2, -5.85], [3.6, N - 0.4, -3.8], hair);
+    whiskers(h, [-0.9, -1.6, -1.5, -0.4, 0.3]);
     for (const s of [1, -1]) {
-      for (let i = 0; i < 3; i++) h.add("head", [s * 1.9 - 1.1 + i * 0.12, N - 3.8 - i * 1.6, -5.7 - (i % 2) * 0.12], [s * 1.9 + 1.1 - i * 0.12, N - 1.8 - i * 1.6, -4.1], mat(D.hair, { lift: i % 2 ? 0.1 : -0.05 }), [0, 0, (i % 2 ? 1 : -1) * 13]);
-      h.add("head", [s * 1.9 - 0.85, N - 7.7, -5.8], [s * 1.9 + 0.85, N - 6.8, -4], accent);
+      for (let i = 0; i < 3; i++) h.add("head", [s * 1.8 - 1 + i * 0.12, N - 3.8 - i * 1.6, -5.62 - (i % 2) * 0.12], [s * 1.8 + 1 - i * 0.12, N - 1.4 - i * 1.6, -4.2], mat(D.hair, { lift: i % 2 ? 0.1 : -0.05 }), [0, 0, (i % 2 ? 1 : -1) * 13]);
+      h.add("head", [s * 1.8 - 0.85, N - 7.7, -5.76], [s * 1.8 + 0.85, N - 6.8, -4.1], accent);
     }
-    h.pair("head", [0, N + 2, -6.15], [3.1, N + 3.1, -5.3], mat(D.hair, { lift: 0.12 }), [0, 0, -9]);
   }),
   make("deco-half", (h) => {
     // 한쪽 얼굴만 가린 가면: 눈구멍을 비워 둔다
     const porcelain = mat(D.trim);
-    h.add("head", [0.4, N + 5.9, -5.75], [5.8, N + 8, -5.2], porcelain);
-    h.add("head", [0.4, N + 2.6, -5.78], [1, N + 6, -5.22], porcelain);
-    h.add("head", [4.35, N + 2.8, -5.72], [5.8, N + 6, -5.21], porcelain);
-    h.add("head", [1.2, N + 1.2, -5.74], [4.8, N + 2.9, -5.23], porcelain);
+    h.add("head", [0.35, N + 5.6, -5.75], [5.6, N + 8, -5.2], porcelain);
+    h.add("head", [0.35, N + 2.6, -5.78], [0.95, N + 5.8, -5.22], porcelain);
+    h.add("head", [3.7, N + 2.6, -5.72], [5.62, N + 5.8, -5.21], porcelain);
+    h.add("head", [1.2, N + 1.6, -5.74], [5.3, N + 2.95, -5.23], porcelain);
+    h.add("head", [1.6, N + 0.7, -5.7], [4.1, N + 1.8, -5.24], porcelain);
     h.add("head", [2, N + 6.8, -5.95], [3.6, N + 7.4, -5.6], accent);
-    h.add("head", [5.5, N + 5.4, -5.5], [6.2, N + 6, 5.2], mat(D.shoe));
+    h.add("head", [5.44, N + 5.4, -5.2], [5.64, N + 6, 5.2], mat(D.shoe));
   }),
   make("deco-bandage", (h) => {
-    // 한쪽 눈에 감은 붕대
-    const wrap: Paint = (t) => (on(t).n !== 1 && Math.floor(t.y * 2 + t.x * 0.5) % 3 === 0 ? D.trim[1] : pick(D.trim, 0.6));
-    h.add("head", [-5.75, N + 3, -5.72], [-0.6, N + 6.2, -5.2], wrap, [0, 0, 6], [-3, N + 4.6, -5.4]);
-    h.add("head", [-0.9, N + 5.6, -5.7], [5.75, N + 7, -5.22], wrap, [0, 0, 10], [0, N + 6, -5.4]);
+    // 한쪽 눈에 감은 붕대: 눈을 덮고 이마를 비스듬히 지난다
+    const wrap: Paint = (t) => (on(t).n !== 1 && Math.floor(t.y * 2) % 3 === 0 ? D.trim[1] : pick(D.trim, 0.6));
+    h.add("head", [-5.62, N + 2.6, -5.72], [-0.7, N + 6.1, -5.2], wrap);
+    h.add("head", [-0.9, N + 5.6, -5.7], [5.5, N + 7.1, -5.22], wrap, [0, 0, 10], [0, N + 6, -5.4]);
   }),
   make("deco-wide", (h) => {
     // 알이 큰 안경

@@ -1,6 +1,6 @@
 // 함께하기: 방장이 모두의 입력을 모아 순간마다 나눠 주고, 저마다 같은 계산을 돌린다. 그래서 오가는 것은 입력뿐이다.
 // 새로 들어온 사람과 어긋난 사람에게만 세상을 통째로 보낸다. 줄(Wire)만 바꾸면 다른 기기와도 이을 수 있다. 지금은 같은 브라우저의 창끼리다.
-import { type Self, selfOf } from "../sim/calling";
+import { NOBODY, type Self, selfOf } from "../sim/calling";
 import type { Look } from "../looks";
 import { plain, type Stats } from "../sim/growth";
 import type { Snapshot } from "../sim/sync";
@@ -60,7 +60,7 @@ export class Net {
   private send(m: Message): void {
     this.wire?.send({ ...m, room: this.room });
   }
-  private me: Mate = { id: 1, name: "", look: null as unknown as Look, stats: plain(), self: { calling: "", origin: "" } };
+  private me: Mate = { id: 1, name: "", look: null as unknown as Look, stats: plain(), self: { ...NOBODY } };
   private queue: Extract<Message, { t: "frame" }>[] = [];
   private asked: { key: string; name: string; look: Look; stats: Stats; self: Self }[] = [];
   private said = new Map<number, Input[]>();

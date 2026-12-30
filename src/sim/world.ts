@@ -1,6 +1,6 @@
 // 게임의 계산. 화면, 시계, 난수를 쓰지 않는다. 같은 입력이면 언제나 같은 결과가 나온다.
 // 나중에 방장의 기기가 이것을 돌리고 결과만 나눈다.
-import { perk, type Self, settleSelf } from "./calling";
+import { callings, perk, type Self, settleSelf } from "./calling";
 import { growth, maxHealth, maxStamina, plain, type Stats } from "./growth";
 import { calm, type Matter, throwFar, warm } from "./matter";
 import { type Block, Walls } from "./shape";
@@ -31,7 +31,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...callings, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -262,7 +262,7 @@ export class World {
       p.ledge = 0;
       // 무거운 것을 들면 낮게 뛴다
       p.vy = RULES.jump.up * (held ? 1 - 0.35 * Math.min(1, held.mass / (p.stats.str * 4)) : 1);
-      p.airV = go ? (i.run && wish > 0.6 ? RULES.run : RULES.walk) : RULES.walk;
+      p.airV = (go && i.run && wish > 0.6 ? RULES.run : RULES.walk) * perk(p, "pace");
       p.airCombo = 0;
       this.events.push({ type: "jump", who: p.id });
     } else if (p.want.grab > 0 && loose && !p.air) {
@@ -284,7 +284,7 @@ export class World {
     } else if (p.want.use > 0 && loose && held) {
       if (this.spend(p, Math.min(40, 6 + held.mass * 0.5))) {
         this.begin(p, "throw");
-        p.yaw = i.aim ?? this.lean(p, go ? yawOf(wx, wz) : p.yaw, throwFar(p.stats.str, held.mass));
+        p.yaw = i.aim ?? this.lean(p, go ? yawOf(wx, wz) : p.yaw, throwFar(p.stats.str * perk(p, "fling"), held.mass));
         p.far = i.far ?? Infinity;
         p.pouring = i.pour && (held.fill?.kg ?? 0) > 0;
         this.events.push({ type: "throw", who: p.id });
@@ -359,7 +359,7 @@ export class World {
       const k = Math.max(0, 1 - p.t / 0.22);
       (vx = p.dx * k * 5), (vz = p.dz * k * 5);
     } else {
-      const slow = (held ? 1 - (this.strain(p, held) > 0.9 ? 0.72 : 0.55 * this.strain(p, held)) : p.tow ? this.effort(p) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null ? 0.55 : 1) * (1 - 0.18 * this.force("blizzard")) * (!p.air && p.y < 0.1 && this.floorAt(p.x, p.z) ? BRISK : 1), v = (p.air ? p.airV : i.run && !p.tow && !(held && this.strain(p, held) > 0.5) && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
+      const slow = perk(p, "pace") * (held ? 1 - (this.strain(p, held) > 0.9 ? 0.72 : 0.55 * this.strain(p, held)) : p.tow ? this.effort(p) : 1) * (p.state.ice ? 0.3 : 1) * (i.face !== null ? 0.55 : 1) * (1 - 0.18 * this.force("blizzard")) * (!p.air && p.y < 0.1 && this.floorAt(p.x, p.z) ? BRISK : 1), v = (p.air ? p.airV : i.run && !p.tow && !(held && this.strain(p, held) > 0.5) && wish > 0.6 && i.face === null ? RULES.run : RULES.walk) * slow;
       // 출발과 멈춤이 뚝뚝 끊기지 않게 잠깐에 걸쳐 바뀐다. 공중에서는 더 둔하다
       const slick = !p.air && this.slippery(p.x, p.z, p.y), k = p.air ? 0.1 : slick ? 0.035 : go ? RULES.gain : RULES.slip;
       (p.gx += (wx * v - p.gx) * k), (p.gz += (wz * v - p.gz) * k);
@@ -427,7 +427,7 @@ export class World {
       }
     }
     p.rest = Math.max(0, p.rest - TICK);
-    if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * this.pant(p) * perk(p, "wind") * TICK);
+    if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * this.pant(p) * this.blessed(p, "wind") * TICK);
   }
   /** 사람이 설 수 있는 자리로 맞춘다. */
   fit(p: Player, x: number, z: number): [number, number] {

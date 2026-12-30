@@ -1,4 +1,5 @@
 // 물건: 들고 던지기, 구르고 부딪히기, 부서지고 돌아오기. World에 붙는 함수들이다 (world.ts가 모은다).
+import { perk } from "./calling";
 import { calm, canLift, flightTime, impact, NATURE, THROW, throwFar } from "./matter";
 import { pushOut } from "./shape";
 import { KEPT, LASTING } from "./hoist";
@@ -237,7 +238,7 @@ export const objects = {
     // 모닥불은 던지지 못하고 앞에 내려놓는다
     if (b.fixed) return this.put(p, b);
     const [fx, fz] = dirOf(p.yaw), { up, high } = THROW, t = flightTime;
-    const far = Math.max(0.8, Math.min(throwFar(p.stats.str, b.mass), p.far));
+    const far = Math.max(0.8, Math.min(throwFar(p.stats.str * perk(p, "fling"), b.mass), p.far));
     this.free(p, b);
     (b.y = p.y + high), ([b.x, b.z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, b.y, b.h));
     (b.vx = (fx * far) / t), (b.vz = (fz * far) / t), (b.vy = up), (b.thrower = p.id), (b.fly = 0.3);
@@ -247,7 +248,7 @@ export const objects = {
   preview(this: World, p: Player, yaw: number, far: number): { path: [number, number, number][]; blocked: boolean } {
     const b = this.bodies[p.hold], path: [number, number, number][] = [];
     if (!b) return { path, blocked: false };
-    const [fx, fz] = dirOf(yaw), v = Math.max(0.8, Math.min(throwFar(p.stats.str, b.mass), far)) / flightTime;
+    const [fx, fz] = dirOf(yaw), v = Math.max(0.8, Math.min(throwFar(p.stats.str * perk(p, "fling"), b.mass), far)) / flightTime;
     let y = p.y + THROW.high, vy = THROW.up, [x, z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, y, b.h);
     for (let n = 0; n < 60; n++) {
       vy -= THROW.gravity * TICK;
