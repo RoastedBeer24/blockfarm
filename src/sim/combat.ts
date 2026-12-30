@@ -82,7 +82,7 @@ export const combat = {
       }
       p.struck.push(b.id);
       // 온순한 생물은 무기에 다치지 않고 놀라 비켜난다
-      if (b.life && !wild(b)) { this.startle(b, p.x, p.z), this.kick(b, dx, dz, 1.2, p.id); continue; }
+      if (this.spare(b, p.x, p.z)) continue;
       if (b.gem) {
         this.burst(b, p.id);
         p.still = Math.max(p.still, m.stop);

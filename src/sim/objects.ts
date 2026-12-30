@@ -190,7 +190,7 @@ export const objects = {
     if (!canLift(p.stats.str, b.mass)) return void this.events.push({ type: "heavy", who: p.id, mass: b.mass, limit: p.stats.str * 4 });
     this.end(p);
     p.hold = b.id;
-    if (b.life) (b.life.t = 0), (b.hurled = false);
+    if (b.life) (b.hurled = false), b.life.mood !== "down" && (b.life.t = 0);
     if (b.lying) (b.lying = false), (b.h = KINDS[b.kind].h * (b.size ?? 1));
     b.by = p.id;
     b.vx = b.vy = b.vz = 0;
@@ -238,7 +238,7 @@ export const objects = {
     p.hold = -1;
     b.by = 0;
     // 살며시 놓은 몬스터는 곧 정신을 차린다 (던지면 fling이 더 어지럽게 한다)
-    if (b.life) (b.life.t = 0), (b.life.wait = 0.5);
+    if (b.life && b.life.mood !== "down") (b.life.t = 0), (b.life.wait = 0.5);
   },
   carry(this: World, p: Player, b: Body): void {
     const [fx, fz] = dirOf(p.yaw), small = b.mass < 3;
@@ -272,7 +272,7 @@ export const objects = {
     this.free(p, b);
     (b.y = p.y + high), ([b.x, b.z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, b.y, b.h));
     (b.vx = (fx * far) / t), (b.vz = (fz * far) / t), (b.vy = up), (b.thrower = p.id), (b.fly = 0.3);
-    if (b.life) (b.hurled = true), Object.assign(b.life, { mood: "stun", t: 0, wait: 1.4 });
+    if (b.life) (b.hurled = true), b.life.mood !== "down" && Object.assign(b.life, { mood: "stun", t: 0, wait: 1.4 });
   },
   /** 던지면 지나갈 길. 벽에 막히면 거기서 끝난다. 화면이 겨눌 때 쓴다. */
   preview(this: World, p: Player, yaw: number, far: number): { path: [number, number, number][]; blocked: boolean } {

@@ -106,6 +106,7 @@ export const archery = {
   pierce(this: World, a: Arrow, b: Body): void {
     const v = Math.hypot(a.vx, a.vz) || 1, ux = a.vx / v, uz = a.vz / v, p = this.players.find((q) => q.id === a.who), f = b.life, g = this.guardOf(b);
     if (b.gem) return this.burst(b, a.who);
+    if (this.spare(b, a.x - ux, a.z - uz)) return void (a.burn && this.feed(b, 1.45));
     // 날아온 길이 코어를 지나면 약점이다
     const cx = f ? b.x + f.cx - a.x : 0, cz = f ? b.z + f.cz - a.z : 0, crit = !!f && !!familyOf(b).core && Math.abs(cx * uz - cz * ux) < (f.mood === "splat" ? 0.36 : f.mood === "stun" ? 0.28 : 0.19);
     const force = a.power * (f && p ? perk(p, "hunt") : 1), n = Math.max(1, Math.round(force * (crit ? critical(this, p ?? null, b) : g.pierce))), fire = a.burn ? Math.round(a.power * FLAME_EDGE.share * g.fire * (p ? perk(p, "fire") : 1)) : 0;

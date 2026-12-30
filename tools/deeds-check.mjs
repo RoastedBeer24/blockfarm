@@ -63,7 +63,8 @@ const out = await p.evaluate(async () => {
   const beside = (q, d = 0.35) => (reset(q.x + q.r + d + 0.3, q.z), (me.yaw = Math.PI / 2), q);
   const water = () => w.puddles.find((q) => q.spring && q.liquid === "water"), oil = () => w.puddles.find((q) => q.spring && q.liquid === "oil");
   // 불붙은 슬라임이 허둥대다 기름 샘에 불을 옮길 수 있다. 앞의 시험이 남긴 불은 끄고 시작한다
-  const at = (q) => ((q.burn = 0), reset(q.x, q.z));
+  // 샘은 슬라임 풀밭에 있다. 하던 일이 끊기지 않게 곁의 슬라임을 멀리 둔다
+  const at = (q) => { q.burn = 0; for (const o of w.solid) if (o.life && o.gone <= 0 && !o.by && Math.hypot(o.x - q.x, o.z - q.z) < 7) Object.assign(o, { x: 38.6 - (o.id % 3) * 1.2, z: 26.6, vx: 0, vz: 0, vy: 0, y: 0 }), Object.assign(o.life, { mood: "idle", t: 0, wait: 3, cool: 3 }); reset(q.x, q.z); };
 
   // ---- 상호작용
   for (const n of ["carrot", "tomato", "cabbage", "sunflower"]) test(`거두기 ${n}`, () => (beside(fix(n), 0.1), deed("harvest")));

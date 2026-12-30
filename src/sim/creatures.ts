@@ -50,9 +50,11 @@ export const speciesOf = (b: Body): CreatureDef => CREATURES[b.kind as Creature]
 export const familyOf = (b: Body): FamilyDef => FAMILIES[speciesOf(b).family];
 /** 사람과 싸우는 생물인가. 저절로 겨누는 것과 몬스터에게만 거는 주문은 이것만 본다. */
 export const wild = (b: Body): boolean => !!b.life && speciesOf(b).wild;
+/** 걸음을 떼기 앞서 길을 찾을 수 있는가. 한 순간에 몇 마리만 찾고 나머지는 다음 순간으로 미룬다. */
+const THINK = 2;
 /** 온순한 생물이 크게 다쳤을 때 누워 쉬는 시간 (초). */
 export const REST = 30;
-export const born = (x: number, z: number, zone: number, wait: number, yaw: number): Life => ({ mood: "idle", t: 0, wait, yaw, prey: 0, tx: x, tz: z, cx: 0, cz: 0, zone, cool: 1.5, jolt: 0, soak: null, full: 0, alert: 0 });
+export const born = (x: number, z: number, zone: number, wait: number, yaw: number, cool = 0): Life => ({ mood: "idle", t: 0, wait, yaw, prey: 0, tx: x, tz: z, cx: 0, cz: 0, zone, cool, jolt: 0, soak: null, full: 0, alert: 0 });
 export const become = (f: Life, m: Mood, wait = 0): void => void ((f.mood = m), (f.t = 0), (f.wait = wait));
 
 export const creatures = {
@@ -66,10 +68,12 @@ export const creatures = {
       const x = q.x0 + 1 + this.dice() * (q.x1 - q.x0 - 2), z = q.z0 + 1 + this.dice() * (q.z1 - q.z0 - 2), [sx, sz] = this.walls.settle(x, z, 0.6, 0, 0.9);
       if (Math.hypot(sx - x, sz - z) > 0.01 || this.players.some((p) => Math.hypot(p.x - x, p.z - z) < 4)) continue;
       // 쓰러진 자리를 다시 쓴다
-      const old = this.solid.find((b) => b.life && b.kind === q.foe && b.gone > 0), b = old ?? this.add(q.foe, x, z);
-      if (this.crowd(b, x, z, 0)) continue;
+      const old = this.solid.find((b) => b.life && b.kind === q.foe && b.gone > 0);
+      // 자리부터 본다. 먼저 세우면 자리가 없을 때 마음 없는 몸만 남는다
+      if (this.crowd(old ?? ({ ...make } as Body), x, z, 0)) continue;
+      const b = old ?? this.add(q.foe, x, z);
       Object.assign(b, { gone: 0, hp: make.hp, left: make.hp, x, y: 0, z, vx: 0, vy: 0, vz: 0, state: calm() });
-      b.life = born(x, z, n, 0.6 + this.dice(), this.dice() * 6.28);
+      b.life = born(x, z, n, 0.6 + this.dice(), this.dice() * 6.28, CREATURES[q.foe].wild ? 1.5 : 0);
       this.events.push({ type: "spawn", target: b.id });
       q.t = 0.3;
       return;
@@ -83,6 +87,22 @@ export const creatures = {
       if (!wild(b)) { if (Math.hypot(b.x - x, b.z - z) < 3) this.startle(b, x, z); continue; }
       if (f.mood === "idle" && !f.prey) (f.yaw = yawOf(x - b.x, z - b.z)), (f.wait = Math.min(f.wait, f.t + 0.5));
     }
+  },
+  /** 이 순간에 길을 찾을 차례인가. */
+  thinks(this: World): boolean {
+    if (this.sought.n !== this.n) this.sought = { n: this.n, k: 0 };
+    return this.sought.k < THINK && !!++this.sought.k;
+  },
+  /** 사람이 겨눈 공격(무기, 화살, 주문)이 온순한 생물에 닿았다: 다치지 않고 놀라 비켜난다. 싸우는 생물이나 물건이면 거짓이다. */
+  spare(this: World, b: Body, x: number, z: number, push = 1.2): boolean {
+    if (!b.life || wild(b)) return false;
+    this.startle(b, x, z);
+    if (push) this.kick(b, b.x - x || 0.01, b.z - z, push, 0);
+    return true;
+  },
+  /** 쓰러져 쉬던 것이 일어난다. */
+  rouse(this: World, b: Body, f: Life): void {
+    (b.left = Math.max(b.left, Math.ceil(b.hp / 2))), become(f, "idle", 2), this.events.push({ type: "rise", target: b.id });
   },
   /** 그 자리에 불이 있는가. m은 넉넉히 볼 거리다. */
   scorching(this: World, x: number, z: number, m: number): boolean {
@@ -134,7 +154,8 @@ export const creatures = {
   /** 붙잡힌 생물이 버둥거린다. 무거울수록, 잡은 사람의 힘이 약할수록 빨리 빠져나간다. */
   wriggle(this: World, b: Body, f: Life): void {
     const p = this.players.find((q) => q.hold === b.id);
-    if (f.mood === "down") return;
+    // 쓰러진 것은 들려 가면서도 쉰다
+    if (f.mood === "down") return void ((f.t += TICK) >= f.wait && this.rouse(b, f));
     (f.mood = "stun"), (f.wait = 9), (f.t += TICK * (0.35 + b.mass / ((p?.stats.str ?? 10) * 4)));
     if (!p || f.t < 3.2) return;
     this.free(p, b);

@@ -78,6 +78,7 @@ const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => v
       if (b.gone > 0 || b.by || Math.abs(b.y - p.y) > 1.2 || d > m.reach + b.r || Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > m.arc / 2 + 0.2 || w.walls.between(p.x, p.z, b.x, b.z, p.y + 0.9, 0, b.r)) continue;
       // 소리에 언 것과 도자기는 깨지고, 몬스터는 비틀거린다
       if (b.state.ice! > 0) w.shatter(b);
+      if (w.spare(b, p.x, p.z)) continue;
       if (b.life) w.smite(p, b, m.power * magic(p)), b.gone <= 0 && w.stagger(b, 1, p);
       else if (b.mat === "clay") w.damage(b, 8);
       if (!b.fixed && b.gone <= 0) w.kick(b, fx, fz, Math.min(2.4, 40 / b.mass), p.id);
@@ -132,6 +133,7 @@ export const spells = {
   },
   /** 주문이 몬스터를 다치게 한다. */
   smite(this: World, p: Player | null, b: Body, power: number): void {
+    if (this.spare(b, p?.x ?? b.x, p?.z ?? b.z, 0)) return;
     const n = Math.max(1, Math.round(power * (b.life && p ? perk(p, "hunt") : 1)));
     this.events.push({ type: "scorch", target: b.id, amount: n }), this.damage(b, n);
   },
@@ -187,6 +189,7 @@ export const spells = {
     if (o.kind === "fire") { if (b?.life) this.smite(p, b, o.power * this.guardOf(b).fire), b.gone <= 0 && this.feed(b, 1.1); return this.scald(x, z, 0.35, y); }
     if (!b || wall) return;
     if (o.kind === "dark") return b.life ? (this.smite(p, b, o.power), void (b.gone <= 0 && this.stagger(b, 0.25, p))) : this.damage(b, 6);
+    if (this.spare(b, x - o.vx, z - o.vz)) return;
     // 던진 단검: 굳었거나 잠든 적에게는 치명타다
     const crit = !!b.life && (b.life.mood === "stun" || b.life.mood === "splat"), n = Math.max(1, Math.round(o.power * (crit ? critical(this, p, b) : this.guardOf(b).pierce) * (b.life && p ? perk(p, "hunt") : 1)));
     this.events.push({ type: "hit", who: o.who, target: b.id, kind: "pierce", precise: true, crit, weak: false, amount: n, fire: 0, x, y: Math.max(0, o.y - 0.9), z, dx: o.vx / 15, dz: o.vz / 15 });

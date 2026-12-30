@@ -142,6 +142,7 @@ export const hoist = {
       if (o.kind === "grass" || o.mat === "leaf") { if (b.mass > 1) this.lose(o, "cut"); continue; }
       hit = Math.max(hit, NATURE[o.mat].hard);
       if (o.gem) { this.burst(o, p.id); continue; }
+      if (this.spare(o, p.x, p.z, 2)) continue;
       const n = Math.max(1, Math.round(force * this.guardOf(o).blunt));
       if (o.state.ice) this.shatter(o);
       this.events.push({ type: "hit", who: p.id, target: o.id, kind: "blunt", precise: false, crit: false, weak: false, amount: n, fire: 0, x: o.x - fx * o.r, y: p.y, z: o.z - fz * o.r, dx: fx, dz: fz });

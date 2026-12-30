@@ -60,9 +60,9 @@ npm run build           # 타입 검사와 빌드
 
 ### 더하는 법: 표에 한 줄
 계산은 갈래별 파일로 나뉘고 `world.ts`가 모은다: `combat`(싸움), `elements`(불, 물, 번개, 얼음), `farm`(밭과 하루), `objects`(물건), `slime`, `work`(일). 종류는 표가 정하고, 코드에 이름을 적지 않는다.
-- **물건**: `items.ts`의 `ITEM`에 한 줄 (이름, 값, 먹기, 굽기, 땔감, 씨앗, 주문 값)과 `loot-이름` 모델 하나. 바닥에 떨어진 것, 손에 든 것, 아이콘이 모두 이 모델에서 나온다 (`render/icons.ts`가 켤 때 찍는다). 찍는 각도를 바꾸려면 `main.ts`의 `PHOTOS`. 물건이 아닌 표시(밀치기, 설정)는 `ui.ts`의 `DRAW`에 pixelfx로 그린다.
+- **물건**: `items.ts`의 `ITEM`에 한 줄 (이름, 값, 먹기, 굽기, 땔감, 씨앗, 주문 값)과 `loot-이름` 모델 하나. 바닥에 떨어진 것, 손에 든 것, 아이콘이 모두 이 모델에서 나온다 (`render/icons.ts`가 켤 때 찍는다). 찍는 각도를 바꾸려면 `panel.ts`의 `PHOTOS`. 물건이 아닌 표시(밀치기, 설정)는 `ui.ts`의 `DRAW`에 pixelfx로 그린다.
 - **제작**: `src/sim/craft.ts`의 `RECIPES`에 한 줄 (재료, 자리, 시간). 놓는 물건이면 `ITEM`에 `place`, 종류의 성질은 `KINDS`, 부서지고 타면 남는 것은 `LEAVE`와 `BURN`. 만든 몸은 `made`가 참이고 아침에 돌아오지 않으며 따로 저장된다. 창과 툴팁, 비쳐 보이는 모습은 저절로 나온다.
-- **그릇**: 모델은 속을 비우고, 수면의 높이와 너비는 `main.ts`의 `VESSEL`에 적는다. 무게는 `fillTo`로만 바꾼다.
+- **그릇**: 모델은 속을 비우고, 수면의 높이와 너비는 `core.ts`의 `VESSEL`에 적는다. 무게는 `fillTo`로만 바꾼다.
 - **작물**: `items.ts`의 `CROPS`에 한 줄 (자라는 날, 다시 열리는 날, 수확하는 동작과 때, 크기)과 `ITEM`에 작물과 씨앗. 작물 모델 하나면 싹에서 다 자란 모습까지 저절로 그린다 (`render/plants.ts`).
 - **일**: `jobs.ts`의 `JOBS`에 한 줄 (이름, 동작, 시간, 결과가 나는 때, 다가설 거리, 결과). 언제 할 수 있는지는 `work.ts`의 `offers`. 동작은 `human/rig.ts`. 상태는 `p.job` 하나에만 둔다. 소리와 이펙트는 `main.ts`의 `jobDone`.
 - **도구가 있어야 하는 일**: `JOBS`의 `needs`. 그것을 들고 있을 때만 고르는 판과 안내에 나온다. 저절로 꺼내 쓰지 않는다.
@@ -92,7 +92,7 @@ npm run build           # 타입 검사와 빌드
 
 ### 창과 화면
 - 메인 화면, 멈춤, 저장, 꾸미기, 설정, 조작은 `menu.ts`. 놀이와는 `Host`로만 이야기한다. 창이 떠 있으면 `paused()`가 참이고 키를 받지 않는다.
-- 새 세상은 `main.ts`의 `build()`가 만든다. 화면에 새로 남기는 것이 생기면 여기서 걷어 낸다.
+- 새 세상은 `flow.ts`의 `build()`가 만든다. 화면에 새로 남기는 것이 생기면 여기서 걷어 낸다.
 - 시험 도구는 `__play.begin()`으로 메인 화면을 건너뛴다.
 - 저장은 세 칸과 자동 칸(1분마다, 창을 닫을 때)이다. 자동 저장은 손으로 저장한 칸을 건드리지 않는다.
 - 도넛 판은 거의 비치게 두고, 가리킨 조각만 진하게 한다.
@@ -179,16 +179,16 @@ npm run build           # 타입 검사와 빌드
 2. `src/art/model/crops.ts`의 ART에 같은 이름으로 모습을 적는다. 부품은 `plant.ts`에 있다. 거두면 없어지는 열매는 `fruit` 뼈에, 겨울에 남는 가지는 `bough` 뼈에 놓는다.
 3. `npx tsx tools/model.ts "crop-이름|loot-이름"`으로 뽑고 `npx vite build` 뒤 `crop-sheet.mjs`로 본다.
 4. `npx vitest run tests/crops.test.ts`와 `crops-check.mjs`를 돌린다.
-- 새 자리(bed)를 더하면 `farm.ts`의 `canSet`, `plants.ts`의 SEAT, `main.ts`의 `crops`를 함께 고친다.
+- 새 자리(bed)를 더하면 `farm.ts`의 `canSet`, `plants.ts`의 SEAT, `field.ts`의 `crops`를 함께 고친다.
 
 ## 물건을 담는 상자를 더할 때
 - 든 것은 `Body.store`에 두고, 옮기는 것은 `Input.trade`에 `box`(몸의 번호)를 적어 보낸다. 화면에서 바로 고치면 함께하는 사람과 어긋난다.
-- 새 상자는 `chest.ts`의 `opens`와 `craft.ts`의 `build`가 그 종류를 알아보게 한다. 여닫는 뚜껑은 모델에 뼈 `lid`를 두면 `main.ts`의 `raise`가 돌린다.
+- 새 상자는 `chest.ts`의 `opens`와 `craft.ts`의 `build`가 그 종류를 알아보게 한다. 여닫는 뚜껑은 모델에 뼈 `lid`를 두면 `field.ts`의 `raise`가 돌린다.
 - 없어지는 길(부서짐, 탐, 가방에 넣기, 저장)마다 든 것이 어디로 가는지 정한다. `tests/chest.test.ts`가 수가 늘거나 줄지 않는지 센다.
 
 ## 나무와 재료를 더할 때 (43판)
 - 새 나무는 `woods.ts`의 `WOODS`에 한 줄, `TREES`에 어느 나무가 그것인지, `things.ts`의 `TIMBER`에 빛깔을 적고 모델을 뽑는다. 통나무, 판자, 나무 물건이 모두 생긴다.
-- 나무마다 따로 있어야 하는 물건은 `items.ts`의 `WOODEN`에 적고, 모델은 `inWoods`로 만든다. 화면은 `main.ts`의 `GRAINED`에 종류를 더한다.
+- 나무마다 따로 있어야 하는 물건은 `items.ts`의 `WOODEN`에 적고, 모델은 `inWoods`로 만든다. 화면은 `core.ts`의 `GRAINED`에 종류를 더한다.
 - 아무것이나 되는 재료는 제작표에 태그(`"#trunk": 2`)로 적는다. 새 태그는 `TAGS`와 `TAG_NAMES`에 적는다.
 - 농장의 붙박이를 넣거나 빼면 저장의 차례가 밀린다. 새 것은 `farm.ts`의 `late`처럼 맨 뒤에 두고, 빼는 것은 `rim.beyond`처럼 표시만 해서 `Farm.moved`에 남긴다.
 
@@ -201,14 +201,14 @@ npm run build           # 타입 검사와 빌드
 
 ## 무기를 더할 때 (60판)
 - 있는 분류의 새 무기는 `sim/weapons.ts`에 `make(이름, 분류, {...})` 한 줄과 `Arm`의 이름, `TOOLS`의 맨 뒤(번호가 입력과 저장에 쓰인다)에 더한다. 무게와 길이는 분류의 범위 안이어야 하고 `tests/breeds.test.ts`가 잰다.
-- 화면은 `wear.ts`의 `held-…` 모델, `bag.ts`(`Tool`, `TOOLS`, `WIELD`), `ui.ts`의 그림, `main.ts`의 `PHOTOS`에 더한다.
+- 화면은 `wear.ts`의 `held-…` 모델, `bag.ts`(`Tool`, `TOOLS`, `WIELD`), `ui.ts`의 그림, `panel.ts`의 `PHOTOS`에 더한다.
 - 왼손에 드는 것은 뼈 `off`에 만든다(방패 `off-shield`, 활 `held-bow`). 활시위(`cordA`, `cordB`)와 메긴 화살(`nock`)은 `actor.ts`의 `string`이 당긴 만큼 움직인다.
 - 걸으면서 하는 자세(막기, 당기기)는 동작이 아니라 `rig.ts`의 `SHIELDED`, `DRAWN`을 `me.over`로 덧댄다. 각도를 조금씩 바꿀 때는 `overName`을 적어야 매 장마다 처음부터 섞이지 않는다.
 - 새 분류는 `BREEDS`에 한 줄과 `rig.ts`의 동작, `arts.ts`의 `fits`에 어느 스킬이 맞는지 적는다. 두 손 무기는 `hands: 2`로 적으면 서기, 걷기, 달리기가 두 손 자세(`idle-two`, `walk-two`, `run-two`)가 된다. 휘두르는 동작은 `toTwo`로 감싸 그 자세로 끝나게 한다.
 - `tools/grip-check.mjs`(이름, 번호, 스킬), `tools/deeds-check.mjs`, `tools/flicker.mjs`의 목록에도 더한다.
 
 ## 주문을 더할 때 (62판)
-- `sim/arts.ts`의 `ARTS`에 한 줄(`fits`는 촉매의 분류, `mana`, `spell: true`, `clip`), `sim/spells.ts`의 `CAST`에 하는 일, `ui.ts`에 그림, `main.ts`의 `HUE`에 빛깔을 적는다. 가리킨 자리에 내리는 것이면 `main.ts`의 `wide`에 너비도 적는다.
+- `sim/arts.ts`의 `ARTS`에 한 줄(`fits`는 촉매의 분류, `mana`, `spell: true`, `clip`), `sim/spells.ts`의 `CAST`에 하는 일, `ui.ts`에 그림, `field.ts`의 `HUE`에 빛깔을 적는다. 가리킨 자리에 내리는 것이면 `main.ts`의 `wide`에 너비도 적는다.
 - `level`을 비우면 레벨로 배우지 않는다. 배울 때 `Player.taught`에 넣는다.
 - 있는 규칙을 먼저 부른다: 불 `scald`, 냉기 `frost`, 번개 `zap`, 물 `drench`, 회복 `soothe`, 굳히기 `stagger`.
 - 동작은 긴 지팡이 `wave2`(내밀기)와 `lift2`(들기), 손에 쥐는 것 `raise`, 하프 `strum`이다.

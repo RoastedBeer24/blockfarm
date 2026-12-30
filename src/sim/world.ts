@@ -98,7 +98,10 @@ export class World {
   /** 막 누가 나갔다. */
   parted = false;
   /** 방금 타고 있던 자리. 슬라임이 피한다. */
-  flames: { x: number; z: number; r: number }[] = [];
+  /** 타고 있는 자리. id는 타는 몸의 번호다. */
+  flames: { x: number; z: number; r: number; id?: number }[] = [];
+  /** 이 순간에 길을 찾은 수. */
+  sought = { n: 0, k: 0 };
   /** 한 칸보다 큰 붙박이 (집). 칸으로 찾지 않고 늘 본다. */
   big: Body[] = [];
   /** 풀은 많고 움직이지 않으므로 칸마다 나눠 담는다. */

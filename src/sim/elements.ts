@@ -273,7 +273,7 @@ export const elements = {
       this.events.push({ type: "crack", x: f.x, z: f.z, who: 0, deep: false });
       (me.fuel = me.fire ? me.state.burn : me.fuel), this.events.push({ type: "change", what: "body", id: me.id, change: soak(me.state, 8) ?? "out" });
     }
-    this.flames = fires.map(({ x, z, r }) => ({ x, z, r }));
+    this.flames = fires.map(({ x, z, r, me }) => ({ x, z, r, ...("kind" in (me as object) && { id: (me as Body).id }) }));
     for (const q of this.puddles) {
       // 언 연못 위에서는 젖지 않는다. 물에 빠진 사람은 따로 젖는다
       if (q.pond && this.ice > 0) continue;

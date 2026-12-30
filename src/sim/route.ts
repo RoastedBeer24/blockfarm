@@ -12,13 +12,15 @@ export type Path = [number, number][];
 export const route = {
   /** 그 생물이 설 수 있는 자리인지 보는 함수. 둘레의 물건은 한 번만 모은다. */
   passable(this: World, b: Body): (x: number, z: number) => boolean {
-    const r = b.r + 0.02, block = this.solid.filter((o) => o !== b && this.blocks(o) && !o.life && (o.fixed || o.mass > HEAVY) && o.y + o.h > b.y + 0.26 && o.y < b.y + b.h && Math.abs(o.x - b.x) < SPAN && Math.abs(o.z - b.z) < SPAN);
+    // 조금 전에 막혔으면 다른 생물도 비켜 간다. 제 몸의 불은 보지 않고, 불 곁에 서 있으면 그 불에서 멀어지는 쪽은 열어 둔다
+    const wary = (b.life?.jam ?? 0) > this.n, hot = this.flames.filter((q) => q.id !== b.id).map((q) => ({ ...q, m: Math.min(q.r + b.r + 0.35, Math.hypot(q.x - b.x, q.z - b.z) - 0.04) }));
+    const r = b.r + 0.02, block = this.solid.filter((o) => o !== b && this.blocks(o) && (wary || !o.life) && (o.fixed || o.mass > HEAVY) && o.y + o.h > b.y + 0.26 && o.y < b.y + b.h && Math.abs(o.x - b.x) < SPAN && Math.abs(o.z - b.z) < SPAN);
     return (x, z) => {
       if (x < r || z < r || x > this.wide - r || z > this.deep - r || Math.abs(this.walls.land(x, z) - this.walls.land(b.x, b.z)) > 0.3) return false;
       const [sx, sz] = this.walls.settle(x, z, r, b.y, b.h);
       if (Math.abs(sx - x) + Math.abs(sz - z) > 1e-3) return false;
       if (this.pond && this.pond.edge(x, z) < 0.15 && !this.bears(x, z, b.mass, 0.05)) return false;
-      if (this.scorching(x, z, b.r + 0.35)) return false;
+      if (hot.some((q) => Math.hypot(q.x - x, q.z - z) < q.m)) return false;
       return !block.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + r);
     };
   },
@@ -32,43 +34,60 @@ export const route = {
   route(this: World, b: Body, x1: number, z1: number, near = 0.4): Path | null {
     const free = this.passable(b);
     if (free(x1, z1) && this.straight(free, b.x, b.z, x1, z1)) return [[x1, z1]];
+    const left = (x: number, z: number) => Math.hypot(x - x1, z - z1), all = this.search(b, free, MOST, SPAN, left, (x, z) => left(x, z) <= Math.max(near, GRID));
+    if (!all) return null;
+    if (free(x1, z1) && this.straight(free, ...all.at(-1)!, x1, z1)) all.push([x1, z1]);
+    return this.shorten(free, b, all);
+  },
+  /** 무서운 자리에서 far칸쯤 걸어 닿을 수 있는 가장 먼 데로 가는 길. 한 번만 넓게 훑는다. */
+  refuge(this: World, b: Body, x0: number, z0: number, far: number): Path {
+    const free = this.passable(b), here = Math.hypot(b.x - x0, b.z - z0);
+    let best = here + 0.3, spot: [number, number] | null = null;
+    const all = this.search(b, free, 340, far, () => 0, (x, z, end) => { const d = Math.hypot(x - x0, z - z0); if (d > best) (best = d), (spot = [x, z]); return end; }, () => spot);
+    return all ? this.shorten(free, b, all) : [];
+  },
+  /** 격자를 넓혀 간다. ahead는 남은 거리의 어림, done은 다 왔는가. 끝까지 못 찾으면 last가 고른 자리까지의 길을 준다. */
+  search(this: World, b: Body, free: (x: number, z: number) => boolean, most: number, span: number, ahead: (x: number, z: number) => number, done: (x: number, z: number, end: boolean) => boolean, last?: () => [number, number] | null): Path | null {
     const cx = Math.round(b.x / GRID), cz = Math.round(b.z / GRID), key = (i: number, j: number) => (j + 4096) * 8192 + i + 4096;
     const known = new Map<number, boolean>(), open = (i: number, j: number): boolean => { const k = key(i, j); let v = known.get(k); if (v === undefined) known.set(k, (v = free(i * GRID, j * GRID))); return v; };
-    const left = (i: number, j: number) => Math.hypot(i * GRID - x1, j * GRID - z1);
     type Spot = { i: number; j: number; g: number; f: number; n: number; from: Spot | null };
-    const best = new Map<number, number>(), heap: Spot[] = [], before = (a: Spot, c: Spot) => a.f < c.f || (a.f === c.f && a.n < c.n);
+    const best = new Map<number, Spot>(), heap: Spot[] = [], before = (a: Spot, c: Spot) => a.f < c.f || (a.f === c.f && a.n < c.n);
     let made = 0;
-    const push = (s: Spot) => { let k = heap.push(s) - 1; while (k > 0) { const u = (k - 1) >> 1; if (!before(heap[k], heap[u])) break; [heap[k], heap[u]] = [heap[u], heap[k]], (k = u); } };
+    const push = (i: number, j: number, g: number, from: Spot | null) => {
+      const s: Spot = { i, j, g, f: g + ahead(i * GRID, j * GRID) / GRID, n: made++, from };
+      best.set(key(i, j), s);
+      let k = heap.push(s) - 1;
+      while (k > 0) { const u = (k - 1) >> 1; if (!before(heap[k], heap[u])) break; [heap[k], heap[u]] = [heap[u], heap[k]], (k = u); }
+    };
     const pop = (): Spot => {
-      const top = heap[0], last = heap.pop()!;
-      if (heap.length) { heap[0] = last; for (let k = 0; ; ) { const l = k * 2 + 1, r = l + 1; let m = k; if (l < heap.length && before(heap[l], heap[m])) m = l; if (r < heap.length && before(heap[r], heap[m])) m = r; if (m === k) break; [heap[k], heap[m]] = [heap[m], heap[k]], (k = m); } }
+      const top = heap[0], tail = heap.pop()!;
+      if (heap.length) { heap[0] = tail; for (let k = 0; ; ) { const l = k * 2 + 1, r = l + 1; let m = k; if (l < heap.length && before(heap[l], heap[m])) m = l; if (r < heap.length && before(heap[r], heap[m])) m = r; if (m === k) break; [heap[k], heap[m]] = [heap[m], heap[k]], (k = m); } }
       return top;
     };
     // 선 자리가 격자에 꼭 맞지 않으므로, 곧게 갈 수 있는 둘레의 점에서 시작한다
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (open(cx + i, cz + j) && this.straight(free, b.x, b.z, (cx + i) * GRID, (cz + j) * GRID)) {
-      const g = Math.hypot((cx + i) * GRID - b.x, (cz + j) * GRID - b.z) / GRID;
-      best.set(key(cx + i, cz + j), g), push({ i: cx + i, j: cz + j, g, f: g + left(cx + i, cz + j) / GRID, n: made++, from: null });
-    }
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (open(cx + i, cz + j) && this.straight(free, b.x, b.z, (cx + i) * GRID, (cz + j) * GRID)) push(cx + i, cz + j, Math.hypot((cx + i) * GRID - b.x, (cz + j) * GRID - b.z) / GRID, null);
     let end: Spot | null = null;
-    for (let seen = 0; heap.length && seen < MOST; seen++) {
+    for (let seen = 0; heap.length && seen < most; seen++) {
       const s = pop();
-      if (s.g > best.get(key(s.i, s.j))! + 1e-9) continue;
-      if (left(s.i, s.j) <= Math.max(near, GRID)) { end = s; break; }
+      if (best.get(key(s.i, s.j)) !== s) continue;
+      if (done(s.i * GRID, s.j * GRID, false)) { end = s; break; }
       for (const [di, dj, d] of NEXT) {
         const i = s.i + di, j = s.j + dj, g = s.g + d;
-        if (Math.abs(i - cx) * GRID > SPAN || Math.abs(j - cz) * GRID > SPAN || !open(i, j)) continue;
+        if (Math.abs(i - cx) * GRID > span || Math.abs(j - cz) * GRID > span || !open(i, j)) continue;
         // 모서리를 깎아 지나가지 않는다
         if (di && dj && (!open(s.i + di, s.j) || !open(s.i, s.j + dj))) continue;
-        const k = key(i, j);
-        if (g >= (best.get(k) ?? Infinity) - 1e-9) continue;
-        best.set(k, g), push({ i, j, g, f: g + left(i, j) / GRID, n: made++, from: s });
+        if (g < (best.get(key(i, j))?.g ?? Infinity) - 1e-9) push(i, j, g, s);
       }
     }
+    const pick = end ? null : last?.();
+    if (pick) end = best.get(key(Math.round(pick[0] / GRID), Math.round(pick[1] / GRID))) ?? null;
     if (!end) return null;
     const all: Path = [];
     for (let s: Spot | null = end; s; s = s.from) all.unshift([s.i * GRID, s.j * GRID]);
-    if (free(x1, z1) && this.straight(free, ...all.at(-1)!, x1, z1)) all.push([x1, z1]);
-    // 곧게 갈 수 있는 데까지 건너뛴다
+    return all;
+  },
+  /** 곧게 갈 수 있는 데까지 건너뛴다. */
+  shorten(this: World, free: (x: number, z: number) => boolean, b: Body, all: Path): Path {
     const out: Path = [];
     for (let x = b.x, z = b.z, k = 0; k < all.length; ) {
       let m = k;

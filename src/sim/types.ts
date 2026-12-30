@@ -193,7 +193,7 @@ export const KINDS: Record<Kind, Make> = {
   /** 붙박이: 나무, 울타리, 작물… 성질은 addFixture에서 준다. */
   fixture: { r: 0.4, h: 1, mass: 999, mat: "wood", hp: 40, fixed: true },
   slime: { r: 0.5, h: 0.78, mass: 30, mat: "gel", hp: 40, slips: true },
-  goat: { r: 0.42, h: 1, mass: 35, mat: "flesh", hp: 40 },
+  goat: { r: 0.34, h: 1, mass: 35, mat: "flesh", hp: 40 },
   dummy: { r: 0.36, h: 1.7, mass: 60, mat: "straw", hp: Infinity, fixed: true },
   grass: { r: 0.2, h: 0.3, mass: 0.1, mat: "grass", hp: 1, fixed: true },
   barrel: { r: 0.36, h: 0.95, mass: 20, mat: "wood", hp: 30, rolls: true },
@@ -303,6 +303,8 @@ export interface Life {
   alert: number;
   /** 걷는 생물: 앞으로 지날 자리, 놀라 있는 시간, 막혀 있던 시간과 앞 순간의 자리. */
   path?: [number, number][]; shy?: number; stuck?: number; lx?: number; lz?: number;
+  /** 막혔던 까닭에 다른 생물도 비켜 가는 때까지 (셈의 순간). */
+  jam?: number;
 }
 /** 던전 태그가 달린 지역. 몬스터는 여기서만 나오고 밖으로 쫓아 나오지 않는다. 동물의 풀밭도 같은 틀을 쓴다. */
 export interface Zone { name: string; x0: number; z0: number; x1: number; z1: number; /** 나오는 생물. */ foe: "slime" | "goat"; max: number; every: number }
@@ -439,6 +441,8 @@ export interface Falling { x: number; z: number; dx: number; dz: number; t: numb
 export interface Stream { who: number; x: number; z: number; x1: number; z1: number; fx: number; fz: number; kg: number; all: number; liquid: Liquid; t: number }
 /** 저장. fixed는 [없는가, 돌아올 날, 남은 튼튼함], plots는 [칸, 칸, 작물, 자란 정도, 젖었는가], props는 놓인 물건의 자리와 상태다. */
 export interface Save {
+  /** 온순한 생물: 종, 자리, 남은 체력, 지역. */
+  herd?: [string, number, number, number, number][];
   /** 이 농장의 날씨를 정하는 수, 연못의 얼음과 쌓인 눈. */
   luck?: number; ice?: number; snow?: number;
   /** 직업과 출신. */
