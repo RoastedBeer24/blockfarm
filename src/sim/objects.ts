@@ -16,6 +16,8 @@ import type { World } from "./world";
 const WHOLE = new Set<Kind>(["log"]);
 /** 재질보다 약한 것이 견디는 충격. 속이 빈 큰 작물은 떨어지면 터진다. */
 const FRAIL: Partial<Record<Kind, number>> = { giant: 3.4 };
+/** 겹침을 볼 때 나누는 칸의 크기. 가장 큰 두 물건이 맞닿는 거리(1.2)에, 한 순간에 비켜나는 몫을 더한 것보다 넓다. */
+const CELL = 2.5;
 const frail = (b: Body): number => FRAIL[b.kind] ?? NATURE[b.mat].tough;
 export const objects = {
   /** 날거나 구르던 것이 붙박이에 부딪힌다. 막는 벽마다 그 주인을 찾아 상하게 한다. */
@@ -517,8 +519,16 @@ export const objects = {
   },
   /** 겹친 물건을 떼어 놓는다. 무거운 것은 덜 움직이고, 벽에 막히면 상대가 더 물러난다. */
   part(this: World): void {
-    const live = this.solid.filter((b) => b.gone <= 0 && !b.by);
-    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+    // 넓은 칸으로 나눠 이웃한 칸의 것만 본다. 물건이 많아져도 느려지지 않는다
+    const live = this.solid.filter((b) => b.gone <= 0 && !b.by), cells = new Map<number, number[]>(), at = (v: number) => Math.floor(v / CELL), near: number[] = [];
+    live.forEach((b, i) => { const k = at(b.z) * 4096 + at(b.x), l = cells.get(k); l ? l.push(i) : cells.set(k, [i]); });
+    for (let i = 0; i < live.length; i++) {
+      near.length = 0;
+      const cx = at(live[i].x), cz = at(live[i].z);
+      for (let z = cz - 1; z <= cz + 1; z++) for (let x = cx - 1; x <= cx + 1; x++) for (const j of cells.get(z * 4096 + x) ?? []) if (j > i) near.push(j);
+      // 차례가 달라지면 결과가 달라지므로 놓인 차례대로 본다
+      near.sort((p, q) => p - q);
+      for (const j of near) {
       const a = live[i], b = live[j], span = a.r + b.r;
       // 멀리 떨어진 것은 바로 넘긴다. 물건이 몇백 개여도 빨라야 한다
       if (b.x - a.x >= span || a.x - b.x >= span || b.z - a.z >= span || a.z - b.z >= span || (a.fixed && b.fixed) || a.y + a.h <= b.y + 0.05 || b.y + b.h <= a.y + 0.05) continue;
@@ -534,6 +544,7 @@ export const objects = {
       };
       if (k > 0) move(a, -gap * k);
       if (k < 1) move(b, gap * (1 - k));
+      }
     }
     // 사람과 겹쳤으면 물건이 비킨다. 비킬 데가 없으면 다음 순간 사람이 밀려난다
     for (const p of this.players) for (const b of this.solid) {
