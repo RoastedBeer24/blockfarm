@@ -106,6 +106,13 @@ const pc = async () => {
   await p.mouse.up({ button: "right" });
   // 밀치기는 V: 누르고 있으면 겨누고, 떼면 민다
   await p.mouse.move(420, 200);
+  // 방패를 들었으면 누르고 있는 동안 막는다
+  await p.evaluate(() => { const m = window.__play.world.now.players[0]; (m.own = [...(m.own ?? []), "shield"]), (m.shield = true); });
+  await p.keyboard.down("KeyV");
+  ok("방패를 들고 V를 누르고 있으면 막는다", await p.waitForFunction(() => window.__play.world.now.players[0].act === "guard", null, { timeout: 1500 }).then(() => true, () => false));
+  await p.keyboard.up("KeyV");
+  await p.evaluate(() => void (window.__play.world.now.players[0].shield = false));
+  await p.waitForTimeout(300);
   await p.keyboard.down("KeyV");
   await p.waitForTimeout(250);
   const aiming = (await me()).act;

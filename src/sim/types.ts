@@ -1,6 +1,7 @@
 // 계산이 다루는 것들의 모양과 숫자. 함수는 두지 않는다.
 import type { ClassId, OriginId } from "./calling";
 import type { ArtId, Fit, Sets } from "./arts";
+import type { Shot } from "./spells";
 import type { Power, SpeciesId } from "./species";
 import type { Rich } from "./manure";
 import type { Skill, Stat, Stats } from "./growth";
@@ -117,6 +118,10 @@ export interface Player {
   own?: Gain[]; shield?: boolean;
   /** 뒤로 돌아 들어갈 몬스터와, 멈출 쪽의 각도. */
   round?: { id: number; a: number };
+  /** 마나. 수호를 받는 남은 시간. 방패의 튼튼함(100에서)과 타는 시간. */
+  mana?: number; ward?: number; board?: number; blaze?: number;
+  /** 롱소드 없이 시작한 직업인가, 직업의 시작 장비를 받았는가. */
+  unarmed?: boolean; outfitted?: boolean;
   /** 앞 순간에 쓰기를 누르고 있었는가. */
   using?: boolean;
   /** 맞는 순간의 멈춤. */
@@ -282,6 +287,8 @@ export interface Foe {
   soak: Liquid | null; full: number;
   /** 요정 불이 붙어 있을 때까지 (셈의 시각). */
   lit?: number;
+  /** 저주에 걸려 있을 때까지, 잠들어 있을 때까지 (셈의 시각). */
+  hex?: number; nap?: number;
   /** 소리를 듣고 경계하는 시간. */
   alert: number;
 }
@@ -362,6 +369,16 @@ export type Happening =
   /** 방패로 받아 냈다 (broke면 무너졌다). 화살을 메겼다, 쏘았다, 박혔다, 부러졌다. */
   | { type: "guarded"; who: number; x: number; z: number; broke: boolean }
   | { type: "nock"; who: number }
+  /** 방패에 불이 붙었다, 부서졌다, 고쳤다. */
+  | { type: "board"; who: number; what: "ignite" | "broke" | "mended" }
+  /** 주문: 썼다, 사라지거나 닿았다, 빛이 내렸다, 축복했다, 소리가 퍼졌다, 저주했다, 생명을 빼앗았다. */
+  | { type: "cast"; who: number; spell: ArtId }
+  | { type: "fizzle"; x: number; y: number; z: number; kind: Shot }
+  | { type: "ray"; x: number; y: number; z: number }
+  | { type: "bless"; who: number; what: "ward" | "purify" }
+  | { type: "wave"; who: number; r: number; arc: number }
+  | { type: "hexed"; target: number }
+  | { type: "leech"; who: number; x: number; y: number; z: number }
   | { type: "shot"; who: number; pull: number; x: number; y: number; z: number }
   | { type: "thunk"; x: number; y: number; z: number; hard: boolean }
   | { type: "snap"; x: number; y: number; z: number }
@@ -416,7 +433,7 @@ export interface Save {
   /** 땅의 판. 1은 돌담이 생긴 뒤의 것이고, 적지 않은 것은 나무 울타리가 있던 때의 것이다. */
   lay?: number;
   v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?, Bed?, Rich?][];
-  stats?: Stats; skills?: Record<Skill, number>; points?: number; sets?: Sets; taught?: ArtId[]; own?: Gain[]; shield?: boolean;
+  stats?: Stats; skills?: Record<Skill, number>; points?: number; sets?: Sets; taught?: ArtId[]; own?: Gain[]; shield?: boolean; board?: number; unarmed?: boolean; outfitted?: boolean;
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */

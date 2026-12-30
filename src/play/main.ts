@@ -45,13 +45,14 @@ import { clearFilms, drawFilms } from "../render/film";
 import { fed } from "../sim/crops";
 import { artAt, shielded, type ArtId, ARTS, type Fit, setOf } from "../sim/arts";
 import { GearView } from "./gear";
-import { NOBODY, perk, type Self, selfOf, settleSelf } from "../sim/calling";
+import { CLASSES, NOBODY, perk, type Self, selfOf, settleSelf } from "../sim/calling";
 import { isLit, kinOf, left as leftOf, type Power, POWERS } from "../sim/species";
 import { RICH, spreads, stepOf } from "../sim/manure";
 import { HAND, isTile, laysOut, tileItem } from "../sim/tiles";
 import { Station } from "./station";
 import { Workshop } from "./workshop";
 import { BREEDS, SHIELD, TOOLS } from "../sim/weapons";
+import { hexed, maxMana, napping } from "../sim/spells";
 import { type Arrow, BOW, guards, pulled } from "../sim/archery";
 import { DRAWN, SHIELDED } from "../art/model/human/rig";
 import { Sky } from "./sky";
@@ -158,7 +159,7 @@ function develop(): void {
 const PHOTOS: Record<string, Pose> = {
   ...Object.fromEntries(ALL.filter((k) => !LATER.has(k)).map((k) => [k, { model: modelOf(k) }])),
   sunflower: { model: "loot-sunflower", yaw: 0.25, pitch: 0.1 }, roast: { model: "loot-roast", yaw: 0.6, pitch: 0.5 }, kebab: { model: "loot-kebab", yaw: 0.6, pitch: 0.15 }, kebabMush: { model: "loot-kebabMush", yaw: 0.6, pitch: 0.15 }, kebabFruit: { model: "loot-kebabFruit", yaw: 0.6, pitch: 0.15 }, stick: { model: "loot-stick", yaw: 0.4, pitch: 0.6 }, firewood: { model: "loot-firewood", yaw: 0.5, pitch: 0.4 }, carrot: { model: "loot-carrot", pitch: 0.25 },
-  sword: { model: "held-sword", long: true }, axe: { model: "held-axe", long: true }, greataxe: { model: "held-greataxe", long: true }, mace: { model: "held-mace", long: true }, dagger: { model: "held-dagger", long: true }, rapier: { model: "held-rapier", long: true }, staff: { model: "held-staff", long: true }, bow: { model: "held-bow", long: true }, arrow: { model: "loot-arrow", yaw: 0.5, pitch: 0.7 }, pick: { model: "held-pick", long: true }, sickle: { model: "held-sickle", long: true }, hoe: { model: "held-hoe", long: true }, can: { model: "can", yaw: 2.2, pitch: 0.35 },
+  sword: { model: "held-sword", long: true }, axe: { model: "held-axe", long: true }, greataxe: { model: "held-greataxe", long: true }, mace: { model: "held-mace", long: true }, ...Object.fromEntries(["wand", "oak", "seal", "orb", "harp"].map((k) => [k, { model: `held-${k}`, long: true }])), tome: { model: "held-tome", yaw: 1.57, pitch: 0 }, dagger: { model: "held-dagger", long: true }, rapier: { model: "held-rapier", long: true }, staff: { model: "held-staff", long: true }, bow: { model: "held-bow", long: true }, arrow: { model: "loot-arrow", yaw: 0.5, pitch: 0.7 }, pick: { model: "held-pick", long: true }, sickle: { model: "held-sickle", long: true }, hoe: { model: "held-hoe", long: true }, can: { model: "can", yaw: 2.2, pitch: 0.35 },
 };
 /**
  * 사람 하나의 모습: 몸과 손에 드는 것들, 앞 순간의 자리. 그리는 함수들은 지금 그리는 사람(hero)의 것을 쓴다.
@@ -593,8 +594,14 @@ function number(x: number, z: number, text: string, cls: string, y = 0): void {
   numbers.push({ el, x: x + (numbers.length % 3 - 1) * 0.16, y: y + 1.75, z, t: 0 });
 }
 const at = new THREE.Vector3();
+const SPELLS: Record<string, string[]> = { frost: ["#ffffff", "#bfeaff", "#8fd3f0"], volt: ["#fff6c0", "#ffe27a", "#bfeaff"], fire: ["#ffe27a", "#ffb23e", "#f5792a"], dark: ["#8a5cc0", "#5a3a78", "#c9a7ff"], leaf: ["#8cc653", "#63b257", "#c4e08a"], holy: ["#fff3c4", "#ffe08a", "#ffffff"], song: ["#ffd0e0", "#ffe08a", "#c9e8ff"], smoke: ["#8d93a8", "#b7bccd", "#d9dce8"] };
+/** 주문마다의 빛깔. */
+const HUE: Partial<Record<ArtId, string>> = { frostbolt: "frost", frostring: "frost", lightning: "volt", thorn: "leaf", roots: "leaf", rainfall: "leaf", sacred: "holy", cure: "holy", ward: "holy", smite: "holy", purify: "holy", discord: "song", inspire: "song", lullaby: "song", firebolt: "fire", fireball: "fire", flamejet: "fire", darkbolt: "dark", curse: "dark", drain: "dark", smoke: "smoke" };
 function hud(dt: number, stamina: number, tired: boolean, health: number): void {
   $("#stamina").style.setProperty("--k", String(stamina / maxStamina(world.now!.me)));
+  const mage = world.now!.me, casting = !!mage.weapon.breed && !!BREEDS[mage.weapon.breed].focus;
+  if ($("#mana").hidden === casting) $("#mana").hidden = !casting;
+  if (casting) $("#mana").style.setProperty("--k", String((mage.mana ?? 0) / maxMana(mage)));
   $("#stamina").classList.toggle("tired", tired);
   $("#health").style.setProperty("--k", String(health / maxHealth(world.now!.me)));
   for (let i = numbers.length - 1; i >= 0; i--) {
@@ -620,7 +627,11 @@ const dress = () => {
   shieldOn = !!world.now && shielded(world.now.me);
   return me.like(l).wear([...partsOf(l), ...(shieldOn ? [SHIELD.model] : [])], l.colors, hidden(l));
 };
-const dressDoll = () => (doll.like(look0), doll.wear(partsOf(wearing(near0 === "all" ? "held-sword" : "")), look0.colors, hidden(look0)));
+const dressDoll = () => {
+  // 직업을 골랐으면 그 직업의 장비를 들어 본다
+  const gear0: readonly string[] = host.self.calling ? CLASSES[host.self.calling].gear : ["sword"], arm = TOOLS.find((q) => q.arm === gear0[0])?.model ?? "held-sword";
+  doll.offhand = true, doll.like(look0), void doll.wear([...partsOf(wearing(near0 === "all" ? arm : "")), ...(near0 === "all" && gear0.includes("shield") ? [SHIELD.model] : [])], look0.colors, hidden(look0));
+};
 /** 꾸미는 방: 놀이와 따로 둔 작은 무대. */
 const room = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, 1, 0.5, 40);
 room.background = new THREE.Color("#bfe0d8");
@@ -889,7 +900,7 @@ function enter(i: number, q: Kept | null): void {
     for (const t of freshSlots()) if (t && !bag.slots.includes(t)) bag.slots[bag.slots.indexOf(null)] = t;
     settleScars(w);
     guide.start(q.guide ?? GUIDED, q.mail ?? 0);
-  } else guide.start(options.help && MAP.seasons ? 0 : GUIDED, 0), (w.luck = 1 + Math.floor(Math.random() * 1e6)), settleSelf(p, host.self, host.stats), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
+  } else guide.start(options.help && MAP.seasons ? 0 : GUIDED, 0), (w.luck = 1 + Math.floor(Math.random() * 1e6)), settleSelf(p, host.self, host.stats), w.outfit(p, false), (p.mana = maxMana(p)), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
   enterView(w);
 }
 /** 들어온 세상을 내 자리에서 보기 시작한다. */
@@ -1185,7 +1196,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
       const b = e.move, thrust = b.kind === "pierce" && b.clip !== "swing", heavy = 1 / Math.sqrt(p.weapon.mass / 1.6);
       const hew = b.clip === "hew1" || b.clip === "great1" || b.clip === "mace1" ? [0.62, false] as const : b.clip === "hew2" ? [-0.12, true] as const : b.clip === "cleave" || b.clip === "swing" || b.clip === "crush" || b.clip === "leap" || b.clip === "mace3" || b.clip === "quake" || b.clip === "pole4" || b.clip === "great3" ? [1.45, false] as const : b.clip === "rise" ? [1.45, true] as const : b.clip === "sweep" || b.clip === "great2" || b.clip === "trip" || b.clip === "pole2" ? [-0.06, true] as const : b.clip === "pole1" ? [0.06, false] as const : null, own = hero;
       // 막는 동안은 소리도 베는 자국도 없다. 막아 내면 parry가 따로 알린다
-      if (b.shot) hero.pending = null;
+      if (b.shot || b.spell) (hero.pending = null), b.spell && (b.mana ? sound.glow() : sound.lift());
       else if (b.guard) (hero.pending = null), sound.lift();
       else if (b.waves) {
         const cutAt = (n: number): Hero["pending"] => ({ t: n ? b.waves![n - 1] - (n > 1 ? b.waves![n - 2] : b.from) : b.from, go: () => {
@@ -1219,7 +1230,20 @@ function advance(w: World, inputs: Map<number, Input>): void {
       hero.pending = { t: TICK * 3, go: () => (fx.slash(own.x, own.y, own.z, own.yaw, false), sound.swing(false)) };
     } else if (e.type === "guarded") {
       fx.sparks(p.x - Math.sin(p.yaw) * 0.6, p.y + 0.9, p.z - Math.cos(p.yaw) * 0.6, e.broke ? 20 : 10), sound.bump(e.broke ? 16 : 11), number(p.x, p.z, e.broke ? "무너졌다" : "막았다", e.broke ? "weak" : "crit", p.y), p === p0 && ((shake = e.broke ? 0.12 : 0.05), (shakeX = 1), (shakeZ = 0));
-    } else if (e.type === "nock") sound.creak(false);
+    } else if (e.type === "board") {
+      e.who === w.self && say(e.what === "ignite" ? "방패에 불이 붙었다. 물에 젖으면 꺼진다" : e.what === "broke" ? "방패가 부서졌다. 판자 3개와 끈 1개로 고친다" : "방패를 고쳤다");
+      e.what === "broke" ? (sound.smash(false), fx.leaves(p.x, p.y + 0.8, p.z, 12, ["#a9744c", "#7d5240", "#b9cbe0"])) : e.what === "ignite" ? sound.ignite() : sound.work();
+    } else if (e.type === "cast") {
+      const hue = SPELLS[HUE[e.spell] ?? ""], fx0 = -Math.sin(p.yaw), fz0 = -Math.cos(p.yaw);
+      if (hue) fx.motes(p.x + fx0 * 0.7, p.y + 0.8, p.z + fz0 * 0.7, 9, hue);
+      e.spell === "thorn" ? (sound.tug(), fx.leaves(p.x + fx0 * 2, p.y + 0.5, p.z + fz0 * 2, 10, SPELLS.leaf)) : e.spell === "roots" ? sound.dig() : e.spell === "smoke" ? sound.shove() : e.spell === "knife" ? sound.swing(true, 1.3) : e.spell === "smite" ? sound.got(1) : e.spell === "roar" ? (sound.boom(), e.who === w.self && ((shake = 0.08), (shakeX = 1), (shakeZ = 0.4))) : HUE[e.spell] === "song" ? (sound.got(0), sound.got(2)) : HUE[e.spell] === "fire" ? sound.ignite() : HUE[e.spell] === "frost" ? sound.frost() : sound.glow();
+    } else if (e.type === "fizzle") fx.motes(e.x, e.y, e.z, 10, SPELLS[e.kind === "ball" ? "fire" : e.kind === "knife" ? "smoke" : e.kind]), e.kind === "knife" && sound.bump(3);
+    else if (e.type === "ray") rays.push({ x: e.x, y: e.y, z: e.z, t: 0 }), fx.motes(e.x, e.y + 0.3, e.z, 14, SPELLS.holy), sound.got(1);
+    else if (e.type === "bless") { const o = w.players.find((q) => q.id === e.who); if (o) fx.motes(o.x, o.y + 0.4, o.z, 20, SPELLS.holy), sound.got(1); }
+    else if (e.type === "wave") { const o = w.players.find((q) => q.id === e.who); if (o) for (let k = 0; k < 14; k++) { const a = o.yaw + (k / 13 - 0.5) * Math.min(6.28, e.arc), d = e.r * (0.45 + 0.5 * ((k * 7) % 5) / 5); fx.motes(o.x - Math.sin(a) * d, o.y + 0.5, o.z - Math.cos(a) * d, 2, o.act === "blow" && o.move?.art === "roar" ? ["#ffe08a", "#f5792a"] : SPELLS.song); } }
+    else if (e.type === "hexed") fx.motes(body(e.target).x, body(e.target).y + 0.5, body(e.target).z, 20, SPELLS.dark), sound.glow();
+    else if (e.type === "leech") { for (let k = 0; k < 8; k++) fx.motes(p.x + (e.x - p.x) * (k / 8), e.y + 0.2, p.z + (e.z - p.z) * (k / 8), 2, ["#e2504d", "#8a5cc0", "#ffaca0"]); sound.jelly(0.7); }
+    else if (e.type === "nock") sound.creak(false);
     else if (e.type === "shot") sound.swing(true, 1.25), fx.dust(e.x, e.z, p.y);
     else if (e.type === "thunk") Math.hypot(e.x - p0.x, e.z - p0.z) < 14 && sound.bump(e.hard ? 6 : 3), e.hard && fx.sparks(e.x, e.y, e.z, 5);
     else if (e.type === "snap") fx.leaves(e.x, e.y, e.z, 4, ["#c89a5e", "#a9744c", "#e2504d"]);
@@ -1368,10 +1392,10 @@ function offer(w: World): void {
   const kin = kinOf(p), force = kin?.power, stock = leftOf(p);
   if (force !== forceShown) (forceShown = force), ($("#power").hidden = !force), force && (($("#power i").innerHTML = icon(force === "breath" && p.gift === "ice" ? "frostbreath" : force, 1)), ($("#power span").textContent = POWERS[force].name));
   if (force) $("#power").classList.toggle("off", !!held || stock <= 0), press($("#power"), controls.ready === 3), $("#power").classList.toggle("on", p.act === "power"), put($("#power em"), String(stock));
-  skillKeys.forEach((b, i) => (b.classList.toggle("off", !!held || p.tired > 0 || p.stamina <= 0), press(b, controls.ready === i), (b.hidden = !mine[i]), mine[i] && (put(b.querySelector("i")!, icon(mine[i] as ArtId, 1)), put(b.querySelector("span")!, ARTS[mine[i] as ArtId].short), b.classList.toggle("on", p.act === "blow" && p.move === artAt(p, i)))));
+  skillKeys.forEach((b, i) => (b.classList.toggle("off", !!held || p.tired > 0 || p.stamina <= 0 || !artAt(p, i) || (artAt(p, i)!.mana ?? 0) > (p.mana ?? 0)), press(b, controls.ready === i), (b.hidden = !mine[i]), mine[i] && (put(b.querySelector("i")!, icon(mine[i] as ArtId, 1)), put(b.querySelector("span")!, ARTS[mine[i] as ArtId].short), b.classList.toggle("on", p.act === "blow" && p.move === artAt(p, i)))));
   const now = ZONES.find((q) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1)?.name ?? "";
   if (now !== zone && (zone = now)) say(now);
-  const chips = [hot > 0 && `<b>${icon("hot")}${Math.ceil(hot)}</b>`, p.state.burn > 0 && `<b>${icon("burn")}불탐</b>`, p.state.wet > 0 && `<b>${icon("wet")}${Math.ceil(p.state.wet)}</b>`, p.blade.burn > 0 && `<b>${icon("flame")}${Math.ceil(p.blade.burn)}</b>`, (p.blade.oil ?? 0) > 0 && `<b>${icon("coat")}${Math.ceil(p.blade.oil!)}</b>`, (p.state.ice ?? 0) > 0 && `<b>${icon("ice")}</b>`, p.cold >= 0.5 && `<b>${icon("ice")}추움</b>`, p.sweat && `<b>${icon("sun")}더움</b>`, (p.state.oil ?? 0) > 0 && `<b>${icon("tar")}${Math.ceil(p.state.oil!)}</b>`].filter(Boolean).join("");
+  const chips = [(p.ward ?? 0) > 0 && `<b>${icon("ward")}${Math.ceil(p.ward!)}</b>`, hot > 0 && `<b>${icon("hot")}${Math.ceil(hot)}</b>`, p.state.burn > 0 && `<b>${icon("burn")}불탐</b>`, p.state.wet > 0 && `<b>${icon("wet")}${Math.ceil(p.state.wet)}</b>`, p.blade.burn > 0 && `<b>${icon("flame")}${Math.ceil(p.blade.burn)}</b>`, (p.blade.oil ?? 0) > 0 && `<b>${icon("coat")}${Math.ceil(p.blade.oil!)}</b>`, (p.state.ice ?? 0) > 0 && `<b>${icon("ice")}</b>`, p.cold >= 0.5 && `<b>${icon("ice")}추움</b>`, p.sweat && `<b>${icon("sun")}더움</b>`, (p.state.oil ?? 0) > 0 && `<b>${icon("tar")}${Math.ceil(p.state.oil!)}</b>`].filter(Boolean).join("");
   put($("#chips"), chips);
   // 앞의 것 위에 할 일을 띄운다
   const f = !held && o && !aiming && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") && best && (best.ok || best.deed === "sleep" || best.deed === "water" || best.deed === "plant" || best.deed === "harvest") ? best : null, spotted = f && w.offers(p, undefined, ringMark);
@@ -1704,6 +1728,52 @@ function volley(w: World, burning: Fire[], k: number): void {
   }
   for (const [id, m] of quiver) if (!w.arrows.some((a: Arrow) => a.id === id)) scene.remove(m.group), quiver.delete(id), spareArrows.push(m);
 }
+/** 날아가는 주문, 내려온 빛기둥, 자리에 남은 뿌리와 비와 연기. */
+const rays: { x: number; y: number; z: number; t: number }[] = [], shots = new Map<number, THREE.Object3D>(), grownRoots = new Map<number, Actor>(), CUBE = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 5, 8, 1, true), new THREE.MeshBasicMaterial({ color: "#fff0b8", transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+pillar.visible = false, scene.add(pillar);
+function magicks(w: World, dt: number, k: number, burning: Fire[]): void {
+  for (const o of w.bolts) {
+    let m = shots.get(o.id);
+    if (!m) {
+      if (o.kind === "knife") { const a = new Actor(); void a.wear(["knife"]), (m = a.group); }
+      else m = new THREE.Mesh(CUBE, new THREE.MeshBasicMaterial({ color: SPELLS[o.kind === "ball" ? "fire" : o.kind][1] })), m.scale.setScalar(o.kind === "ball" ? 1.7 : 1);
+      shots.set(o.id, m), scene.add(m);
+    }
+    const back = (1 - k) * TICK, x = o.x - o.vx * back, z = o.z - o.vz * back;
+    m.position.set(x, o.y, z);
+    if (o.kind === "knife") m.lookAt(x - o.vx, o.y, z - o.vz);
+    else {
+      (m.rotation.x += dt * 9), (m.rotation.y += dt * 13);
+      if (!frozen()) fx.motes(x, o.y - 0.25, z, 1, SPELLS[o.kind === "ball" ? "fire" : o.kind]);
+      if (o.kind === "fire" || o.kind === "ball") burning.push({ x, y: o.y - 0.18, z, s: o.kind === "ball" ? 0.62 : 0.36, key: `o${o.id}` });
+    }
+  }
+  for (const [id, m] of shots) if (!w.bolts.some((o) => o.id === id)) scene.remove(m), shots.delete(id), m instanceof THREE.Mesh && (m.material as THREE.Material).dispose();
+  const ray = rays[0];
+  if (ray) {
+    (ray.t += dt), (pillar.visible = true), pillar.position.set(ray.x, ray.y + 2.5, ray.z), ((pillar.material as THREE.MeshBasicMaterial).opacity = 0.6 * Math.max(0, 1 - ray.t / 0.4));
+    if (ray.t > 0.4) rays.shift(), (pillar.visible = false);
+  }
+  for (const q of w.fields) {
+    const y = w.walls.land(q.x, q.z);
+    if (q.kind === "roots") {
+      let a = grownRoots.get(q.id);
+      if (!a) grownRoots.set(q.id, (a = new Actor())), void a.wear(["roots"]), scene.add(a.group);
+      a.group.position.set(q.x, y - 0.35 * Math.max(0, 1 - q.t / 0.5) - 0.35 * Math.max(0, (q.t - 4.25) / 0.25), q.z);
+    } else if (!frozen()) {
+      const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * q.r, x = q.x + Math.cos(a) * d, z = q.z + Math.sin(a) * d;
+      if (q.kind === "rain") { fx.drip(x, y + 2.6, z, 1, 0.2, 0.9); if (Math.random() < dt * 9) fx.motes(x, y + 0.2, z, 1, SPELLS.leaf); }
+      else if (Math.random() < dt * 34) fx.smoke(x, y + 0.2 + Math.random() * 0.8, z, 1.1);
+    }
+  }
+  for (const [id, a] of grownRoots) if (!w.fields.some((q) => q.id === id)) scene.remove(a.group), a.dispose(), grownRoots.delete(id);
+  if (beats(10)) {
+    for (const b of w.solid) if (b.foe && b.gone <= 0) hexed(w, b) ? fx.motes(b.x, b.y + 0.3, b.z, 1, SPELLS.dark) : napping(w, b) && fx.motes(b.x, b.y + 0.7, b.z, 1, ["#c9d0ff", "#ffffff"]);
+    for (const q of w.players) if ((q.ward ?? 0) > 0) fx.motes(q.x, q.y + 0.2, q.z, 1, SPELLS.holy);
+  }
+  for (const q of w.players) if ((q.blaze ?? 0) > 0 && q.shield) burning.push({ x: q.x - Math.sin(q.yaw) * 0.45, y: q.y + 0.55, z: q.z - Math.cos(q.yaw) * 0.45, s: 0.36, key: `bd${q.id}` });
+}
 /** 떨어진 것. 돌며 살짝 떠 있다. */
 function loot(w: World): void {
   for (const l of w.loot) {
@@ -1884,7 +1954,7 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   // 두 손으로 드는 무기를 쥐고 있으면 서고 걷는 자세가 다르다
   const bare = me.sheathed, bowing = !!p.weapon.blows[0].shot, two = !bare && p.weapon.breed && BREEDS[p.weapon.breed].stance ? `-${BREEDS[p.weapon.breed].stance}` : "";
   // 왼손의 것: 활이거나, 한 손 무기와 함께 든 방패. 왼손을 쓰는 동안과 구를 때는 등 뒤로 넣어 둔다
-  me.offhand = !bare && !p.job && p.act !== "roll" && !(held && !big) && gear !== "torch" && gear !== "pail";
+  me.offhand = !bare && !p.job && p.act !== "roll" && !(p.act === "blow" && p.move!.clip === "strum") && !(held && !big) && gear !== "torch" && gear !== "pail";
   const art = p.act === "blow" && p.move!.shot && p.move!.art ? p.move! : null, tight = art ? (pt < art.from ? Math.min(1, pt / (art.from * 0.75)) : 0) : p.act === "draw" ? Math.min(1, pt / BOW.full) : 0;
   (me.pull = tight * tight * (3 - 2 * tight)), (me.nocked = p.act === "draw" || (!!art && pt < art.from));
   if (p.down) me.drive("cook", 0.5);
@@ -2146,6 +2216,7 @@ function draw(dt: number, k: number): void {
   fixtures(dt, w, burning);
   loot(w);
   volley(w, burning, k);
+  magicks(w, dt, k, burning);
   felling.update(p.still > 0 ? 0 : dt, (a, b, c, burnt) => fx.leaves(a, b, c, 1, burnt ? SOOT : treeAt(a, c)));
   let path: [number, number, number][] = [];
   if (aiming && held) {
@@ -2209,6 +2280,9 @@ function draw(dt: number, k: number): void {
       marks.push({ x: end[0], y: end[1], z: end[2], r: b.r + 0.04, kind: "danger" });
     }
   }
+  // 가리킨 자리에 내리는 주문은 그 자리를 보인다
+  const plan = !paused() && controls.ready >= 0 && controls.ready < 3 && p.hold < 0 ? artAt(p, controls.ready) : null, wide = plan?.spell ? { roots: 1.5, rainfall: 2, fireball: 1.7 }[plan.art as string] : undefined;
+  if (plan && wide && pointAt) { const d = Math.max(0.6, Math.min(plan.reach, Math.hypot(pointAt[0] - p.x, pointAt[1] - p.z))), a = aimYaw ?? p.yaw; marks.push({ x: p.x - Math.sin(a) * d, y: p.y, z: p.z - Math.cos(a) * d, r: wide, kind: plan.art === "rainfall" ? "good" : "danger" }); }
   if (focused) marks.push({ x: focused.x, y: focused.y, z: focused.z, r: focused.r, kind: "good" });
   fx.aim(marks, path, every);
   const aim = !paused() && controls.ready >= 0 && p.hold < 0 && !p.air && armed(p)[controls.ready] ? artAt(p, controls.ready) : null;

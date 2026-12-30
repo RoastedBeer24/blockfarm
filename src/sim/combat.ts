@@ -9,6 +9,7 @@ import { isLit } from "./species";
 import { type Act, type Body, dirOf, type Input, nameOf, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
 import { type Blow, BREEDS, CRIT, TOOLS } from "./weapons";
 import { type Wood, woodOf } from "./woods";
+import { hexed, MANA, maxMana } from "./spells";
 import type { World } from "./world";
 export const combat = {
   begin(this: World, p: Player, act: Act): void {
@@ -25,7 +26,7 @@ export const combat = {
     p.blow = n;
     p.yaw = i.aim ?? this.lean(p, face, move.reach + (move.step > 2 ? 2 : 0), false, !!move.precise);
     [p.dx, p.dz] = dirOf(p.yaw);
-    if (move.shot) p.far = i.far ?? Infinity;
+    if (move.shot || move.spell) p.far = i.far ?? Infinity;
     if (move.behind) this.pickRound(p, move.reach + 0.6);
     this.events.push({ type: "swing", who: p.id, move, yaw: p.yaw });
   },
@@ -111,6 +112,7 @@ export const combat = {
         this.kick(b, -nx, -nz, v, p.id);
       }
       if (m.up && !b.fixed) (b.vy = m.up * Math.min(1, Math.sqrt(24 / b.mass))), (b.y += 0.01);
+      if (b.foe && p.weapon.breed && BREEDS[p.weapon.breed].focus && !m.mana) p.mana = Math.min(maxMana(p), (p.mana ?? 0) + MANA.hit);
       if (b.foe) this.stagger(b, crit ? 0.7 : m.stun ?? (m.kind === "blunt" ? 0.35 : 0), p);
       if (b.state.ice && (m.kind === "blunt" || m.crack)) this.shatter(b);
       if (hot) {
@@ -249,6 +251,9 @@ export const combat = {
   },
   damage(this: World, b: Body, n: number): void {
     if (KEPT.has(nameOf(b))) return;
+    // 맞으면 잠이 깨고, 저주에 걸렸으면 더 아프다
+    if (b.foe?.nap) b.foe.nap = 0;
+    if (b.foe && hexed(this, b)) n = Math.round(n * 1.3);
     if ((b.left -= n) <= 0) b.foe ? this.slay(b) : b.state.burn <= 0 ? this.lose(b, "broke") : b.fill?.liquid === "oil" && b.fill.kg > 1 ? this.blast(b) : this.lose(b, "ash");
   },
   /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */

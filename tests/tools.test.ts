@@ -14,7 +14,7 @@ const grove = () => {
 describe("무게", () => {
   it("무거운 것일수록 느리고 스태미나를 더 쓴다", () => {
     const by = [...TOOLS].sort((a, b) => a.mass - b.mass);
-    expect(by.map((w) => w.name)).toEqual(["단검", "낫", "짧은 활", "레이피어", "괭이", "롱소드", "긴 봉", "도끼", "철퇴", "곡괭이", "큰 도끼"]);
+    expect(by.map((w) => w.name)).toEqual(["단검", "낫", "성인", "짧은 활", "레이피어", "괭이", "작은 하프", "계약의 책", "롱소드", "수정구", "지팡이", "긴 봉", "떡갈나무 지팡이", "도끼", "철퇴", "곡괭이", "큰 도끼"]);
     const pace = (w: typeof AXE) => (w.work ?? w.blows[0]).time;
     expect(pace(SICKLE)).toBeLessThan(LONGSWORD.blows[0].time);
     expect(pace(LONGSWORD)).toBeLessThan(pace(PICK));

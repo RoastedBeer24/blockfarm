@@ -15,7 +15,7 @@ it("아무 순서로 해도 사람이 순간이동하지 않고, 하던 일이 �
     let r = seed * 7919;
     const dice = (n: number) => ((r = (r * 48271) % 2147483647), r % n), w = village(), p = w.players[0];
     for (const k in p.bag) p.bag[k as Item] = 5;
-    w.giveArms(), w.teachAll(), (p.sets.dagger = ["behind", "dash", "bash"]), (p.sets.rapier = ["retreat", "parry", "bash"]), (p.sets.bow = ["longshot", "fan", "fireshot"]), (p.sets.staff = ["trip", "flurry", "spin"]);
+    w.giveArms(), w.teachAll(), (p.sets.dagger = ["behind", "dash", "bash"]), (p.sets.rapier = ["retreat", "parry", "bash"]), (p.sets.bow = ["longshot", "fan", "fireshot"]), (p.sets.staff = ["trip", "roar", "spin"]), (p.sets.wand = ["frostbolt", "lightning", "frostring"]), (p.sets.oak = ["thorn", "roots", "rainfall"]), (p.sets.seal = ["cure", "smite", "purify"]), (p.sets.harp = ["discord", "inspire", "lullaby"]), (p.sets.orb = ["firebolt", "fireball", "flamejet"]), (p.sets.tome = ["darkbolt", "curse", "drain"]);
     let busy = 0, tool = 0, last = "", mx = 0, mz = 0;
     for (let n = 0; n < 60 * 60; n++) {
       if (n % 40 === 0) (mx = dice(3) - 1), (mz = dice(3) - 1);
@@ -33,7 +33,7 @@ it("아무 순서로 해도 사람이 순간이동하지 않고, 하던 일이 �
       if (dice(200) === 0) i.roll = true;
       if (dice(200) === 0) i.jump = true;
       if (dice(200) === 0) i.shove = true;
-      if (dice(300) === 0) i.wield = dice(11);
+      if (dice(300) === 0) i.wield = dice(17), (p.mana = 100);
       if (dice(250) === 0) i.skill = dice(3);
       if (n % 300 < 70 && seed % 2) i.use = true;
       i.guard = n % 200 < 40;
@@ -62,6 +62,8 @@ it("아무 순서로 해도 사람이 순간이동하지 않고, 하던 일이 �
       }
       if (!p.job && !p.chore && p.act === "none" && i.wield === undefined && p.tool !== tool) note("연장이 저절로 바뀜", `${tool} → ${p.tool} (${last})`);
       if (!p.chore && !p.job) tool = p.tool;
+      // 바꾼 바로 그 순간에 일을 시작했으면 바꾼 것을 적어 둔다
+      else if (i.wield !== undefined && i.wield === p.tool && p.job && p.job.back === undefined) tool = p.tool;
       for (const b of w.bodies) {
         if (b.by && w.bodies[p.hold] !== b) note(`손에 없는데 들려 있음 ${b.kind}`, last);
         if (b.gone <= 0 && (Number.isNaN(b.x) || b.y < -0.2 || b.x < 0 || b.x > 30 || b.z < 0 || b.z > 30)) note(`${b.kind}이 밖으로`, `${b.x}, ${b.y}`);

@@ -1,4 +1,5 @@
 // 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
+import { maxMana } from "./spells";
 import { isGain } from "./weapons";
 import { isArt, readSets } from "./arts";
 import { perk, selfOf } from "./calling";
@@ -276,7 +277,7 @@ export const farm = {
       refreshed(p);
       this.endChore(p);
       this.end(p);
-      Object.assign(p, { cold: 0, numb: false, sweat: false, snug: 0, health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
+      Object.assign(p, { cold: 0, numb: false, sweat: false, snug: 0, health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), mana: maxMana(p), tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
       if (this.bed) (p.x = this.bed.x + (this.players.indexOf(p) % 2) * 0.95), (p.z = this.bed.z + Math.floor(this.players.indexOf(p) / 2) * 0.95), this.clear(p);
     }
     // 주문한 것은 주문한 사람에게. 그 사람이 나갔으면 농장 주인이 받는다
@@ -305,7 +306,7 @@ export const farm = {
       body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
       loot: [...this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1] : [l.kind, n3(l.x), n3(l.z)]) as NonNullable<Save["loot"]>[number]), ...this.arrows.filter((a) => !a.burn).map((a) => ["arrow", n3(a.x), n3(a.z)] as NonNullable<Save["loot"]>[number])],
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
-      self: selfOf(p), used: [p.used ?? 0, p.gritted ? 1 : 0], stats: { ...p.stats }, skills: { ...p.skills }, points: p.points, sets: structuredClone(p.sets), taught: [...(p.taught ?? [])], own: [...(p.own ?? [])], shield: !!p.shield,
+      self: selfOf(p), used: [p.used ?? 0, p.gritted ? 1 : 0], stats: { ...p.stats }, skills: { ...p.skills }, points: p.points, sets: structuredClone(p.sets), taught: [...(p.taught ?? [])], own: [...(p.own ?? [])], shield: !!p.shield, board: p.board, unarmed: p.unarmed, outfitted: p.outfitted,
       luck: this.luck, ice: n3(this.ice), snow: n3(this.snow),
       v: 3, lay: 1, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
@@ -327,7 +328,7 @@ export const farm = {
   load(this: World, q: Save): void {
     const p = this.players[0], bag = q.bag as Partial<Bag>;
     Object.assign(p, selfOf(q.self)), (p.used = q.used?.[0] ?? 0), (p.gritted = !!q.used?.[1]);
-    (p.stats = { ...(q.stats ?? statsOf(DEFAULT)) }), (p.skills = { farm: 0, gather: 0, fight: 0, ...q.skills }), (p.points = q.points ?? 0), (p.sets = readSets(q.sets)), (p.taught = (q.taught ?? []).filter(isArt)), (p.own = (q.own ?? []).filter(isGain)), (p.shield = !!q.shield && p.own.includes("shield")), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
+    (p.stats = { ...(q.stats ?? statsOf(DEFAULT)) }), (p.skills = { farm: 0, gather: 0, fight: 0, ...q.skills }), (p.points = q.points ?? 0), (p.sets = readSets(q.sets)), (p.taught = (q.taught ?? []).filter(isArt)), (p.own = (q.own ?? []).filter(isGain)), (p.shield = !!q.shield && p.own.includes("shield")), (p.board = q.board ?? 100), (p.unarmed = !!q.unarmed), (p.outfitted = !!q.outfitted), (p.mana = maxMana(p)), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     (this.day = q.day), (this.money = q.money), (p.can = q.can), (this.clock = q.clock ?? DAY.from);
     (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered }), (this.orders = []);
     for (const k of Object.keys(p.bag) as Item[]) p.bag[k] = bag[k] ?? 0;

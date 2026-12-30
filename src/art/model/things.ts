@@ -573,6 +573,19 @@ export const things: ModelDef[] = [
     h.add("root", [-0.25, -0.25, -5], [0.25, 0.25, 5], wood(from("#c89a5e"))), h.add("root", [-0.55, -0.55, -6.6], [0.55, 0.55, -4.8], mat(C.iron, { lift: 0.2 }));
     h.add("root", [-0.85, -0.15, 3], [0.85, 0.15, 5.2], mat(C.red)), h.add("root", [-0.15, -0.85, 3], [0.15, 0.85, 5.2], mat(C.red));
   }),
+  // 던진 단검과, 휘감는 뿌리
+  make("knife", (h) => {
+    h.add("root", [-0.4, -0.4, 1], [0.4, 0.4, 4], mat(C.denim)), h.add("root", [-1.1, -0.35, 0.2], [1.1, 0.35, 1], mat(C.gold)), h.add("root", [-0.8, -0.2, -4.2], [0.8, 0.2, 0.4], mat(C.stone, { lift: 0.25 })), h.add("root", [-0.4, -0.2, -5.4], [0.4, 0.2, -4], mat(C.stone, { lift: 0.4 }));
+  }),
+  make("roots", (h) => {
+    const bark = wood(from("#7d5a34"));
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.7 + (i % 2) * 0.3, d = 5 + (i % 3) * 7, x = Math.cos(a) * d, z = Math.sin(a) * d, b = a + 1.4, w = 1.9 - (i % 3) * 0.25;
+      const at = (k: number, y: number): [number, number, number] => [x + Math.cos(b) * k, y, z + Math.sin(b) * k];
+      h.bar("root", at(-5, -0.6), at(-2, 3.4), w, w, bark), h.bar("root", at(-2, 3.2), at(2, 4.4 + (i % 2)), w * 0.9, w * 0.9, bark), h.bar("root", at(2, 4.6 + (i % 2)), at(5, -0.4), w * 0.75, w * 0.75, bark);
+      if (i % 2) h.add("root", [x - 0.9, 4.8, z - 0.9], [x + 0.9, 5.5, z + 0.9], mat(C.leaf2), [0, i * 40, 0], [x, 5, z]);
+    }
+  }),
   make("loot-arrow", (h) => {
     for (const [y, z, a] of [[0.5, -1.2, 8], [0.5, 1.2, -7], [1.6, 0, 2]]) {
       const rot: [number, number, number] = [0, a, 0], p: [number, number, number] = [0, y, z];

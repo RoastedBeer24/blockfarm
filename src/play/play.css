@@ -57,6 +57,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 .bar i { display: block; width: 100%; height: 100%; transform-origin: bottom; transform: scaleY(var(--k, 1)); image-rendering: pixelated; }
 .bar .ic { position: absolute; left: -6px; top: -32px; }
 #stamina i { background: linear-gradient(90deg, #e6ffa0 25%, #a7dc55 25% 62%, #6fae3c 62%); }
+#mana[hidden] { display: none; }
+#mana i { background: linear-gradient(90deg, #a9d0ff 25%, #5b93e6 25% 62%, #3a66b4 62%); }
 #health i { background: linear-gradient(90deg, #ffaca0 25%, #e65c64 25% 62%, #b83a4c 62%); }
 #clock { position: fixed; right: 14px; top: 12px; width: 156px; text-align: center; pointer-events: none; border: 10px solid transparent; border-image: var(--panel) 5 fill / 10px; }
 #dial { position: relative; height: 46px; margin-bottom: 4px; overflow: hidden; border: 2px solid var(--ink); }
@@ -400,12 +402,18 @@ body:has(#skills[hidden]):has(#power[hidden]) #offer { bottom: 92px; }
 #baggear { flex: 1; min-height: 0; display: grid; grid-template-columns: 152px 1fr; gap: 16px; padding: 0 14px; }
 #baggear[hidden] { display: none; }
 #baggear h4 { margin: 8px 0 4px; font-size: 13px; color: #b4475f; }
-#baggear .left p { margin: 8px 0 0; font-size: 12px; opacity: 0.8; }
+#baggear .left p { margin: 4px 0 0; font-size: 11px; opacity: 0.8; }
 #baggear .doll { height: 132px; display: grid; place-items: center; overflow: hidden; background: #bfe0da; border: 2px solid var(--ink); }
 #baggear .doll img { width: 132px; height: 132px; }
 #baggear .row { display: flex; flex-wrap: wrap; }
 #baggear .left { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
-#baggear .left .slot { width: 37px; height: 37px; }
+#baggear .left .slot { width: 30px; height: 30px; border-width: 3px; }
+#baggear .left .slot .ic { transform: scale(0.72); }
+#baggear h4 { margin-top: 6px; }
+#baggear .doll { height: 108px; }
+#baggear .doll img { width: 108px; height: 108px; }
+#baggear .outfit { width: 100%; margin: 4px 0; font-size: 12px; }
+#menu .born .kit { display: inline-flex; vertical-align: middle; }
 #baggear .shield.off { opacity: 0.45; }
 #baggear .right { display: flex; flex-direction: column; min-height: 0; }
 #baggear h3 { margin: 0; font-size: 18px; color: #b4475f; }

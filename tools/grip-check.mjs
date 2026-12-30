@@ -150,7 +150,7 @@ const rows = await p.evaluate(async ([only, who]) => {
   const one = (k) => { const all = w.bodies.filter((q) => q.kind === k && !q.made); if (all.every((q) => q.gone > 0)) w.restore(all[0]); return all.find((q) => q.gone <= 0); };
   const by = (q, d = 0.35) => () => { const o = q(); reset(o.x + o.r + d + 0.3, o.z), (me.yaw = Math.PI / 2); };
   const once = (o) => (i) => (i === 0 ? o : {}), pool = (l) => () => { const q = w.puddles.find((k) => k.spring && k.liquid === l); reset(q.x, q.z); };
-  const NAMES = ["검", "도끼", "곡괭이", "낫", "괭이", "물뿌리개", "큰 도끼", "철퇴", "단검", "레이피어", "긴 봉", "활"], TOOL = [0, 1, 2, 3, 4, "can", 5, 6, 7, 8, 9, 10];
+  const NAMES = ["검", "도끼", "곡괭이", "낫", "괭이", "물뿌리개", "큰 도끼", "철퇴", "단검", "레이피어", "긴 봉", "활", "지팡이", "떡갈나무 지팡이", "성인", "하프", "수정구", "책"], TOOL = [0, 1, 2, 3, 4, "can", 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
   w.giveArms(), g.bag.sync(me);
   for (const [i, t] of TOOL.entries()) {
     const T = NAMES[i], open = () => reset();
@@ -162,7 +162,7 @@ const rows = await p.evaluate(async ([only, who]) => {
     await act(`${T}: 밀치기`, t, open, 45, once({ shove: true }));
     await act(`${T}: 다침`, t, open, 45, (k) => (k === 0 && w.wound(me, 5, me.x, me.z - 1), {}));
     if (t === "can") continue;
-    if (i > 5 && t !== 5 && t < 9) for (const [n, f] of [["서서 막기", {}], ["막고 걷기", { mx: 0.9 }]]) await act(`${T}: ${n}`, t, open, 50, () => ({ guard: true, aim: 0, ...f }));
+    if (i > 5 && ((t !== 5 && t < 9) || t > 12)) for (const [n, f] of [["서서 막기", {}], ["막고 걷기", { mx: 0.9 }]]) await act(`${T}: ${n}`, t, open, 50, () => ({ guard: true, aim: 0, ...f }));
     if (t === 10) {
       for (const [n, f] of [["당겨 쏘기", {}], ["걸으며 당겨 쏘기", { mx: 0.9 }]]) await act(`${T}: ${n}`, t, open, 110, (k) => ({ use: k < 65, aim: 0, far: 6, ...f }));
       continue;
@@ -174,8 +174,8 @@ const rows = await p.evaluate(async ([only, who]) => {
   }
   // 스킬은 끼울 수 있는 장비마다 모두 잰다
   w.teachAll();
-  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry", "bash"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry", "bash"]], ["sickle", 3, ["spin", "hook", "flurry"]], ["greataxe", 5, ["spin", "sweep", "rise", "leap", "crush", "hook"]], ["mace", 6, ["sweep", "leap", "crush", "bash", "quake"]], ["dagger", 7, ["dash", "parry", "flurry", "bash", "behind"]], ["rapier", 8, ["dash", "parry", "bash", "retreat"]], ["staff", 9, ["spin", "sweep", "flurry", "trip"]], ["bow", 10, ["longshot", "fan", "fireshot"]]])
-    for (const id of ids) await act(`${arm}: 스킬 ${id}`, t, () => { reset(), (me.sets[arm][0] = id); }, 110, once({ skill: 0 }));
+  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry", "bash"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry", "bash"]], ["sickle", 3, ["spin", "hook", "flurry"]], ["greataxe", 5, ["spin", "sweep", "rise", "leap", "crush", "hook", "roar"]], ["mace", 6, ["sweep", "leap", "crush", "bash", "quake", "roar"]], ["dagger", 7, ["dash", "parry", "flurry", "bash", "behind", "knife", "smoke"]], ["rapier", 8, ["dash", "parry", "bash", "retreat"]], ["staff", 9, ["spin", "sweep", "flurry", "trip", "roar"]], ["bow", 10, ["longshot", "fan", "fireshot"]], ["wand", 11, ["frostbolt", "lightning", "frostring"]], ["oak", 12, ["thorn", "roots", "rainfall"]], ["seal", 13, ["sacred", "cure", "ward", "smite", "purify", "bash"]], ["harp", 14, ["discord", "inspire", "lullaby"]], ["orb", 15, ["firebolt", "fireball", "flamejet"]], ["tome", 16, ["darkbolt", "curse", "drain"]]])
+    for (const id of ids) await act(`${arm}: 스킬 ${id}`, t, () => { reset(), (me.mana = 100), (w.fields.length = 0), (me.sets[arm][0] = id); }, 110, once({ skill: 0 }));
   await act("sword: 스킬 parry 되받기", 0, () => { reset(), (me.sets.sword[0] = "parry"); }, 90, (i) => { if (i === 14) w.wound(me, 1, me.x + 1, me.z, true); return once({ skill: 0 })(i); });
   me.sets.sword = ["dash", "spin", "pommel"];
   // 종족의 힘

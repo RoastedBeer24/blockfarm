@@ -5,6 +5,7 @@ import { calm, soak } from "./matter";
 import { type Liquid, LIQUIDS, POOL } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { type Body, dirOf, type Foe, KINDS, type Mood, type Player, type Puddle, RULES, TICK, turnTo, yawOf, type Zone } from "./types";
+import { napping } from "./spells";
 import type { World } from "./world";
 export const slime = {
   /** 지역에 정해진 수만큼 몹을 채운다. */
@@ -62,6 +63,8 @@ export const slime = {
     }
     f.alert = Math.max(0, f.alert - TICK);
     if (b.state.ice) return;
+    // 잠든 동안은 꼼짝하지 않는다
+    if (napping(this, b) && f.mood !== "leap") return void ((f.mood = "stun"), (f.t = 0), (f.wait = 0.4), (f.prey = 0));
     // 코어는 몸속을 떠돈다. 퍼져 있을 때는 가운데에 떠올라 멈춘다
     const s = this.n * TICK, calmly = f.mood === "splat" || f.mood === "stun", wx = calmly ? 0 : Math.sin(s * 1.9 + b.id) * 0.2, wz = calmly ? 0 : Math.cos(s * 1.4 + b.id * 2) * 0.2;
     (f.cx += (wx - f.cx) * 0.12), (f.cz += (wz - f.cz) * 0.12);
@@ -74,7 +77,7 @@ export const slime = {
     for (const p of this.players) {
       const d = Math.hypot(p.x - b.x, p.z - b.z);
       // 몸이 가벼운 사람은 늦게 알아챈다
-      if (!p.down && d < near && d < (f.alert > 0 ? 11 : 7.5) - 0.4 * mod(p.stats.dex) - perk(p, "hush") && inside(p.x, p.z, 1.2)) (near = d), (prey = p);
+      if (!p.down && !this.veiled(p) && d < near && d < (f.alert > 0 ? 11 : 7.5) - 0.4 * mod(p.stats.dex) - perk(p, "hush") && inside(p.x, p.z, 1.2)) (near = d), (prey = p);
     }
     f.prey = prey?.id ?? 0;
     const go = (m: Mood, wait = 0) => ((f.mood = m), (f.t = 0), (f.wait = wait));

@@ -40,15 +40,17 @@ export interface Blow {
   waves?: number[];
   /** 화살을 쏜다: 몇 대를, 몇을 뚫고, 불을 붙여. */
   shot?: { n: number; pass?: number; fire?: boolean };
+  /** 주문: 때리지 않고 일이 난다 (spells.ts). mana는 드는 마나다. */
+  spell?: boolean; mana?: number;
   /** 치고 나서 뒤로 물러나는 거리. 몬스터를 끼고 뒤로 돌아 들어가는가. */
   back?: number; behind?: boolean;
 }
 /** 스킬 칸이 있는 무기. 끼운 스킬은 무기마다 따로 기억한다. */
-export type Arm = "sword" | "axe" | "sickle" | "greataxe" | "mace" | "dagger" | "rapier" | "staff" | "bow";
+export type Arm = "sword" | "axe" | "sickle" | "greataxe" | "mace" | "dagger" | "rapier" | "staff" | "bow" | "wand" | "oak" | "seal" | "harp" | "orb" | "tome";
 /** 얻는 것: 무기와, 왼손에 드는 방패. */
 export type Gain = Arm | "shield";
 /** 무기 분류 (docs/gear.md 6장). 동작과 규격은 분류가, 이름과 숫자는 무기가 정한다. */
-export type BreedId = "straight" | "axe" | "greataxe" | "mace" | "sickle" | "dagger" | "thrust" | "staff" | "bow";
+export type BreedId = "straight" | "axe" | "greataxe" | "mace" | "sickle" | "dagger" | "thrust" | "staff" | "bow" | "wand" | "oak" | "seal" | "harp" | "orb" | "tome";
 export interface Breed {
   name: string; /** 장비 탭에 적는 특징. */ trait: string;
   /** 두 손으로 드는가. 서고 걷는 자세가 달라지고 방패를 들지 못한다. */
@@ -63,6 +65,8 @@ export interface Breed {
   bite?: Partial<Record<Matter, number>>;
   /** 휘두르는 동안 맞아도 끊기지 않는다. */
   poise?: boolean;
+  /** 촉매: 스킬 대신 주문을 끼운다. 때리면 마나가 조금 찬다. */
+  focus?: boolean;
   /** 굳거나 비틀거리는 적에게 치명타가 난다. */
   keen?: boolean;
 }
@@ -100,7 +104,19 @@ const PLUNGE: Blow[] = [
     { kind: "slash", power: 11, cost: 10, time: 0.46, from: 0.16, to: 0.27, free: 0.3, reach: 1.75, arc: 2.8, step: 0.3, stop: 0.06, push: 0.6, clip: "air", hover: true },
     { kind: "pierce", precise: true, power: 20, cost: 14, time: 0.72, from: 0.18, to: 0.24, free: 0.62, reach: 0.95, arc: 7, step: 0.2, stop: 0.12, push: 1.2, clip: "plunge", plunge: true },
   ];
+/** 촉매로 때리는 것은 약하다. 긴 지팡이와 손에 쥐는 것 둘뿐이다. */
+const poke = (reach: number, power: number, two: boolean): Blow[] => [
+  { kind: "blunt", power, cost: 7, time: 0.7, from: 0.27, to: 0.38, free: 0.48, reach, arc: 2.1, step: 0.3, stop: 0.05, push: 0.6, clip: two ? "pole1" : "mace1", stun: 0.25 },
+  { kind: "blunt", power, cost: 7, time: 0.7, from: 0.27, to: 0.38, free: 0.48, reach, arc: 2.1, step: 0.3, stop: 0.05, push: 0.6, clip: two ? "pole2" : "hew2", stun: 0.25 },
+];
+const focus = (name: string, trait: string, two: boolean): Breed => ({ name, trait, hands: two ? 2 : 1, ...(two && { stance: "two" as const }), mass: two ? [1, 2.5] : [0.4, 2.2], long: [0.9, 1.1], blows: poke(two ? 1.9 : 1.3, two ? 8 : 5, two), air: [{ ...drop("blunt", two ? 11 : 8), ...(two ? { reach: 1.4, time: 0.68, from: 0.18, to: 0.23, free: 0.56 } : { time: 0.96, from: 0.27, to: 0.34, free: 0.8 }) }], focus: true });
 export const BREEDS: Record<BreedId, Breed> = {
+  wand: focus("지팡이", "냉기와 번개의 주문. 지능을 따른다", true),
+  oak: focus("드루이드 지팡이", "자연의 주문. 지혜를 따른다", true),
+  seal: focus("성인", "치유와 빛의 주문. 지혜나 매력을 따른다", false),
+  harp: focus("하프", "노래의 주문. 매력을 따른다", false),
+  orb: focus("수정구", "불의 주문. 매력을 따른다", false),
+  tome: focus("책", "저주의 주문. 매력을 따른다", false),
   straight: { name: "직검", trait: "두루 알맞다", hands: 1, mass: [1.2, 2.2], long: [0.9, 1.15], air: PLUNGE,
     // 무거운 쇠를 휘두르는 만큼 준비와 거두는 데 시간이 든다. 닿는 순간만 빠르다
     blows: [
@@ -182,13 +198,19 @@ export const DAGGER = make("dagger", "dagger", { name: "단검", mass: 0.6, fine
 export const RAPIER = make("rapier", "thrust", { name: "레이피어", mass: 1.1, fine: true, model: "held-rapier" });
 export const STAFF = make("staff", "staff", { name: "긴 봉", mass: 2, fine: true, model: "held-staff" });
 export const SHORTBOW = make("bow", "bow", { name: "짧은 활", mass: 1, fine: true, model: "held-bow" });
+export const WAND = make("wand", "wand", { name: "지팡이", mass: 1.8, model: "held-wand" });
+export const OAK = make("oak", "oak", { name: "떡갈나무 지팡이", mass: 2, model: "held-oak" });
+export const SEAL = make("seal", "seal", { name: "성인", mass: 0.9, model: "held-seal" });
+export const HARP = make("harp", "harp", { name: "작은 하프", mass: 1.4, model: "held-harp" });
+export const ORB = make("orb", "orb", { name: "수정구", mass: 1.6, model: "held-orb" });
+export const TOME = make("tome", "tome", { name: "계약의 책", mass: 1.5, model: "held-tome" });
 /** 왼손에 드는 것. 한 손 무기와 함께 든다. */
 export const SHIELD = { name: "나무 방패", mass: 3.5, model: "off-shield" };
 /** 저장과 입력이 이 차례를 쓴다. 새 무기는 맨 뒤에 더한다. */
-export const TOOLS = [LONGSWORD, AXE, PICK, SICKLE, HOE_TOOL, GREATAXE, MACE, DAGGER, RAPIER, STAFF, SHORTBOW];
+export const TOOLS = [LONGSWORD, AXE, PICK, SICKLE, HOE_TOOL, GREATAXE, MACE, DAGGER, RAPIER, STAFF, SHORTBOW, WAND, OAK, SEAL, HARP, ORB, TOME];
 /** 누구나 처음부터 가진 것. 나머지는 얻어야 든다. */
 const BASIC = 5;
-export const owns = (p: { own?: Gain[] }, tool: number): boolean => tool < BASIC || (!!TOOLS[tool]?.arm && !!p.own?.includes(TOOLS[tool].arm!));
+export const owns = (p: { own?: Gain[]; unarmed?: boolean }, tool: number): boolean => (tool < BASIC && !(tool === 0 && p.unarmed)) || (!!TOOLS[tool]?.arm && !!p.own?.includes(TOOLS[tool].arm!));
 export const isArm = (k: unknown): k is Arm => TOOLS.some((w) => w.arm === k);
 export const isGain = (k: unknown): k is Gain => k === "shield" || isArm(k);
 /** 그 무기의 분류. */

@@ -9,9 +9,10 @@ import type { Input, Player, World } from "../sim/world";
 import { keyShort, options } from "./options";
 import { type Icon, icon } from "./ui";
 
-export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can" | "greataxe" | "mace" | "dagger" | "rapier" | "staff" | "bow";
+export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can" | "greataxe" | "mace" | "dagger" | "rapier" | "staff" | "bow" | "wand" | "oak" | "seal" | "harp" | "orb" | "tome";
 export type Thing = Tool | Item;
 export const TOOLS: Record<Tool, [string, string]> = {
+  wand: ["지팡이", "냉기와 번개를 다루는 긴 지팡이. 배운 주문을 끼워 쓴다"], oak: ["떡갈나무 지팡이", "뿌리와 비를 부르는 드루이드의 지팡이. 배운 주문을 끼워 쓴다"], seal: ["성인", "햇살을 새긴 금빛 원판. 치유와 빛의 주문을 쓴다. 방패와 함께 든다"], harp: ["작은 하프", "노래로 동료를 북돋우고 몬스터를 어지럽힌다"], orb: ["수정구", "속에서 불길이 도는 구슬. 불의 주문을 쓴다"], tome: ["계약의 책", "자물쇠가 달린 보라색 책. 저주와 어둠의 주문을 쓴다"],
   dagger: ["단검", "짧고 가벼운 날. 빠르게 네 번 이어 치고, 굳은 적에게 치명타가 난다"], rapier: ["레이피어", "가늘고 긴 찌르는 검. 모든 공격이 약점을 노린다"], staff: ["긴 봉", "두 손으로 드는 긴 나무 봉. 다섯 번 이어 치고 가장 멀리 닿는다"], bow: ["짧은 활", "누르고 있으면 당기고 떼면 쏜다. 오래 당길수록 세고 멀리 간다. 화살이 있어야 한다"],
   greataxe: ["큰 도끼", "두 손으로 드는 크고 무거운 도끼. 느리지만 맞아도 끝까지 휘두른다"], mace: ["철퇴", "쇠뭉치가 달린 무기. 맞은 것을 굳히고, 돌과 언 것을 잘 깬다"],
   sword: ["롱소드", "싸움에 쓴다. 나무나 바위에는 효과가 적다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무와 나무로 된 물건에 3배의 피해를 준다"], pick: ["곡괭이", "바위와 도자기에 3배의 피해를 준다. 깔아 둔 길을 걷어 낸다"], sickle: ["낫", "곡식과 양배추처럼 베어 거두는 작물을 수확한다. 풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 밭으로 만든다. 빈 밭에 다시 쓰면 원래 땅으로 되돌린다"], can: ["물뿌리개", "가리킨 곳에 물을 뿌린다. 빈 그릇도 채운다. 연못이나 우물에서 채운다"],
@@ -288,4 +289,4 @@ export class BagView {
   }
 }
 /** 툴바의 연장이 계산의 몇 번째 연장인가. */
-export const WIELD: Partial<Record<Thing, number>> = { sword: 0, axe: 1, pick: 2, sickle: 3, hoe: 4, greataxe: 5, mace: 6, dagger: 7, rapier: 8, staff: 9, bow: 10 };
+export const WIELD: Partial<Record<Thing, number>> = { sword: 0, axe: 1, pick: 2, sickle: 3, hoe: 4, greataxe: 5, mace: 6, dagger: 7, rapier: 8, staff: 9, bow: 10, wand: 11, oak: 12, seal: 13, harp: 14, orb: 15, tome: 16 };

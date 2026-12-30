@@ -21,7 +21,8 @@ import { combat } from "./combat";
 import { elements } from "./elements";
 import { liquid } from "./liquid";
 import { objects } from "./objects";
-import { artAt, arts, freshSets } from "./arts";
+import { type ArtId, artAt, arts, freshSets } from "./arts";
+import { MANA, maxMana, spells, type Bolt, type Field } from "./spells";
 import { archery, type Arrow, BOW, guards } from "./archery";
 import { kinOf, POWERS, powers } from "./species";
 import { slime } from "./slime";
@@ -34,7 +35,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -52,6 +53,8 @@ export class World {
   loot: Loot[] = [];
   /** 날아가거나 박혀 있는 화살. */
   arrows: Arrow[] = [];
+  /** 날아가는 주문과, 자리에 남은 주문. */
+  bolts: Bolt[] = []; fields: Field[] = [];
   zones: (Zone & { t: number })[] = [];
   /** 며칠째인가, 지금 몇 분인가, 가진 돈, 출하 상자에 든 것, 주문한 씨앗. */
   day = 1; clock = DAY.from; money = 300;
@@ -125,7 +128,7 @@ export class World {
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
       want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0, power: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, feels: 17, cold: 0, snug: 0, numb: false, sweat: false, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), ...this.startKit() }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
     };
-    (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
+    (p.health = maxHealth(p)), (p.stamina = maxStamina(p)), (p.mana = maxMana(p));
     p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
     this.players.push(p);
     return p;
@@ -136,7 +139,7 @@ export class World {
   }
   /** 들어온 사람에게 직업과 출신, 능력치를 준다. 남의 농장에 들어올 때는 짐을 받지 않는다. */
   welcome(p: Player, self: Self, stats: Stats): void {
-    settleSelf(p, self, stats, false);
+    settleSelf(p, self, stats, false), this.outfit(p, false);
     (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
   }
   add(kind: Kind, x: number, z: number, y = 0): Body {
@@ -194,6 +197,8 @@ export class World {
     for (const b of this.solid) b.foe && b.gone <= 0 && (b.by ? this.wriggle(b, b.foe) : this.mind(b, b.foe)), this.drift(b);
     for (const q of this.zones) this.stock(q);
     this.volley();
+    if (this.bolts.length) this.bolting();
+    if (this.fields.length) this.lingering();
     this.scoop();
     for (const f of this.falls) if ((f.t -= TICK) <= 0) f.lying ? this.logs(f) : (this.timber(f), (f.lying = true), (f.t = FALL.lie));
     this.falls = this.falls.filter((f) => f.t > 0);
@@ -326,6 +331,8 @@ export class World {
       p.combo = 0;
     } else if (p.want.skill > 0 && loose && !held && !p.air && artAt(p, p.pick)?.shot && p.bag.arrow < 1) {
       (p.want.skill = 0), this.events.push({ type: "lack", who: p.id, need: "화살이 없다. 나뭇가지와 돌로 만든다" });
+    } else if (p.want.skill > 0 && loose && !held && !p.air && artAt(p, p.pick)?.mana! > (p.mana ?? 0)) {
+      (p.want.skill = 0), this.events.push({ type: "lack", who: p.id, need: "마나가 모자라다" });
     } else if (p.want.skill > 0 && loose && !held && !p.air && artAt(p, p.pick) && this.spend(p, artAt(p, p.pick)!.cost)) {
       p.combo = 0;
       this.strike(p, artAt(p, p.pick)!, 0, i, go ? yawOf(wx, wz) : p.yaw);
@@ -377,7 +384,9 @@ export class World {
       if (q.waves?.some((t) => p.t >= t && p.t - TICK < t)) p.struck = [];
       if (q.slam && p.t >= q.from && !p.struck.includes(-8)) p.struck.push(-8), this.events.push({ type: "slam", who: p.id }), this.noise(p.x, p.z);
       // 받아치기는 막아 낸 다음에만 벤다
-      if (!q.shot && p.t >= q.from && (p.t < q.to + TICK || (q.plunge && p.air)) && (!q.guard || p.struck.includes(-9))) this.reach(p, q);
+      if (q.mana && p.t >= q.from && !p.struck.includes(-5)) p.struck.push(-5), (p.mana = Math.max(0, p.mana! - q.mana)), q.spell || this.events.push({ type: "cast", who: p.id, spell: q.art as ArtId });
+      if (q.spell && p.t >= q.from) this.conjure(p, q);
+      if (!q.shot && !q.spell && p.t >= q.from && (p.t < q.to + TICK || (q.plunge && p.air)) && (!q.guard || p.struck.includes(-9))) this.reach(p, q);
     } else if (p.act === "shove") {
       const q = RULES.shove, k = p.t < q.to ? 0.35 / q.to : 0;
       (vx = p.dx * k), (vz = p.dz * k);
@@ -474,6 +483,9 @@ export class World {
       }
     }
     p.rest = Math.max(0, p.rest - TICK);
+    p.mana = Math.min(maxMana(p), (p.mana ?? 0) + MANA.flow * perk(p, "mana") * TICK);
+    if (p.ward) p.ward = Math.max(0, p.ward - TICK);
+    if (p.blaze) this.smolder(p);
     if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * (p.act === "guard" ? 0.4 : 1) * this.pant(p) * this.blessed(p, "wind") * TICK);
   }
   /** 사람이 설 수 있는 자리로 맞춘다. */

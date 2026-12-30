@@ -4,6 +4,8 @@ import { mod, type Stat, STATS, type Stats } from "../sim/growth";
 import type { Near, Shot } from "./booth";
 import { type Kin, isSpecies, kinOf, POWERS, SPECIES_LIST, type SpeciesId } from "../sim/species";
 import { bonus, CLASS_LIST, type ClassId, FEATS, giftsOf, isClass, isOrigin, natural, ORIGIN_LIST, type OriginId, type Origin, ORIGINS, type Self, selfOf, skillName, SPREADS } from "../sim/calling";
+import { ARTS } from "../sim/arts";
+import { SHIELD, TOOLS as WEAPONS } from "../sim/weapons";
 import { ITEM, type Item } from "../sim/items";
 import { dateName, SEASONS, type Sort, WEATHER } from "../sim/season";
 import type { World } from "../sim/world";
@@ -216,7 +218,7 @@ export class Menu {
     else if (a === "pose") this.before(), (h.look.pose = d.k!), h.dress(), this.draw();
     else if (a === "sex") this.before(), (h.look.sex = d.k as Sex), h.dress(), this.draw();
     else if (a === "born") (this.born = d.k as "species"), this.draw(), this.box.querySelector(".grid")?.scrollTo(0, 0);
-    else if (a === "class" && isClass(d.k)) (h.self.calling = d.k), (this.told = true), this.set || (h.stats = natural(d.k)), this.draw();
+    else if (a === "class" && isClass(d.k)) (h.self.calling = d.k), (this.told = true), this.set || (h.stats = natural(d.k)), h.dress(), this.draw();
     else if (a === "origin" && isOrigin(d.k)) (h.self.origin = d.k), (h.self.spread = 0), regift(h.self), (this.told = true), this.draw();
     else if (a === "species" && isSpecies(d.k)) this.before("", "kin"), (h.self.species = d.k), regift(h.self), (this.told = true), this.turn(d.k), h.dress(), this.draw();
     else if (a === "gift") (h.self.gift = d.k!), this.draw();
@@ -439,7 +441,7 @@ export class Menu {
           ? `<p>직업은 체력과 어울리는 능력치, 특기 하나를 정한다. 어떤 직업이든 모든 일을 할 수 있다</p>`
           : o ? `<div class="subs spreads">${chips("spread", SPREADS.map(([a2, b2], i) => [String(i), a2 < 0 ? "셋 다 +1" : `${stat(o.up[a2])}+2 ${stat(o.up[b2])}+1`]), String(h.self.spread))}</div>` : `<p>출신은 능력치와 익힌 기술, 재주 하나, 짐을 준다</p>`)
           + `<div class="grid borns">` + (this.born === "calling"
-          ? CLASS_LIST.map(([k, c]) => card("class", k, h.self.calling, `${c.name}<i>생명 주사위 d${c.die}</i>`, c.about, [`${c.trait}: ${c.effect}`])).join("")
+          ? CLASS_LIST.map(([k, c]) => card("class", k, h.self.calling, `${c.name}<i>생명 주사위 d${c.die}</i>`, c.about, [`${c.trait}: ${c.effect}`, `시작 장비: <span class="kit">${c.gear.map((g) => icon(g as Icon)).join("")}</span> ${c.gear.map((g) => (g === "shield" ? SHIELD.name : WEAPONS.find((w) => w.arm === g)!.name)).join(", ")}. ${ARTS[c.art].name}`])).join("")
           : ORIGIN_LIST.map(([k, q0]) => { const q: Origin = q0, f = FEATS[q.feat]; return card("origin", k, h.self.origin, q.name, q.about, [`능력치: ${q.up.map(stat).join(", ")}`, `기술: ${skillName(q.skill)} 1레벨`, `재주: ${f[0]}. ${f[1]}`, ...(this.fresh === JOIN || this.unborn ? [] : [`짐: ${kit(q)}`])]); }).join("")) + "</div>");
       } else if (able) html += `<p>여섯 점수를 능력마다 하나씩 나눈다. +와 -를 누르면 그 점수를 가진 능력과 교환한다</p><div class="stats">${STATS.map(([k, n, about]) => `<div><b>${n}</b><button data-act="swap" data-k="${k}" data-by="-1" aria-label="${n} 낮추기" ${h.stats[k] <= Math.min(...Object.values(h.stats)) ? "disabled" : ""}>-</button><i>${h.stats[k]}${plus[k] ? `<em>+${plus[k]}</em>` : ""}</i><button data-act="swap" data-k="${k}" data-by="1" aria-label="${n} 높이기" ${h.stats[k] >= Math.max(...Object.values(h.stats)) ? "disabled" : ""}>+</button><u>${signed(mod(h.stats[k] + (plus[k] ?? 0)))}</u><small>${about}</small></div>`).join("")}</div>`;
       else if (tab.id === "preset") html += `<label class="row"><span>이름</span><input maxlength="10" value="${safeText(h.name)}" placeholder="${PRESETS[this.model].name}" data-set="name"></label><div class="subs">${chips("mine", [["all", "예시"], ["mine", `내 차림 ${outfits().length}/${OUTFITS}`]], this.mine ? "mine" : "all")}${this.mine ? button("stash", "save", "지금 모습 담기") : ""}</div>` + (this.mine

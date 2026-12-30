@@ -153,13 +153,13 @@ const out = await p.evaluate(async () => {
   for (const s of [water(), oil()]) for (const k of ["pail", "jar"]) test(`${s.liquid} 샘에서 ${k}로 뜨기`, () => { at(s); for (const o of w.bodies) if (o.foe || (!o.fix && !o.fixed && Math.hypot(o.x - me.x, o.z - me.z) < 1)) o.gone = 1e9; Object.assign(s, { r: s.spring, ice: 0, burn: 0 }); const q = w.bodies.find((q) => q.kind === k); (q.gone = 0), (me.hold = q.id), (q.by = 1), (q.fill.kg = 0), (q.left = q.hp), Object.assign(q.state, { ice: 0, burn: 0 }), (q.lying = false); return deed("draw"); });
   // ---- 때리기: 연장과 스킬마다
   w.giveArms();
-  for (const tool of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {
+  for (const tool of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13]) for (const n of [...names, ...kinds]) test(`연장 ${tool}로 ${n} 치기`, () => {
     const q = fix(n) ?? one(n);
     if (!q) return;
     beside(q, 0.2);
     step(80, (i) => ({ wield: tool,  use: i % 40 === 0, skill: !tool && i === 60 ? 1 : -1, aim: Math.PI / 2 }));
   });
-  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry"]], ["sickle", 3, ["spin", "hook", "flurry"]], ["greataxe", 5, ["spin", "sweep", "rise", "leap", "crush", "hook"]], ["mace", 6, ["sweep", "leap", "crush", "bash", "quake"]], ["dagger", 7, ["dash", "parry", "flurry", "bash", "behind"]], ["rapier", 8, ["dash", "parry", "bash", "retreat"]], ["staff", 9, ["spin", "sweep", "flurry", "trip"]], ["bow", 10, ["longshot", "fan", "fireshot"]]])
+  for (const [arm, t, ids] of [["sword", 0, ["pommel", "spin", "dash", "rise", "crush", "parry", "flurry"]], ["axe", 1, ["spin", "sweep", "rise", "leap", "crush", "hook", "flurry"]], ["sickle", 3, ["spin", "hook", "flurry"]], ["greataxe", 5, ["spin", "sweep", "rise", "leap", "crush", "hook", "roar"]], ["mace", 6, ["sweep", "leap", "crush", "bash", "quake", "roar"]], ["dagger", 7, ["dash", "parry", "flurry", "bash", "behind", "knife", "smoke"]], ["rapier", 8, ["dash", "parry", "bash", "retreat"]], ["staff", 9, ["spin", "sweep", "flurry", "trip", "roar"]], ["bow", 10, ["longshot", "fan", "fireshot"]], ["wand", 11, ["frostbolt", "lightning", "frostring"]], ["oak", 12, ["thorn", "roots", "rainfall"]], ["seal", 13, ["sacred", "cure", "ward", "smite", "purify", "bash"]], ["harp", 14, ["discord", "inspire", "lullaby"]], ["orb", 15, ["firebolt", "fireball", "flamejet"]], ["tome", 16, ["darkbolt", "curse", "drain"]]])
     for (const id of ids) test(`스킬 ${arm} ${id}`, () => (reset(), w.teachAll(), (me.sets[arm][0] = id), step(4, () => ({ wield: t })), step(90, (i) => ({ wield: t, skill: i === 0 ? 0 : -1 }))));
   test("공중 공격", () => (reset(), step(90, (i) => ({ jump: i === 0, use: i === 8 || i === 28 }))));
   // ---- 사라지고 돌아오기: 붙박이와 물건 전부

@@ -808,6 +808,55 @@ export const wears: ModelDef[] = [
     h.add("held", [1.2, G - 0.4, -13.8], [7, G + 0.4, -10.6], mat(steel, { lift: 0.25 }));
     h.add("held", [3.5, G - 0.6, -15.8], [4.7, G + 0.6, -14.2], mat(steel, { lift: 0.3 }));
   }),
+  // 촉매 여섯: 지팡이, 떡갈나무 지팡이, 성인, 하프, 수정구, 책
+  make("held-wand", (h) => {
+    const G = 9.3, ice = from("#7fd3ee");
+    h.add("held", [3.55, G - 0.55, -14.6], [4.65, G + 0.55, 6.8], wood(from("#6a4a78")));
+    for (const z of [-2, 3.4]) h.add("held", [3.4, G - 0.7, z], [4.8, G + 0.7, z + 2.4], mat(grip));
+    h.add("held", [3.2, G - 0.9, -15.4], [5, G + 0.9, -14], mat(steel));
+    for (const s of [-1, 1]) h.add("held", [3.6, G + (s > 0 ? 0.9 : -2.3), -18.4], [4.6, G + (s > 0 ? 2.3 : -0.9), -14.6], mat(steel, { lift: 0.15 }), [s * -10, 0, 0], [4.1, G, -14.6]);
+    h.add("held", [3.2, G - 0.9, -18.8], [5, G + 0.9, -15.8], mat(ice, { lift: 0.25 }), [45, 0, 0], [4.1, G, -17.3]);
+    h.add("held", [3.3, G - 0.8, 6.4], [4.9, G + 0.8, 7.8], mat(steel));
+  }),
+  make("held-oak", (h) => {
+    const G = 9.3, bark = wood(from("#8a6038")), leaf = from("#63b257");
+    h.add("held", [3.5, G - 0.6, -13.6], [4.7, G + 0.6, 6.8], bark);
+    h.add("held", [3.35, G - 1.1, -8.4], [4.6, G + 0.2, -6], bark), h.add("held", [3.7, G - 0.3, 1], [5, G + 1, 3.4], bark);
+    // 끝이 고리처럼 말리고 잎이 났다
+    h.add("held", [3.55, G - 0.4, -17], [4.65, G + 1.1, -13], bark, [-24, 0, 0], [4.1, G, -13.6]), h.add("held", [3.55, G + 1.4, -19.2], [4.65, G + 2.6, -16], bark), h.add("held", [3.55, G - 1.6, -19.6], [4.65, G + 2.2, -18.4], bark), h.add("held", [3.55, G - 2.4, -18.8], [4.65, G - 1.2, -16.2], bark);
+    for (const [x, y, z] of [[4.4, 1.6, -14.4], [3.2, -1.6, -13.4], [4.6, -2.2, -16.4]]) h.add("held", [x - 0.3, G + y - 0.7, z - 1], [x + 0.4, G + y + 0.7, z + 1], mat(leaf, { lift: 0.1 }), [20, 0, 0], [x, G + y, z]);
+  }),
+  // 성인: 짧은 손잡이 끝에 햇살을 두른 금빛 원판
+  make("held-seal", (h) => {
+    const G = 9.3, gold = from("#f4c24a"), metal = mat(gold);
+    h.add("held", [3.65, G - 0.5, -4.4], [4.55, G + 0.5, 2.4], mat(from("#f2ead8")));
+    h.add("held", [3.4, G - 0.7, 2.2], [4.8, G + 0.7, 3.2], metal), h.add("held", [3.4, G - 0.7, -4.8], [4.8, G + 0.7, -3.8], metal);
+    h.add("held", [3.6, G - 2.2, -9], [4.6, G + 2.2, -4.6], metal), h.add("held", [3.35, G - 1.2, -8], [4.85, G + 1.2, -5.6], mat(from("#fff3c4"), { lift: 0.2 }));
+    h.add("held", [3.75, G - 3.6, -7.3], [4.45, G + 3.6, -6.3], mat(gold, { lift: 0.15 })), h.add("held", [3.75, G - 0.5, -10.6], [4.45, G + 0.5, -8.8], mat(gold, { lift: 0.15 }));
+  }),
+  make("held-harp", (h) => {
+    const G = 9.3, frame = wood(from("#c98f4a")), cord: Paint = flat(hex("#fff3d6"));
+    h.add("held", [3.5, G - 0.6, -2.4], [4.7, G + 0.6, 1.8], mat(grip)), h.add("held", [3.45, G - 2.9, -3.4], [4.75, G + 2.9, -2.2], frame);
+    h.add("held", [3.45, G + 1.8, -8.4], [4.75, G + 3, -2.4], frame, [-8, 0, 0], [4.1, G + 2.4, -2.8]), h.add("held", [3.45, G - 2.9, -7.4], [4.75, G - 1.8, -2.4], frame);
+    h.add("held", [3.45, G - 2.7, -8.6], [4.75, G + 2.6, -7.3], frame), h.add("held", [3.35, G + 2, -9], [4.85, G + 3.6, -7.4], accent), h.add("held", [3.35, G - 3.1, -8.4], [4.85, G - 1.7, -7], accent);
+    for (const y of [-1.1, 0, 1.1]) h.add("held", [3.95, G + y - 0.12, -7.5], [4.25, G + y + 0.12, -3.2], cord);
+  }),
+  // 수정구: 금빛 발톱이 붉은 구슬을 쥐고 있다
+  make("held-orb", (h) => {
+    const G = 9.3, gold = mat(from("#e0b04a")), ball = mat(from("#f0603c"), { lift: 0.1 });
+    h.add("held", [3.6, G - 0.5, -3], [4.6, G + 0.5, 2.4], mat(grip)), h.add("held", [3.3, G - 0.8, -3.8], [4.9, G + 0.8, -2.8], gold);
+    h.add("held", [2.5, G - 1.9, -8.5], [5.7, G + 1.9, -4.7], ball), h.add("held", [2.9, G - 2.4, -8], [5.3, G + 2.4, -5.2], ball), h.add("held", [2.8, G - 1.4, -9.3], [5.4, G + 1.4, -3.9], ball), h.add("held", [2, G - 1.3, -8], [6.2, G + 1.3, -5.2], ball);
+    h.add("held", [3.2, G + 1, -8], [3.9, G + 2.55, -6.8], mat(from("#ffd9a0"), { lift: 0.3 }));
+    for (const s of [-1, 1]) h.add("held", [3.7, G + (s > 0 ? 2.2 : -2.8), -6.6], [4.5, G + (s > 0 ? 2.8 : -2.2), -3.2], gold), h.add("held", [s > 0 ? 5.9 : 1.8, G - 0.4, -6.4], [s > 0 ? 6.4 : 2.3, G + 0.4, -3.2], gold);
+  }),
+  // 계약의 책: 자물쇠가 달린 두꺼운 보라색 책
+  make("held-tome", (h) => {
+    const G = 9.3, skin = mat(from("#5a3a78")), leafs = mat(from("#f0e4c4"));
+    h.add("held", [3.1, G - 2.6, -8.2], [3.65, G + 2.6, -1.4], skin), h.add("held", [4.55, G - 2.6, -8.2], [5.1, G + 2.6, -1.4], skin), h.add("held", [3.15, G - 2.65, -1.9], [5.05, G + 2.65, -1.2], skin);
+    h.add("held", [3.55, G - 2.3, -7.9], [4.65, G + 2.3, -1.8], leafs);
+    h.add("held", [2.95, G - 0.6, -8.5], [5.25, G + 0.6, -7.4], accent), h.add("held", [2.8, G - 0.9, -5.7], [5.4, G + 0.9, -3.9], mat(from("#8fe0a0"), { lift: 0.25 }), [45, 0, 0], [4.1, G, -4.8]);
+    h.add("held", [3.55, G - 0.5, -1.4], [4.65, G + 0.5, 2], mat(grip));
+  }),
   // 단검: 짧고 넓은 날
   make("held-dagger", (h) => {
     const G = 9.3;

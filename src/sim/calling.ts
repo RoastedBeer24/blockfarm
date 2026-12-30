@@ -1,6 +1,8 @@
 // 직업과 출신: D&D의 클래스와 배경을 따른다. 새 모험가를 만들 때 고른다 (docs/combat.md 6장).
 // 직업은 생명 주사위(체력)와 어울리는 능력치, 특기 하나를 준다. 출신은 능력치 셋 가운데 +2와 +1(또는 셋에 +1씩), 익힌 기술 하나, 시작 재주 하나, 짐을 준다.
 // 아직 없는 것(주문, 판정, 내성)은 지금 있는 규칙(불, 추위, 회복, 만들기)에 맞춰 옮겼다. 새 직업이나 출신은 여기에 한 줄이면 된다.
+import { type ArtId, suits } from "./arts";
+import { type Gain, TOOLS } from "./weapons";
 import { type Item, ITEM } from "./items";
 import { MOST_STAT, levelOf, needs, type Skill, SKILLS, type Stat, type Stats, statsOf } from "./growth";
 import { ELEMENTS, isSpecies, type Kin, SPECIES, type SpeciesId } from "./species";
@@ -10,6 +12,8 @@ import type { World } from "./world";
 /** 특기와 재주가 바꾸는 값. PLUS에 있는 것은 더하고, 나머지는 곱하는 몫이다. */
 export interface Perk {
   /** 무기 피해 (growth.might), 체력이 절반 아래일 때의 무기 피해, 몬스터에게 주는 피해, 뜨거운 무기의 화염 피해 (combat). */
+  /** 주문의 세기, 마나가 차는 빠르기 (spells.ts). */
+  spell?: number; mana?: number;
   hurt?: number; rage?: number; hunt?: number; fire?: number;
   /** 저절로 차는 체력 (elements.feel)과 다친 뒤 회복이 시작되기까지, 스태미나 회복 (world.step). */
   heal?: number; rest?: number; wind?: number;
@@ -23,21 +27,23 @@ export interface Perk {
   mine?: number; night?: number; glow?: number; again?: number; thrift?: number; grit?: number;
 }
 const PLUS = new Set<keyof Perk>(["crit", "luck", "hush", "tough", "reap", "night", "glow", "again", "thrift", "grit"]);
-export interface Calling { name: string; about: string; /** 생명 주사위. */ die: 6 | 8 | 10 | 12; trait: string; effect: string; perk: Perk; /** 곁(AURA)의 동료에게도 미치는 것. */ aura?: Perk; /** 어울리는 능력치 (STATS의 차례). */ stats: number[] }
+export interface Calling { name: string; about: string; /** 생명 주사위. */ die: 6 | 8 | 10 | 12; trait: string; effect: string; perk: Perk; /** 곁(AURA)의 동료에게도 미치는 것. */ aura?: Perk; /** 어울리는 능력치 (STATS의 차례). */ stats: number[];
+  /** 시작 장비와, 처음부터 아는 스킬. sword가 아니면 롱소드 대신 받는다. */
+  gear: Gain[]; art: ArtId }
 export const AURA = 6;
 export const CLASSES = {
-  barbarian: { name: "바바리안", about: "분노를 힘으로 바꾸는 전사", die: 12, trait: "분노", effect: "체력이 절반 아래면 무기 피해 +25%", perk: { rage: 1.25 }, stats: [15, 13, 14, 10, 12, 8] },
-  bard: { name: "바드", about: "노래로 동료의 기운을 북돋운다", die: 8, trait: "고취", effect: "스태미나 회복 +20%. 곁의 동료도 +15%", perk: { wind: 1.2 }, aura: { wind: 1.15 }, stats: [8, 14, 12, 13, 10, 15] },
-  cleric: { name: "클레릭", about: "신의 힘을 빌려 상처를 돌본다", die: 8, trait: "치유의 기도", effect: "저절로 회복하는 체력 두 배. 곁의 동료는 +50%", perk: { heal: 2 }, aura: { heal: 1.5 }, stats: [14, 8, 13, 10, 15, 12] },
-  druid: { name: "드루이드", about: "자연과 하나가 되어 살아간다", die: 8, trait: "자연의 걸음", effect: "덤불, 작물, 얕은 물에서 거의 느려지지 않는다", perk: { wade: 0.3 }, stats: [8, 12, 14, 13, 15, 10] },
-  fighter: { name: "파이터", about: "모든 무기를 갈고닦은 싸움꾼", die: 10, trait: "재기의 숨", effect: "다친 뒤 5초가 아니라 2초 만에 회복이 시작된다", perk: { rest: 0.4 }, stats: [15, 14, 13, 8, 10, 12] },
-  monk: { name: "몽크", about: "몸과 마음을 수련한 무술가", die: 8, trait: "날랜 발", effect: "걷고 뛰는 속도 +10%", perk: { pace: 1.1 }, stats: [12, 15, 13, 10, 14, 8] },
-  paladin: { name: "팔라딘", about: "맹세를 지키는 성스러운 기사", die: 10, trait: "수호의 기운", effect: "무기 피해 +5%. 곁의 동료와 함께 받는 피해 -10%", perk: { hurt: 1.05 }, aura: {}, stats: [15, 10, 13, 8, 12, 14] },
-  ranger: { name: "레인저", about: "사냥감을 끝까지 쫓는 야생의 추적자", die: 10, trait: "사냥꾼의 눈", effect: "몬스터에게 주는 피해 +15%", perk: { hunt: 1.15 }, stats: [12, 15, 13, 8, 14, 10] },
-  rogue: { name: "로그", about: "빈틈을 노리는 재주꾼", die: 8, trait: "급소 찌르기", effect: "약점 공격 피해 +25%", perk: { crit: 0.25 }, stats: [12, 15, 13, 14, 10, 8] },
-  sorcerer: { name: "소서러", about: "핏줄에 용의 마력이 흐른다", die: 6, trait: "용의 핏줄", effect: "불에 절반만 다치고, 뜨거운 무기의 화염 피해 +15%", perk: { burn: 0.5, fire: 1.15 }, stats: [10, 13, 14, 8, 12, 15] },
-  warlock: { name: "워락", about: "이계의 존재와 계약해 힘을 얻었다", die: 8, trait: "계약의 축복", effect: "몬스터를 쓰러뜨리면 체력 12 회복", perk: { reap: 12 }, stats: [8, 14, 13, 12, 10, 15] },
-  wizard: { name: "위저드", about: "책으로 원소의 이치를 익힌 학자", die: 6, trait: "원소 부여", effect: "달구거나 불붙인 무기의 화염 피해 +40%", perk: { fire: 1.4 }, stats: [8, 12, 13, 15, 14, 10] },
+  barbarian: { name: "바바리안", about: "분노를 힘으로 바꾸는 전사", die: 12, trait: "분노", effect: "체력이 절반 아래면 무기 피해 +25%", perk: { rage: 1.25 }, stats: [15, 13, 14, 10, 12, 8], gear: ["greataxe"], art: "sweep" },
+  bard: { name: "바드", about: "노래로 동료의 기운을 북돋운다", die: 8, trait: "고취", effect: "스태미나 회복 +20%. 곁의 동료도 +15%", perk: { wind: 1.2 }, aura: { wind: 1.15 }, stats: [8, 14, 12, 13, 10, 15], gear: ["rapier", "harp"], art: "discord" },
+  cleric: { name: "클레릭", about: "신의 힘을 빌려 상처를 돌본다", die: 8, trait: "치유의 기도", effect: "저절로 회복하는 체력 두 배. 곁의 동료는 +50%", perk: { heal: 2 }, aura: { heal: 1.5 }, stats: [14, 8, 13, 10, 15, 12], gear: ["mace", "seal", "shield"], art: "sacred" },
+  druid: { name: "드루이드", about: "자연과 하나가 되어 살아간다", die: 8, trait: "자연의 걸음", effect: "덤불, 작물, 얕은 물에서 거의 느려지지 않는다", perk: { wade: 0.3 }, stats: [8, 12, 14, 13, 15, 10], gear: ["oak"], art: "thorn" },
+  fighter: { name: "파이터", about: "모든 무기를 갈고닦은 싸움꾼", die: 10, trait: "재기의 숨", effect: "다친 뒤 5초가 아니라 2초 만에 회복이 시작된다", perk: { rest: 0.4 }, stats: [15, 14, 13, 8, 10, 12], gear: ["sword", "shield"], art: "pommel" },
+  monk: { name: "몽크", about: "몸과 마음을 수련한 무술가", die: 8, trait: "날랜 발", effect: "걷고 뛰는 속도 +10%", perk: { pace: 1.1 }, stats: [12, 15, 13, 10, 14, 8], gear: ["staff"], art: "flurry" },
+  paladin: { name: "팔라딘", about: "맹세를 지키는 성스러운 기사", die: 10, trait: "수호의 기운", effect: "무기 피해 +5%. 곁의 동료와 함께 받는 피해 -10%", perk: { hurt: 1.05 }, aura: {}, stats: [15, 10, 13, 8, 12, 14], gear: ["sword", "seal", "shield"], art: "smite" },
+  ranger: { name: "레인저", about: "사냥감을 끝까지 쫓는 야생의 추적자", die: 10, trait: "사냥꾼의 눈", effect: "몬스터에게 주는 피해 +15%", perk: { hunt: 1.15 }, stats: [12, 15, 13, 8, 14, 10], gear: ["bow"], art: "longshot" },
+  rogue: { name: "로그", about: "빈틈을 노리는 재주꾼", die: 8, trait: "급소 찌르기", effect: "약점 공격 피해 +25%", perk: { crit: 0.25 }, stats: [12, 15, 13, 14, 10, 8], gear: ["dagger"], art: "behind" },
+  sorcerer: { name: "소서러", about: "핏줄에 용의 마력이 흐른다", die: 6, trait: "용의 핏줄", effect: "불에 절반만 다치고, 불의 주문과 뜨거운 무기의 화염 피해 +15%", perk: { burn: 0.5, fire: 1.15 }, stats: [10, 13, 14, 8, 12, 15], gear: ["orb"], art: "firebolt" },
+  warlock: { name: "워락", about: "이계의 존재와 계약해 힘을 얻었다", die: 8, trait: "계약의 축복", effect: "몬스터를 쓰러뜨리면 체력 12 회복", perk: { reap: 12 }, stats: [8, 14, 13, 12, 10, 15], gear: ["tome"], art: "darkbolt" },
+  wizard: { name: "위저드", about: "책으로 원소의 이치를 익힌 학자", die: 6, trait: "비전 연구", effect: "주문 피해 +15%, 마나 회복 +25%", perk: { spell: 1.15, mana: 1.25 }, stats: [8, 12, 13, 15, 14, 10], gear: ["wand"], art: "frostbolt" },
 } satisfies Record<string, Calling>;
 export type ClassId = keyof typeof CLASSES;
 /** 생명 주사위가 바꾸는 최대 체력. 8면이 보통이다. */
@@ -45,7 +51,7 @@ const DIE = { 6: -10, 8: 0, 10: 10, 12: 20 };
 
 /** 시작 재주. 여러 출신이 같은 재주를 줄 수 있다. */
 export const FEATS = {
-  faith: ["마법 입문: 신성", "저절로 회복하는 체력 +25%", { heal: 1.25 }], nature: ["마법 입문: 자연", "추위에 몸이 어는 속도 절반", { chill: 0.5 }], arcane: ["마법 입문: 비전", "뜨거운 무기의 화염 피해 +20%", { fire: 1.2 }],
+  faith: ["마법 입문: 신성", "저절로 회복하는 체력 +25%", { heal: 1.25 }], nature: ["마법 입문: 자연", "추위에 몸이 어는 속도 절반", { chill: 0.5 }], arcane: ["마법 입문: 비전", "마나 회복 +20%", { mana: 1.2 }],
   crafter: ["제작자", "만드는 시간 -20%", { craft: 0.8 }], skilled: ["다재다능", "기술 경험치 +20%", { learn: 1.2 }], alert: ["경계", "몬스터가 1칸 더 가까이 와야 알아챈다", { hush: 1 }], musician: ["연주자", "스태미나 회복 +10%", { wind: 1.1 }],
   tough: ["강골", "최대 체력 +15", { tough: 15 }], healer: ["치료사", "음식으로 회복하는 체력 +25%", { feast: 1.25 }], lucky: ["행운", "추가 수확 확률 +5%", { luck: 0.05 }], brawler: ["선술집 싸움꾼", "던지고 밀치는 힘 +20%", { fling: 1.2 }], savage: ["맹렬한 공격", "무기 피해 +5%", { hurt: 1.05 }],
 } satisfies Record<string, [string, string, Perk]>;
@@ -133,6 +139,20 @@ export function settleSelf(p: Player, self: Self, stats: Stats, kit = true): voi
   if (kit) for (const [k, n] of Object.entries(o.kit) as [Item, number][]) if (k in ITEM) p.bag[k] += n;
 }
 export const callings = {
+  /** 직업의 시작 장비를 준다. keep이면 쓰던 롱소드를 그대로 둔다 (예전 저장). */
+  outfit(this: World, p: Player, keep: boolean): void {
+    if (p.outfitted || !p.calling) return;
+    const c: Calling = CLASSES[p.calling], arms = c.gear.filter((k) => k !== "sword" && !p.own?.includes(k));
+    (p.outfitted = true), (p.own = [...(p.own ?? []), ...arms]);
+    if (c.gear.includes("shield")) (p.shield = true), (p.board = 100);
+    if (c.gear.includes("bow")) p.bag.arrow += 20;
+    if (!(p.taught ??= []).includes(c.art)) p.taught.push(c.art);
+    // 처음 아는 것은 맞는 장비의 첫 칸에 끼워져 있다
+    for (const k of c.gear) if (k !== "shield" && suits(c.art, k) && !p.sets[k].includes(c.art)) { const at = p.sets[k].indexOf(""); if (at >= 0) p.sets[k][at] = c.art; }
+    if (keep || c.gear.includes("sword")) return;
+    p.unarmed = true;
+    this.equip(p, TOOLS.findIndex((w) => w.arm === c.gear[0]));
+  },
   /** 제 몫에, 곁에 있는 동료의 기운을 곱한다. 같은 직업이 여럿이어도 한 번만 친다. */
   blessed(this: World, p: Player, k: keyof Perk): number {
     let best = 1;
@@ -141,7 +161,7 @@ export const callings = {
   },
   /** 받는 피해의 몫. 팔라딘과 그 곁에 있으면 준다. */
   guarded(this: World, p: Player): number {
-    return this.players.some((q) => !q.down && q.calling === "paladin" && Math.hypot(q.x - p.x, q.z - p.z) < AURA) ? 0.9 : 1;
+    return ((p.ward ?? 0) > 0 ? 0.6 : 1) * (this.players.some((q) => !q.down && q.calling === "paladin" && Math.hypot(q.x - p.x, q.z - p.z) < AURA) ? 0.9 : 1);
   },
 };
 export const skillName = (k: Skill): string => SKILLS.find(([q]) => q === k)![1];

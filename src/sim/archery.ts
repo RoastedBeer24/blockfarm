@@ -7,6 +7,7 @@ import { FLAME_EDGE } from "./stuff";
 import { isLit } from "./species";
 import { type Body, dirOf, type Input, level, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { shielded } from "./arts";
+import { anyOf } from "./items";
 import { type Blow, CRIT, SHIELD } from "./weapons";
 import type { World } from "./world";
 
@@ -148,10 +149,37 @@ export const archery = {
   bear(this: World, p: Player, n: number, x: number, z: number): number {
     const cost = Math.round(n * 1.5 * Math.sqrt(3.5 / SHIELD.mass)), broke = p.stamina <= cost, d = Math.hypot(p.x - x, p.z - z) || 1;
     (p.stamina = Math.max(0, p.stamina - cost)), (p.rest = RULES.rest);
+    // 막을 때마다 상하고, 불타는 것을 막으면 불이 옮는다
+    if (!p.blaze && this.pouring <= 0.25 && p.state.wet <= 0 && (this.solid.some((b) => b.gone <= 0 && b.state.burn > 0 && Math.hypot(b.x - x, b.z - z) < 0.3) || this.scorching(x, z, 0))) (p.blaze = 6), this.events.push({ type: "board", who: p.id, what: "ignite" });
+    this.chafe(p, n * 0.35);
     this.events.push({ type: "guarded", who: p.id, x, z, broke });
     if (broke) return (p.tired = RULES.tired), n * 0.5;
     (p.mercy = 0.45), (p.gx = ((p.x - x) / d) * 3), (p.gz = ((p.z - z) / d) * 3);
     return 0;
+  },
+  /** 방패를 들거나 내린다. 부서진 것은 판자와 끈으로 고쳐야 든다. */
+  takeShield(this: World, p: Player, on: boolean): void {
+    if (!on || !p.own?.includes("shield")) return void (p.shield = false);
+    if ((p.board ?? 100) <= 0) {
+      const wood = anyOf("#plank").filter((k) => p.bag[k] > 0), have = wood.reduce((a, k) => a + p.bag[k], 0);
+      if (have < 3 || p.bag.rope < 1) return void this.events.push({ type: "lack", who: p.id, need: "방패가 부서졌다. 판자 3개와 끈 1개가 있으면 고친다" });
+      let left = 3;
+      for (const k of wood) { const n = Math.min(left, p.bag[k]); (p.bag[k] -= n), (left -= n); }
+      p.bag.rope--, (p.board = 100), this.events.push({ type: "board", who: p.id, what: "mended" });
+    }
+    p.shield = true;
+  },
+  /** 방패가 상한다. 다 상하면 부서져 손에서 떨어진다. */
+  chafe(this: World, p: Player, n: number): void {
+    if ((p.board = (p.board ?? 100) - n) > 0) return;
+    (p.board = 0), (p.shield = false), (p.blaze = 0), this.events.push({ type: "board", who: p.id, what: "broke" });
+    if (p.act === "guard") this.end(p);
+  },
+  /** 나무 방패는 타기도 한다. 젖으면 꺼진다. */
+  smolder(this: World, p: Player): void {
+    if (!((p.blaze ?? 0) > 0)) return;
+    if (p.state.wet > 0 || this.pouring > 0.25 || !p.shield) return void (p.blaze = 0);
+    (p.blaze = Math.max(0, p.blaze! - TICK)), this.chafe(p, 9 * TICK);
   },
   /** 앞에서 온 것인가. */
   facing(p: Player, x: number, z: number): boolean {

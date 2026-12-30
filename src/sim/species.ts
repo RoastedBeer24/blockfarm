@@ -89,14 +89,14 @@ export const powers = {
     }
   },
   /** 숨결 한 덩이. 벽 너머로는 가지 않는다. */
-  puff(this: World, p: Player, far: number, r: number, n: number): void {
-    const x = p.x + p.dx * far, z = p.z + p.dz * far, ice = p.gift === "ice";
+  puff(this: World, p: Player, far: number, r: number, n: number, heat = 0): void {
+    const x = p.x + p.dx * far, z = p.z + p.dz * far, ice = !heat && p.gift === "ice";
     if (this.walls.between(p.x, p.z, x, z, p.y + 0.9)) return;
     this.events.push({ type: "puff", x, y: p.y, z, r, ice });
     ice ? this.frost(x, z, r, p.id) : this.scald(x, z, r, p.y);
     for (const b of this.solid) if (b.foe && b.gone <= 0 && !b.by && !p.struck.includes(b.id) && Math.abs(b.y - p.y) < 1.2 && Math.hypot(b.x - x, b.z - z) < r + b.r) {
       p.struck.push(b.id);
-      const amount = Math.max(1, Math.round(ice ? 9 : 16 * this.guardOf(b).fire));
+      const amount = Math.max(1, Math.round(ice ? 9 : (heat || 16) * this.guardOf(b).fire));
       this.events.push({ type: "scorch", target: b.id, amount }), this.damage(b, amount);
       if (b.gone <= 0) this.stagger(b, 0.4, p);
     }

@@ -30,7 +30,7 @@ describe("배우고 끼우기", () => {
     w.gain(p, "fight", needs(2));
     const e = w.events.find((q) => q.type === "level" && q.skill === "fight");
     expect(e?.type === "level" && e.arts).toEqual(["spin", "dash", "sweep", "bash", "longshot"]);
-    p.skills.fight = needs(7), expect(ART_LIST.every(([k]) => knows(p, k))).toBe(true);
+    p.skills.fight = needs(7), expect(ART_LIST.every(([k, a]) => knows(p, k) === (a.level !== undefined))).toBe(true);
   });
   it("배운 것만, 맞는 장비에만 끼운다. 있던 칸과는 바뀐다", () => {
     const { w, p } = field();

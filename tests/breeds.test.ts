@@ -1,6 +1,6 @@
 // 무기 분류: 동작과 규격은 분류가, 이름과 숫자는 무기가 정한다 (docs/gear.md 6장).
 import { describe, expect, it } from "vitest";
-import { ART_LIST, suits } from "../src/sim/arts";
+import { ART_LIST, ARTS, suits } from "../src/sim/arts";
 import { BREEDS, breedOf, isArm, owns, TOOLS } from "../src/sim/weapons";
 import { anims } from "../src/art/model/human/rig";
 import { IDLE, type Input, World } from "../src/sim/world";
@@ -20,7 +20,7 @@ describe("무기 분류", () => {
   it("모든 공격과 스킬에 동작이 있다", () => {
     const names = new Set(anims.map((a) => a.name));
     for (const w of TOOLS) for (const b of [...w.blows, ...w.air, ...(w.work ? [w.work] : [])]) expect(names.has(b.clip), `${w.name} ${b.clip}`).toBe(true);
-    for (const [k] of ART_LIST) expect(names.has(k), k).toBe(true);
+    for (const [k] of ART_LIST) expect(names.has(ARTS[k].clip ?? k), k).toBe(true);
   });
   it("모든 분류에 끼울 스킬이 셋은 있고, 폼멜 타격은 직검에만 끼운다", () => {
     for (const w of TOOLS) if (w.arm) expect(ART_LIST.filter(([k]) => suits(k, w.arm!)).length, w.name).toBeGreaterThanOrEqual(3);

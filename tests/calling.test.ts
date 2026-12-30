@@ -27,7 +27,7 @@ describe("직업과 출신", () => {
   it("특기와 재주가 셈에 든다", () => {
     const { p } = make(), was = might(p);
     Object.assign(p, self("barbarian")), expect(might(p)).toBe(was), (p.health = 20), expect(might(p) / was).toBeCloseTo(1.25);
-    Object.assign(p, self("wizard", "sage")), expect(perk(p, "fire")).toBeCloseTo(1.4 * 1.2);
+    Object.assign(p, self("wizard", "sage")), expect(perk(p, "mana")).toBeCloseTo(1.25 * 1.2);
     Object.assign(p, self("rogue", "wayfarer")), expect([perk(p, "crit"), perk(p, "luck"), perk(p, "heal")]).toEqual([0.25, 0.05, 1]);
   });
   it("회복: 클레릭은 두 배, 곁의 동료는 절반 더. 파이터는 다친 뒤 먼저 회복한다", () => {

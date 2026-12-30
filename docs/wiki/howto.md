@@ -206,3 +206,10 @@ npm run build           # 타입 검사와 빌드
 - 걸으면서 하는 자세(막기, 당기기)는 동작이 아니라 `rig.ts`의 `SHIELDED`, `DRAWN`을 `me.over`로 덧댄다. 각도를 조금씩 바꿀 때는 `overName`을 적어야 매 장마다 처음부터 섞이지 않는다.
 - 새 분류는 `BREEDS`에 한 줄과 `rig.ts`의 동작, `arts.ts`의 `fits`에 어느 스킬이 맞는지 적는다. 두 손 무기는 `hands: 2`로 적으면 서기, 걷기, 달리기가 두 손 자세(`idle-two`, `walk-two`, `run-two`)가 된다. 휘두르는 동작은 `toTwo`로 감싸 그 자세로 끝나게 한다.
 - `tools/grip-check.mjs`(이름, 번호, 스킬), `tools/deeds-check.mjs`, `tools/flicker.mjs`의 목록에도 더한다.
+
+## 주문을 더할 때 (62판)
+- `sim/arts.ts`의 `ARTS`에 한 줄(`fits`는 촉매의 분류, `mana`, `spell: true`, `clip`), `sim/spells.ts`의 `CAST`에 하는 일, `ui.ts`에 그림, `main.ts`의 `HUE`에 빛깔을 적는다. 가리킨 자리에 내리는 것이면 `main.ts`의 `wide`에 너비도 적는다.
+- `level`을 비우면 레벨로 배우지 않는다. 배울 때 `Player.taught`에 넣는다.
+- 있는 규칙을 먼저 부른다: 불 `scald`, 냉기 `frost`, 번개 `zap`, 물 `drench`, 회복 `soothe`, 굳히기 `stagger`.
+- 동작은 긴 지팡이 `wave2`(내밀기)와 `lift2`(들기), 손에 쥐는 것 `raise`, 하프 `strum`이다.
+- 새 촉매는 손에서 위아래로 3칸을 넘지 않게 만든다. 크면 때릴 때 머리와 팔에 닿는다.
