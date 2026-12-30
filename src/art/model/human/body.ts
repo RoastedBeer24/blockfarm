@@ -23,8 +23,9 @@ b.pair("foreR", [3.05, 9.8, -1.05], [5.15, 13.4, 1.05], skin);
 b.pair("foreR", [2.95, 8.4, -1.2], [5.25, 10.2, 1.2], skin);
 b.pair("foreR", [2.6, 8.9, -1.5], [3.5, 10.2, -0.6], skin);
 b.pair("legR", [0.2, 4.8, -1.35], [2.9, HIP, 1.35], (t) => (t.y > HIP - 2 ? cloth(shorts)(t) : skin(t)));
-b.pair("shinR", [0.3, 0, -1.25], [2.8, 5.2, 1.25], (t) => (t.y < 2.5 ? cloth(inner)(t) : skin(t)));
-b.pair("shinR", [0.3, 0, -2.4], [2.8, 1.3, -1.2], cloth(inner));
+b.pair("shinR", [0.3, 0, -1.25], [2.8, 5.2, 1.25], skin);
+// 맨발: 앞코에 발가락 사이의 줄이 있다
+b.pair("shinR", [0.3, 0, -2.4], [2.8, 1.3, -1.2], (t) => (t.nz < -0.5 && t.y < 0.9 && Math.floor(Math.abs(t.x) * 2) % 2 === 1 ? D.skin[1] : skin(t)));
 export const body: ModelDef = { name: "body", bones, boxes: b.boxes, anims, density: 2 };
 
 // ---- 얼굴: 앞면을 한 픽셀씩 적는다 (22 x 20). 화면의 왼쪽이 모델의 오른쪽(+X)이다.

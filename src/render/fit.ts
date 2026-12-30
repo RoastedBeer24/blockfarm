@@ -74,6 +74,18 @@ export function fit(pieces: Piece[], hide: string[]): void {
       }
     }
   }
+  // 빛의 고리는 가장 높은 머리카락 위에 뜨고, 관자놀이의 날개는 옆머리 밖으로 나온다
+  const halo = pieces.filter((p) => p.name === "horn-halo"), wings = pieces.filter((p) => p.name === "horn-wing");
+  if (halo.length) {
+    let high = 0;
+    for (const p of hair) sift(p, (x, y, z) => { if (Math.hypot(x, z) * U < 6) high = Math.max(high, y * U - N); });
+    const up = Math.min(4.5, Math.max(0, high + 0.9 - 15.2)) / U;
+    if (up) for (const p of halo) for (const g of [p.skin, p.hull]) for (let a = spots(g), i = 0; i < a.count; i++) a.setY(i, a.getY(i) + up);
+  }
+  if (wings.length) {
+    const out = under(wings, hair) / U;
+    for (const p of wings) for (const g of [p.skin, p.hull]) for (let a = spots(g), i = 0; i < a.count; i++) a.setX(i, a.getX(i) + Math.sign(a.getX(i)) * out);
+  }
   if (!hat.length && !ears.length && !pins.length && !badge.length && !bow.length) return;
   // 모자가 닿는 높이에서 머리의 반폭을 잰다. 삐친 가닥 하나에 끌려가지 않게 거의 바깥쪽 값을 쓴다
   const xs = [5.55], zs = [5.05], tops = [10.05], sides = [5.6];

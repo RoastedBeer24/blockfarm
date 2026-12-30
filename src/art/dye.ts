@@ -46,6 +46,9 @@ export const BASE: Record<Channel, string> = {
 };
 export const DEFAULT = Object.fromEntries((Object.keys(BASE) as Channel[]).map((c) => [c, bandOf(c, BASE[c])])) as Record<Channel, RGB[]>;
 
+/** 볼의 홍조. 모델에는 이 색으로 적고, 물들일 때 피부색과 섞는다. 밝은 피부에서는 그대로다. */
+export const BLUSH = "#ffb6ae";
+const FLUSH: RGB = [255, 144, 152];
 /** 그림 데이터(RGBA)에서 채널의 기본 색을 찾아 고른 색으로 바꾼다. */
 export function dye(data: Uint8ClampedArray, pick: Partial<Record<Channel, string>>): void {
   const map = new Map<number, RGB>();
@@ -53,6 +56,7 @@ export function dye(data: Uint8ClampedArray, pick: Partial<Record<Channel, strin
     const to = bandOf(c, pick[c]!);
     DEFAULT[c].forEach((q, i) => map.set((q[0] << 16) | (q[1] << 8) | q[2], to[i]));
   }
+  if (pick.skin) { const q = parse(BLUSH), s = parse(pick.skin); map.set((q[0] << 16) | (q[1] << 8) | q[2], s.map((v, i) => Math.round(v + (FLUSH[i] - v) * (0.3 + 0.2 * (Math.min(...s) / 196)))) as RGB); }
   for (let i = 0; i < data.length; i += 4) {
     const q = map.get((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
     if (q) (data[i] = q[0]), (data[i + 1] = q[1]), (data[i + 2] = q[2]);

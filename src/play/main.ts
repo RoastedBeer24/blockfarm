@@ -181,8 +181,8 @@ const WELL = PLACES.find((q) => q.kind === "well"), pondView = POND && new PondV
 if (WELL) wellWater.mesh.position.set(WELL.x, 0.62, WELL.z), scene.add(wellWater.mesh);
 if (pondView) scene.add(pondView.mesh);
 /** 불빛 둘. 가까운 큰불을 따라다닌다. 수를 바꾸면 재질을 다시 만들어야 하므로 늘 둘이다. */
-const lamps = [0, 1].map(() => {
-  const l = new THREE.PointLight("#ff8a3a", 0, 6.5, 1.4);
+const FIRELIGHT = "#ff8a3a", lamps = [0, 1].map(() => {
+  const l = new THREE.PointLight(FIRELIGHT, 0, 6.5, 1.4);
   scene.add(l);
   return l;
 });
@@ -613,7 +613,7 @@ room.background = new THREE.Color("#bfe0d8");
   room.add(new THREE.HemisphereLight("#fff4e6", "#a9a4d8", 2.1), key, base, doll.group);
 }
 /** 꾸미는 방에서 비출 곳: [높이, 거리]. 등은 돌려서 보인다. */
-const CLOSE: Record<Near, [number, number]> = { all: [0.95, 7.4], face: [1.4, 3.6], head: [1.42, 4.6], hat: [1.5, 5], back: [1.15, 5.2], chest: [0.95, 4.2], waist: [0.72, 4.2], legs: [0.6, 4.2], feet: [0.35, 3.4], tail: [0.7, 4.6] };
+const CLOSE: Record<Near, [number, number]> = { all: [0.95, 7.4], face: [1.4, 3.6], head: [1.42, 4.6], hat: [1.5, 5], back: [1.15, 5.2], chest: [0.95, 4.2], waist: [0.72, 4.2], legs: [0.6, 4.2], feet: [0.35, 3.4], tail: [0.7, 4.6], kin: [1.5, 5] };
 const booth = new Booth(), gaze0 = [...CLOSE.all];
 let near0: Near = "all";
 let studio = false, turn = Math.PI - 0.35, spinning: { id: number; x: number } | null = null;
@@ -2138,7 +2138,7 @@ function draw(dt: number, k: number): void {
   lamps.forEach((l, i) => {
     const f = i ? two : one, t = performance.now() / 1000 + i * 9;
     l.intensity += ((f ? (4 + sky.night * 9) * (f.s === 0 ? 0.55 : f.lamp ? 0.7 : f.s) * (0.76 + 0.24 * waver(t * 7, i) + 0.08 * waver(t * 17, i + 5)) : 0) - l.intensity) * Math.min(1, dt * 9);
-    if (f) l.position.set(f.x, f.y + 0.9, f.z);
+    if (f) l.position.set(f.x, f.y + 0.9, f.z), l.color.set(f.s === 0 ? "#fff0c4" : FIRELIGHT);
   });
   // 큰불에서는 연기가 오른다
   if ((puff -= dt) < 0) {

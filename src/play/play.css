@@ -386,3 +386,8 @@ body:has(#skills[hidden]) #offer { bottom: 92px; }
 #bagwin .line.kin { display: grid; grid-template-columns: 1fr; gap: 1px; margin: 0; font-size: 13.5px; line-height: 1.35; }
 #bagwin .stats > div { min-height: 0; padding-top: 2px; padding-bottom: 2px; }
 #bagwin .stats { gap: 2px; margin-top: 6px; }
+/* 종족 카드: 한 줄에 하나, 왼쪽에 그 종족이 된 내 얼굴 */
+#menu .grid.borns.kins { grid-template-columns: 1fr; }
+#menu .born.shot { position: relative; padding-left: 86px; min-height: 84px; justify-content: center; }
+#menu .born.shot img { position: absolute; left: 4px; top: calc(50% - 39px); width: 78px; height: 78px; image-rendering: pixelated; opacity: 0; }
+#menu .born.shot img.ok { opacity: 1; }

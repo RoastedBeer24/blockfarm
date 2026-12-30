@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { becomeKin, fitKin, itemsOf, KIN, OWN, partsOf, PRESETS, SLOTS, undoKin, upgrade } from "../src/looks";
 import { giftsOf, NOBODY, perk, selfOf, settleSelf } from "../src/sim/calling";
 import { levelOf, maxHealth, plain } from "../src/sim/growth";
 import { isLit, left, POWERS, refreshed, SPECIES, SPECIES_LIST, type SpeciesId } from "../src/sim/species";
@@ -85,4 +86,33 @@ describe("종족", () => {
     expect(run()).toBe(run());
   });
   it("표의 이름과 설명이 비어 있지 않다", () => { for (const s of Object.values(SPECIES)) expect(s.name && s.about).toBeTruthy(); });
+});
+
+describe("종족의 겉모습", () => {
+  const copy = <T>(v: T): T => structuredClone(v), ids = Object.keys(KIN) as SpeciesId[];
+  it("종족을 이것저것 눌러 보아도 처음 모습으로 돌아온다", () => {
+    for (const { look } of PRESETS.slice(0, 20)) {
+      const l = copy(look);
+      let lent: [typeof l, typeof l] | null = null;
+      for (const s of ids) { if (lent) undoKin(l, ...lent); const was = copy(l); becomeKin(l, s), (lent = [was, copy(l)]); }
+      expect(undoKin(l, ...lent!)).toEqual(look);
+    }
+  });
+  it("그 뒤로 손댄 것은 그대로 둔다", () => {
+    const was = copy(PRESETS[0].look), l = becomeKin(copy(was), "drow"), after = copy(l);
+    l.colors.hair = "#c94f56";
+    undoKin(l, was, after), expect([l.colors.hair, l.colors.skin]).toEqual(["#c94f56", was.colors.skin]);
+  });
+  it("어떤 차림을 입어도 종족에 없는 부품과 크기가 남지 않고, 저장해도 그대로다", () => {
+    for (const s of ids) for (const { look } of PRESETS) {
+      const mine = becomeKin(copy(PRESETS[0].look), s), l = fitKin(copy(look), s, mine);
+      for (const slot of OWN) { const items = itemsOf(SLOTS.find((q) => q.slot === slot)!, s).map(([k]) => k); expect(l.parts[slot] === "" || items.includes(l.parts[slot]), `${s} ${slot} ${l.parts[slot]}`).toBe(true); }
+      expect(l.size).toBeGreaterThanOrEqual(KIN[s].size[0]), expect(l.size).toBeLessThanOrEqual(KIN[s].size[1]);
+      expect(upgrade(JSON.parse(JSON.stringify(l)))).toEqual(l);
+    }
+  });
+  it("발의 털은 신을 신으면 그리지 않는다", () => {
+    const l = becomeKin(copy(PRESETS[0].look), "halfling");
+    expect(partsOf(l)).toContain("sign-feet"), (l.parts.shoes = "shoes-boots"), expect(partsOf(l)).not.toContain("sign-feet");
+  });
 });
