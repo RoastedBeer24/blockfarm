@@ -8,7 +8,7 @@ import type { World } from "./world";
 /** 이만큼 놀라면 아주 돌아간다. */
 const ENOUGH = 4;
 /** 먹을 것에 이만큼 다가가면 닿는다. 곰은 몸이 커서 상자나 나무에 더 붙지 못한다. */
-export const reachOf = (kind: Guest, q: Goal): number => (q.what === "loot" ? 0.7 : kind === "bear" ? 1.6 : 0.95);
+export const reachOf = (kind: Guest, q: Goal): number => (q.what === "loot" ? (kind === "bear" ? 1.25 : 0.7) : kind === "bear" ? 2.05 : 0.95);
 /** 한 입에 걸리는 시간. */
 const BITE: Record<Guest, number> = { crow: 6, gorani: 4, boar: 5, bear: 3.5 };
 export const raid = {
@@ -154,7 +154,8 @@ export const raid = {
   /** 가는 쪽을 막고 있는 울타리. */
   fenceAhead(this: World, b: Body, x: number, z: number): Body | null {
     const l = Math.hypot(x - b.x, z - b.z) || 1, ux = (x - b.x) / l, uz = (z - b.z) / l;
-    for (const d of [0.35, 0.7]) {
+    // 머리가 먼저 닿으므로 몸이 긴 만큼 더 앞을 본다
+    for (const d of [0.35, 0.7, 0.7 + (b.long ?? 0)]) {
       if (d > l + 0.3) break;
       const px = b.x + ux * d, pz = b.z + uz * d;
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {

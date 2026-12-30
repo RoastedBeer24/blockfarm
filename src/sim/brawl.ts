@@ -96,7 +96,9 @@ export const brawl = {
       // 내닫는 동안에는 조금만 돌 수 있다. 물가에서는 멈춘다. 바짝 붙으면 멈춰 선다(뚫고 지나가지 않는다)
       if (p && u.turn && !p.down) f.yaw += Math.max(-u.turn * TICK, Math.min(u.turn * TICK, turnTo(f.yaw, yawOf(p.x - b.x, p.z - b.z))));
       const [dx, dz] = dirOf(f.yaw), close = !q.crash && this.players.some((o) => !o.down && this.beside(b, o) < b.r + 0.46), deep = !!this.pond && this.pond.edge(b.x + dx * 0.7, b.z + dz * 0.7) < 0.15 && !this.bears(b.x + dx * 0.7, b.z + dz * 0.7, b.mass, 0.05), k = close || deep ? 0 : u.pace * (b.state.wet > 0 ? 0.95 : 1);
-      (b.vx = dx * k), (b.vz = dz * k), (b.thrower = 0);
+      // 무엇을 받으면 느려졌다가 다시 힘을 낸다. 무거운 것은 오래 밀지 못한다
+      const more = f.t < 0.1 || !k ? 99 : 26 * TICK, gx = dx * k - b.vx, gz = dz * k - b.vz, g = Math.hypot(gx, gz), part = g > more ? more / g : 1;
+      (b.vx += gx * part), (b.vz += gz * part), (b.thrower = 0);
       if (q.crash && !deep && f.t > 0.2 && gone < u.pace * 0.5 && !this.players.some((o) => this.beside(b, o) < b.r + 0.5)) {
         // 무엇에 들이받았다: 나무 울타리면 부수고, 저는 한참 어지럽다
         const wall = this.fenceAhead(b, b.x + dx, b.z + dz);

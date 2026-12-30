@@ -1,0 +1,36 @@
+// 물리 점검 (71판): 긴 몸의 머리와 엉덩이, 떨어진 전리품, 쌓인 무게, 달려드는 무게.
+import { describe, expect, it } from "vitest";
+import type { Item } from "../src/sim/items";
+import { type Body, facingPoints, IDLE, type Kind, World } from "../src/sim/world";
+
+const box = (x0: number, z0: number, x1: number, z1: number) => ({ p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], lo: 0, hi: 3 });
+const make = (blocks: ReturnType<typeof box>[] = []) => { const w = new World({ w: 40, h: 40, high: () => false, blocks, gaps: [{ x: 20, z: 38, dx: 0, dz: 1 }] } as never), p = w.join(1, 5, 5); (w.flowing = false), (w.forced = "sun"); return { w, p }; };
+const run = (w: World, n: number) => { const out: World["events"] = []; for (let i = 0; i < n; i++) w.tick(new Map([[1, { ...IDLE }]])), out.push(...w.events); return out; };
+/** 북쪽(-Z)을 보고 가만히 선 동물. */
+const still = (w: World, kind: Kind): Body => { const b = w.add(kind, 20, 20); b.life = { mood: "idle", t: 0, wait: 1e9, yaw: 0, prey: 0, tx: 0, tz: 0, cx: 0, cz: 0, zone: -1, cool: 9, jolt: 0, soak: null, full: 0, alert: 0, path: [], raid: { t: 99, full: 1, scares: 0, gap: 0 } } as never; w.raiding = () => {}; return b; };
+const loot = (w: World, kind: Item, x: number, y: number) => { const l = { id: ++w.drops, kind, x, y, z: 20, vx: 0, vy: 0, vz: 0, t: 9 }; w.loot.push(l); return l; };
+
+describe("긴 몸", () => {
+  it("곰과 멧돼지의 머리와 엉덩이에도 바위와 화살이 맞는다", () => {
+    for (const [kind, far] of [["bear", 1.2], ["boar", 0.55]] as [Kind, number][]) for (const s of [1, -1]) {
+      const a = make(), b = still(a.w, kind), r = a.w.build("boulder", 17, 20 - far * s); (r.vx = 9), (r.y = 0.5), (r.vy = 2);
+      expect(run(a.w, 90).some((e) => e.type === "hit" && e.target === b.id), `${kind} 바위`).toBe(true);
+      const c = make(), d = still(c.w, kind); c.w.arrows.push({ id: 1, who: 1, x: 18, y: 0.6, z: 20 - far * s, vx: 22, vy: 2, vz: 0, t: 0, power: 9, push: 1, pass: 0, hit: [] } as never);
+      expect(run(c.w, 40).some((e) => e.type === "hit" && e.target === d.id), `${kind} 화살`).toBe(true);
+    }
+  });
+  it("물건이 몸속에 들어가 있지 않는다", () => { for (const kind of ["bear", "boar", "gorani"] as Kind[]) for (const z of [18.8, 19.3, 20, 20.7]) { const { w } = make(), b = still(w, kind), s = w.build("crate", 20.05, z); run(w, 20); const [ax, az, bx, bz] = facingPoints(b, s); expect(Math.hypot(ax - bx, az - bz), `${kind} ${z}`).toBeGreaterThan(b.r + s.r - 0.02); } });
+  it("벽 앞에서 머리가 벽에 박히지 않는다", () => { for (const kind of ["bear", "boar"] as Kind[]) { const { w } = make([box(15, 17, 25, 18)]), b = still(w, kind); b.z = 18 + b.r + 0.05; run(w, 60); expect(b.z - b.long! - b.r, kind).toBeGreaterThan(17.95); } });
+});
+describe("떨어진 것", () => {
+  it("깃털과 섬유는 돌보다 천천히 떨어진다", () => { const fall = (k: Item) => { const { w } = make(), l = loot(w, k, 20, 3); let n = 0; while (l.y > 0.01 && n < 400) run(w, 1), n++; return n; }; expect(fall("feather")).toBeGreaterThan(fall("stone") * 1.6), expect(fall("fiber")).toBeGreaterThan(fall("stone") * 1.6), expect(fall("carrot")).toBe(fall("stone")); });
+  it("굴러온 상자에 묻히지 않고 밀려난다", () => { const { w } = make(), l = loot(w, "stone", 20.6, 0), c = w.build("crate", 20, 20); c.vx = 5; run(w, 90); expect(l.x - c.x).toBeGreaterThan(c.r); });
+  it("상자가 위에서 떨어져도 묻히지 않는다", () => { const { w } = make(), l = loot(w, "stone", 20, 0), c = w.build("crate", 20.05, 20); c.y = 1; run(w, 90); expect(Math.hypot(l.x - c.x, l.z - c.z)).toBeGreaterThan(c.r); });
+});
+describe("무게", () => {
+  it("항아리는 쌓인 상자의 무게를 모두 견뎌야 한다", () => { const pile = (n: number) => { const { w } = make(), j = w.build("jar", 20, 20); for (let i = 0; i < n; i++) w.build("crate", 20, 20).y = 0.57 + 0.72 * i; run(w, 200); return j.gone > 0; }; expect([pile(1), pile(2)]).toEqual([false, true]); });
+  it("곰이 덮치면 상자가 부서지고, 멧돼지가 받으면 상한다. 바위는 멀쩡하다", () => {
+    const ram = (kind: "bear" | "boar", what: Kind) => { const { w, p } = make(), all = w.arrive(kind, 0) as unknown; void all; run(w, 90); const b = w.solid.find((o) => o.kind === kind)!, f = b.life!; for (const o of w.solid) if (o.kind === kind && o !== b) o.gone = 1e9; (b.x = 20), (b.z = 20), (f.yaw = -Math.PI / 2), (f.path = []), (f.roars = 9), (p.x = 25), (p.z = 20); const q = w.build(what, 22.6, 20); w.enrage(f, p), w.threaten(b, f, kind === "bear" ? "pounce" : "charge", p), run(w, 120); return q.gone > 0 ? 0 : q.left / q.hp; };
+    expect(ram("bear", "crate")).toBe(0), expect(ram("boar", "crate")).toBeLessThan(1), expect(ram("boar", "crate")).toBeGreaterThan(0), expect(ram("bear", "boulder")).toBeGreaterThan(0.8);
+  });
+});

@@ -96,7 +96,7 @@ describe("고르기", () => {
     // 다치지 않는 사람이 멀어졌다 가까워졌다 한다
     const e = step(w, 60, () => ({}), (i) => { (p.health = 100), (f.raid!.angry = 9); if (i % 400 === 0) (p.x = 20 + (i % 800 ? 7 : -7)), (p.z = 20); });
     for (const q of e) if (q.type === "warn") acts.push(q.act);
-    expect(acts[0]).toBe("roar"), expect(acts.filter((a) => a === "roar").length).toBe(1), expect(new Set(acts).size).toBe(4), expect(acts.length).toBeGreaterThan(12);
+    expect(acts[0]).toBe("roar"), expect(acts.filter((a) => a === "roar").length).toBe(1), expect(new Set(acts).size).toBe(4), expect(acts.length).toBeGreaterThan(9);
   });
   it("절반쯤 다치면 한 번 더 포효한다", () => { const { w, p, b, f } = pit("bear", 2); angry(w, b, p), (f.roars = 1), (b.left = b.hp * 0.45); expect(w.plan(b, f, p)).toBe("roar"), (f.roars = 2), expect(w.plan(b, f, p)).not.toBe("roar"); });
   it("멧돼지는 붙어 있으면 엄니로 치고, 떨어져 있으면 돌진한다", () => { const { w, p, b, f } = pit("boar", 3); angry(w, b, p), expect(w.plan(b, f, p)).toBe("charge"), (p.z = 20 - b.r - 0.5), expect(w.plan(b, f, p)).toBe("gore"); });

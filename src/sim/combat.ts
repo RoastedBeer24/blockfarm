@@ -6,7 +6,7 @@ import { FALL, FLAME_EDGE, LIQUIDS } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { KEPT } from "./hoist";
 import { isLit } from "./species";
-import { type Act, type Body, dirOf, type Input, nameOf, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
+import { spine, type Act, type Body, dirOf, type Input, nameOf, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
 import { type Blow, BREEDS, CRIT, TOOLS } from "./weapons";
 import { type Wood, woodOf } from "./woods";
 import { critical, hexed, magic, MANA, maxMana, SORE } from "./spells";
@@ -69,12 +69,12 @@ export const combat = {
     const flaming = p.blade.burn > 0, hot = p.blade.hot > 0 || flaming;
     for (const b of near) {
       if (b.gone > 0 || b.by || p.struck.includes(b.id) || this.asleep(b) || (p.chore && b.kind === "log" && p.chore.target !== b.id) || b.y > p.y + 1.6 || b.y + b.h < p.y - 0.3) continue;
-      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
+      const [bx, bz] = spine(b, p.x, p.z), dx = bx - p.x, dz = bz - p.z, d = Math.hypot(dx, dz);
       if (d > m.reach + b.r) continue;
       // 가까울수록 몸집만큼 각도가 넉넉하다
       if (d > b.r && Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > m.arc / 2 + Math.asin(Math.min(1, b.r / d))) continue;
       // 벽이나 나무 너머까지 베지는 못한다
-      if (this.walls.between(p.x, p.z, b.x, b.z, p.y + 0.8, 0, b.r)) continue;
+      if (this.walls.between(p.x, p.z, bx, bz, p.y + 0.8, 0, b.r)) continue;
       if (b.fix?.safe && !b.dead) {
         // 작물은 날에 베이지 않지만, 뜨거운 날에는 불이 붙는다
         if (hot) p.struck.push(b.id), this.feed(b, flaming ? 1.45 : 0.7), (b.state.fed = 1.5);
@@ -110,7 +110,7 @@ export const combat = {
       const amount = Math.max(1, Math.round(force * (crit ? critical(this, p, b) : bite || g[m.kind]))), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire * perk(p, "fire")) : 0;
       p.still = Math.max(p.still, crit ? m.stop + 0.07 : m.stop);
       b.still = crit ? m.stop + 0.07 : m.stop;
-      this.events.push({ type: "hit", who: p.id, target: b.id, kind: m.kind, precise: !!m.precise, crit, weak: !crit && !bite && g[m.kind] < 0.5, amount, fire, x: b.x - nx * b.r, y: p.y, z: b.z - nz * b.r, dx: nx, dz: nz });
+      this.events.push({ type: "hit", who: p.id, target: b.id, kind: m.kind, precise: !!m.precise, crit, weak: !crit && !bite && g[m.kind] < 0.5, amount, fire, x: bx - nx * b.r, y: p.y, z: bz - nz * b.r, dx: nx, dz: nz });
       if (b.fixed) (b.wx += ux * m.push * 7), (b.wz += uz * m.push * 7);
       // 이어서 캐는 것은 밀려나지 않게 눌러 둔다
       else if (p.chore?.target !== b.id) this.kick(b, ux, uz, Math.sqrt(2 * RULES.drag * Math.min(1.2, (m.push * 9) / b.mass)), p.id);

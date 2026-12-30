@@ -208,6 +208,11 @@ export const spine = (b: Body, x: number, z: number): [number, number] => {
   const [dx, dz] = dirOf(b.life.yaw), k = Math.max(-b.long, Math.min(b.long, (x - b.x) * dx + (z - b.z) * dz));
   return [b.x + dx * k, b.z + dz * k];
 };
+/** 두 몸의 가장 가까운 두 점. 긴 몸끼리도 머리와 엉덩이까지 본다. */
+export const facingPoints = (a: Body, b: Body): [ax: number, az: number, bx: number, bz: number] => {
+  const [ax, az] = spine(a, ...spine(b, a.x, a.z)), [bx, bz] = spine(b, ax, az);
+  return [ax, az, bx, bz];
+};
 /** 물건의 성질. 새 물건은 여기에 한 줄 더한다. */
 export const KINDS: Record<Kind, Make> = {
   /** 붙박이: 나무, 울타리, 작물… 성질은 addFixture에서 준다. */

@@ -6,7 +6,7 @@ import { might } from "./growth";
 import { NATURE } from "./matter";
 import { FLAME_EDGE } from "./stuff";
 import { critical } from "./spells";
-import { type Body, dirOf, type Input, level, type Player, RULES, TICK, turnTo, yawOf } from "./types";
+import { spine, type Body, dirOf, type Input, level, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { shielded } from "./arts";
 import { anyOf } from "./items";
 import { type Blow, SHIELD } from "./weapons";
@@ -111,7 +111,7 @@ export const archery = {
       // 불화살은 지나는 덤불과 풀에 불을 옮긴다
       if (a.burn && n === 0) for (const b of this.shrubs(x, y, z)) this.kindle(b);
       for (const b of this.solid) {
-        if (b.gone > 0 || b.by || b.kind === "bush" || b.kind === "bit" || a.hit.includes(b.id) || y < b.y - (b.life?.mood === "fly" ? 0.15 : 0) || y > b.y + b.h + (b.life?.mood === "fly" ? 0.15 : 0) || Math.hypot(b.x - x, b.z - z) > b.r + (b.life?.mood === "fly" ? 0.16 : 0.04)) continue;
+        if (b.gone > 0 || b.by || b.kind === "bush" || b.kind === "bit" || a.hit.includes(b.id) || y < b.y - (b.life?.mood === "fly" ? 0.15 : 0) || y > b.y + b.h + (b.life?.mood === "fly" ? 0.15 : 0) || Math.hypot(...spine(b, x, z).map((q, i) => q - (i ? z : x))) > b.r + (b.life?.mood === "fly" ? 0.16 : 0.04)) continue;
         a.hit.push(b.id);
         this.pierce(a, b);
         if (a.pass-- <= 0) return this.spent(a, b);
