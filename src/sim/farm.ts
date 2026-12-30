@@ -270,7 +270,7 @@ export const farm = {
     this.puddles = this.puddles.filter((q) => q.spring);
     for (const q of this.puddles) (q.burn = q.ice = 0), (q.r = q.spring!);
     for (const f of this.falls) this.logs(f);
-    this.falls = [];
+    (this.falls = []), (this.bolts = []), (this.fields = []);
     for (const p of this.players) {
       this.setdown(p);
       p.tow = null;

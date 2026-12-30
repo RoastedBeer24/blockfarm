@@ -97,7 +97,7 @@ export const isItem = (g: Grip): g is Item => !!g && g !== "can" && g !== "bare"
 /** 그 일에 맞는 것을 들고 있는가. */
 export function fits(p: Player, deed: Deed): boolean {
   const n = JOBS[deed].needs;
-  return n === undefined || (n === "can" ? p.grip === "can" : p.grip === null && (n === "blade" || p.tool === n));
+  return n === undefined || (n === "can" ? p.grip === "can" : p.grip === null && (n === "blade" ? !p.weapon.plain : p.tool === n));
 }
 /** 그 일에 쓸 물건을 가방에서 고른다. want는 손에 들고 있는 것. */
 export function supply(p: Player, deed: Deed, want: Grip): Item | undefined {

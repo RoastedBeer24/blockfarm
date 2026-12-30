@@ -450,7 +450,8 @@ export const objects = {
       (b.vx -= (dx / d) * into * 1.2), (b.vz -= (dz / d) * into * 1.2);
       // 던지거나 굴린 것에 맞으면 사람도 다친다
       const n = b.foe && !b.hurled ? 0 : Math.round(impact(Math.hypot(into, b.vy * 0.5), b.mass) * 0.6);
-      if (n > 2) this.wound(p, n, b.x, b.z, true);
+      // 제가 치거나 끌어온 것에는 다치지 않는다
+      if (n > 2 && b.thrower !== p.id) this.wound(p, n, b.x, b.z, true);
       if (into > 2) this.events.push({ type: "bump", target: b.id, power: into * 2, x: b.x, y: b.y, z: b.z });
     }
     b.y += b.vy * TICK;

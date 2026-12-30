@@ -72,6 +72,8 @@ export interface Breed {
 }
 export interface Weapon {
   name: string; /** 스킬 칸이 있으면 그 무기의 이름과 분류. */ arm?: Arm; breed?: BreedId;
+  /** 쇠가 아니라서 불에 달구거나 기름을 바르지 못한다. */
+  plain?: boolean;
   /** 가벼운 날: 근력 대신 민첩으로도 휘두른다. */
   fine?: boolean;
   /** 무게(kg). 빠르기와 스태미나와 미는 힘이 여기서 정해진다 (heft). */
@@ -178,7 +180,7 @@ export const BREEDS: Record<BreedId, Breed> = {
 /** 분류에 속한 무기 하나. might는 위력, long은 길이에 곱한다. 같은 분류의 무기를 더할 때는 여기 한 줄과 모델 하나면 된다. */
 const make = (arm: Arm, breed: BreedId, q: { name: string; mass: number; model: string; might?: number; long?: number } & Partial<Weapon>): Weapon => {
   const { might = 1, long = 1, ...more } = q, b = BREEDS[breed], fit = (m: Blow): Blow => ({ ...m, power: Math.round(m.power * might), reach: m.reach * long });
-  return forge({ arm, breed, bite: b.bite, ...more, blows: b.blows.map(fit), air: b.air.map(fit) });
+  return forge({ arm, breed, bite: b.bite, ...(b.focus && { plain: true }), ...more, blows: b.blows.map(fit), air: b.air.map(fit) });
 };
 export const LONGSWORD = make("sword", "straight", { name: "롱소드", mass: 1.6, model: "held-sword" });
 /** 이어 베는 벌목은 따로다. */
@@ -196,7 +198,7 @@ export const GREATAXE = make("greataxe", "greataxe", { name: "큰 도끼", mass:
 export const MACE = make("mace", "mace", { name: "철퇴", mass: 2.4, model: "held-mace" });
 export const DAGGER = make("dagger", "dagger", { name: "단검", mass: 0.6, fine: true, model: "held-dagger" });
 export const RAPIER = make("rapier", "thrust", { name: "레이피어", mass: 1.1, fine: true, model: "held-rapier" });
-export const STAFF = make("staff", "staff", { name: "긴 봉", mass: 2, fine: true, model: "held-staff" });
+export const STAFF = make("staff", "staff", { name: "긴 봉", mass: 2, fine: true, plain: true, model: "held-staff" });
 export const SHORTBOW = make("bow", "bow", { name: "짧은 활", mass: 1, fine: true, model: "held-bow" });
 export const WAND = make("wand", "wand", { name: "지팡이", mass: 1.8, model: "held-wand" });
 export const OAK = make("oak", "oak", { name: "떡갈나무 지팡이", mass: 2, model: "held-oak" });
@@ -212,6 +214,8 @@ export const TOOLS = [LONGSWORD, AXE, PICK, SICKLE, HOE_TOOL, GREATAXE, MACE, DA
 const BASIC = 5;
 export const owns = (p: { own?: Gain[]; unarmed?: boolean }, tool: number): boolean => (tool < BASIC && !(tool === 0 && p.unarmed)) || (!!TOOLS[tool]?.arm && !!p.own?.includes(TOOLS[tool].arm!));
 export const isArm = (k: unknown): k is Arm => TOOLS.some((w) => w.arm === k);
+/** 그 무기를 들고 서 있는 동작. 늘 하던 대로면 비어 있다. */
+export const standWith = (model: string): string => { const b = TOOLS.find((w) => w.model === model)?.breed, s = b && BREEDS[b].stance; return s ? `idle-${s}` : ""; };
 export const isGain = (k: unknown): k is Gain => k === "shield" || isArm(k);
 /** 그 무기의 분류. */
 export const breedOf = (arm: Arm): BreedId => TOOLS.find((w) => w.arm === arm)!.breed!;

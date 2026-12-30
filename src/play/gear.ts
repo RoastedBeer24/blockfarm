@@ -2,7 +2,7 @@
 import type { Look } from "../looks";
 import { CLASSES } from "../sim/calling";
 import { ART_LIST, isSpell, type ArtId, ARTS, blowOf, type Fit, knows, suits } from "../sim/arts";
-import { type Arm, BREEDS, SHIELD, TOOLS as WEAPONS } from "../sim/weapons";
+import { type Arm, BREEDS, SHIELD, standWith, TOOLS as WEAPONS } from "../sim/weapons";
 import type { World } from "../sim/world";
 import { holds, type Thing, TOOLS, type Tool, WIELD } from "./bag";
 import type { Shot } from "./booth";
@@ -98,7 +98,7 @@ export class GearView {
   /** 고른 장비를 든 내 모습을 찍는다. */
   private pose(): void {
     const look = structuredClone(this.host.look), n = WIELD[this.seen];
-    look.parts.held = n === undefined ? "" : WEAPONS[n].model, look.pose = "idle";
+    look.parts.held = n === undefined ? "" : WEAPONS[n].model, look.pose = standWith(look.parts.held) || "idle";
     const key = `gear${JSON.stringify(look)}`;
     if (key === this.shotKey) return;
     (this.shotKey = key), this.host.shots([{ key, look, near: "all", done: (url) => key === this.shotKey && ((this.shot = url), this.draw(this.w)) }]);

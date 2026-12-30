@@ -4,6 +4,7 @@ import { perk } from "./calling";
 import { might, mod } from "./growth";
 import { NATURE } from "./matter";
 import { FLAME_EDGE } from "./stuff";
+import { sore } from "./spells";
 import { isLit } from "./species";
 import { type Body, dirOf, type Input, level, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { shielded } from "./arts";
@@ -34,7 +35,7 @@ const MOST = 40;
 export const pulled = (p: Pick<Player, "act" | "t">): number => (p.act === "draw" ? Math.min(1, p.t / BOW.full) : 0);
 const mix = ([a, b]: number[], k: number): number => a + (b - a) * k;
 /** 방패를 앞에 들 수 있는가: 방패가 있고, 한 손 무기를 들었다. */
-export const guards = (p: Player): boolean => p.hold < 0 && shielded(p);
+export const guards = (p: Player): boolean => p.hold < 0 && p.grip === null && shielded(p);
 
 export const archery = {
   /** 시위에 화살을 메긴다. 화살이 없으면 처음 누를 때 한 번 알린다. */
@@ -65,7 +66,7 @@ export const archery = {
     if (p.blade.burn > 0) p.blade.burn = 0;
     for (let k = 0; k < n; k++) {
       const go = this.launch(p, yaw + (k - (n - 1) / 2) * 0.26, far, pull);
-      this.arrows.push({ id: ++this.drops, who: p.id, ...go, ...(q.pass && { y: p.y + 0.72, vy: 0, sink: 0.12 }), t: 0, power: Math.round(m.power * (0.35 + 0.65 * pull) * might(p)), push: m.push, pass: q.pass ?? 0, hit: [], ...(lit && { burn: true }) });
+      this.arrows.push({ id: ++this.drops, who: p.id, ...go, ...(q.pass && { y: p.y + 0.62, vy: 0, sink: 0.12 }), t: 0, power: Math.round(m.power * (0.35 + 0.65 * pull) * might(p)), push: m.push, pass: q.pass ?? 0, hit: [], ...(lit && { burn: true }) });
     }
     this.events.push({ type: "shot", who: p.id, pull, x: p.x, y: p.y + BOW.high, z: p.z });
   },
@@ -86,6 +87,8 @@ export const archery = {
       const floor = this.walls.land(x, z), wall = x < 0.05 || z < 0.05 || x > this.wide - 0.05 || z > this.deep - 0.05 || (y > floor && this.walls.solid(x, z, y));
       if (wall || (floor > a.y && y < floor)) return this.lodge(a, true);
       (a.x = x), (a.y = y), (a.z = z);
+      // 불화살은 지나는 덤불과 풀에 불을 옮긴다
+      if (a.burn && n === 0) for (const b of this.shrubs(x, y, z)) this.kindle(b);
       for (const b of this.solid) {
         if (b.gone > 0 || b.by || b.kind === "bush" || b.kind === "bit" || a.hit.includes(b.id) || y < b.y || y > b.y + b.h || Math.hypot(b.x - x, b.z - z) > b.r + 0.04) continue;
         a.hit.push(b.id);
@@ -95,13 +98,17 @@ export const archery = {
       if (a.y <= floor) return (a.y = floor), this.lodge(a, false);
     }
   },
+  /** 그 점에 닿는 덤불과 잎, 낮으면 풀까지. */
+  shrubs(this: World, x: number, y: number, z: number): Body[] {
+    return [...this.solid.filter((b) => b.kind === "bush"), ...this.around(x, z, 1)].filter((b) => b.gone <= 0 && !b.by && b.state.burn <= 0 && (b.mat === "leaf" || b.kind === "grass") && y > b.y && y < b.y + b.h && Math.hypot(b.x - x, b.z - z) < b.r + 0.05);
+  },
   /** 화살이 물건이나 몬스터에 꽂힌다. */
   pierce(this: World, a: Arrow, b: Body): void {
     const v = Math.hypot(a.vx, a.vz) || 1, ux = a.vx / v, uz = a.vz / v, p = this.players.find((q) => q.id === a.who), f = b.foe, g = this.guardOf(b);
     if (b.gem) return this.burst(b, a.who);
     // 날아온 길이 코어를 지나면 약점이다
     const cx = f ? b.x + f.cx - a.x : 0, cz = f ? b.z + f.cz - a.z : 0, crit = !!f && Math.abs(cx * uz - cz * ux) < (f.mood === "splat" ? 0.36 : f.mood === "stun" ? 0.28 : 0.19);
-    const force = a.power * (f && p ? perk(p, "hunt") : 1), n = Math.max(1, Math.round(crit ? force * (CRIT + 0.1 * mod(p?.stats.dex ?? 10) + (isLit(this, b) ? 0.5 : 0)) * (1 + (p ? perk(p, "crit") : 0)) : force * g.pierce)), fire = a.burn ? Math.round(a.power * FLAME_EDGE.share * g.fire * (p ? perk(p, "fire") : 1)) : 0;
+    const force = a.power * (f && p ? perk(p, "hunt") : 1), n = Math.max(1, Math.round(sore(this, b) * (crit ? force * (CRIT + 0.1 * mod(p?.stats.dex ?? 10) + (isLit(this, b) ? 0.5 : 0)) * (1 + (p ? perk(p, "crit") : 0)) : force * g.pierce))), fire = a.burn ? Math.round(a.power * FLAME_EDGE.share * g.fire * (p ? perk(p, "fire") : 1)) : 0;
     b.still = 0.05;
     this.events.push({ type: "hit", who: a.who, target: b.id, kind: "pierce", precise: true, crit, weak: !crit && g.pierce < 0.5, amount: n, fire, x: a.x, y: Math.max(0, a.y - 0.95), z: a.z, dx: ux, dz: uz });
     if (b.fixed) (b.wx += ux * a.push * 4), (b.wz += uz * a.push * 4);

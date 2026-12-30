@@ -51,7 +51,7 @@ import { RICH, spreads, stepOf } from "../sim/manure";
 import { HAND, isTile, laysOut, tileItem } from "../sim/tiles";
 import { Station } from "./station";
 import { Workshop } from "./workshop";
-import { BREEDS, SHIELD, TOOLS } from "../sim/weapons";
+import { BREEDS, SHIELD, standWith, TOOLS } from "../sim/weapons";
 import { hexed, maxMana, napping } from "../sim/spells";
 import { type Arrow, BOW, guards, pulled } from "../sim/archery";
 import { DRAWN, SHIELDED } from "../art/model/human/rig";
@@ -408,7 +408,7 @@ function read(w: World): Input {
   const p = w.me;
   if (paused()) {
     // 함께할 때는 창을 열어도 세상이 멈추지 않는다. 그동안 나는 가만히 서 있는다
-    const t = bag.now, still: Input = { ...IDLE, item: t && !isTool(t) ? t : t === "can" || !t ? t ?? "bare" : null, trade: sales.shift() ?? null, craft: making, raise: raising, fit: fits.shift() ?? null };
+    const t = bag.now, still: Input = { ...IDLE, halt: true, item: t && !isTool(t) ? t : t === "can" || !t ? t ?? "bare" : null, trade: sales.shift() ?? null, craft: making, raise: raising, fit: fits.shift() ?? null };
     (making = null), (raising = null);
     return still;
   }
@@ -630,7 +630,7 @@ const dress = () => {
 const dressDoll = () => {
   // 직업을 골랐으면 그 직업의 장비를 들어 본다
   const gear0: readonly string[] = host.self.calling ? CLASSES[host.self.calling].gear : ["sword"], arm = TOOLS.find((q) => q.arm === gear0[0])?.model ?? "held-sword";
-  doll.offhand = true, doll.like(look0), void doll.wear([...partsOf(wearing(near0 === "all" ? arm : "")), ...(near0 === "all" && gear0.includes("shield") ? [SHIELD.model] : [])], look0.colors, hidden(look0));
+  doll.offhand = true, doll.like(look0), (doll.stance = (near0 === "all" && standWith(arm)) || doll.stance), void doll.wear([...partsOf(wearing(near0 === "all" ? arm : "")), ...(near0 === "all" && gear0.includes("shield") ? [SHIELD.model] : [])], look0.colors, hidden(look0));
 };
 /** 꾸미는 방: 놀이와 따로 둔 작은 무대. */
 const room = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, 1, 0.5, 40);

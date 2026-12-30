@@ -27,6 +27,10 @@ export const MANA = { flow: 3, hit: 7 };
 export const hexed = (w: World, b: Body): boolean => (b.foe?.hex ?? 0) > w.n * TICK;
 export const napping = (w: World, b: Body): boolean => (b.foe?.nap ?? 0) > w.n * TICK;
 
+/** 저주에 걸린 몬스터는 이만큼 더 아프다. */
+export const sore = (w: World, b: Body): number => (hexed(w, b) ? 1.3 : 1);
+/** 쓸 대상이 없으면 마나를 돌려준다. */
+const vain = (w: World, p: Player, m: Blow, need: string): void => void ((p.mana = (p.mana ?? 0) + (m.mana ?? 0)), w.events.push({ type: "lack", who: p.id, need }));
 /** 주문마다 하는 일. n은 여러 번 나오는 주문의 차례다. */
 const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => void>> = {
   frostbolt: (w, p, m) => w.hurl(p, "frost", m),
@@ -76,14 +80,14 @@ const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => v
     }
   },
   lullaby: (w, p, m) => { w.events.push({ type: "wave", who: p.id, r: m.reach, arc: 7 }); for (const b of w.foesBy(p, m.reach)) (b.foe!.nap = w.n * TICK + 7), Object.assign(b.foe!, { mood: "stun", t: 0, wait: 7, alert: 0, prey: 0 }); },
-  curse: (w, p, m) => { const b = w.chosen(p, m.reach); if (b) (b.foe!.hex = w.n * TICK + 12), w.events.push({ type: "hexed", target: b.id }); else w.events.push({ type: "lack", who: p.id, need: "저주할 몬스터가 앞에 없다" }); },
+  curse: (w, p, m) => { const b = w.chosen(p, m.reach); if (b) (b.foe!.hex = w.n * TICK + 12), w.events.push({ type: "hexed", target: b.id }); else vain(w, p, m, "저주할 몬스터가 앞에 없다"); },
   drain: (w, p, m) => {
     const b = w.chosen(p, m.reach);
-    if (!b) return void w.events.push({ type: "lack", who: p.id, need: "생명을 빼앗을 몬스터가 앞에 없다" });
+    if (!b) return vain(w, p, m, "생명을 빼앗을 몬스터가 앞에 없다");
     const got = Math.min(b.left, Math.round(m.power * magic(p)));
     w.events.push({ type: "leech", who: p.id, x: b.x, y: b.y + 0.4, z: b.z }), w.smite(p, b, got), w.soothe(p, p, got * 0.6);
   },
-  roar: (w, p, m) => { w.events.push({ type: "wave", who: p.id, r: m.reach, arc: 7 }); for (const b of w.foesBy(p, m.reach)) w.stagger(b, 1.4, p), w.kick(b, b.x - p.x, b.z - p.z, 2.6, p.id); w.noise(p.x, p.z); },
+  roar: (w, p, m) => { w.events.push({ type: "wave", who: p.id, r: m.reach, arc: 7 }); for (const b of w.foesBy(p, m.reach)) w.stagger(b, 1.4, p), w.kick(b, b.x - p.x, b.z - p.z, 6, p.id); w.noise(p.x, p.z); },
 };
 /** 여러 번 나오는 주문: 몇 번, 얼마나 사이를 두고. */
 const PULSES: Partial<Record<ArtId, [number, number]>> = { flamejet: [3, 0.1] };
@@ -124,7 +128,7 @@ export const spells = {
   },
   /** 주문이 몬스터를 다치게 한다. */
   smite(this: World, p: Player | null, b: Body, power: number): void {
-    const n = Math.max(1, Math.round(power * (b.foe && p ? perk(p, "hunt") : 1)));
+    const n = Math.max(1, Math.round(power * sore(this, b) * (b.foe && p ? perk(p, "hunt") : 1)));
     this.events.push({ type: "scorch", target: b.id, amount: n }), this.damage(b, n);
   },
   soothe(this: World, p: Player, o: Player, n: number): void {
@@ -146,7 +150,8 @@ export const spells = {
         const x = o.x + (o.vx * TICK) / 4, z = o.z + (o.vz * TICK) / 4;
         if (x < 0.1 || z < 0.1 || x > this.wide - 0.1 || z > this.deep - 0.1 || this.walls.solid(x, z, o.y) || this.walls.land(x, z) > o.y) { this.strikeAt(o, null, true), (o.left = -1); break; }
         (o.x = x), (o.z = z), (o.left -= (v * TICK) / 4);
-        // 다친 채 불타는 얼음은 없다: 불길을 지난 서리는 녹는다
+        // 불의 주문은 덤불에 닿아도 터진다
+        if ((o.kind === "fire" || o.kind === "ball") && this.shrubs(x, o.y - 0.1, z).some((q) => q.kind !== "grass")) { this.strikeAt(o, null, false), (o.left = -1); break; }
         const b = this.solid.find((q) => q.gone <= 0 && !q.by && q.kind !== "bush" && q.kind !== "bit" && q.y < o.y && q.y + q.h + (q.foe ? 0.2 : 0) > o.y - 0.1 && Math.hypot(q.x - x, q.z - z) < q.r + 0.1);
         if (b) { this.strikeAt(o, b, false), (o.left = -1); break; }
       }
@@ -173,7 +178,7 @@ export const spells = {
     if (!b || wall) return;
     if (o.kind === "dark") return b.foe ? (this.smite(p, b, o.power), void (b.gone <= 0 && this.stagger(b, 0.25, p))) : this.damage(b, 6);
     // 던진 단검: 굳었거나 잠든 적에게는 치명타다
-    const crit = !!b.foe && (b.foe.mood === "stun" || b.foe.mood === "splat"), n = Math.max(1, Math.round(o.power * (crit ? 2 : this.guardOf(b).pierce) * (b.foe && p ? perk(p, "hunt") : 1)));
+    const crit = !!b.foe && (b.foe.mood === "stun" || b.foe.mood === "splat"), n = Math.max(1, Math.round(o.power * sore(this, b) * (crit ? 2 : this.guardOf(b).pierce) * (b.foe && p ? perk(p, "hunt") : 1)));
     this.events.push({ type: "hit", who: o.who, target: b.id, kind: "pierce", precise: true, crit, weak: false, amount: n, fire: 0, x, y: Math.max(0, o.y - 0.9), z, dx: o.vx / 15, dz: o.vz / 15 });
     if (b.foe) this.stagger(b, 0.2, p);
     this.damage(b, n);

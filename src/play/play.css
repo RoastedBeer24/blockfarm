@@ -178,7 +178,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 .titled #bars, .titled #clock, .titled #toolbar, .titled #bagbtn, .titled #menubtn, .titled #skills, .titled #power, .titled #help, .titled #focus, .titled #grabtag, .titled #offer, .titled #chips, .titled #say, .titled #foes, .titled #nums, .studio #bars, .studio #clock, .studio #toolbar, .studio #bagbtn, .studio #menubtn, .studio #skills, .studio #power, .studio #help, .studio #focus, .studio #grabtag, .studio #chips, .studio #say, .studio #foes, .studio #nums, .studio #offer { display: none !important; }
 #help[hidden] { display: none; }
 @media (max-height: 420px) { #menu .row { min-height: 44px; } #menu h1 { font-size: 30px; } #menu .sub { margin: 2px 0 6px; } #menu.look .win { width: 400px; } }
-@media (max-width: 1000px) { #bars { bottom: 96px; } }
+/* 좁은 화면에서는 막대 셋이 가방과 멈춤 단추에 닿지 않게 올린다 */
+@media (max-width: 1160px) { #bars { bottom: 96px; } }
 
 #ship { display: block; }
 #ship .line, #ship > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 46px; }

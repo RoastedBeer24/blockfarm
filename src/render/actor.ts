@@ -446,7 +446,8 @@ export class Actor {
     if (grip) this.under.has(grip) || this.under.set(grip, grip.quaternion.clone()), grip.rotateZ(this.twist);
     if (this.glow > 0 && this.skin) this.skin.emissive.setScalar((this.glow = Math.max(0, this.glow - dt * 7)) * 0.2);
     if (this.ember) this.ember.opacity = this.hot * 0.92;
-    if (this.hands) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1), this.string(), dodge(this.group, this.bones, this.tool, this.spareTool, this.cuff, (b) => void (this.under.has(b) || this.under.set(b, b.quaternion.clone())));
+    this.string();
+    if (this.hands) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1), dodge(this.group, this.bones, this.tool, this.spareTool, this.cuff, (b) => void (this.under.has(b) || this.under.set(b, b.quaternion.clone())));
     this.wag(dt);
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.6 + ((this.blink * 7919) % 1) * -2.4;

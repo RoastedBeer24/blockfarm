@@ -56,7 +56,7 @@ describe("주문", () => {
   });
   it("불협화음은 항아리를 깨고, 저주는 피해를 늘리고, 생명 흡수는 회복시킨다", () => {
     const a = mage("harp", "discord"), j = a.w.build("jar", 14, 12); cast(a.w, 60); expect(j.gone).toBeGreaterThan(0);
-    const c = mage("tome", "curse"), b = foe(c.w, 15); cast(c.w, 60), (b.left = 1000), c.w.damage(b, 100), expect(b.left).toBe(870);
+    const c = mage("tome", "curse"), b = foe(c.w, 15); cast(c.w, 60), (b.left = 1000), c.w.smite(c.p, b, 100), expect(b.left).toBe(870);
     (c.p.sets.tome[0] = "drain"), (c.p.mana = 100), (c.p.health = 40), cast(c.w, 60), expect(c.p.health).toBeGreaterThan(48);
   });
   it("정화는 몸의 불과 얼음을 걷는다", () => { const { w, p } = mage("seal", "purify"); (p.state.burn = 9), cast(w, 60), expect(p.state.burn).toBe(0); });

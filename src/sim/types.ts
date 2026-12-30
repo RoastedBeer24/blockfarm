@@ -48,6 +48,8 @@ export const RULES = {
 /** 한 틱의 입력. 방향은 세계 좌표다. */
 export interface Input {
   mx: number; mz: number; run: boolean; use: boolean; roll: boolean; jump: boolean; shove: boolean; grab: boolean;
+  /** 창을 열었다. 당기던 활은 쏘지 않고 내린다. */
+  halt?: boolean;
   /** 누르고 있는 동안 방패로 막는다. */
   guard?: boolean;
   /** 이어지는 동안 검을 불에 댄다. */

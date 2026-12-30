@@ -9,7 +9,7 @@ import { isLit } from "./species";
 import { type Act, type Body, dirOf, type Input, nameOf, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
 import { type Blow, BREEDS, CRIT, TOOLS } from "./weapons";
 import { type Wood, woodOf } from "./woods";
-import { hexed, MANA, maxMana } from "./spells";
+import { MANA, maxMana, sore } from "./spells";
 import type { World } from "./world";
 export const combat = {
   begin(this: World, p: Player, act: Act): void {
@@ -99,7 +99,7 @@ export const combat = {
       const bite = m.art ? 0 : p.weapon.bite?.[b.mat] ?? 0;
       const g = this.guardOf(b), crit = !!b.foe && ((!!m.precise && this.pierced(p, m, b)) || (!!m.behind && Math.abs(turnTo(b.foe.yaw, yawOf(p.x - b.x, p.z - b.z))) > 1.7) || (!!p.weapon.breed && !!BREEDS[p.weapon.breed].keen && !(b.state.ice! > 0) && (b.foe.mood === "stun" || b.foe.mood === "splat")));
       const force = m.power * might(p) * (b.foe ? perk(p, "hunt") : 1) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1) * (b.mat === "stone" && !b.foe ? perk(p, "mine") : 1);
-      const amount = Math.max(1, Math.round(crit ? force * (CRIT + 0.1 * mod(p.stats.dex) + (isLit(this, b) ? 0.5 : 0)) * (1 + perk(p, "crit")) : bite ? force * bite : force * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire * perk(p, "fire")) : 0;
+      const amount = Math.max(1, Math.round(sore(this, b) * (crit ? force * (CRIT + 0.1 * mod(p.stats.dex) + (isLit(this, b) ? 0.5 : 0)) * (1 + perk(p, "crit")) : bite ? force * bite : force * g[m.kind]))), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire * perk(p, "fire")) : 0;
       p.still = Math.max(p.still, crit ? m.stop + 0.07 : m.stop);
       b.still = crit ? m.stop + 0.07 : m.stop;
       this.events.push({ type: "hit", who: p.id, target: b.id, kind: m.kind, precise: !!m.precise, crit, weak: !crit && !bite && g[m.kind] < 0.5, amount, fire, x: b.x - nx * b.r, y: p.y, z: b.z - nz * b.r, dx: nx, dz: nz });
@@ -251,9 +251,8 @@ export const combat = {
   },
   damage(this: World, b: Body, n: number): void {
     if (KEPT.has(nameOf(b))) return;
-    // 맞으면 잠이 깨고, 저주에 걸렸으면 더 아프다
+    // 맞으면 잠이 깬다
     if (b.foe?.nap) b.foe.nap = 0;
-    if (b.foe && hexed(this, b)) n = Math.round(n * 1.3);
     if ((b.left -= n) <= 0) b.foe ? this.slay(b) : b.state.burn <= 0 ? this.lose(b, "broke") : b.fill?.liquid === "oil" && b.fill.kg > 1 ? this.blast(b) : this.lose(b, "ash");
   },
   /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */

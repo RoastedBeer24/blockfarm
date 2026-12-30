@@ -247,6 +247,7 @@ export class World {
     const held = p.hold >= 0 ? this.bodies[p.hold] : null;
 
     // 당긴 활에서 손을 떼면 나간다
+    if (p.act === "draw" && i.halt) this.end(p);
     if (p.act === "draw" && !i.use && p.t >= BOW.least) this.release(p, i);
     const m = p.move;
     // 내리꽂는 동안은 땅에 닿을 때까지 동작을 붙들어 둔다
@@ -350,7 +351,7 @@ export class World {
       }
     } else if (i.guard && p.act === "none" && !p.air && guards(p)) {
       this.begin(p, "guard");
-    } else if (i.heat && p.act === "none" && !p.air && !held) {
+    } else if (i.heat && p.act === "none" && !p.air && !held && !p.weapon.plain) {
       const f = this.fireNear(p);
       if (f) this.begin(p, "heat"), (p.yaw = yawOf(f.x - p.x, f.z - p.z));
     }

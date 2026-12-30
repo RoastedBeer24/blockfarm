@@ -1,5 +1,6 @@
 // 함께하기의 계산 쪽: 들어오고 나가기, 세상을 통째로 옮겨 적기, 서로 같은지 견주기. World에 붙는 함수들이다.
 // 모두가 같은 입력으로 같은 계산을 돌린다. 그래서 오가는 것은 입력뿐이고, 처음 들어올 때와 어긋났을 때만 세상을 통째로 보낸다.
+import { CLASSES } from "./calling";
 import type { Block } from "./shape";
 import { isCrop, type Item } from "./items";
 import type { Body, Player } from "./types";
@@ -22,7 +23,7 @@ export const sync = {
     if (!p) return;
     this.setdown(p);
     // 가방에 모은 것은 두고 간다. 들어올 때 받은 것만 도로 가져간다
-    const kit = this.startKit(), at = { x: p.x, z: p.z };
+    const kit: Partial<Record<Item, number>> = { ...this.startKit(), ...(p.outfitted && p.calling && (CLASSES[p.calling].gear as string[]).includes("bow") && { arrow: 20 }) }, at = { x: p.x, z: p.z };
     for (const k of Object.keys(p.bag) as Item[]) { const n = p.bag[k] - (kit[k] ?? 0); if (n > 0) this.drop(k, at.x, at.z, p.y, n); }
     this.players = this.players.filter((q) => q !== p);
     this.gather0();
