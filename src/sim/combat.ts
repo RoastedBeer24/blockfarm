@@ -101,7 +101,7 @@ export const combat = {
       // 무엇으로든 상한다. 다만 알맞은 연장은 몇 배로 잘 듣는다
       const bite = m.art ? 0 : p.weapon.bite?.[b.mat] ?? 0;
       // 집처럼 큰 나무 건물은 도끼가 아니면 흠이 나지 않는다. 뜨거운 날은 불을 옮긴다
-      if (b.mat === "wood" && b.hp >= 300 && !b.life && !bite) {
+      if (b.mat === "wood" && b.hp >= 300 && !b.life && !p.weapon.bite?.[b.mat]) {
         this.events.push({ type: "bump", target: b.id, power: 5, x: b.x, y: p.y + 0.6, z: b.z }), (p.still = Math.max(p.still, m.stop));
         if (hot && !this.feed(b, flaming ? 1.45 : 0.7)) b.state.fed = 1.5;
         continue;
