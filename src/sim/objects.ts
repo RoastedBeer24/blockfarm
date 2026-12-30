@@ -8,7 +8,7 @@ import { inWood, WOODS } from "./woods";
 import { type Crop, CROPS, type Item, ITEM, isCrop } from "./items";
 import { isItem } from "./jobs";
 import type { Liquid } from "./stuff";
-import { type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
+import { type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, spine, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
 import { heavyItem, sinks } from "./soak";
 import { aloft } from "./fowl";
@@ -472,7 +472,7 @@ export const objects = {
         continue;
       }
       if ((p.id === b.thrower && b.fly > 0) || b.y > p.y + RULES.tall || b.y + b.h < p.y + 0.05) continue;
-      const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = RULES.radius + b.r, into = d > 1e-6 ? (b.vx * dx + b.vz * dz) / d : 0;
+      const [bx, bz] = spine(b, p.x, p.z), dx = p.x - bx, dz = p.z - bz, d = Math.hypot(dx, dz), r = RULES.radius + b.r, into = d > 1e-6 ? (b.vx * dx + b.vz * dz) / d : 0;
       if (d >= r || into <= 0) continue;
       // 사람도 무게만큼만 버틴다. 무거운 것은 덜 튕기고 사람이 더 밀린다
       const heft = b.life ? 1 : RULES.mass / (RULES.mass + b.mass), gain = b.life ? 0 : into * 1.2 * (1 - heft);
@@ -550,8 +550,8 @@ export const objects = {
     // 사람과 겹쳤으면 물건이 비킨다. 비킬 데가 없으면 다음 순간 사람이 밀려난다
     for (const p of this.players) for (const b of this.solid) {
       if (!this.blocks(b) || b.fixed || (p.id === b.thrower && b.fly > 0) || b.y + b.h <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
-      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz), r = RULES.radius + b.r;
-      if (d < r - 0.002 && d > 1e-6) [b.x, b.z] = this.walls.settle(p.x + (dx / d) * r, p.z + (dz / d) * r, b.r, b.y, b.h);
+      const [bx, bz] = spine(b, p.x, p.z), dx = bx - p.x, dz = bz - p.z, d = Math.hypot(dx, dz), r = RULES.radius + b.r;
+      if (d < r - 0.002 && d > 1e-6) [b.x, b.z] = this.walls.settle(p.x + (dx / d) * r + (b.x - bx), p.z + (dz / d) * r + (b.z - bz), b.r, b.y, b.h);
     }
   },
   /** 얇은 얼음에 무거운 것이 떨어지면 깨지고, 그 자리로 빠진다. */

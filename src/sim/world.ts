@@ -8,7 +8,7 @@ import { type Bag, type Crop, emptyBag, type Item } from "./items";
 import { JOBS, timing } from "./jobs";
 import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
-import { level, type Body, dirOf, type Falling, type Stream, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
+import { level, type Body, dirOf, type Falling, type Stream, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, spine, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
 import { LONGSWORD, owns, TOOLS } from "./weapons";
 import type { Wood } from "./woods";
 import { type Pond, WADE } from "./pond";
@@ -536,14 +536,14 @@ export class World {
       let hit = false;
       for (const b of this.solid) {
         if (!this.blocks(b) || (p.id === b.thrower && b.fly > 0) || b.y + b.h + (b.kind === "campfire" && p.air && p.vy < 0 ? 0.7 : 0) <= p.y + 0.26 || b.y > p.y + RULES.tall) continue;
-        const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
+        const [bx, bz] = spine(b, p.x, p.z), dx = p.x - bx, dz = p.z - bz, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
         if (d < r - 1e-4) {
           // 가벼운 것은 걸어가는 몸에 밀려 조금씩 움직인다
           if (round === 0 && !b.fixed && !b.life && b.kind !== "torch" && b.mass <= (b.lying && b.rolls ? 35 : 12) && !STANDS.has(b.kind) && !p.air && d > 1e-6 && p.act === "none") {
             const v = (-(p.gx * dx + p.gz * dz) / d) * 0.6 * (1 - b.mass / (b.lying && b.rolls ? 60 : 16)), into = v + (b.vx * dx + b.vz * dz) / d;
             if (v > 0.4 && into > 0) (b.vx -= (dx / d) * into), (b.vz -= (dz / d) * into), (b.thrower = p.id);
           }
-          (hit = true), ([p.x, p.z] = this.fit(p, b.x + (d > 1e-6 ? dx / d : 1) * r, b.z + (d > 1e-6 ? dz / d : 0) * r));
+          (hit = true), ([p.x, p.z] = this.fit(p, bx + (d > 1e-6 ? dx / d : 1) * r, bz + (d > 1e-6 ? dz / d : 0) * r));
         }
       }
       // 사람끼리도 파고들지 않는다. 움직인 쪽이 비켜선다

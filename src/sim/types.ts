@@ -189,17 +189,25 @@ interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fi
   gem?: "spark" | "frost";
   /** 미끄러워 손에 잡히지 않는다. 이것이 없는 몬스터는 힘이 닿으면 들어서 던질 수 있다. */
   slips?: boolean;
+  /** 네발짐승의 앞뒤 길이: 가운데에서 이만큼 앞뒤로 더 사람을 막는다. */
+  long?: number;
 }
+/** 사람에게서 가장 가까운 몸의 가운데 줄 위의 자리. 몸이 긴 네발짐승이 아니면 그냥 가운데다. */
+export const spine = (b: Body, x: number, z: number): [number, number] => {
+  if (!b.long || !b.life) return [b.x, b.z];
+  const [dx, dz] = dirOf(b.life.yaw), k = Math.max(-b.long, Math.min(b.long, (x - b.x) * dx + (z - b.z) * dz));
+  return [b.x + dx * k, b.z + dz * k];
+};
 /** 물건의 성질. 새 물건은 여기에 한 줄 더한다. */
 export const KINDS: Record<Kind, Make> = {
   /** 붙박이: 나무, 울타리, 작물… 성질은 addFixture에서 준다. */
   fixture: { r: 0.4, h: 1, mass: 999, mat: "wood", hp: 40, fixed: true },
   slime: { r: 0.5, h: 0.78, mass: 30, mat: "gel", hp: 40, slips: true },
   crow: { r: 0.18, h: 0.4, mass: 0.7, mat: "flesh", hp: 6, slips: true },
-  gorani: { r: 0.32, h: 0.95, mass: 14, mat: "flesh", hp: 30 },
-  boar: { r: 0.42, h: 0.9, mass: 90, mat: "flesh", hp: 90 },
-  bear: { r: 0.56, h: 1.5, mass: 240, mat: "flesh", hp: 220 },
-  goat: { r: 0.34, h: 1, mass: 35, mat: "flesh", hp: 40 },
+  gorani: { r: 0.32, long: 0.28, h: 0.95, mass: 14, mat: "flesh", hp: 30 },
+  boar: { r: 0.42, long: 0.3, h: 0.9, mass: 90, mat: "flesh", hp: 90 },
+  bear: { r: 0.82, long: 0.65, h: 2, mass: 420, mat: "flesh", hp: 340 },
+  goat: { r: 0.34, long: 0.2, h: 1, mass: 35, mat: "flesh", hp: 40 },
   dummy: { r: 0.36, h: 1.7, mass: 60, mat: "straw", hp: Infinity, fixed: true },
   grass: { r: 0.2, h: 0.3, mass: 0.1, mat: "grass", hp: 1, fixed: true },
   barrel: { r: 0.36, h: 0.95, mass: 20, mat: "wood", hp: 30, rolls: true },

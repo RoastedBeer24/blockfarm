@@ -778,8 +778,8 @@ export const things: ModelDef[] = [
     h.add("root", [-5.6, 0, -2], [-0.2, 2.6, 2], rock), h.add("root", [0.1, 0, -2.1], [5.6, 2.5, 2], rock), h.add("root", [-3.4, 2.7, -1.8], [2.6, 5.1, 1.8], rock), h.add("root", [-5.5, 2.7, -1.7], [-3.6, 4.9, 1.7], rock), h.add("root", [2.8, 2.7, -1.8], [5.5, 5, 1.7], rock), h.add("root", [-5.9, 5.2, -2.3], [5.9, 6.8, 2.3], rock);
   }),
   make("loot-scare", (h) => {
-    h.add("root", [-0.6, 0, -0.6], [0.6, 6, 0.6], wood(C.wood)), h.add("root", [-5, 5.6, -0.5], [5, 6.6, 0.5], wood(C.wood)), h.add("root", [-2, 3, -1.2], [2, 7, 1.2], cloth(C.denim));
-    h.add("root", [-2, 7, -1.8], [2, 10.4, 1.8], cloth(from("#ecd3a4"))), h.add("root", [-3.6, 10.1, -3.4], [3.6, 10.9, 3.4], mat(C.straw, { grain: 0.2 })), h.add("root", [-2, 10.8, -1.8], [2, 12.8, 1.8], mat(C.straw, { grain: 0.2 }));
+    h.add("root", [-0.5, 0, -0.5], [0.5, 4, 0.5], wood(C.wood)), h.add("root", [-3.8, 3.6, -0.4], [3.8, 4.5, 0.4], wood(C.wood)), h.add("root", [-1.6, 1.8, -1], [1.6, 4.8, 1], cloth(C.denim));
+    h.add("root", [-1.5, 4.8, -1.4], [1.5, 7.2, 1.4], cloth(from("#ecd3a4"))), h.add("root", [-2.7, 7, -2.5], [2.7, 7.7, 2.5], mat(C.straw, { grain: 0.2 })), h.add("root", [-1.5, 7.6, -1.4], [1.5, 9, 1.4], mat(C.straw, { grain: 0.2 }));
   }),
   make("loot-lamp", (h) => {
     const iron = mat(C.iron, { lift: 0.05 });

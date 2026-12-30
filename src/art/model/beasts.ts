@@ -124,23 +124,53 @@ const boar: ModelDef = { name: "boar", bones: frame({ leg: 5.2, fore: -3, hind: 
   { name: "warn", length: 0.4, loop: "loop", tracks: { neck: { rot: still([-22, 0, 0], 0.4) }, body: { rot: still([-5, 0, 0], 0.4) }, foreR: { rot: [[0, 30, 0, 0], [0.18, -34, 0, 0], [0.4, 30, 0, 0]] }, shinR: { rot: [[0, -40, 0, 0], [0.18, 0, 0, 0], [0.4, -40, 0, 0]] }, tail: { rot: still([60, 0, 0], 0.4) } } },
 ] };
 
-// ---- 곰: 어깨에 혹이 있고 다리가 굵다. 일어서면 사람보다 크다
-const u = sculpt(), fur2 = from("#7d5638"), belly = from("#9a7250"), claw = from("#3d2f33"), muzzle = from("#c79f76");
-const coat = pelt(fur2, belly, 7, 0.2);
-u.add("body", [-4.8, 6, -6.8], [4.8, 15, 2], coat), u.add("body", [-4.6, 5.6, 0], [4.6, 14, 8], coat), u.add("body", [-5.4, 7.4, -5], [5.4, 13.4, 6.4], coat), u.add("body", [-3.2, 14.6, -6], [3.2, 16.4, 0], coat), u.add("body", [-3.8, 5, -4.6], [3.8, 6.6, 6.4], mat(belly));
-u.add("tail", [-1.1, 11, 7.6], [1.1, 13, 8.8], mat(fur2));
-u.add("neck", [-3.6, 8.6, -9.6], [3.6, 15, -5.6], coat);
-u.add("head", [-3.6, 10, -13.8], [3.6, 16.2, -8.4], pelt(fur2, fur2, 0)), u.add("head", [-1.9, 10, -16.8], [1.9, 13, -13.4], mat(muzzle)), u.add("head", [-1.1, 12, -17.2], [1.1, 13.2, -16.4], mat(claw));
-u.add("jaw", [-1.6, 9.2, -16.2], [1.6, 10.3, -11], mat(muzzle));
-u.pair("head", [1.5, 13.6, -14], [2.3, 14.5, -13.7], flat(hex("#2c1c26")));
-u.pair("earR", [2, 15.6, -11.6], [4.4, 18.2, -10.4], (t) => pick(t.nz < -0.5 ? belly : fur2, cel(t)), [0, 0, -10], [2.8, 15.8, -11]);
-for (const [top, low, z, z1] of [["foreR", "shinR", -4.4, -4.4], ["hindR", "hockR", 5.4, 5.4]] as const) u.pair(top, [1.4, 3, z - 2.1], [5, 9.4, z + 2.1], coat), u.pair(low, [1.6, 0.6, z1 - 1.8], [4.8, 4, z1 + 1.8], mat(fur2)), u.pair(low, [1.5, 0, z1 - 2.8], [4.9, 1.6, z1 + 1.6], mat(fur2)), u.pair(low, [1.9, 0, z1 - 3.3], [4.5, 0.7, z1 - 2.7], mat(claw));
-const REAR = (len: number, paw: number): AnimDef["tracks"] => ({ body: { rot: still([58, 0, 0], len), pos: still([0, 3.4, 3], len) }, neck: { rot: still([-40, 0, 0], len) }, hindR: { rot: still([-58, 0, 0], len) }, hindL: { rot: still([-58, 0, 0], len) }, foreR: { rot: [[0, 20, 0, 0], [len / 2, 20 + paw, 0, 0], [len, 20, 0, 0]] }, foreL: { rot: [[0, 20 + paw, 0, 0], [len / 2, 20, 0, 0], [len, 20 + paw, 0, 0]] }, shinR: { rot: still([20, 0, 0], len) }, shinL: { rot: still([20, 0, 0], len) } });
-const bear: ModelDef = { name: "bear", bones: frame({ leg: 8, fore: -4.4, hind: 5.4, wide: 3.2, knee: 3.8, neck: [0, 12, -6], head: [0, 12.6, -8.8], jaw: [0, 10.4, -11.4], ear: [2.8, 15.8, -11], tail: [0, 12.4, 7.8] }), boxes: u.boxes, density: 2, anims: [
-  { ...anims[0], tracks: { neck: anims[0].tracks.neck, body: anims[0].tracks.body } },
-  { name: "graze", length: 1.2, loop: "loop", tracks: { neck: { rot: [[0, -46, 0, 0], [0.4, -54, 8, 0], [0.8, -48, -8, 0], [1.2, -46, 0, 0]] }, head: { rot: [[0, 6, 0, 0], [0.4, 14, 0, 0], [0.8, 2, 0, 0], [1.2, 6, 0, 0]] }, jaw: { rot: [[0, 0, 0, 0], [0.3, -14, 0, 0], [0.6, 0, 0, 0], [0.9, -14, 0, 0], [1.2, 0, 0, 0]] }, foreR: { rot: [[0, 0, 0, 0], [0.3, 30, 0, 0], [0.6, 0, 0, 0], [1.2, 0, 0, 0]] } } },
-  gait("walk", 1.1, 20, 26, 0.4, [0, 0.5, 0.75, 0.25], { neck: { rot: [[0, -12, 4, 0], [0.55, -12, -4, 0], [1.1, -12, 4, 0]] } }), gait("run", 0.5, 40, 44, 1.6, [0, 0.12, 0.55, 0.45], { neck: { rot: still([-14, 0, 0], 0.5) } }), lie(6),
-  { name: "warn", length: 0.9, loop: "loop", tracks: { ...REAR(0.9, 26), jaw: { rot: still([-24, 0, 0], 0.9) }, head: { rot: [[0, -6, 6, 0], [0.45, -6, -6, 0], [0.9, -6, 6, 0]] } } },
+// ---- 곰: 사실상 몬스터다. 네 발로 서도 어깨가 사람만 하고, 머리를 낮게 빼고, 일어서면 훨씬 크다. 귀는 작고 눈은 눈두덩에 가린다
+const u = sculpt(), fur2 = from("#5a3f33"), belly = from("#463029"), ridge = from("#38262a"), claw = from("#cfc3ae"), muzzle = from("#86644c"), gum = from("#8f3f3f"), BACK = 5, BIG = 1.15;
+const set = (v: V3): V3 => [v[0] * BIG, v[1] * BIG, (v[2] + BACK) * BIG];
+/** 크기를 키우고 앞뒤로 조금 물려 놓는다. 부딪히는 원의 가운데가 몸의 가운데에 오게 한다. */
+const at = (bone: string, a: V3, z: V3, paint: Paint, rot?: V3, pivot?: V3) => u.add(bone, set(a), set(z), paint, rot, pivot && set(pivot));
+const two = (bone: string, a: V3, z: V3, paint: Paint, rot?: V3, pivot?: V3) => u.pair(bone, set(a), set(z), paint, rot, pivot && set(pivot));
+/** 거친 털: 아래로 갈수록 짙고, 아래로 흐르는 짙은 털 뭉치만 섞는다. 밝은 점은 넣지 않는다. */
+const shag: Paint = (t) => { const n = hash(Math.floor(t.x * 1.1) + t.nx * 7, Math.floor(t.y * 0.5), Math.floor(t.z * 1.1) + t.nz * 5); return pick(t.y < 13 * BIG + n * 3 ? belly : fur2, cel(t, { low: 0.7 }) - (n < 0.3 ? 0.22 : 0)); };
+const mane2: Paint = (t) => pick(belly, cel(t, { low: 0.7 }) - (hash(Math.floor(t.x), Math.floor(t.y * 0.6), Math.floor(t.z)) < 0.45 ? 0.3 : 0.05));
+/** 어깨에 난 오래된 발톱 자국. */
+const scarred: Paint = (t) => { const y = t.y / BIG, z = t.z / BIG - BACK, k = (((z + y * 0.45) % 2.6) + 2.6) % 2.6; return Math.abs(t.nx) > 0.5 && t.x > 0 && z > -8.4 && z < -1.2 && y > 14 && y < 20.4 && k < 0.6 ? pick(muzzle, 0.8) : shag(t); };
+// 몸통: 가슴이 깊고, 어깨의 혹이 엉덩이보다 높다
+at("body", [-7.4, 9.4, -11], [7.4, 23.4, 2], shag), at("body", [-6.9, 9, 0], [6.9, 20.8, 14], shag), at("body", [-8.4, 11.6, -9], [8.4, 21, -0.6], scarred), at("body", [-7.8, 11, -0.6], [7.8, 19, 11.6], shag);
+at("body", [-5.4, 22.6, -10], [5.4, 26.4, -1.4], shag), at("body", [-3, 25.6, -9.4], [3, 27.2, -1.8], mane2), at("body", [-2.6, 20, -1.8], [2.6, 23.4, 4], mane2), at("body", [-2.2, 20, 4], [2.2, 21.8, 12.6], mane2);
+// 배와 가슴에 늘어진 털
+at("body", [-5.6, 7.6, -7.6], [5.6, 10, 11], mat(belly, { grain: 0.3 })), at("body", [-4.6, 6.8, -11.6], [4.6, 13, -7], mat(belly, { grain: 0.3 }));
+at("tail", [-1.6, 14.6, 13.4], [1.6, 17.4, 15.2], mat(fur2));
+at("neck", [-5.6, 12, -15.6], [5.6, 22.4, -9.4], shag), at("neck", [-6.4, 11.4, -14], [6.4, 20.6, -10], mat(belly, { grain: 0.35 }));
+// 머리: 납작하고 길다. 눈두덩이 눈을 덮는다
+at("head", [-4.7, 13.2, -20.6], [4.7, 20.2, -13.6], shag), at("head", [-5.4, 12.6, -17.6], [5.4, 17.6, -13.8], mat(belly, { grain: 0.3 }));
+two("head", [0.7, 17.9, -21.5], [4.5, 19.5, -19.8], mat(ridge), [0, 0, 14], [2.6, 18.6, -20.6]);
+two("head", [2.1, 16.9, -20.95], [3.1, 17.7, -20.5], flat(hex("#d08a34")));
+at("head", [-2.7, 13.4, -25.4], [2.7, 17.2, -20.2], mat(muzzle)), at("head", [-1.6, 15.8, -26], [1.6, 17.6, -24.8], mat(ridge));
+two("head", [1.7, 11.4, -25], [2.5, 13.8, -24.1], mat(ivory)), two("head", [1.9, 12.5, -23], [2.5, 13.8, -22.2], mat(ivory));
+at("jaw", [-2.2, 11.6, -24], [2.2, 13.2, -16.4], mat(muzzle)), at("jaw", [-1.5, 12.9, -23.4], [1.5, 13.35, -17], mat(gum)), two("jaw", [1.1, 12.9, -23.8], [1.7, 14.4, -23.2], mat(ivory));
+two("earR", [3, 19.4, -16.2], [5, 21.6, -14.9], mat(ridge), [0, 0, -16], [3.8, 19.8, -15.6]);
+// 다리: 굵고, 발마다 긴 발톱이 넷이다
+for (const [top, low, z, len] of [["foreR", "shinR", -7.7, 2.4], ["hindR", "hockR", 8.6, 1.4]] as const) {
+  two(top, [2.8, 6, z - 3.4], [8.9, 16.4, z + 3.6], shag), two(low, [3.2, 1.6, z - 2.9], [8.5, 7.6, z + 2.9], shag), two(low, [2.9, 0, z - 4.6], [8.8, 3, z + 2.6], mat(belly, { grain: 0.2 }));
+  for (let i = 0; i < 4; i++) two(low, [3.2 + i * 1.45, 0.25, z - 4.4 - len], [4 + i * 1.45, 1.35, z - 4.3], mat(claw), [-8, 0, 0], [3.6 + i * 1.45, 0.8, z - 4.4]);
+}
+/** 뒷발로 일어선 몸. 몸통이 가운데를 두고 도니, 뒷발이 땅에 닿게 올리고 뒤로 물린다. */
+const UP = 60, rise = (k: number): [V3, V3, V3] => { const a = (UP * k * Math.PI) / 180, d = 8.15 * BIG; return [[UP * k, 0, 0], [0, d * Math.sin(a) - 0.3 * k, d * (1 - Math.cos(a))], [-UP * k, 0, 0]]; };
+const REAR = (len: number, paw: number): AnimDef["tracks"] => { const [rot, pos, leg] = rise(1); return { body: { rot: still(rot, len), pos: still(pos, len) }, neck: { rot: still([-38, 0, 0], len) }, hindR: { rot: still(leg, len) }, hindL: { rot: still(leg, len) }, foreR: { rot: [[0, 30, 0, 12], [len / 2, 30 + paw, 0, 22], [len, 30, 0, 12]] }, foreL: { rot: [[0, 30 + paw, 0, -22], [len / 2, 30, 0, -12], [len, 30 + paw, 0, -22]] }, shinR: { rot: still([26, 0, 0], len) }, shinL: { rot: still([26, 0, 0], len) } }; };
+/** 덮치기: 일어선 데서 두 앞발을 치켜들었다가 온몸으로 내리찍는다. */
+const maul = (): AnimDef => {
+  const steps: [number, number][] = [[0, 1], [0.1, 1.08], [0.2, 0.7], [0.28, 0], [0.36, -0.06], [0.7, 0]], cut = (f: (k: number) => V3): Key[] => steps.map(([t, k]) => [t, ...f(k)] as Key);
+  const paws = (s: number): Key[] => [[0, 60, 0, 18 * s], [0.1, 104, 0, 22 * s], [0.2, 70, 0, 10 * s], [0.28, 14, 0, 4 * s], [0.36, 10, 0, 4 * s], [0.7, 0, 0, 0]];
+  return { name: "maul", length: 0.7, loop: "hold", tracks: { body: { rot: cut((k) => rise(k)[0]), pos: cut((k) => rise(k)[1]) }, hindR: { rot: cut((k) => rise(k)[2]) }, hindL: { rot: cut((k) => rise(k)[2]) }, neck: { rot: [[0, -38, 0, 0], [0.2, -30, 0, 0], [0.28, 6, 0, 0], [0.7, -10, 0, 0]] }, jaw: { rot: still([-30, 0, 0], 0.7) }, foreR: { rot: paws(1) }, foreL: { rot: paws(-1) } } };
+};
+const bear: ModelDef = { name: "bear", bones: frame({ leg: 13 * BIG, fore: (-7.7 + BACK) * BIG, hind: (8.6 + BACK) * BIG, wide: 5.8 * BIG, knee: 6.8 * BIG, neck: set([0, 17.6, -9.8]), head: set([0, 17, -14]), jaw: set([0, 13.2, -17]), ear: set([3.8, 19.8, -15.6]), tail: set([0, 16.8, 13.4]) }), boxes: u.boxes, density: 2, anims: [
+  // 머리를 낮게 빼고 느리게 숨을 쉰다
+  { name: "idle", length: 3.6, loop: "loop", tracks: { neck: { rot: [[0, -14, 0, 0], [1.4, -18, 9, 0], [2.4, -13, -9, 0], [3.6, -14, 0, 0]] }, head: { rot: still([6, 0, 0], 3.6) }, body: { scale: [[0, 1, 1, 1], [1.8, 1.03, 1.02, 1], [3.6, 1, 1, 1]] } } },
+  { name: "graze", length: 1.2, loop: "loop", tracks: { neck: { rot: [[0, -40, 0, 0], [0.4, -47, 8, 0], [0.8, -42, -8, 0], [1.2, -40, 0, 0]] }, head: { rot: [[0, -8, 0, 0], [0.4, 0, 0, 0], [0.8, -12, 0, 0], [1.2, -8, 0, 0]] }, jaw: { rot: [[0, 0, 0, 0], [0.3, -16, 0, 0], [0.6, 0, 0, 0], [0.9, -16, 0, 0], [1.2, 0, 0, 0]] }, foreR: { rot: [[0, 0, 0, 0], [0.3, 26, 0, 0], [0.6, 0, 0, 0], [1.2, 0, 0, 0]] } } },
+  gait("walk", 1.3, 20, 26, 0.5, [0, 0.5, 0.75, 0.25], { neck: { rot: [[0, -18, 5, 0], [0.65, -18, -5, 0], [1.3, -18, 5, 0]] }, body: { pos: [[0, 0, 0, 0], [0.325, 0, 0.5, 0], [0.65, 0, 0, 0], [0.975, 0, 0.5, 0], [1.3, 0, 0, 0]], rot: [[0, 0, 0, 2.5], [0.65, 0, 0, -2.5], [1.3, 0, 0, 2.5]] } }), gait("run", 0.56, 40, 44, 2.4, [0, 0.12, 0.55, 0.45], { neck: { rot: still([-16, 0, 0], 0.56) }, jaw: { rot: still([-14, 0, 0], 0.56) } }), lie(9.2 * BIG),
+  { name: "warn", length: 0.9, loop: "loop", tracks: { ...REAR(0.9, 34), jaw: { rot: [[0, -26, 0, 0], [0.45, -34, 0, 0], [0.9, -26, 0, 0]] }, head: { rot: [[0, -10, 7, 0], [0.45, -10, -7, 0], [0.9, -10, 7, 0]] } } },
+  maul(),
   // 나무를 짚고 흔든다
   { name: "shake", length: 0.5, loop: "loop", tracks: { ...REAR(0.5, 16), neck: { rot: still([-34, 0, 0], 0.5) } } },
 ] };

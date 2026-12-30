@@ -153,7 +153,7 @@ export function beasts(dt: number, w: World, burning: Fire[]): void {
     if (b.still > 0) o.position.x += Math.sin(performance.now() / 9) * 0.03;
     o.rotation.y += Math.atan2(Math.sin(f.yaw - o.rotation.y), Math.cos(f.yaw - o.rotation.y)) * Math.min(1, dt * 12);
     // 붙잡히면 버둥거리고, 쉬는 동안은 풀을 뜯다가 가끔 고개를 든다. 사람을 보고 있을 때는 뜯지 않는다
-    const r = f.raid, wild0: Partial<Record<Mood, string>> = { down: "down", fly: r?.phase === "circle" && Math.sin(drawnAt() * 1.3 + b.id) > 0.2 ? "glide" : "fly", vault: "run", eat: b.kind === "bear" && r?.goal?.what === "plot" ? "shake" : "graze", stare: "stare", warn: "warn", charge: "run", ram: b.kind === "bear" ? "shake" : "warn" };
+    const r = f.raid, wild0: Partial<Record<Mood, string>> = { down: "down", fly: r?.phase === "circle" && Math.sin(drawnAt() * 1.3 + b.id) > 0.2 ? "glide" : "fly", vault: "run", eat: b.kind === "bear" && r?.goal?.what === "plot" ? "shake" : "graze", stare: "stare", warn: "warn", charge: b.kind === "bear" ? "maul" : "run", ram: b.kind === "bear" ? "shake" : "warn" };
     const go = held ? "run" : r && wild0[f.mood] ? wild0[f.mood]! : f.mood === "down" ? "down" : v > 2 ? "run" : v > 0.25 && f.mood !== "stun" ? "walk" : f.mood === "idle" && !f.prey && !r && (Math.floor(drawnAt() / 4) + b.id) % 3 ? "graze" : "idle";
     g.actor.play(go, go === "run" ? (held ? 0.8 : f.mood === "vault" ? 0.55 : v / 3.4) : go === "walk" ? v / 1.05 : 1, 0.2);
     g.actor.tint(b.state.ice ? "ice" : null, 1);
@@ -176,7 +176,7 @@ export function prints(w: World): void {
   const o = new THREE.Object3D();
   for (const k of Object.keys(PRINTS) as Track["k"][]) {
     const m = PRINTS[k], list = w.tracks.filter((t) => t.k === k);
-    list.forEach((t, i) => { const s = { crow: 0.42, gorani: 0.34, boar: 0.44, bear: 0.62, dirt: 1.05 }[k]; o.position.set(t.x, w.walls.land(t.x, t.z) + 0.018 + i * 2e-5, t.z), o.rotation.set(0, t.a, 0), o.scale.set(s, 1, s), o.updateMatrix(), m.setMatrixAt(i, o.matrix); });
+    list.forEach((t, i) => { const s = { crow: 0.42, gorani: 0.34, boar: 0.44, bear: 0.92, dirt: 1.05 }[k]; o.position.set(t.x, w.walls.land(t.x, t.z) + 0.018 + i * 2e-5, t.z), o.rotation.set(0, t.a, 0), o.scale.set(s, 1, s), o.updateMatrix(), m.setMatrixAt(i, o.matrix); });
     (m.count = list.length), (m.instanceMatrix.needsUpdate = true);
   }
 }

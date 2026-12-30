@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { born, CREATURES, type Creature, FAMILIES, familyOf } from "../src/sim/creatures";
 import { Pond } from "../src/sim/pond";
 import { TOOLS } from "../src/sim/weapons";
-import { IDLE, type Input, KINDS, World } from "../src/sim/world";
+import { IDLE, type Input, KINDS, RULES, World } from "../src/sim/world";
 
 const box = (x0: number, z0: number, x1: number, z1: number, hi = 0.88) => ({ p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], lo: 0, hi });
 const make = (blocks: unknown[] = [], o: object = {}) => { const w = new World({ w: 40, h: 40, high: () => false, blocks, ...o } as never), p = w.join(1, 5, 5); w.flowing = false; return { w, p }; };
@@ -84,4 +84,17 @@ describe("짐승류", () => {
   it("저절로 겨누는 공격과 몬스터에게만 거는 주문은 염소를 고르지 않는다", () => { const { w, p } = make(); goat(w, 6, 5); expect(w.foesNear(5, 5, 5)).toEqual([]), expect(w.lean(p, 0.3, 3)).toBe(0.3); });
   it("들고 던지면 땅에 내린 뒤 다시 걷는다", () => { const { w, p } = make(), b = goat(w, 6, 5); p.stats.str = 12; w.pickUp(p, b), expect(p.hold).toBe(b.id), run(w, 60 * 12), expect([p.hold, b.by, b.y]).toEqual([-1, 0, 0]); (b.life!.wait = 0), run(w, 600), expect(Math.hypot(b.x - 6, b.z - 5)).toBeGreaterThan(0.3); });
   it("모두 같은 계산이다: 옮겨 적은 세상에서도 똑같이 움직인다", () => { const { w } = make(PEN(true)), b = goat(w, 20, 18); b.life!.wait = 0; run(w, 300); const n = make(PEN(true)).w; n.restoreAll(JSON.parse(JSON.stringify(w.snapshot(), (_, v) => (v === Infinity ? 1e99 : v)))); run(w, 600), run(n, 600); const c = n.bodies.find((o) => o.kind === "goat")!; expect([c.x, c.z]).toEqual([b.x, b.z]), expect(familyOf(b).name).toBe("짐승류"); });
+});
+
+describe("네발짐승의 몸 길이", () => {
+  it("머리와 엉덩이 쪽에서 걸어 들어가도 몸에 파고들지 않는다", () => {
+    for (const kind of ["goat", "gorani", "boar", "bear"] as const) for (const yaw of [0, 0.8, 1.57, 3.14]) for (const from of [0, 1.57, 3.14, 4.71]) {
+      const w = new World({ w: 30, h: 30, high: () => false, blocks: [] } as never), b = w.add(kind, 15, 15);
+      b.life = born(15, 15, -1, 9, yaw);
+      const p = w.join(1, 15 + Math.sin(from) * 3, 15 + Math.cos(from) * 3);
+      let close = 9;
+      for (let i = 0; i < 120; i++) { (b.still = 9), (b.life!.yaw = yaw), w.tick(new Map([[1, { ...IDLE, mx: -Math.sin(from), mz: -Math.cos(from) }]])); close = Math.min(close, w.beside(b, p)); }
+      expect(close, `${kind} ${yaw} ${from}`).toBeGreaterThan(b.r + RULES.radius - 0.03);
+    }
+  });
 });

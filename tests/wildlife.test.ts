@@ -71,6 +71,18 @@ describe("보지 못할 때", () => {
   it("저장하고 불러와도 같은 날 두 번 오지 않고, 흔적이 남는다", () => { const { w } = farm(); (w.called = 5), w.mark(9, 9, 1, "boar"); const n = farm().w; n.load(JSON.parse(JSON.stringify(w.save()))); expect([n.called, n.tracks.length]).toEqual([5, 1]); });
   it("와 있는 동안 옮겨 적은 세상에서도 똑같이 움직인다", () => { const { w } = farm(); come(w, "boar"), run(w, 8); const n = farm().w; n.restoreAll(JSON.parse(JSON.stringify(w.snapshot(), (_, v) => (v === Infinity ? 1e99 : v)))); run(w, 20), run(n, 20); const at = (q: World) => of(q, "boar").map((b: Body) => [b.x, b.z, b.life!.mood]); expect(at(n)).toEqual(at(w)); });
 });
+describe("곰과 맞서기", () => {
+  /** 곰 앞 2.4칸에 서 있다가, 덮치기 시작하면 f대로 한다. 덮치기부터 다칠 때까지의 시간과 남은 체력. */
+  const face = (f: (p: { x: number; z: number }) => void) => {
+    const { w, p } = farm(); come(w, "bear"), run(w, 6);
+    const b = of(w, "bear")[0]; Object.assign(p, { x: b.x + 2.4, z: b.z });
+    let at = -1, hit = -1, close = 9;
+    for (let i = 0; i < 60 * 4 && hit < 0; i++) { w.tick(new Map([[1, { ...IDLE }]])); if (at < 0 && b.life!.mood === "charge") (at = i), f(p); if (at >= 0 && p.health < 100) hit = i; close = Math.min(close, w.beside(b, p)); if (at >= 0 && i > at + 50) break; }
+    return { at, wait: (hit - at) / 60, hit, health: p.health, close, r: b.r };
+  };
+  it("물러서지 않으면 앞발이 내려올 때 크게 다친다", () => { const q = face(() => {}); expect(q.hit).toBeGreaterThan(0), expect(q.wait).toBeGreaterThan(0.2), expect(q.health).toBeLessThan(75), expect(q.close).toBeGreaterThan(q.r + 0.25); });
+  it("덮치기 시작한 뒤에도 옆으로 피하면 다치지 않는다", () => { const q = face((p) => { p.z += 3; }); expect(q.at).toBeGreaterThan(0), expect(q.health).toBe(100); });
+});
 describe("담의 틈", () => {
   it("돌아갈 때 빠르게 달려와도 틈 앞에서 오가지 않고 바로 나간다", () => {
     for (const kind of ["gorani", "boar", "bear"] as Guest[]) for (const [x, z] of [[20, 26], [10, 37.6], [31, 36], [20.2, 33]]) {

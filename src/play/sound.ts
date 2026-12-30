@@ -227,7 +227,11 @@ export class Sound {
       // 찢어지게 올라갔다가 쉬어 내려온다
       for (const [s, a, b, len] of [[0, 620, 1240, 0.22], [0.18, 1240, 1080, 0.42], [0.55, 1080, 520, 0.4]]) later(s, () => (this.tone(len, a, b, 0.17, "sawtooth"), this.tone(len, a * 1.03, b * 0.97, 0.13, "sawtooth"), this.tone(len, a * 0.5, b * 0.5, 0.09, "square"), this.air(len, a * 2.4, b * 2.2, 0.34, 1.6)));
     } else if (kind === "boar") for (const s of [0, 0.17, 0.42]) later(s, () => (this.tone(0.13, 104, 66, 0.3, "sawtooth"), this.air(0.14, 520, 240, 0.4, 1.4)));
-    else this.tone(1, 86, 52, 0.34, "sawtooth"), this.tone(1, 91, 49, 0.28, "sawtooth"), this.air(0.95, 320, 150, 0.5, 1);
+    else {
+      // 낮게 깔리다 크게 포효한다
+      this.tone(1.5, 74, 38, 0.42, "sawtooth"), this.tone(1.5, 79, 36, 0.34, "sawtooth"), this.tone(1.3, 41, 30, 0.4, "square"), this.air(1.4, 420, 120, 0.62, 0.9);
+      later(0.18, () => (this.tone(0.8, 128, 58, 0.26, "sawtooth"), this.air(0.8, 760, 260, 0.42, 1.2)));
+    }
     this.near = was;
   }
   /** 날개 치는 소리. */
