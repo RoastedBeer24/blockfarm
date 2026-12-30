@@ -448,7 +448,7 @@ export const objects = {
       if (o.fixed) (o.wx += ux * into * Math.min(1.4, b.mass / 16)), (o.wz += uz * into * Math.min(1.4, b.mass / 16));
       else (o.vx += ux * into * (1 - m) * back), (o.vz += uz * into * (1 - m) * back), (o.thrower = b.thrower), (o.fly = 0.2), o.rolls && !o.lying && b.mass > 5 && into > 2.8 && this.topple(o, ux, uz);
       if (o.life && (!b.life || b.hurled) && into > 1.5 && n >= 1) this.stagger(o, 0.5, null);
-      if (n >= (o.life ? 1 : 0.01) && !(o.life && b.life && !b.hurled && !o.hurled)) {
+      if (n >= (o.life || o.gem || !Number.isFinite(o.hp) ? 1 : 0.01) && !(o.life && b.life && !b.hurled && !o.hurled)) {
         const got = Math.max(1, Math.round(o.life || !Number.isFinite(o.hp) ? n * NATURE[o.mat].guard.blunt : n));
         o.still = 0.05;
         if (o.gem) {

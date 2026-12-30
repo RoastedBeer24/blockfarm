@@ -188,7 +188,7 @@ c.pair("head", [1.25, 5.6, -3.1], [1.4, 6.1, -2.6], flat(hex("#f0e6d2")));
 c.add("tail", [-1.2, 3, 2.2], [1.2, 3.7, 5.6], plume);
 c.pair("wingR", [1.4, 4, -1.9], [5.2, 4.6, 1.9], plume), c.pair("tipR", [5, 4.05, -1.6], [8.4, 4.55, 2.6], plume);
 c.pair("legR", [0.55, 0.3, -0.05], [1, 2.2, 0.4], mat(shank)), c.pair("legR", [0.4, 0, -0.9], [1.15, 0.35, 0.7], mat(shank));
-const folded: AnimDef["tracks"] = { wingR: { rot: still([0, 0, -82], 2.4) }, wingL: { rot: still([0, 0, 82], 2.4) }, tipR: { rot: still([0, 58, 0], 2.4) }, tipL: { rot: still([0, -58, 0], 2.4) } };
+const folded: AnimDef["tracks"] = { wingR: { rot: still([0, 0, -82], 2.4) }, wingL: { rot: still([0, 0, 82], 2.4) }, tipR: { rot: still([0, -84, 0], 2.4) }, tipL: { rot: still([0, 84, 0], 2.4) } };
 const flap = (name: string, len: number, up: number, down: number): AnimDef => ({ name, length: len, loop: "loop", tracks: {
   wingR: { rot: [[0, 0, 0, up], [len * 0.45, 0, 0, -down], [len, 0, 0, up]] }, wingL: { rot: [[0, 0, 0, -up], [len * 0.45, 0, 0, down], [len, 0, 0, -up]] }, tipR: { rot: [[0, 0, 0, -up * 0.5], [len * 0.3, 0, 0, up * 0.7], [len, 0, 0, -up * 0.5]] }, tipL: { rot: [[0, 0, 0, up * 0.5], [len * 0.3, 0, 0, -up * 0.7], [len, 0, 0, up * 0.5]] },
   legR: { rot: still([-70, 0, 0], len) }, legL: { rot: still([-70, 0, 0], len) }, body: { pos: [[0, 0, 0, 0], [len * 0.45, 0, 0.7, 0], [len, 0, 0, 0]] },

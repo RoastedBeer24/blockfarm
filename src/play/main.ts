@@ -360,7 +360,7 @@ function draw(dt: number, k: number): void {
   pools.shore = w.ice <= 0.05;
   drawFilms(w.films, frozen() ? 0 : dt, view.x, view.z, w.force("rain", "storm"));
   // 비가 오면 물건마다 빗물이 흘러내린다
-  if (w.force("rain", "storm") > 0.1 && beats(40)) rills.watch(view.x, view.z), rills.rain(beats(40), fx.land);
+  if (!frozen() && w.force("rain", "storm") > 0.1 && beats(40)) rills.watch(view.x, view.z), rills.rain(beats(40), fx.land);
   rills.draw(w, frozen() ? 0 : dt, fx.land);
   above.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
   pools.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
