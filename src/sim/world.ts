@@ -427,7 +427,10 @@ export class World {
       const face = (p.act === "draw" || p.act === "guard" ? i.aim : null) ?? i.face ?? (go ? yawOf(wx, wz) : null);
       if (face !== null && !p.tow) p.yaw += turnTo(p.yaw, face) * Math.min(1, TICK * (p.air ? 8 : i.face !== null || p.act === "draw" || p.act === "guard" ? 24 : 15));
     }
-    if (p.act !== "none" && p.act !== "draw" && p.act !== "guard") (p.gx = vx * 0.5), (p.gz = vz * 0.5);
+    // 공중이나 얼음 위에서는 무엇을 하든 가던 힘이 남는다
+    const coasts = (p.air || this.slippery(p.x, p.z, p.y)) && (p.act === "throw" || p.act === "shove" || p.act === "pound" || p.act === "heat" || p.act === "job" || (p.act === "blow" && !p.move!.plunge));
+    if (coasts) (p.gx *= p.air ? 0.985 : 0.965), (p.gz *= p.air ? 0.985 : 0.965), (vx += p.gx * 0.8), (vz += p.gz * 0.8);
+    else if (p.act !== "none" && p.act !== "draw" && p.act !== "guard") (p.gx = vx * 0.5), (p.gz = vz * 0.5);
     p.brush = 1;
     for (const t of this.thick.get(fold(p.x, p.z)) ?? []) if (!t.off && p.y < t.h * 0.7 && Math.hypot(p.x - t.x, p.z - t.z) < t.r + 0.2) p.brush = Math.min(p.brush, t.slow);
     for (const b of this.solid) if (b.kind === "bush" && b.gone <= 0 && !b.by && p.y < b.y + b.h * 0.7 && Math.abs(b.x - p.x) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.15) p.brush = Math.min(p.brush, 0.4);
@@ -457,11 +460,14 @@ export class World {
       const roof = p.vy > 0 ? this.walls.roof(p.x, p.z, RULES.head * 0.8, p.y - p.vy * TICK + RULES.tall - 0.05) : Infinity;
       if (p.y + RULES.tall > roof) (p.y = Math.max(0, roof - RULES.tall)), (p.vy = 0);
       if (p.y <= ground && p.vy <= 0) {
+        // 항아리 위로 뛰어내리면 깨진다
+        const pot = p.vy < -4.5 ? this.solid.find((b) => b.gone <= 0 && !b.by && b.mat === "clay" && Math.abs(b.y + b.h - ground) < 0.03 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.06) : undefined;
+        if (pot) this.damage(pot, pot.hp);
         (p.y = ground), (p.vy = 0), (p.air = false);
         if (q?.plunge) (p.t = q.to), (p.still = 0.04), this.reach(p, q), this.events.push({ type: "slam", who: p.id });
         else {
           if (q) this.end(p);
-          this.events.push({ type: "land", who: p.id });
+          this.events.push({ type: "land", who: p.id }), this.skate(p, 0.1);
           if (held) this.jostle(p, held);
         }
       }
@@ -511,8 +517,8 @@ export class World {
         const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), r = (b.y + b.h > p.y + 1.05 ? RULES.head : RULES.radius) + b.r;
         if (d < r - 1e-4) {
           // 가벼운 것은 걸어가는 몸에 밀려 조금씩 움직인다
-          if (round === 0 && !b.fixed && !b.foe && b.kind !== "torch" && b.mass <= 12 && !STANDS.has(b.kind) && !p.air && d > 1e-6 && p.act === "none") {
-            const v = (-(p.gx * dx + p.gz * dz) / d) * 0.6 * (1 - b.mass / 16), into = v + (b.vx * dx + b.vz * dz) / d;
+          if (round === 0 && !b.fixed && !b.foe && b.kind !== "torch" && b.mass <= (b.lying && b.rolls ? 35 : 12) && !STANDS.has(b.kind) && !p.air && d > 1e-6 && p.act === "none") {
+            const v = (-(p.gx * dx + p.gz * dz) / d) * 0.6 * (1 - b.mass / (b.lying && b.rolls ? 60 : 16)), into = v + (b.vx * dx + b.vz * dz) / d;
             if (v > 0.4 && into > 0) (b.vx -= (dx / d) * into), (b.vz -= (dz / d) * into), (b.thrower = p.id);
           }
           (hit = true), ([p.x, p.z] = this.fit(p, b.x + (d > 1e-6 ? dx / d : 1) * r, b.z + (d > 1e-6 ? dz / d : 0) * r));
@@ -542,7 +548,7 @@ export class World {
   under(x: number, z: number, y: number, but?: Body): number {
     let top = this.walls.floor(x, z, y);
     for (const b of this.solid) {
-      if (b === but || b.gone > 0 || b.by || b.kind === "dummy" || b.kind === "torch" || b.kind === "bush" || b.kind === "bit" || b.foe || (b.kind === "campfire" && !but)) continue;
+      if (b === but || b.gone > 0 || b.by || b.kind === "dummy" || b.kind === "torch" || b.kind === "sign" || b.kind === "bush" || b.kind === "bit" || b.foe || (b.kind === "campfire" && !but)) continue;
       const t = b.y + b.h;
       if (t > top && t <= y + 0.26 && Math.hypot(x - b.x, z - b.z) < b.r + 0.06) top = t;
     }

@@ -81,7 +81,7 @@ export const hoist = {
   /** 끄는 사람의 걸음이 느려지는 몫. 여럿이면 힘을 더하고, 넉넉하면 마주 들고 걷는다. */
   effort(this: World, p: Player): number {
     if (p.tow!.id < 0) return 0.55;
-    const b = this.bodies[p.tow!.id], all = this.haulers(b).reduce((a, q) => a + q.stats.str, 0), k = b.mass / (all * 4);
+    const b = this.bodies[p.tow!.id], all = this.haulers(b).reduce((a, q) => a + q.stats.str, 0), k = (b.mass * (this.slippery(b.x, b.z, b.y, b.mass) ? 0.3 : 1)) / (all * 4);
     return k <= 1 ? 0.7 : Math.max(0.16, 0.5 - 0.22 * (k - 1));
   },
   /** 끌려 오는 물건: 잡은 사람들과의 사이를 지킨다. 힘이 넉넉하면 땅에서 뜬다. */
@@ -103,6 +103,8 @@ export const hoist = {
     }
     const floor = this.under(b.x, b.z, b.y, b) + (up ? 0.32 : 0);
     b.y += (floor - b.y) * Math.min(1, TICK * 9);
+    // 땅에 끌리는 것은 풀과 작물을 눕힌다
+    if (!up && Math.hypot(b.vx, b.vz) > 0.3) this.trample(b, true);
     // 걸려서 너무 벌어지면 놓친다
     for (const p of who) if (Math.hypot(p.x + p.tow!.dx - b.x, p.z + p.tow!.dz - b.z) > 0.7 || Math.abs(p.y - b.y) > 1) this.untow(p);
   },

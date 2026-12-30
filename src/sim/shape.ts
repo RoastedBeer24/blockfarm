@@ -68,6 +68,12 @@ export class Walls {
     }
     return [x, z];
   }
+  /** 한 번에 멀리 가는 것도 얇은 벽을 건너뛰지 못하게, 굵기의 반씩 나눠 옮긴다. */
+  sweep(x: number, z: number, dx: number, dz: number, r: number, y: number, tall: number): [number, number] {
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / Math.max(0.04, r * 0.5)));
+    for (let k = 0; k < n; k++) [x, z] = this.settle(x + dx / n, z + dz / n, r, y, tall);
+    return [x, z];
+  }
   /** 그 자리의 땅의 높이. */
   land(x: number, z: number): number {
     return this.high(x, z) ? RISE : 0;

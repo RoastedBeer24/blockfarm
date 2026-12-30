@@ -138,9 +138,9 @@ export const elements = {
     for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r && !this.walls.between(x, z, p.x, p.z, b.y + 1)) this.wound(p, 30, x, z);
   },
   /** 기름이 고였거나 언 자리는 미끄럽다. */
-  slippery(this: World, x: number, z: number, at?: number): boolean {
+  slippery(this: World, x: number, z: number, at?: number, mass = 60): boolean {
     const y = at ?? this.walls.land(x, z);
-    return (!!this.pond && this.ice > 0 && y < 0.3 && this.pond.edge(x, z) < -0.1 && this.bears(x, z, 60)) || this.puddles.some((q) => (q.liquid === "oil" || q.ice! > 0) && level(q, y) && Math.hypot(q.x - x, q.z - z) < q.r);
+    return (!!this.pond && this.ice > 0 && y < 0.3 && this.pond.edge(x, z) < -0.1 && this.bears(x, z, mass)) || this.puddles.some((q) => (q.liquid === "oil" || q.ice! > 0) && level(q, y) && Math.hypot(q.x - x, q.z - z) < q.r);
   },
   /** 상태가 흐른다. 타는 것은 상하고, 다 타면 재가 된다. */
   age(this: World, b: Body): void {

@@ -72,6 +72,8 @@ export const slime = {
     if (b.still > 0) return;
     f.t += TICK;
     f.cool -= TICK;
+    // 머금은 만큼 무겁다
+    b.mass = KINDS.slime.mass + 9 * f.full;
     const q = this.zones[f.zone], inside = (x: number, z: number, m = 0) => x > q.x0 - m && x < q.x1 + m && z > q.z0 - m && z < q.z1 + m;
     let prey: Player | null = null, near = Infinity;
     for (const p of this.players) {

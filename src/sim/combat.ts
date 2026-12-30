@@ -174,12 +174,18 @@ export const combat = {
   logs(this: World, f: { x: number; z: number; dx: number; dz: number; coal: number; wood?: Wood }): void {
     this.events.push({ type: "logs", x: f.x, z: f.z, dx: f.dx, dz: f.dz, coal: f.coal });
     // 통나무는 쓰러진 자리에 그대로 눕는다
-    for (let k = 0; k < (f.coal > 3 ? 0 : f.coal ? 1 : 3); k++) this.layLog(f.x + f.dx * (0.8 + k * 1.02), f.z + f.dz * (0.8 + k * 1.02), this.walls.land(f.x, f.z), f.wood, yawOf(-f.dz, f.dx) + (this.dice() - 0.5) * 0.5, f.dx * 0.3, f.dz * 0.3);
+    // 벽에 걸렸으면 그 앞까지만 놓인다
+    let room = 4;
+    while (room > 1 && this.walls.between(f.x, f.z, f.x + f.dx * room, f.z + f.dz * room, this.walls.land(f.x, f.z) + 1.2, 0.6)) room -= 0.2;
+    const step = Math.min(1.02, (room - 0.8) / 2.6);
+    for (let k = 0; k < (f.coal > 3 ? 0 : f.coal ? 1 : 3); k++) this.layLog(f.x + f.dx * (0.8 + k * step), f.z + f.dz * (0.8 + k * step), this.walls.land(f.x, f.z), f.wood, yawOf(-f.dz, f.dx) + (this.dice() - 0.5) * 0.5, f.dx * 0.3, f.dz * 0.3);
     const rest: Item[] = f.coal > 3 ? ["coal", "coal", "coal", "coal"] : f.coal ? ["coal", "coal"] : ["stick", ...(this.dice() < 0.5 ? ["stick" as Item] : [])];
-    rest.forEach((it, k) => this.drop(it, f.x + f.dx * (0.9 + k * 0.5), f.z + f.dz * (0.9 + k * 0.5)));
+    rest.forEach((it, k) => this.drop(it, f.x + f.dx * Math.min(room - 0.3, 0.9 + k * 0.5), f.z + f.dz * Math.min(room - 0.3, 0.9 + k * 0.5)));
   },
   timber(this: World, f: { x: number; z: number; dx: number; dz: number; by: number; coal: number }): void {
-    const hit = (x: number, z: number, r: number) => {
+    const land = this.walls.land(f.x, f.z), hit = (x: number, z: number, r: number) => {
+      // 벽 너머로는 쓰러지지 않는다
+      if (this.walls.between(f.x, f.z, x, z, land + 1.2, 0.6, r)) return false;
       const a = (x - f.x) * f.dx + (z - f.z) * f.dz;
       return a > 0.3 && a < 3.6 && Math.abs((x - f.x) * f.dz - (z - f.z) * f.dx) < r + (a > 1.6 ? 0.8 : 0.3);
     };
@@ -187,8 +193,8 @@ export const combat = {
     // 타면서 넘어간 나무는 누운 자리에 불을 옮긴다
     if (f.coal === 2) for (const b of this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)) if (b.gone <= 0 && (b.kind === "grass" || b.mat === "leaf") && hit(b.x, b.z, b.r)) this.kindle(b);
     this.noise(f.x, f.z);
-    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.kind !== "log" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? b.state.burn <= 0 && this.lose(b, "cut") : this.damage(b, 40);
-    for (const p of this.players) if (p.y < 1.2 && hit(p.x, p.z, 0.2)) this.wound(p, 25, f.x, f.z);
+    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.kind !== "log" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? b.state.burn <= 0 && this.lose(b, "cut") : (this.damage(b, 40), b.gone <= 0 && !b.fixed && !b.foe && Math.abs(b.y - land) < 1 && this.kick(b, (b.x - f.x) * f.dz - (b.z - f.z) * f.dx > 0 ? f.dz : -f.dz, (b.x - f.x) * f.dz - (b.z - f.z) * f.dx > 0 ? -f.dx : f.dx, Math.min(3, 60 / b.mass), 0));
+    for (const p of this.players) if (Math.abs(p.y - land) < 1.2 && hit(p.x, p.z, 0.2)) this.wound(p, 25, f.x, f.z);
   },
   /** 날 끝이 지나는 곧은 길에 코어가 있는가. 퍼져 있을 때는 코어가 커져 맞히기 쉽다. */
   pierced(this: World, p: Player, m: Blow, b: Body): boolean {
@@ -234,7 +240,11 @@ export const combat = {
       const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
       if (o === p || o.down || o.bed || p.struck.includes(-o.id) || d > q.reach + RULES.radius || Math.abs(o.y - p.y) > 1 || Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > q.arc / 2 || !this.within(p, o.x, o.z, RULES.radius)) continue;
       p.struck.push(-o.id);
-      if (o.act === "none" || o.act === "heat") this.end(o), (o.gx = fx * 18), (o.gz = fz * 18);
+      if (o.act === "none" || o.act === "heat") {
+        // 얼음 위에서는 살살 밀어도 미끄러진다
+        const v = this.slippery(o.x, o.z, o.y) ? 4 : 18;
+        this.end(o), (o.gx = fx * v), (o.gz = fz * v);
+      }
     }
     // 나무를 흔들면 열매가 떨어진다
     for (const b of this.around(p.x, p.z, 1)) if (b.mat === "tree" && b.gone <= 0 && !p.struck.includes(b.id) && Math.hypot(b.x - p.x, b.z - p.z) < q.reach + b.r) {
@@ -263,7 +273,7 @@ export const combat = {
   },
   /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */
   /** 다친다. blow면 막아 낼 수 있는 타격이다 (몬스터가 덮치거나 던진 것에 맞을 때). */
-  wound(this: World, p: Player, n: number, x: number, z: number, blow = false): void {
+  wound(this: World, p: Player, n: number, x: number, z: number, blow = false, push = 1): void {
     if (safe(p) || p.mercy > 0 || p.down) return;
     const g = blow && p.act === "blow" ? p.move?.guard : undefined;
     if (g && p.t >= g[0] && p.t <= g[1] && !p.struck.includes(-9)) {
@@ -286,7 +296,8 @@ export const combat = {
     // 큰 도끼처럼 무거운 것은 휘두르는 동안 맞아도 끝까지 휘두른다
     if (p.act === "blow" && p.t < p.move!.free && p.weapon.breed && BREEDS[p.weapon.breed].poise) return void this.events.push({ type: "hurt", who: p.id, amount: n });
     this.begin(p, "hurt");
-    (p.dx = (p.x - x) / l), (p.dz = (p.z - z) / l);
+    // 무겁고 빠른 것에 맞을수록 멀리 밀린다
+    (p.dx = ((p.x - x) / l) * push), (p.dz = ((p.z - z) / l) * push);
     this.events.push({ type: "hurt", who: p.id, amount: n });
   },
 };

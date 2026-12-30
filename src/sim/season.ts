@@ -210,11 +210,11 @@ export const season = {
     return !!this.pond && this.ice > 0 && this.pond.edge(p.x, p.z) < -0.1 && this.bears(p.x, p.z, 60);
   },
   /** 얼음 위의 걸음: 얇으면 금 가는 소리가 나고, 더 얇으면 깨져 빠진다. */
-  skate(this: World, p: Player): void {
+  skate(this: World, p: Player, landed = 0): void {
     if (!this.pond || this.ice <= 0 || p.air || p.down) return;
     const e = -this.pond.edge(p.x, p.z);
     if (e < 0.25 || this.holes.some((h) => h.k >= 1 && Math.hypot(h.x - p.x, h.z - p.z) < h.r)) return;
-    const load = 60 + (p.hold >= 0 ? this.bodies[p.hold].mass : 0), extra = p.speed > 4 ? 0.05 : 0;
+    const load = 60 + (p.hold >= 0 ? this.bodies[p.hold].mass : 0) + (p.tow && p.tow.id >= 0 ? this.bodies[p.tow.id].mass * 0.5 : 0), extra = landed + (p.speed > 4 ? 0.05 : 0);
     if (!this.bears(p.x, p.z, load, extra)) {
       const deep = e > WADE - 0.1;
       this.holes.push({ x: p.x, z: p.z, r: deep ? 0.85 : 0.5, k: 1 });

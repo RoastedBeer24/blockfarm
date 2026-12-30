@@ -22,7 +22,7 @@ export const TICK = 1 / 60;
 export const RULES = {
   walk: 3.1, run: 5.2,
   /** 몸통의 굵기, 머리의 굵기, 키. */
-  radius: 0.3, head: 0.43, tall: 1.88,
+  radius: 0.3, head: 0.43, tall: 1.88, /** 사람의 무게 (kg). */ mass: 60,
   stamina: 100, regen: 35, rest: 0.6, tired: 1,
   roll: { time: 0.5, far: 3, cost: 18, safe: [0.04, 0.29] as const, free: 0.44 },
   /** 뛰는 힘과 끌어내리는 힘. 1.15칸쯤 뛰어오르고 0.62초쯤 떠 있다. */
