@@ -53,6 +53,7 @@ const GOODS = item({
   torch: { name: "횃불", price: 6, place: "torch", about: "땅에 놓고 불을 붙인다. 끄면 남은 만큼 다시 쓴다" },
   campfire: { name: "모닥불", price: 14, place: "campfire", about: "땅에 놓고 불을 붙인다. 굽고, 숯을 만든다. 땔감을 넣으면 오래 간다" },
   dike: { name: "낮은 돌담", price: 8, tile: "dike", about: "칸에 맞춰 놓고, 끌면 한 줄로 놓는다. 타지 않고 튼튼하며 물도 막는다" },
+  scare: { name: "허수아비", price: 14, tile: "scare", about: "세우면 둘레 6칸의 밭에 까마귀가 내려앉지 않는다. 불에 잘 탄다" },
   lamp: { name: "등불 기둥", price: 18, tile: "lamp", about: "밤이 되면 저절로 켜져 둘레를 밝힌다. 비에 꺼지지 않는다" },
   trough: { name: "홈통", price: 5, fuel: 50, tile: "trough", about: "이으면 물이 흐르고, 옆에 붙은 밭을 적신다. 양동이로 붓거나 손펌프에 잇는다. 밟고 넘어갈 수 있다" },
   sluice: { name: "홈통 마개", price: 9, fuel: 60, tile: "sluice", about: "홈통 사이에 두고 여닫는다. 끝에 달고 열면 물이 땅으로 쏟아진다" },

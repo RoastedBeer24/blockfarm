@@ -1,4 +1,7 @@
 // 물건 그리기: 슬라임, 화살, 주문, 떨어진 것, 작물, 붙박이, 계절의 옷.
+import { PRINT } from "./prints";
+import type { Track } from "../sim/visits";
+import type { Mood } from "../sim/types";
 import { familyOf } from "../sim/creatures";
 import { type ArtId, shielded } from "../sim/arts";
 import { World, type Body, type Life, TICK } from "../sim/world";
@@ -139,7 +142,7 @@ function vital(g: { bar: HTMLElement | null }, b: Body, p: THREE.Vector3, high: 
 }
 /** 걷는 생물: 하는 일에 맞는 동작을 돌린다. 발은 실제로 나아가는 빠르기에 맞춘다. */
 export function beasts(dt: number, w: World, burning: Fire[]): void {
-  const list = w.bodies.filter((b) => b.life && b.gone <= 0 && familyOf(b).gait === "walk");
+  const list = w.bodies.filter((b) => b.life && b.gone <= 0 && familyOf(b).gait !== "hop");
   for (const [id, g] of herd) if (!list.some((b) => b.id === id)) g.actor.dispose(), g.bar?.remove(), herd.delete(id);
   for (const b of list) {
     const f = b.life!;
@@ -150,12 +153,31 @@ export function beasts(dt: number, w: World, burning: Fire[]): void {
     if (b.still > 0) o.position.x += Math.sin(performance.now() / 9) * 0.03;
     o.rotation.y += Math.atan2(Math.sin(f.yaw - o.rotation.y), Math.cos(f.yaw - o.rotation.y)) * Math.min(1, dt * 12);
     // 붙잡히면 버둥거리고, 쉬는 동안은 풀을 뜯다가 가끔 고개를 든다. 사람을 보고 있을 때는 뜯지 않는다
-    const go = held ? "run" : f.mood === "down" ? "down" : v > 2 ? "run" : v > 0.25 && f.mood !== "stun" ? "walk" : f.mood === "idle" && !f.prey && (Math.floor(drawnAt() / 4) + b.id) % 3 ? "graze" : "idle";
-    g.actor.play(go, go === "run" ? (held ? 0.8 : v / 3.4) : go === "walk" ? v / 1.05 : 1, 0.2);
+    const r = f.raid, wild0: Partial<Record<Mood, string>> = { down: "down", fly: r?.phase === "circle" && Math.sin(drawnAt() * 1.3 + b.id) > 0.2 ? "glide" : "fly", vault: "run", eat: b.kind === "bear" && r?.goal?.what === "plot" ? "shake" : "graze", stare: "stare", warn: "warn", charge: "run", ram: b.kind === "bear" ? "shake" : "warn" };
+    const go = held ? "run" : r && wild0[f.mood] ? wild0[f.mood]! : f.mood === "down" ? "down" : v > 2 ? "run" : v > 0.25 && f.mood !== "stun" ? "walk" : f.mood === "idle" && !f.prey && !r && (Math.floor(drawnAt() / 4) + b.id) % 3 ? "graze" : "idle";
+    g.actor.play(go, go === "run" ? (held ? 0.8 : f.mood === "vault" ? 0.55 : v / 3.4) : go === "walk" ? v / 1.05 : 1, 0.2);
     g.actor.tint(b.state.ice ? "ice" : null, 1);
     g.actor.update(b.still > 0 || b.state.ice ? 0 : dt);
     if (b.state.burn > 0) for (const k of [-1, 1]) burning.push({ x: o.position.x + Math.sin(f.yaw) * 0.25 * k, y: o.position.y + 0.6, z: o.position.z + Math.cos(f.yaw) * 0.25 * k, s: 0.55, key: `b${b.id}${k}` });
-    vital(g, b, o.position, 1.35);
+    vital(g, b, o.position, b.h + 0.4);
+  }
+}
+/** 야생동물이 남긴 흔적: 깃털, 발자국, 파헤친 흙. 땅에 붙은 그림이라 하루가 지나면 없어진다. */
+const PRINTS = Object.fromEntries((Object.keys(PRINT) as Track["k"][]).map((k, i) => {
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: PRINT[k], transparent: true, alphaTest: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 - i, polygonOffsetUnits: -4 }), 120);
+  (m.count = 0), (m.receiveShadow = true), (m.frustumCulled = false), (m.renderOrder = 2), scene.add(m);
+  return [k, m];
+})) as unknown as Record<Track["k"], THREE.InstancedMesh>;
+let printed = "";
+export function prints(w: World): void {
+  const key = `${w.tracks.length} ${w.day} ${w.tracks.at(-1)?.x ?? 0}`;
+  if (key === printed) return;
+  printed = key;
+  const o = new THREE.Object3D();
+  for (const k of Object.keys(PRINTS) as Track["k"][]) {
+    const m = PRINTS[k], list = w.tracks.filter((t) => t.k === k);
+    list.forEach((t, i) => { const s = { crow: 0.42, gorani: 0.34, boar: 0.44, bear: 0.62, dirt: 1.05 }[k]; o.position.set(t.x, w.walls.land(t.x, t.z) + 0.018 + i * 2e-5, t.z), o.rotation.set(0, t.a, 0), o.scale.set(s, 1, s), o.updateMatrix(), m.setMatrixAt(i, o.matrix); });
+    (m.count = list.length), (m.instanceMatrix.needsUpdate = true);
   }
 }
 /** 슬라임의 몸: 용수철처럼 눌리고 늘어난다. 부피는 그대로다. */
@@ -171,7 +193,7 @@ export function jelly(dt: number, w: World, burning: Fire[], marks: Parameters<F
       g.actor.group.rotation.y = f.yaw;
       g.actor.group.visible = true;
     }
-    const rest = { idle: 1, ready: 0.74, hop: 1 + Math.min(0.28, Math.abs(b.vy) * 0.05), crouch: 0.56, leap: 1.08 + Math.min(0.24, Math.abs(b.vy) * 0.035), splat: 0.44, stun: 0.84, walk: 1, run: 1, down: 0.44 }[f.mood];
+    const rest = { idle: 1, ready: 0.74, hop: 1 + Math.min(0.28, Math.abs(b.vy) * 0.05), crouch: 0.56, leap: 1.08 + Math.min(0.24, Math.abs(b.vy) * 0.035), splat: 0.44, stun: 0.84, walk: 1, run: 1, down: 0.44 }[f.mood as "idle"] ?? 1;
     if (b.still <= 0 && !b.state.ice) {
       const n = 4;
       for (let k = 0; k < n; k++) (g.vy += ((rest - g.sy) * 190 - g.vy * 9) * (dt / n)), (g.sy = Math.max(0.28, Math.min(1.6, g.sy + g.vy * (dt / n))));

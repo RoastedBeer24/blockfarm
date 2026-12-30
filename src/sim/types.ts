@@ -1,4 +1,6 @@
 // 계산이 다루는 것들의 모양과 숫자. 함수는 두지 않는다.
+import type { Guest, Raid, Report, Track } from "./visits";
+import type { Creature } from "./creatures";
 import type { ClassId, OriginId } from "./calling";
 import type { ArtId, Fit, Sets } from "./arts";
 import type { Shot } from "./spells";
@@ -173,7 +175,7 @@ export interface Player {
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
   ox?: number; oz?: number;
 }
-export type Kind = "fixture" | "slime" | "goat" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "chest" | "log" | "saw" | "spark" | "frost"
+export type Kind = "fixture" | "slime" | "goat" | "crow" | "gorani" | "boar" | "bear" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "chest" | "log" | "saw" | "spark" | "frost"
   // 농장에 놓여 있던 것을 든 것과, 손에 쥔 작은 물건
   | "branch" | "stone" | "rock" | "bush" | "sign" | "mailbox" | "bin" | "giant" | "bit";
 interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
@@ -193,6 +195,10 @@ export const KINDS: Record<Kind, Make> = {
   /** 붙박이: 나무, 울타리, 작물… 성질은 addFixture에서 준다. */
   fixture: { r: 0.4, h: 1, mass: 999, mat: "wood", hp: 40, fixed: true },
   slime: { r: 0.5, h: 0.78, mass: 30, mat: "gel", hp: 40, slips: true },
+  crow: { r: 0.18, h: 0.4, mass: 0.7, mat: "flesh", hp: 6, slips: true },
+  gorani: { r: 0.32, h: 0.95, mass: 14, mat: "flesh", hp: 30 },
+  boar: { r: 0.42, h: 0.9, mass: 90, mat: "flesh", hp: 90 },
+  bear: { r: 0.56, h: 1.5, mass: 240, mat: "flesh", hp: 220 },
   goat: { r: 0.34, h: 1, mass: 35, mat: "flesh", hp: 40 },
   dummy: { r: 0.36, h: 1.7, mass: 60, mat: "straw", hp: Infinity, fixed: true },
   grass: { r: 0.2, h: 0.3, mass: 0.1, mat: "grass", hp: 1, fixed: true },
@@ -285,7 +291,9 @@ export const isBrush = (name: string): boolean => name === "bush" || name === "r
 export interface Fixture { name: string; /** 놓인 크기와 돌린 각도. */ size?: number; turn?: number; blocks: Block[]; thicket?: Thicket; /** 불이 옮겨붙는 거리를 더한다 (큰 나무). */ wide?: number; /** 무기에 상하지 않는다. */ safe?: boolean; /** 불이 붙는 데 드는 시간의 배수와, 타는 시간. */ tough?: number; fuel?: number; /** 다 타도 밑동은 남는다. */ stump?: boolean; /** 치우면 다시 나지 않는다. */ once?: boolean }
 export type Mood = "idle" | "ready" | "hop" | "crouch" | "leap" | "splat" | "stun"
   // 걷는 생물: 걷기, 달아나기, 쓰러져 쉬기
-  | "walk" | "run" | "down";
+  | "walk" | "run" | "down"
+  // 야생동물: 날기, 뛰어넘기, 먹기, 빤히 보기, 예고, 내닫기, 들이받기
+  | "fly" | "vault" | "eat" | "stare" | "warn" | "charge" | "ram";
 /** 생물의 마음. 무엇인지는 몸의 kind가 정한다 (creatures.ts). */
 export interface Life {
   mood: Mood; t: number; wait: number; yaw: number; prey: number;
@@ -305,9 +313,11 @@ export interface Life {
   path?: [number, number][]; shy?: number; stuck?: number; lx?: number; lz?: number;
   /** 막혔던 까닭에 다른 생물도 비켜 가는 때까지 (셈의 순간). */
   jam?: number;
+  /** 농장에 들어온 야생동물의 일 (visits.ts). 뛰어넘는 길, 들이받는 울타리, 마지막 발자국. */
+  raid?: Raid; leap?: [number, number, number, number]; block?: number; px?: number; pz?: number;
 }
 /** 던전 태그가 달린 지역. 몬스터는 여기서만 나오고 밖으로 쫓아 나오지 않는다. 동물의 풀밭도 같은 틀을 쓴다. */
-export interface Zone { name: string; x0: number; z0: number; x1: number; z1: number; /** 나오는 생물. */ foe: "slime" | "goat"; max: number; every: number }
+export interface Zone { name: string; x0: number; z0: number; x1: number; z1: number; /** 나오는 생물. */ foe: Creature; max: number; every: number }
 export interface Loot { id: number; kind: Item; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number;
   /** 일부러 떨군 사람. 한 번 물러났다 와야 그 사람에게 도로 끌려온다. */
   shy?: number;
@@ -338,11 +348,18 @@ export interface Puddle { id: number; x: number; z: number; r: number; t: number
 export type Happening =
   | { type: "swing"; who: number; move: Blow; yaw: number }
   | { type: "knock"; target: number; x: number; y: number; z: number }
-  | { type: "faint" | "rise"; target: number }
+  | { type: "faint" | "rise" | "vault" | "charge" | "flap"; target: number }
+  /** 야생동물: 숲에서 소리가 났다, 들어왔다, 돌아갔다, 예고, 놀람, 씹기, 앉을 데가 없다, 먹었다, 부딪혔다. */
+  | { type: "near"; kind: Guest; x: number; z: number }
+  | { type: "guest"; kind: Guest; n: number }
+  | { type: "left" | "warn" | "spook" | "munch" | "cry"; target: number; kind: Guest }
+  | { type: "balk"; target: number; x: number; z: number }
+  | { type: "eaten"; kind: Guest; by: number; x: number; z: number; crop?: Crop }
+  | { type: "barge"; target: number; who: number }
   | { type: "crouch" | "leap" | "splat" | "hop" | "slain" | "spawn"; target: number }
   | { type: "got"; who: number; loot: Loot["kind"]; n?: number }
   | { type: "first"; who: number; crop: Crop }
-  | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][] }
+  | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][]; /** 밤사이 다녀간 야생동물. */ guest?: Report | null }
   | { type: "late" }
   /** 종족의 힘: 쓰기 시작했다, 빛이 붙었다, 회복시켰다, 불을 뿜었다, 불씨가 날아갔다, 버텼다. */
   | { type: "power"; who: number; power: Power; ice: boolean }
@@ -443,6 +460,8 @@ export interface Stream { who: number; x: number; z: number; x1: number; z1: num
 export interface Save {
   /** 온순한 생물: 종, 자리, 남은 체력, 지역. */
   herd?: [string, number, number, number, number][];
+  /** 야생동물이 온 날과 피해를 입은 날, 남은 흔적. */
+  called?: number; spoiled?: number; tracks?: Track[];
   /** 이 농장의 날씨를 정하는 수, 연못의 얼음과 쌓인 눈. */
   luck?: number; ice?: number; snow?: number;
   /** 직업과 출신. */

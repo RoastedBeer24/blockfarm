@@ -9,7 +9,7 @@ import { SKILLS } from "../sim/growth";
 import { ARTS } from "../sim/arts";
 import { JOBS } from "../sim/jobs";
 import { CAN } from "../sim/stuff";
-import { NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now } from "./core";
+import { NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now, withEul } from "./core";
 import { read } from "./acts";
 import { dress } from "./room";
 import { number, say, peruse } from "./panel";
@@ -276,7 +276,17 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "many") number(e.x, e.z, `+${e.n}`, "heal", 0.2);
     else if (e.type === "giant") say(`밤사이 큰 작물로 뭉쳤다: ${ITEM[e.crop as Item].name}`, 6);
     else if (e.type === "heavy") say(`너무 무겁다 (${e.mass}kg, ${e.limit}kg까지)`);
-    else if (e.type === "faint") { const b = body(e.target); fx.dust(b.x, b.z, b.y), sound.bump(6), Math.hypot(b.x - p.x, b.z - p.z) < 11 && say(`${NAMES[b.kind]}가 쓰러졌다. 조금 쉬면 일어난다`, 4); }
+    else if (e.type === "near") sound.cry(e.kind, 0.45), say({ crow: "까마귀 소리가 들린다", gorani: "숲에서 비명 같은 소리가 들린다", boar: "숲에서 거친 콧김 소리가 들린다", bear: "숲에서 낮게 으르렁거리는 소리가 들린다. 불을 피워 두는 것이 좋다" }[e.kind], 5);
+    else if (e.type === "cry" || e.type === "warn") { const b = body(e.target); sound.cry(e.kind, Math.max(e.type === "cry" ? 0.3 : 0, loudness(b.x, b.z))); if (e.type === "warn" && Math.hypot(b.x - p.x, b.z - p.z) < 5) say(e.kind === "bear" ? "곰이 일어섰다. 뒤로 물러난다" : "멧돼지가 들이받으려 한다", 2); }
+    else if (e.type === "spook") { const b = body(e.target); fx.dust(b.x, b.z, b.y); }
+    else if (e.type === "vault") { const b = body(e.target); fx.dust(b.x, b.z, 0); }
+    else if (e.type === "charge") { const b = body(e.target); fx.dust(b.x, b.z, b.y), sound.shove(); }
+    else if (e.type === "flap") { const b = body(e.target); sound.near = loudness(b.x, b.z), sound.flap(), (sound.near = 1), fx.leaves(b.x, b.y + 0.3, b.z, 5, ["#4a4763", "#6a6390"]); }
+    else if (e.type === "munch") { const b = body(e.target); e.kind === "boar" ? (fx.dust(b.x - Math.sin(b.life!.yaw) * 0.6, b.z - Math.cos(b.life!.yaw) * 0.6, 0), Math.hypot(b.x - p.x, b.z - p.z) < 9 && sound.dig()) : fx.leaves(b.x - Math.sin(b.life!.yaw) * 0.5, 0.25, b.z - Math.cos(b.life!.yaw) * 0.5, 4, ["#5fa84f", "#7cc25e"]); }
+    else if (e.type === "eaten") { fx.leaves(e.x, 0.3, e.z, 12, e.kind === "boar" ? ["#5b4334", "#7a5b43"] : ["#5fa84f", "#7cc25e"]); if (e.crop) Math.hypot(e.x - p.x, e.z - p.z) < 14 && say(`${NAMES[e.kind]}${e.kind === "bear" ? "이" : "가"} ${e.kind === "bear" ? `${CROPS[e.crop].name} 나무를 흔들었다` : `${withEul(CROPS[e.crop].name)} ${e.kind === "gorani" ? "뜯어 먹었다" : "먹어 치웠다"}`}`, 3); }
+    else if (e.type === "balk") Math.hypot(e.x - p.x, e.z - p.z) < 18 && say("까마귀가 내려앉지 못하고 돌아갔다", 3);
+    else if (e.type === "barge") fx.dust(p.x, p.z, p.y), sound.shove(), e.who === w.self && say("고라니가 밀치고 지나갔다", 3);
+    else if (e.type === "faint") { const b = body(e.target); fx.dust(b.x, b.z, b.y), sound.bump(6), Math.hypot(b.x - p.x, b.z - p.z) < 11 && say(`${NAMES[b.kind]}${b.kind === "bear" ? "이" : "가"} 쓰러졌다. 조금 쉬면 일어난다`, 4); }
     else if (e.type === "rise") { const b = body(e.target); fx.motes(b.x, b.y + 0.6, b.z, 8, HOLY); }
     else if (e.type === "spawn" || e.type === "hop" || e.type === "crouch" || e.type === "leap" || e.type === "splat" || e.type === "slain") {
       const b = body(e.target), g = gelOf(e.target), near = Math.hypot(b.x - p.x, b.z - p.z) < 11;

@@ -44,6 +44,7 @@ export const RECIPES: Recipe[] = [
   ...each((w) => ({ make: inWood("pail", w), needs: { [inWood("plank", w)]: 2, rope: 1 }, at: "bench", time: 1.2 })),
   ...each((w) => ({ make: inWood("rail", w), n: 4, needs: { [inWood("plank", w)]: 2, stick: 1 }, at: "hand", time: 1 })),
   ...each((w) => ({ make: inWood("gate", w), needs: { [inWood("plank", w)]: 3, rope: 1 }, at: "bench", time: 1.2 })),
+  { make: "scare", needs: { "#plank": 2, "#fiber": 5, rope: 1 }, at: "bench", time: 1.6 },
   { make: "lamp", needs: { "#plank": 2, torch: 1, stone: 1 }, at: "bench", time: 1.4 },
   { make: "composter", needs: { "#plank": 4, rope: 1 }, at: "bench", time: 1.4 },
   { make: "trough", n: 3, needs: { "#plank": 2 }, at: "bench", time: 1.1 },

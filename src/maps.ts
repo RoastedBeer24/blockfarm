@@ -1,11 +1,13 @@
 // 지도: 땅의 크기와 높낮이, 길, 처음부터 놓인 것. 게임은 농장(FARM)을 쓰고, 점검 도구는 온갖 물건이 놓인 시험장(YARD)을 쓴다(주소 뒤에 ?yard).
+import type { Creature } from "./sim/creatures";
+import type { Gap } from "./sim/visits";
 import type { Spot } from "./render/place";
 import { Pond, type Round } from "./sim/pond";
 import type { Crop, Item } from "./sim/items";
 import type { Kind, Place, Zone } from "./sim/types";
 import type { Liquid } from "./sim/stuff";
 
-export type Loose = Exclude<Kind, "grass" | "fixture" | "slime" | "goat" | "branch" | "stone" | "rock" | "bush" | "sign" | "mailbox" | "bin" | "giant" | "bit">;
+export type Loose = Exclude<Kind, "grass" | "fixture" | Creature | "branch" | "stone" | "rock" | "bush" | "sign" | "mailbox" | "bin" | "giant" | "bit">;
 /** 자리를 하나하나 적지 않고 흩뿌리는 것: 이름들, 수, 크기의 범위, 서로 띄우는 거리. */
 export interface Strewn { names: string[]; n: number; size: [number, number]; gap: number; /** 울타리 밖에만 놓는다. */ outside?: boolean }
 export interface MapDef {
@@ -41,6 +43,8 @@ export interface MapDef {
   view: { x: number; z: number };
   /** 울타리 안의 넓이 (농장). */
   inside: { x0: number; z0: number; x1: number; z1: number };
+  /** 야생동물이 넘어오는 무너진 담의 틈. */
+  gaps?: Gap[];
   /** 넘을 수 없는 둘레가 있는가. beyond는 예전에 붙박이였으나 이제 바깥 풍경이 된 자리다 (저장의 차례를 맞추는 데 쓴다). */
   rim?: { set: Record<string, Spot[]>; beyond: (name: string, spot: Spot) => boolean; /** 예전의 길. */ road: [number, number][][] };
 }
@@ -55,6 +59,8 @@ const rail = (from: number, to: number, at: (k: number) => Spot, gap: [number, n
 
 // ---- 농장: 뒤쪽 두 변은 절벽, 앞쪽 두 변은 돌담. 집 앞만 치워져 있고 나머지는 버려진 땅이다
 const EAST = 54, SOUTH = 47, POND: Round[] = [{ x: 41, z: 11.4, r: 3.2 }, { x: 44.3, z: 12.4, r: 2.9 }, { x: 38.3, z: 12.6, r: 2.3 }, { x: 42, z: 14, r: 2.3 }];
+/** 돌담이 무너져 낮아진 두 칸: 남쪽과 동쪽. */
+const GAPS: Gap[] = [{ x: 31, z: SOUTH - 1.5, dx: 0, dz: 1 }, { x: EAST - 1.5, z: 34, dx: 1, dz: 0 }], fallen = (q: Spot): boolean => GAPS.some((g) => (g.dz ? q[2] === SOUTH && Math.abs(q[0] + 0.5 - g.x) < 1 : q[0] === EAST && Math.abs(q[2] + 0.5 - g.z) < 1));
 export const FARM: MapDef = {
   id: "farm", w: 60, h: 52,
   high: step(digits("555555444444444445566655444333445554443333445555444433344444"), digits("5555544433334444554433333444555444333444455444333333")),
@@ -90,10 +96,12 @@ export const FARM: MapDef = {
   sign: "동쪽 길을 따라가면 연못이 나온다. 새벽 2시 전에는 잠들어야 한다",
   porch: [13.9, 2.1, 11.2], view: { x: 19, z: 13.5 },
   inside: { x0: 2, z0: 2, x1: EAST, z1: SOUTH },
+  gaps: GAPS,
   rim: {
     road: [[[46, 20.2], [54, 20.4], [57, 20.9]]],
     set: {
-      ...Object.fromEntries([0, 1, 2].map((k) => [`wall-${k}`, [...rail(3, SOUTH, (z) => [EAST, 0, z, -Math.PI / 2], [19, 22]), ...rail(2, EAST, (x) => [x, 0, SOUTH, 0])].filter((q) => (q[0] * 7 + q[2] * 5) % 3 === k)])),
+      ...Object.fromEntries([0, 1, 2].map((k) => [`wall-${k}`, [...rail(3, SOUTH, (z) => [EAST, 0, z, -Math.PI / 2], [19, 22]), ...rail(2, EAST, (x) => [x, 0, SOUTH, 0])].filter((q) => !fallen(q) && (q[0] * 7 + q[2] * 5) % 3 === k)])),
+      "wall-gap": [...rail(3, SOUTH, (z) => [EAST, 0, z, -Math.PI / 2], [19, 22]), ...rail(2, EAST, (x) => [x, 0, SOUTH, 0])].filter(fallen),
       pillar: [[EAST, 0, 19, 0], [EAST, 0, 22, 0], [EAST, 0, SOUTH, 0]],
       gate: [[EAST, 0, 19.25, -Math.PI / 2]],
     },

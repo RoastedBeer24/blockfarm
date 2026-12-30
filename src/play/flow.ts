@@ -1,4 +1,6 @@
 // 놀이의 흐름: 저장과 시작, 함께하기, 창과 탭, 밤과 아침, 멈추기.
+import { CREATURES } from "../sim/creatures";
+import type { Report } from "../sim/visits";
 import { adopt, keep, copyLook, peek, AUTO, autoOf, type Kept } from "./saves";
 import { shoot } from "../render/icons";
 import { usePhotos, icon } from "./ui";
@@ -53,7 +55,7 @@ export const ready = Promise.all([farm.fill(clear, extra), plants.load(), fellin
   build = () => {
     for (const b of blocks) b.off = false;
     for (const t of soft.values() as Iterable<{ off?: boolean }>) t.off = false;
-    const w = (world.now = new World({ w: W, h: H, high: (x, z) => high(x, z) > 0, blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places: PLACES, springs: SPRINGS }));
+    const w = (world.now = new World({ w: W, h: H, high: (x, z) => high(x, z) > 0, blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, gaps: MAP.gaps, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places: PLACES, springs: SPRINGS }));
     stage.blocks = blocks;
     w.join(1, START.x, START.z);
     for (const k of Object.keys(YARD) as (keyof typeof YARD)[]) for (const [x, z] of YARD[k]) w.add(k, x, z);
@@ -246,6 +248,12 @@ export function setDown(): void {
   controls.drop();
   (now.order = null), (now.making = null), (now.sales = []), (now.raising = null);
 }
+/** 밤사이 다녀간 야생동물 한 줄. */
+const visitor = (g: Report): string => {
+  const who = `${CREATURES[g.kind].name}${g.kind === "bear" ? "이" : "가"}`, lost = g.lost.map(([k, n]) => `${ITEM[k].name} ${n}포기`), more = [...(g.food ? [`먹을 것 ${g.food}개`] : [])];
+  const what = g.kind === "gorani" && lost.length ? `${lost.join(", ")}의 잎을 뜯어 먹었다` : lost.length || more.length ? `${[...lost, ...more].join(", ")}를 잃었다` : "잃은 것은 없다";
+  return `<p>밤사이 ${who} 다녀갔다. ${what}${g.broke ? `. 울타리 ${g.broke}칸이 부서졌다` : ""}</p>`;
+};
 /** 밤이 지나는 동안의 까만 막과, 아침에 보는 셈. */
 export let night = false;
 export function nightfall(e: Extract<World["events"][number], { type: "dawn" }>, merged: Item[] = []): void {
@@ -253,7 +261,7 @@ export function nightfall(e: Extract<World["events"][number], { type: "dawn" }>,
   night = true;
   setDown();
   const line = (k: Item, n: string, g: string) => `<div>${icon(k)}<span>${ITEM[k].name} ${n}</span><b>${g}</b></div>`;
-  $("#nightsum").innerHTML = `<h2>${dateName(e.day)}</h2><p>${why}</p>${e.sold.map(([k, n, g]) => line(k, `${n}개`, `${g}골드`)).join("")}${e.sold.length ? `<div class="sum"><span>모두</span><b>${sum}골드</b></div>` : ""}${e.lost ? `<div><span>잃은 돈</span><b>-${e.lost}골드</b></div>` : ""}${e.came.filter((q) => q[2] === world.now!.self).map(([k, n]) => line(k, "", `${n}개 도착`)).join("")}${merged.map((k) => line(k, "아홉 포기가 큰 작물로 뭉쳤다", "")).join("")}`;
+  $("#nightsum").innerHTML = `<h2>${dateName(e.day)}</h2><p>${why}</p>${e.sold.map(([k, n, g]) => line(k, `${n}개`, `${g}골드`)).join("")}${e.sold.length ? `<div class="sum"><span>모두</span><b>${sum}골드</b></div>` : ""}${e.lost ? `<div><span>잃은 돈</span><b>-${e.lost}골드</b></div>` : ""}${e.came.filter((q) => q[2] === world.now!.self).map(([k, n]) => line(k, "", `${n}개 도착`)).join("")}${e.guest ? visitor(e.guest) : ""}${merged.map((k) => line(k, "아홉 포기가 큰 작물로 뭉쳤다", "")).join("")}`;
   $("#night").hidden = false;
   if (host.slot >= 0 && net.role !== "guest") host.save(host.slot);
 }

@@ -216,6 +216,24 @@ export class Sound {
   spent(): void {
     this.air(0.4, 700, 300, 0.25, 2.4);
   }
+  // ---- 야생동물
+  /** 우는 소리. 까마귀는 쉰 소리로 두세 번, 고라니는 비명처럼 길게, 멧돼지는 콧김, 곰은 낮은 으르렁. */
+  cry(kind: "crow" | "gorani" | "boar" | "bear", near: number): void {
+    const was = this.near;
+    this.near = near;
+    const later = (s: number, f: () => void) => setTimeout(() => { const w = this.near; (this.near = near), f(), (this.near = w); }, s * 1000);
+    if (kind === "crow") for (const s of [0, 0.32, 0.6]) later(s, () => (this.tone(0.2, 720, 470, 0.13, "sawtooth"), this.tone(0.2, 1010, 640, 0.06, "square"), this.air(0.19, 1900, 1100, 0.3, 2.2)));
+    else if (kind === "gorani") {
+      // 찢어지게 올라갔다가 쉬어 내려온다
+      for (const [s, a, b, len] of [[0, 620, 1240, 0.22], [0.18, 1240, 1080, 0.42], [0.55, 1080, 520, 0.4]]) later(s, () => (this.tone(len, a, b, 0.17, "sawtooth"), this.tone(len, a * 1.03, b * 0.97, 0.13, "sawtooth"), this.tone(len, a * 0.5, b * 0.5, 0.09, "square"), this.air(len, a * 2.4, b * 2.2, 0.34, 1.6)));
+    } else if (kind === "boar") for (const s of [0, 0.17, 0.42]) later(s, () => (this.tone(0.13, 104, 66, 0.3, "sawtooth"), this.air(0.14, 520, 240, 0.4, 1.4)));
+    else this.tone(1, 86, 52, 0.34, "sawtooth"), this.tone(1, 91, 49, 0.28, "sawtooth"), this.air(0.95, 320, 150, 0.5, 1);
+    this.near = was;
+  }
+  /** 날개 치는 소리. */
+  flap(): void {
+    for (const s of [0, 0.09, 0.18]) setTimeout(() => this.air(0.07, 900, 420, 0.3, 1.2), s * 1000);
+  }
   // ---- 이어지는 소리: 빗소리와 바람 소리. 세기만 바꾼다
   private beds: Record<string, GainNode> = {};
   private bed(name: string, make: (src: AudioBufferSourceNode, out: GainNode) => void, level: number): void {

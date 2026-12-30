@@ -119,6 +119,24 @@ const barrel = (h: Hand, wet: boolean) => {
   h.add("root", [-3.9, 11.7, -3.9], [3.9, 12, 3.9], flat(from("#2d6f9e")[1]), [0, 22.5, 0]);
 };
 
+/** 밭의 허수아비. 예전부터 서 있던 것과 만들어 세우는 것이 같은 모습이다. */
+const scarecrow = (h: Parameters<Parameters<typeof make>[1]>[0]): void => {
+    h.add("root", [-1, 0, -1], [1, 16, 1], wood(C.wood));
+    h.add("root", [-11, 17, -0.9], [11, 18.8, 0.9], wood(C.wood));
+    h.add("root", [-4, 11, -2.6], [4, 20, 2.6], cloth(C.denim));
+    h.pair("root", [3.8, 15.6, -2], [9.6, 20, 2], cloth(C.denim));
+    h.pair("root", [9.4, 16, -1.5], [11.6, 19.6, 1.5], mat(C.straw));
+    h.add("root", [-3.4, 9, -2.2], [3.4, 11.4, 2.2], mat(C.straw, { grain: 0.3 }));
+    h.add("root", [-1.5, 12.6, 2.4], [1.5, 15.6, 2.9], mat(C.gold));
+    h.add("root", [-4.6, 20.4, -4], [4.6, 29, 4], (t) => {
+      const x = Math.abs(t.x), y = t.y - 20.4;
+      if (t.nz > 0.5 && ((x > 1.4 && x < 2.9 && y > 4 && y < 5.5) || (x < 2 && y > 1.8 && y < 2.4) || (x > 1.9 && x < 2.6 && y > 2.2 && y < 3))) return hex("#5a3a3c");
+      if (t.nz > 0.5 && x > 2.8 && y > 2.6 && y < 3.6) return hex("#f0a07c");
+      return cloth(from("#ecd3a4"))(t);
+    });
+    h.add("root", [-8, 28, -7.4], [8, 29.4, 7.4], mat(C.straw, { grain: 0.2 }), [0, 0, 4]);
+    h.add("root", [-4.4, 29, -4], [4.4, 33.4, 4], (t) => (t.y < 30.6 ? C.red[t.nz ? 2 : 1] : mat(C.straw, { grain: 0.2 })(t)), [0, 0, 4], [0, 28, 0]);
+  };
 export const things: ModelDef[] = [
   ...Object.entries(TIMBER).map(([k, P]) => chest(`chest${k}`, P)),
   tree("tree-0", C.leaf, 0, "-pine"),
@@ -203,6 +221,13 @@ export const things: ModelDef[] = [
     h.add("root", [0.1, 14.2, -4.3], [k === 1 ? 9 : 15.9, 16.8, 4.3], moss);
     if (k === 1) h.add("root", [9.4, 14.2, -4.1], [15.9, 16.4, 4.1], moss);
   })),
+  // 무너진 담: 아랫단만 남고 돌이 흩어져 있다. 야생동물이 이리로 넘어온다
+  make("wall-gap", (h) => {
+    const moss: Paint = (t) => (hash(Math.floor(t.x / 2), Math.floor(t.y / 2), Math.floor(t.z / 2) + 5) < (t.ny > 0.5 ? 0.5 : 0.2) ? pick(C.leaf, cel(t, { low: 2 }) - 0.1) : rock(t));
+    for (const [x, x1, y, d] of [[0.2, 5.2, 4.6, 3.6], [5.6, 10.2, 3.2, 3.9], [10.6, 15.8, 4.2, 3.5]]) h.add("root", [x, 0, -d], [x1, y, d], moss);
+    h.add("root", [1.2, 4.6, -2.6], [4.6, 6.8, 2.2], moss, [0, 9, 0]);
+    for (const [x, z, s, a] of [[3, 6.4, 2, 20], [8.6, -6.2, 1.7, 40], [12.6, 6, 1.5, -25], [7, 6.8, 1.1, 10]]) h.add("root", [x - s, 0, z - s], [x + s, s * 1.2, z + s], moss, [0, a, 0]);
+  }),
   make("pillar", (h) => {
     const moss: Paint = (t) => (hash(Math.floor(t.x / 2), Math.floor(t.y / 2), Math.floor(t.z / 2)) < (t.ny > 0.5 ? 0.4 : 0.07) ? pick(C.leaf, cel(t, { low: 3 }) - 0.1) : rock(t));
     h.add("root", [-5.6, 0, -5.6], [5.6, 5, 5.6], moss);
@@ -254,23 +279,8 @@ export const things: ModelDef[] = [
     for (const a of [0, 45, 90, 135]) h.add("root", [-5.2, 20.4, 0.4], [5.2, 23, 1.4], mat(C.gold, { lift: 0.1 }), [0, 0, a], [0, 21.7, 1]);
     h.add("root", [-2.6, 19.1, 0.2], [2.6, 24.3, 2.2], mat(C.soil), [0, 0, 0]);
   }),
-  make("scarecrow", (h) => {
-    h.add("root", [-1, 0, -1], [1, 16, 1], wood(C.wood));
-    h.add("root", [-11, 17, -0.9], [11, 18.8, 0.9], wood(C.wood));
-    h.add("root", [-4, 11, -2.6], [4, 20, 2.6], cloth(C.denim));
-    h.pair("root", [3.8, 15.6, -2], [9.6, 20, 2], cloth(C.denim));
-    h.pair("root", [9.4, 16, -1.5], [11.6, 19.6, 1.5], mat(C.straw));
-    h.add("root", [-3.4, 9, -2.2], [3.4, 11.4, 2.2], mat(C.straw, { grain: 0.3 }));
-    h.add("root", [-1.5, 12.6, 2.4], [1.5, 15.6, 2.9], mat(C.gold));
-    h.add("root", [-4.6, 20.4, -4], [4.6, 29, 4], (t) => {
-      const x = Math.abs(t.x), y = t.y - 20.4;
-      if (t.nz > 0.5 && ((x > 1.4 && x < 2.9 && y > 4 && y < 5.5) || (x < 2 && y > 1.8 && y < 2.4) || (x > 1.9 && x < 2.6 && y > 2.2 && y < 3))) return hex("#5a3a3c");
-      if (t.nz > 0.5 && x > 2.8 && y > 2.6 && y < 3.6) return hex("#f0a07c");
-      return cloth(from("#ecd3a4"))(t);
-    });
-    h.add("root", [-8, 28, -7.4], [8, 29.4, 7.4], mat(C.straw, { grain: 0.2 }), [0, 0, 4]);
-    h.add("root", [-4.4, 29, -4], [4.4, 33.4, 4], (t) => (t.y < 30.6 ? C.red[t.nz ? 2 : 1] : mat(C.straw, { grain: 0.2 })(t)), [0, 0, 4], [0, 28, 0]);
-  }),
+  make("scarecrow", scarecrow),
+  make("bed-scare", scarecrow),
   // 훈련용 허수아비: 짚을 채운 자루 몸통에 낡은 방패와 투구
   make("dummy", (h) => {
     const sack: Paint = (t) => pick(from("#d9b988"), cel(t) - (Math.floor(t.y) % 5 === 0 && on(t).n !== 1 ? 0.25 : 0));
@@ -766,6 +776,10 @@ export const things: ModelDef[] = [
   }),
   make("loot-dike", (h) => {
     h.add("root", [-5.6, 0, -2], [-0.2, 2.6, 2], rock), h.add("root", [0.1, 0, -2.1], [5.6, 2.5, 2], rock), h.add("root", [-3.4, 2.7, -1.8], [2.6, 5.1, 1.8], rock), h.add("root", [-5.5, 2.7, -1.7], [-3.6, 4.9, 1.7], rock), h.add("root", [2.8, 2.7, -1.8], [5.5, 5, 1.7], rock), h.add("root", [-5.9, 5.2, -2.3], [5.9, 6.8, 2.3], rock);
+  }),
+  make("loot-scare", (h) => {
+    h.add("root", [-0.6, 0, -0.6], [0.6, 6, 0.6], wood(C.wood)), h.add("root", [-5, 5.6, -0.5], [5, 6.6, 0.5], wood(C.wood)), h.add("root", [-2, 3, -1.2], [2, 7, 1.2], cloth(C.denim));
+    h.add("root", [-2, 7, -1.8], [2, 10.4, 1.8], cloth(from("#ecd3a4"))), h.add("root", [-3.6, 10.1, -3.4], [3.6, 10.9, 3.4], mat(C.straw, { grain: 0.2 })), h.add("root", [-2, 10.8, -1.8], [2, 12.8, 1.8], mat(C.straw, { grain: 0.2 }));
   }),
   make("loot-lamp", (h) => {
     const iron = mat(C.iron, { lift: 0.05 });

@@ -136,7 +136,7 @@ const out = await p.evaluate(async () => {
     return held && (what === "내려치기" ? hit : me.hold < 0);
   });
   for (const n of ["rock", "bush", "sign"]) test(`붙박이 ${n} 뽑아 들기`, () => { reset(); const q = beside(fix(n), 0.1); me.stats.str = 20; let up = false; step(110, (i) => ((up ||= w.events.some((e) => e.type === "uproot")), { grab: i === 0 })); me.stats.str = 10; return up && me.hold >= 0 && q.gone > 0; });
-  for (const [k, n] of [["rail", 4], ["gateCherry", 1], ["dike", 4], ["lamp", 1], ["trough", 4], ["sluice", 1], ["composter", 1], ["pave", 8], ["gravel", 8]]) test(`${k} 놓고, 치고, 태우고, 걷기`, () => {
+  for (const [k, n] of [["rail", 4], ["gateCherry", 1], ["dike", 4], ["lamp", 1], ["scare", 1], ["trough", 4], ["sluice", 1], ["composter", 1], ["pave", 8], ["gravel", 8]]) test(`${k} 놓고, 치고, 태우고, 걷기`, () => {
     reset(17.5, 24.5);
     for (const o of w.solid) if (o.made) o.gone = 1e9;
     for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");

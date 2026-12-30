@@ -237,12 +237,15 @@ export const farm = {
     const lost = why === "sleep" ? 0 : Math.min(500, Math.floor(this.money * 0.1)), due = (Object.entries(this.ordered) as [Item, number][]).filter((q) => q[1] > 0);
     this.money += sold.reduce((a, q) => a + q[2], 0) - lost;
     (this.shipped = {}), (this.ordered = {}), (this.shelved = {});
+    // 날이 바뀌기 전에, 자는 동안 다녀간 것을 셈한다
+    const guest = this.nightly();
     this.day++;
+    (this.tracks = this.tracks.filter((q) => q.day === this.day - 1)), (this.visit = null);
     this.clock = DAY.from;
     for (const b of this.bodies) {
       if (b.life) {
         // 몬스터는 밤사이 바뀌고, 온순한 생물은 푹 쉬어 낫는다
-        if (wild(b)) b.gone = 1e9;
+        if (wild(b) || b.life.raid) b.gone = 1e9;
         else if (b.gone <= 0) (b.left = b.hp), (b.state = calm()), become(b.life, "idle", 2), (b.life.path = []);
         continue;
       }
@@ -295,7 +298,7 @@ export const farm = {
       }
     }
     this.orders = [];
-    this.events.push({ type: "dawn", day: this.day, why, sold, lost, came });
+    this.events.push({ type: "dawn", day: this.day, why, sold, lost, came, guest });
   },
   /** 저장할 것만 뽑는다. */
   save(this: World): Save {
@@ -319,7 +322,8 @@ export const farm = {
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, n3(b.grown ?? 0), (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0) + (b.kept ? 8 : 0), b.bed, b.rich]),
       made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, ...(b.gone > 0 ? { gone: b.until, x: n3(b.homeX), y: n3(b.homeY), z: n3(b.homeZ), left: 0 } : { x: n3(b.x), y: n3(b.by ? this.walls.land(b.x, b.z) : b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left }), fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }), ...(b.kind === "bit" && b.worn && { worn: agedOf(b.worn) }) })),
       tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0, b.brew?.map((q) => [...q])]), floors: { ...this.floors },
-      herd: this.solid.filter((b) => b.life && !wild(b) && b.gone <= 0).map((b) => [b.kind, n3(b.x), n3(b.z), Math.max(1, Math.round(b.left)), b.life!.zone]),
+      herd: this.solid.filter((b) => b.life && !wild(b) && !b.life.raid && b.gone <= 0).map((b) => [b.kind, n3(b.x), n3(b.z), Math.max(1, Math.round(b.left)), b.life!.zone]),
+      called: this.called, spoiled: this.spoiled, tracks: this.tracks.map((q) => ({ ...q })),
       worn: agedOf(p.worn), book: { ...this.book },
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
       props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: n3(b.by ? this.walls.land(b.x, b.z) : b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying })),
@@ -409,6 +413,7 @@ export const farm = {
       // 부서져서 돌아올 날을 기다리는 팻말과 상자
       if (o.gone) this.lose(b, "harvest"), (b.until = o.gone);
     }
+    (this.called = q.called ?? 0), (this.spoiled = q.spoiled ?? -9), (this.tracks = (q.tracks ?? []).map((o) => ({ ...o })));
     if (q.herd) {
       for (const b of this.solid) if (b.life && !wild(b)) b.gone = 1e9;
       for (const [kind, x, z, left, zone] of q.herd) if (isCreature(kind)) { const b = this.add(kind, x, z, this.walls.land(x, z)); (b.life = born(x, z, zone, 1, 0)), (b.left = Math.min(b.hp, left)); }

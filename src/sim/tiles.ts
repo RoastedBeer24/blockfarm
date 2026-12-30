@@ -28,6 +28,8 @@ export const TILES: Record<string, TileDef> = {
   gate: { woods: true, joins: "fence", mat: "wood", hp: 34, mass: 9, h: 0.9, post: 0.08, arm: 0.07 },
   dike: { joins: "fence", mat: "stone", hp: 130, mass: 16, h: 0.8, post: 0.25, arm: 0.21 },
   lamp: { mat: "wood", hp: 28, mass: 9, h: 1.7, post: 0.1, arm: 0 },
+  // 까마귀를 쫓는 허수아비
+  scare: { mat: "straw", hp: 26, mass: 8, h: 1.9, post: 0.12, arm: 0 },
   // 홈통은 낮아서 걸어 넘는다
   trough: { joins: "pipe", holds: true, mat: "wood", hp: 26, mass: 5, h: 0.24, post: 0.2, arm: 0.2 },
   sluice: { joins: "pipe", holds: true, mat: "wood", hp: 26, mass: 6, h: 0.24, post: 0.2, arm: 0.2 },

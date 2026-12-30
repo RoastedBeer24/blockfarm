@@ -11,10 +11,10 @@ const NEXT: [number, number, number][] = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, 
 export type Path = [number, number][];
 export const route = {
   /** 그 생물이 설 수 있는 자리인지 보는 함수. 둘레의 물건은 한 번만 모은다. */
-  passable(this: World, b: Body): (x: number, z: number) => boolean {
+  passable(this: World, b: Body, span = SPAN): (x: number, z: number) => boolean {
     // 조금 전에 막혔으면 다른 생물도 비켜 간다. 제 몸의 불은 보지 않고, 불 곁에 서 있으면 그 불에서 멀어지는 쪽은 열어 둔다
     const wary = (b.life?.jam ?? 0) > this.n, hot = this.flames.filter((q) => q.id !== b.id).map((q) => ({ ...q, m: Math.min(q.r + b.r + 0.35, Math.hypot(q.x - b.x, q.z - b.z) - 0.04) }));
-    const r = b.r + 0.02, block = this.solid.filter((o) => o !== b && this.blocks(o) && (wary || !o.life) && (o.fixed || o.mass > HEAVY) && o.y + o.h > b.y + 0.26 && o.y < b.y + b.h && Math.abs(o.x - b.x) < SPAN && Math.abs(o.z - b.z) < SPAN);
+    const r = b.r + 0.02, block = this.solid.filter((o) => o !== b && this.blocks(o) && (wary || !o.life) && (o.fixed || o.mass > HEAVY) && o.y + o.h > b.y + 0.26 && o.y < b.y + b.h && Math.abs(o.x - b.x) < span && Math.abs(o.z - b.z) < span);
     return (x, z) => {
       if (x < r || z < r || x > this.wide - r || z > this.deep - r || Math.abs(this.walls.land(x, z) - this.walls.land(b.x, b.z)) > 0.3) return false;
       const [sx, sz] = this.walls.settle(x, z, r, b.y, b.h);
@@ -31,10 +31,10 @@ export const route = {
     return true;
   },
   /** 그 자리까지의 길. 닿을 수 없으면 null이다. near를 주면 그만큼 다가간 데까지도 길로 친다. */
-  route(this: World, b: Body, x1: number, z1: number, near = 0.4): Path | null {
-    const free = this.passable(b);
+  route(this: World, b: Body, x1: number, z1: number, near = 0.4, most = MOST, span = SPAN): Path | null {
+    const free = this.passable(b, span);
     if (free(x1, z1) && this.straight(free, b.x, b.z, x1, z1)) return [[x1, z1]];
-    const left = (x: number, z: number) => Math.hypot(x - x1, z - z1), all = this.search(b, free, MOST, SPAN, left, (x, z) => left(x, z) <= Math.max(near, GRID));
+    const left = (x: number, z: number) => Math.hypot(x - x1, z - z1), all = this.search(b, free, most, span, left, (x, z) => left(x, z) <= Math.max(near, GRID));
     if (!all) return null;
     if (free(x1, z1) && this.straight(free, ...all.at(-1)!, x1, z1)) all.push([x1, z1]);
     return this.shorten(free, b, all);

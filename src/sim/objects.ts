@@ -11,6 +11,7 @@ import type { Liquid } from "./stuff";
 import { type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
 import { heavyItem, sinks } from "./soak";
+import { aloft } from "./fowl";
 import type { World } from "./world";
 /** 통째로 된 것. 부딪히거나 맞아서는 쪼개지지 않고, 날과 불에만 상한다. */
 const WHOLE = new Set<Kind>(["log"]);
@@ -520,7 +521,7 @@ export const objects = {
   /** 겹친 물건을 떼어 놓는다. 무거운 것은 덜 움직이고, 벽에 막히면 상대가 더 물러난다. */
   part(this: World): void {
     // 넓은 칸으로 나눠 이웃한 칸의 것만 본다. 물건이 많아져도 느려지지 않는다
-    const live = this.solid.filter((b) => b.gone <= 0 && !b.by), cells = new Map<number, number[]>(), at = (v: number) => Math.floor(v / CELL), near: number[] = [];
+    const live = this.solid.filter((b) => b.gone <= 0 && !b.by && !aloft(b)), cells = new Map<number, number[]>(), at = (v: number) => Math.floor(v / CELL), near: number[] = [];
     live.forEach((b, i) => { const k = at(b.z) * 4096 + at(b.x), l = cells.get(k); l ? l.push(i) : cells.set(k, [i]); });
     for (let i = 0; i < live.length; i++) {
       near.length = 0;

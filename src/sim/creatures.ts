@@ -7,13 +7,14 @@ import { calm } from "./matter";
 import type { Item } from "./items";
 import { type Body, KINDS, type Life, type Mood, type Player, RULES, TICK, yawOf, type Zone } from "./types";
 import { napping } from "./spells";
+import { aloft } from "./fowl";
 import type { World } from "./world";
 
-export type Family = "slime" | "beast";
+export type Family = "slime" | "beast" | "fowl";
 export interface FamilyDef {
   name: string; about: string;
-  /** 움직이는 방법: 통통 뛰거나(slime.ts), 네 발로 걷는다(beast.ts). */
-  gait: "hop" | "walk";
+  /** 움직이는 방법: 통통 뛰거나(slime.ts), 네 발로 걷거나(beast.ts), 난다(fowl.ts). */
+  gait: "hop" | "walk" | "fly";
   /** 속에 약점인 코어가 떠다닌다. */
   core?: boolean;
   /** 닿은 액체를 빨아들여 힘을 얻는다. */
@@ -26,12 +27,15 @@ export interface FamilyDef {
 export const FAMILIES: Record<Family, FamilyDef> = {
   slime: { name: "슬라임류", about: "젤리로 된 몸 속에 코어가 떠다닌다. 액체를 빨아들인다", gait: "hop", core: true, soaks: true },
   beast: { name: "짐승류", about: "네 발로 걷고 풀을 뜯는다. 불을 보면 달아난다", gait: "walk", wits: true, skittish: true },
+  fowl: { name: "조류", about: "날개로 난다. 사람이 다가가거나 큰 소리가 나면 날아오른다", gait: "fly", skittish: true },
 };
-export type Creature = "slime" | "goat";
+export type Creature = "slime" | "goat" | "crow" | "gorani" | "boar" | "bear";
 export interface CreatureDef {
   name: string; about: string; family: Family;
   /** 사람을 덮치고, 사람의 무기에 다친다. 아니면 온순하다: 무기에 닿으면 놀라 달아날 뿐이고, 크게 다치면 쓰러져 쉰다. */
   wild: boolean;
+  /** 싸우지만 죽지는 않는다. 크게 다치면 숲으로 달아난다. */
+  hardy?: boolean;
   /** 사람을 알아채는 거리와, 소리를 들은 뒤의 거리. */
   sight: [number, number];
   /** 보통 때, 쫓거나 달아날 때, 몸에 불이 붙었을 때의 빠르기. */
@@ -44,6 +48,11 @@ export interface CreatureDef {
 export const CREATURES: Record<Creature, CreatureDef> = {
   slime: { name: "초록 슬라임", about: "풀밭에 사는 슬라임. 가까이 가면 웅크렸다가 덮친다", family: "slime", wild: true, sight: [7.5, 11], pace: [2.4, 3.6, 4.6], drops: ["gel", "gel", "core"], learn: 15 },
   goat: { name: "염소", about: "풀을 뜯으며 돌아다닌다. 당근이나 사과를 들고 있으면 따라온다", family: "beast", wild: false, sight: [6, 6], pace: [1.1, 3.6, 4.2], drops: [], learn: 0, likes: ["carrot", "apple", "cabbage"] },
+  // 농장에 들어오는 야생동물 (docs/wildlife.md)
+  crow: { name: "까마귀", about: "갓 심은 씨앗과 열매를 쪼아 먹는다. 허수아비 둘레에는 내려앉지 않는다", family: "fowl", wild: false, sight: [4, 6], pace: [1, 5, 5], drops: [], learn: 0 },
+  gorani: { name: "고라니", about: "잎을 뜯어 먹는다. 나무 울타리를 뛰어넘고, 등불 곁에는 오지 않는다. 밤에 비명 같은 소리를 지른다", family: "beast", wild: false, sight: [6, 9], pace: [1.6, 6.2, 6.4], drops: [], learn: 0 },
+  boar: { name: "멧돼지", about: "뿌리채소를 찾아 밭을 파헤친다. 나무 울타리는 부수지만 돌담 울타리는 넘지 못한다. 가까이 가면 들이받는다", family: "beast", wild: true, hardy: true, sight: [5, 8], pace: [1.5, 4.6, 5], drops: [], learn: 0 },
+  bear: { name: "곰", about: "과일나무와 상자의 먹을 것을 노린다. 울타리로는 막지 못하고 불을 무서워한다. 일어서면 물러나는 것이 좋다", family: "beast", wild: true, hardy: true, sight: [5, 8], pace: [1.3, 4.4, 5], drops: [], learn: 0 },
 };
 export const isCreature = (k: string): k is Creature => k in CREATURES;
 export const speciesOf = (b: Body): CreatureDef => CREATURES[b.kind as Creature] ?? CREATURES.slime;
@@ -97,7 +106,7 @@ export const creatures = {
   spare(this: World, b: Body, x: number, z: number, push = 1.2): boolean {
     if (!b.life || wild(b)) return false;
     this.startle(b, x, z);
-    if (push) this.kick(b, b.x - x || 0.01, b.z - z, push, 0);
+    if (push && !aloft(b)) this.kick(b, b.x - x || 0.01, b.z - z, push, 0);
     return true;
   },
   /** 쓰러져 쉬던 것이 일어난다. */
@@ -123,6 +132,7 @@ export const creatures = {
     f.cool -= TICK;
     // 머금은 만큼 무겁다
     b.mass = KINDS[b.kind].mass + 9 * f.full;
+    if (kin.gait === "fly") return this.flying(b, f, c);
     if (kin.gait === "walk") return this.walking(b, f, c);
     this.hopping(b, f, c);
   },
@@ -144,7 +154,10 @@ export const creatures = {
   stagger(this: World, b: Body, t: number, by: Player | null): void {
     const f = b.life!;
     f.jolt = 1;
-    if (f.mood === "down") return;
+    if (f.mood === "down" || aloft(b)) return;
+    // 덤비는 야생동물은 얻어맞으면 성을 낸다. 내닫는 동안은 멈추지 않는다
+    if (f.raid && by && wild(b)) f.raid.angry = 6;
+    if (f.mood === "charge") return;
     // 맞으면 때린 쪽을 돌아본다. 온순한 것은 정신이 들면 달아난다
     if (by && !wild(b)) this.startle(b, by.x, by.z);
     else if (by && f.mood === "idle") f.wait = Math.min(f.wait, f.t + 0.3);
@@ -166,6 +179,7 @@ export const creatures = {
   slay(this: World, b: Body): void {
     if (b.gone > 0) return;
     const f = b.life!, c = speciesOf(b);
+    if (c.hardy) return (b.left = 1), void (f.raid && (f.raid.leave = true));
     // 온순한 것은 죽지 않는다. 쓰러져 쉬다가 일어난다
     if (!c.wild) {
       b.left = 1;

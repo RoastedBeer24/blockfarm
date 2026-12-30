@@ -1,4 +1,6 @@
 // 메인 화면과 멈춤 창: 시작, 저장과 불러오기, 꾸미기, 설정, 조작. 놀이와는 Host로만 이야기한다.
+import { CREATURES } from "../sim/creatures";
+import { type Guest, GUESTS } from "../sim/visits";
 import { BARE, becomeKin, COLORS, colorsOf, fitKin, GEAR, itemsOf, KIN, type Look, NONE, POSES, PRESETS, type Sex, SEXES, SLOTS, type Slot, TABS, tintsOf, undoKin } from "../looks";
 import { mod, type Stat, STATS, type Stats } from "../sim/growth";
 import type { Near, Shot } from "./booth";
@@ -279,6 +281,7 @@ export class Menu {
       h.dress(), this.draw();
     } else if (a === "season") h.world()?.leap(i), this.draw();
     else if (a === "ripen" || a === "seeds") h.world()?.[a === "ripen" ? "ripen" : "gift"](), this.tell(a === "ripen" ? "심은 작물이 모두 자랐다" : "가방에 씨앗을 넣었다");
+    else if (a === "guest") { const w = h.world(), k = d.k as Guest; if (w) w.gaps.length || k === "crow" ? (w.summon(k), this.tell(`${CREATURES[k].name}${k === "bear" ? "이" : "가"} 곧 온다. 창을 닫고 기다린다`)) : this.tell("담의 틈이 있는 농장에서만 부를 수 있다"); }
     else if (a === "arms") h.world()?.giveArms(), this.tell("무기를 모두 받았다. 가방과 장비 탭에 있다");
     else if (a === "arts") h.world()?.teachAll(), this.tell("무기 스킬을 모두 배웠다. 가방 창의 장비 탭에서 끼운다");
     else if (a === "sort") {
@@ -297,7 +300,7 @@ export class Menu {
     const w = this.host.world();
     if (!w?.seasons || this.trail[0] === "title" || this.host.room()) return "";
     const now = Math.floor((w.day - 1) / 28) % 4, on = (q: boolean) => (q ? "on" : "");
-    return `<div class="trial"><b>시험: 계절과 날씨, 작물</b><div class="pick">${SEASONS.map((n, i) => `<button data-act="season" data-i="${i}" class="${on(i === now)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="sort" data-k="" class="${on(!w.forced)}">무작위</button>${(Object.entries(WEATHER) as [Sort, string][]).map(([k, n]) => `<button data-act="sort" data-k="${k}" class="${on(w.forced === k)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="ripen">작물 모두 키우기</button><button data-act="seeds">이 계절 씨앗 받기</button><button data-act="arts">스킬 모두 배우기</button><button data-act="arms">무기 모두 받기</button></div></div>`;
+    return `<div class="trial"><b>시험: 계절과 날씨, 작물</b><div class="pick">${SEASONS.map((n, i) => `<button data-act="season" data-i="${i}" class="${on(i === now)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="sort" data-k="" class="${on(!w.forced)}">무작위</button>${(Object.entries(WEATHER) as [Sort, string][]).map(([k, n]) => `<button data-act="sort" data-k="${k}" class="${on(w.forced === k)}">${n}</button>`).join("")}</div><div class="pick">${GUESTS.map((k) => `<button data-act="guest" data-k="${k}">${CREATURES[k].name} 부르기</button>`).join("")}</div><div class="pick"><button data-act="ripen">작물 모두 키우기</button><button data-act="seeds">이 계절 씨앗 받기</button><button data-act="arts">스킬 모두 배우기</button><button data-act="arms">무기 모두 받기</button></div></div>`;
   }
   /** 앞의 종족이 바꿔 놓은 것을 되돌리고 새 종족의 모습을 입힌다. */
   private lent: [Look, Look] | null = null;

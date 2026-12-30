@@ -29,6 +29,9 @@ import { slime } from "./slime";
 import { beast } from "./beast";
 import { creatures } from "./creatures";
 import { route } from "./route";
+import { aloft, fowl } from "./fowl";
+import { raid } from "./raid";
+import { type Gap, type Guest, type Track, visits } from "./visits";
 import { chest } from "./chest";
 import { craft, RECIPES } from "./craft";
 import { hoist, STANDS } from "./hoist";
@@ -38,7 +41,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -102,6 +105,11 @@ export class World {
   flames: { x: number; z: number; r: number; id?: number }[] = [];
   /** 이 순간에 길을 찾은 수. */
   sought = { n: 0, k: 0 };
+  /** 담의 틈과, 곧 올 야생동물. 온 날과 피해를 입은 날, 남은 흔적 (visits.ts). */
+  gaps: Gap[] = [];
+  visit: { kind: Guest; t: number; gap: number } | null = null;
+  called = 0; spoiled = -9;
+  tracks: Track[] = [];
   /** 한 칸보다 큰 붙박이 (집). 칸으로 찾지 않고 늘 본다. */
   big: Body[] = [];
   /** 풀은 많고 움직이지 않으므로 칸마다 나눠 담는다. */
@@ -113,7 +121,7 @@ export class World {
   /** 시간이 흐르면 달라지는 풀 (타거나, 젖었거나, 다시 자라는). */
   busy = new Set<Body>();
 
-  constructor(map: { edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
+  constructor(map: { gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
     this.tillable = map.tillable ?? (() => true);
     (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null), (this.seasons = !!map.seasons), (this.wide = map.w), (this.deep = map.h);
     this.places = map.places ?? [];
@@ -124,7 +132,7 @@ export class World {
     for (const q of this.pond?.rounds ?? []) this.puddles.push({ id: ++this.wells, x: q.x, z: q.z, r: q.r, liquid: "water", t: 1e9, spring: q.r, pond: true });
     this.zones = (map.zones ?? []).map((q) => ({ ...q, t: 0.5 }));
     this.walls = new Walls(map.blocks, map.w, map.h, map.high, !!map.edge);
-    (this.edge = map.edge ?? null), (this.moved = map.moved ?? []);
+    (this.gaps = map.gaps ?? []), (this.edge = map.edge ?? null), (this.moved = map.moved ?? []);
     for (const t of map.thickets ?? []) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       const k = (Math.floor(t.z) + j) * 1000 + Math.floor(t.x) + i;
       this.thick.set(k, [...(this.thick.get(k) ?? []), t]);
@@ -204,12 +212,13 @@ export class World {
       if (this.clock >= DAY.to) this.dawn("late");
     }
     for (const p of this.players) this.step(p, inputs.get(p.id) ?? IDLE);
-    for (const b of this.solid) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), this.drift(b);
+    for (const b of this.solid) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), aloft(b) || this.drift(b);
     for (const q of this.zones) this.stock(q);
     this.volley();
     if (this.bolts.length) this.bolting();
     if (this.fields.length) this.lingering();
     this.scoop();
+    if (this.n % 30 === 0) this.greet();
     for (const f of this.falls) if ((f.t -= TICK) <= 0) f.lying ? this.logs(f) : (this.timber(f), (f.lying = true), (f.t = FALL.lie));
     this.falls = this.falls.filter((f) => f.t > 0);
     this.part();
@@ -555,7 +564,7 @@ export class World {
   }
   /** 몸으로 부딪히는 물건인가. 허수아비는 팔과 방패까지 모델의 모양대로 벽이 막는다. */
   blocks(b: Body): boolean {
-    return b.gone <= 0 && !b.by && b.kind !== "dummy" && b.kind !== "bush" && b.kind !== "bit";
+    return b.gone <= 0 && !b.by && !aloft(b) && b.kind !== "dummy" && b.kind !== "bush" && b.kind !== "bit";
   }
   /** 디딜 곳: 땅, 놓인 물건, 통이나 바위의 위. */
   under(x: number, z: number, y: number, but?: Body): number {

@@ -25,6 +25,7 @@ export const beast = {
     return [b.x + dx * far, b.z + dz * far];
   },
   walking(this: World, b: Body, f: Life, c: CreatureDef): void {
+    if (f.raid) return this.raiding(b, f, c);
     const burning = b.state.burn > 0;
     // 물에는 들어가지 않는다. 밀려 들어갔으면 나온다
     if (this.pond && b.y < 0.05 && this.pond.edge(b.x, b.z) < 0 && !this.bears(b.x, b.z, b.mass)) { const [ux, uz] = this.pond.out(b.x, b.z); (b.vx += ux * 24 * TICK), (b.vz += uz * 24 * TICK); }
@@ -65,16 +66,21 @@ export const beast = {
       way ? go("walk", way) : become(f, "idle", 0.5);
     }
     if (f.mood !== "walk" && f.mood !== "run") return;
-    const to = f.path?.[0];
-    if (!to || (lure && near < HEEL)) return become(f, "idle", f.mood === "run" ? 0.8 : 2 + this.dice() * 4);
+    if (!f.path?.length || (lure && near < HEEL)) return become(f, "idle", f.mood === "run" ? 0.8 : 2 + this.dice() * 4);
+    // 먹이를 든 사람이 멀면 서둘러 온다
+    let rest = Math.hypot(f.path[0][0] - b.x, f.path[0][1] - b.z);
+    for (let i = 1; lure && i < f.path.length; i++) rest += Math.hypot(f.path[i][0] - f.path[i - 1][0], f.path[i][1] - f.path[i - 1][1]);
+    this.stride(b, f, c, lure && rest > 3 ? 1.75 : 1);
+  },
+  /** 길의 다음 점으로 한 걸음 나아간다. haste는 서두르는 몫이다. */
+  stride(this: World, b: Body, f: Life, c: CreatureDef, haste = 1): void {
+    const to = f.path?.[0], burning = b.state.burn > 0;
+    if (!to) return become(f, "idle", 0.3);
     const dx = to[0] - b.x, dz = to[1] - b.z, d = Math.hypot(dx, dz);
     if (d < 0.14) return void f.path!.shift();
     f.yaw += Math.max(-1, Math.min(1, turnTo(f.yaw, yawOf(dx, dz)) * 6)) * (f.mood === "run" ? 9 : 5) * TICK;
     // 막 돌아서는 동안은 느리다. 땅에 끌리는 만큼을 더해 준다
-    // 먹이를 든 사람이 멀면 서둘러 온다
-    let rest = d;
-    for (let i = 1; lure && i < f.path!.length; i++) rest += Math.hypot(f.path![i][0] - f.path![i - 1][0], f.path![i][1] - f.path![i - 1][1]);
-    const v = c.pace[burning ? 2 : f.mood === "run" ? 1 : 0] * (lure && rest > 3 ? 1.75 : 1) * Math.max(0.15, 1 - Math.abs(turnTo(f.yaw, yawOf(dx, dz))) / 1.6) * (b.state.wet > 0 ? 0.9 : 1), drag = this.slippery(b.x, b.z, b.y, b.mass) ? 0 : RULES.drag * NATURE[b.mat].grip * TICK, k = Math.min(v, d / TICK) + drag;
+    const v = c.pace[burning ? 2 : f.mood === "run" ? 1 : 0] * haste * Math.max(0.15, 1 - Math.abs(turnTo(f.yaw, yawOf(dx, dz))) / 1.6) * (b.state.wet > 0 ? 0.9 : 1), drag = this.slippery(b.x, b.z, b.y, b.mass) ? 0 : RULES.drag * NATURE[b.mat].grip * TICK, k = Math.min(v, d / TICK) + drag;
     // 막혀서 나아가지 못하면 길을 다시 찾는다
     const gone = Math.hypot(b.x - (f.lx ?? b.x), b.z - (f.lz ?? b.z)) / TICK;
     (f.stuck = gone < v * 0.3 && f.t > 0.15 ? (f.stuck ?? 0) + TICK : 0), (f.lx = b.x), (f.lz = b.z);

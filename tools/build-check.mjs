@@ -84,14 +84,14 @@ const flick = await p.evaluate(async () => {
   // 카메라가 다가가는 도중에 재면 무늬 경계의 반올림이 섞인다. 멈춘 뒤에 잰다
   for (let i = 0; i < 40; i++) g.draw(0.12, 1);
   for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");
-  for (const k of ["rail", "railPine", "railCherry", "gate", "gatePine", "gateCherry", "dike", "lamp", "pave", "gravel"]) m.bag[k] = 99;
+  for (const k of ["rail", "railPine", "railCherry", "gate", "gatePine", "gateCherry", "dike", "lamp", "scare", "pave", "gravel"]) m.bag[k] = 99;
   const grab = (k) => { (g.camera.near = near * k), g.camera.updateProjectionMatrix(), g.renderer.render(g.scene, g.camera); const d = new Uint8Array(c.width * c.height * 4); gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, d); return d; };
   const step = (n) => { for (let i = 0; i < n; i++) g.tick({}); };
   const sets = [["rail", "gate", "pave"], ["railPine", "gatePine", "gravel"], ["railCherry", "gateCherry", "pave"], ["dike", "gate", "gravel"]];
   for (const [rail, door, road] of sets) for (const open of [false, true]) {
     for (const o of w.tiles) if (o.gone <= 0) w.lose(o, "harvest");
     w.floors = {}, w.floorsN++;
-    w.layTiles(m, road, [21.5, 23.5], [24.5, 26.5], 0), w.layTiles(m, rail, [20.5, 22.5], [21.5, 22.5], 0), w.layTiles(m, door, [22.5, 22.5], null, 0), w.layTiles(m, rail, [23.5, 22.5], [25.5, 22.5], 0), w.layTiles(m, rail, [20.5, 23.5], [20.5, 26.5], 0), w.layTiles(m, "lamp", [24.5, 24.5], null, 0);
+    w.layTiles(m, road, [21.5, 23.5], [24.5, 26.5], 0), w.layTiles(m, rail, [20.5, 22.5], [21.5, 22.5], 0), w.layTiles(m, door, [22.5, 22.5], null, 0), w.layTiles(m, rail, [23.5, 22.5], [25.5, 22.5], 0), w.layTiles(m, rail, [20.5, 23.5], [20.5, 26.5], 0), w.layTiles(m, "lamp", [24.5, 24.5], null, 0), w.layTiles(m, "scare", [22.5, 25.5], null, 0);
     // 계산 밖에서 놓았으므로 베인 풀을 화면에서도 걷는다
     g.farm.wild.forEach((_, n) => w.bodies[g.props.length + n].gone > 0 && g.farm.grow(n, 0));
     if (open) w.swing(m, w.tileAt(22.5, 22.5));
