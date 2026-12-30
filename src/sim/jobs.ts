@@ -1,5 +1,6 @@
 // 사람이 하는 일의 표. 일 하나가 한 줄이다: 이름, 동작, 걸리는 시간, 결과가 나는 때, 다가설 거리, 그리고 결과.
 // 새 일은 여기에 한 줄 더하고, 언제 할 수 있는지는 work.ts의 offers에 적는다. 한 번에 한 일만 하며, 끝나거나 끊기면 남는 것이 없다.
+import { perk } from "./calling";
 import { maxHealth } from "./growth";
 import { soak } from "./matter";
 import { RECIPES } from "./craft";
@@ -70,10 +71,11 @@ export const JOBS: Record<Deed, JobDef> = {
   eat: { name: "먹기", clip: "eat", time: 0.85, at: 0.5, run: (w, p, _b, j) => {
     if (!(p.bag[j.item!] > 0)) return;
     p.bag[j.item!]--;
-    p.health = Math.min(maxHealth(p), p.health + ITEM[j.item!].food!);
+    const got = Math.round(ITEM[j.item!].food! * perk(p, "feast"));
+    p.health = Math.min(maxHealth(p), p.health + got);
     // 갓 구운 것은 몸을 데운다
     if (j.item === "roast" || j.item!.startsWith("kebab")) (p.snug = 150), (p.cold = Math.max(0, p.cold - 0.5));
-    w.events.push({ type: "ate", who: p.id, item: j.item!, amount: ITEM[j.item!].food! });
+    w.events.push({ type: "ate", who: p.id, item: j.item!, amount: got });
   } },
   ship: { name: "출하하기", clip: "open", time: 0.4, at: 0.22, near: 0.8 },
   open: { name: "열기", clip: "open", time: 0.4, at: 0.22, near: 0.85 },

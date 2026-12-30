@@ -180,7 +180,7 @@ const moved = await p.evaluate((sample) => {
   localStorage.setItem("blockfarm-slot-1", JSON.stringify({ ...slot, w: q })), g.host.load(0), g.hold(true);
   const w = g.world.now, root = w.rooted(), off = root.filter((o) => o.gone > 0).map((o) => [o.fix.name, +o.homeX.toFixed(2), +o.homeZ.toFixed(2)]), key = (l) => JSON.stringify([...l].sort((a, b) => a[1] - b[1]));
   const kept = w.solid.filter((o) => o.made && o.gone <= 0);
-  return { n, same: key(off) === key(sample.map((s) => s.slice(1))), off, me: [w.me.x, w.me.z], plots: w.plots.length, made: kept.map((o) => [o.kind, o.x, o.z, o.store?.carrot]), loot: w.loot.map((l) => [l.x, l.z]), out: [w.me, ...kept, ...w.loot].filter((o) => w.beyond(o.x, o.z)).length };
+  return { n, /* 우편함은 부서진 저장이라도 도로 선다 */ same: key(off) === key(sample.filter((s) => s[1] !== "mailbox").map((s) => s.slice(1))), off, me: [w.me.x, w.me.z], plots: w.plots.length, made: kept.map((o) => [o.kind, o.x, o.z, o.store?.carrot]), loot: w.loot.map((l) => [l.x, l.z]), out: [w.me, ...kept, ...w.loot].filter((o) => w.beyond(o.x, o.z)).length };
 }, [[0, "house", 13, 8.47], [3, "mailbox", 10.41, 11.41], [110, "tree-0", 44.4, 32.77], [140, "tree-1", 5.51, 4.57], [200, "stone-1", 14.44, 24.01], [300, "branch", 36.09, 7.37], [400, "weed-0", 43.65, 44.07], [480, "weed-1", 4.34, 28.28], [495, "reed", 46.85, 11.27], [501, "lily", 42.22, 14.5]]);
 ok("울타리가 있던 때의 저장이 그대로 이어진다", moved.n === 502 && moved.same && moved.plots === 1 && moved.made.length === 2 && moved.made[0][3] === 4 && !moved.out, moved);
 // 파고들지 않는가: 물건이 빽빽한 데를 아무렇게나 뛰고 구른다

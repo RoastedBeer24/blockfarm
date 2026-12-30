@@ -1,5 +1,6 @@
 // 게임의 계산. 화면, 시계, 난수를 쓰지 않는다. 같은 입력이면 언제나 같은 결과가 나온다.
 // 나중에 방장의 기기가 이것을 돌리고 결과만 나눈다.
+import { perk, type Self, settleSelf } from "./calling";
 import { growth, maxHealth, maxStamina, plain, type Stats } from "./growth";
 import { calm, type Matter, throwFar, warm } from "./matter";
 import { type Block, Walls } from "./shape";
@@ -121,6 +122,11 @@ export class World {
     p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
     this.players.push(p);
     return p;
+  }
+  /** 들어온 사람에게 직업과 출신, 능력치를 준다. 남의 농장에 들어올 때는 짐을 받지 않는다. */
+  welcome(p: Player, self: Self, stats: Stats): void {
+    settleSelf(p, self, stats, false);
+    (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
   }
   add(kind: Kind, x: number, z: number, y = 0): Body {
     const b: Body = {
@@ -368,6 +374,7 @@ export class World {
     for (const b of this.solid) if (b.kind === "bush" && b.gone <= 0 && !b.by && p.y < b.y + b.h * 0.7 && Math.abs(b.x - p.x) < 1 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.15) p.brush = Math.min(p.brush, 0.4);
     // 샘은 발목까지 잠겨 조금 더디다
     if (!p.air && !this.onIce(p) && this.puddles.some((q) => q.spring && !(q.ice! > 0) && level(q, p.y) && Math.hypot(q.x - p.x, q.z - p.z) < q.r * 0.85)) p.brush = Math.min(p.brush, this.pond ? 1 - 0.5 * Math.min(1, Math.max(0, -this.pond.edge(p.x, p.z)) / WADE) : 0.78);
+    p.brush = 1 - (1 - p.brush) * perk(p, "wade");
     (vx *= p.brush), (vz *= p.brush);
     const ox = p.x, oz = p.z;
     // 밟고 선 물건이 움직이면 함께 실려 간다
@@ -420,7 +427,7 @@ export class World {
       }
     }
     p.rest = Math.max(0, p.rest - TICK);
-    if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * this.pant(p) * TICK);
+    if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * this.pant(p) * perk(p, "wind") * TICK);
   }
   /** 사람이 설 수 있는 자리로 맞춘다. */
   fit(p: Player, x: number, z: number): [number, number] {

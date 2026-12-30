@@ -1,4 +1,5 @@
 // 성장: 여섯 능력치(D&D 방식)와 기술 레벨. 둘은 따로다. 능력치는 타고난 몸과 머리이고, 기술은 하면서 는다 (docs/combat.md 6장).
+import { perk } from "./calling";
 import { type Item, ITEM } from "./items";
 import type { Player } from "./types";
 import type { World } from "./world";
@@ -36,7 +37,7 @@ export const levelOf = (xp: number): number => {
 export const maxHealth = (p: Player): number => 100 + mod(p.stats.con) * 10 + levelOf(p.skills.fight) * 5;
 export const maxStamina = (p: Player): number => 100 + mod(p.stats.con) * 8;
 /** 무기의 피해에 곱하는 몫. 가벼운 날은 근력과 민첩 가운데 높은 쪽을 쓴다. */
-export const might = (p: Player): number => 1 + 0.06 * mod(p.weapon.fine ? Math.max(p.stats.str, p.stats.dex) : p.stats.str);
+export const might = (p: Player): number => perk(p, "hurt") * (1 + 0.06 * mod(p.weapon.fine ? Math.max(p.stats.str, p.stats.dex) : p.stats.str));
 
 export const growth = {
   /** 기술이 는다. 레벨이 오르면 알린다. 전투 레벨은 능력치 1점을 준다. */

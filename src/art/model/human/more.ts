@@ -12,6 +12,16 @@ const make = (name: string, fn: (h: Hand) => void): ModelDef => {
   fn(h);
   return { name, bones, boxes: h.boxes, anims: [], density: 2 };
 };
+/** 오른쪽에 그린 것을 왼쪽으로 옮긴다. 꾸미는 화면에서 잘 보이는 쪽이다. */
+const left = (name: string, fn: (h: Hand) => void): ModelDef => {
+  const m = make(name, fn);
+  for (const b of m.boxes) {
+    [b.from[0], b.to[0]] = [-b.to[0], -b.from[0]];
+    if (b.rot) b.rot = [b.rot[0], -b.rot[1], -b.rot[2]];
+    if (b.pivot) b.pivot = [-b.pivot[0], b.pivot[1], b.pivot[2]];
+  }
+  return m;
+};
 const top = cloth(D.top), trim = cloth(D.trim), bottom = cloth(D.bottom), accent = mat(D.accent), shoe = mat(D.shoe), glove = mat(D.glove), belt = mat(D.belt);
 const dark = from("#3b3550"), steel = from("#b9cbe0"), gold = from("#f4c24a"), brown = from("#8a5a3c"), sole = flat(dark[1]);
 /** 끝단 한 줄을 다른 색으로. */
@@ -25,6 +35,52 @@ const mitt = (h: Hand, paint: Paint) => {
 const girdle = (h: Hand, lo: number, hi: number, paint: Paint, fat = 0) => h.add("body", [-4.02 - fat, HIP + lo, -2.82 - fat], [4.02 + fat, HIP + hi, 2.82 + fat], paint);
 
 export const more: ModelDef[] = [
+  // ---- 머리 장식: 어떤 머리에나 단다. 머리의 부피에 맞춰 바깥으로 밀린다 (render/fit.ts)
+  make("pin-ribbon", (h) => {
+    const silk = cloth(D.accent, { fold: 0.25 });
+    h.pair("head", [0.5, N + 6.6, 6.2], [4.8, N + 10.4, 7.4], silk, [0, 0, 16], [0.5, N + 8.4, 6.8]);
+    h.add("head", [-1, N + 7.2, 6.1], [1, N + 9.4, 7.8], mat(D.accent, { lift: 0.2 }));
+    h.pair("head", [0.4, N + 1.2, 6.4], [2.4, N + 7.8, 7.1], silk, [0, 0, 12], [0.8, N + 7.6, 6.8]);
+  }),
+  left("pin-bow", (h) => {
+    const silk = cloth(D.accent, { fold: 0.25 });
+    for (const s of [-1, 1]) h.add("head", [6.4, N + 7.6, -1 + s * 1.5 - 1.3], [7.5, N + 10, -1 + s * 1.5 + 1.3], silk, [s * -18, 0, 0], [7, N + 8.8, -1]);
+    h.add("head", [6.5, N + 8.1, -1.7], [7.9, N + 9.6, -0.3], mat(D.accent, { lift: 0.2 }));
+    for (const s of [-1, 1]) h.add("head", [6.6, N + 4.6, -1 + s * 0.9 - 0.6], [7.2, N + 8.4, -1 + s * 0.9 + 0.6], silk, [s * -10, 0, 0], [7, N + 8.4, -1]);
+  }),
+  left("pin-clip", (h) => {
+    h.add("head", [6.4, N + 7.8, -4], [7.2, N + 8.7, -0.8], mat(D.accent)), h.add("head", [6.42, N + 6.3, -3.8], [7.18, N + 7.2, -0.9], mat(D.accent, { lift: 0.15 }));
+  }),
+  left("pin-flower", (h) => {
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2, y = Math.cos(a) * 1.35, z = Math.sin(a) * 1.35; h.add("head", [6.5, N + 8.4 + y - 0.95, -2 + z - 0.95], [7.3 + (i % 2) * 0.1, N + 8.4 + y + 0.95, -2 + z + 0.95], mat(D.accent, { lift: i % 2 ? 0.1 : 0 }), [(i * 72) % 90, 0, 0]); }
+    h.add("head", [6.7, N + 7.7, -2.7], [7.9, N + 9.1, -1.3], mat(gold));
+    h.add("head", [6.5, N + 6.1, -0.9], [7.1, N + 7.5, 1.3], mat(from("#63b257")), [28, 0, 0]);
+  }),
+  left("pin-feather", (h) => {
+    const plume: Paint = (t) => (Math.abs(on(t).u - on(t).w / 2) < 0.3 ? D.trim[2] : cloth(D.accent)(t));
+    h.add("head", [6.5, N + 7.4, 0.2], [7.1, N + 14, 2], plume, [-24, 0, -8], [6.8, N + 7.6, 1]), h.add("head", [6.55, N + 6.8, 1.5], [7.15, N + 11.6, 3], cloth(D.trim), [-46, 0, -8], [6.8, N + 7.6, 1]);
+    h.add("head", [6.4, N + 6.7, 0.2], [7.7, N + 8.1, 1.7], mat(gold));
+  }),
+  make("pin-band", (h) => {
+    h.add("head", [-6.5, N + 8.5, -6.6], [6.5, N + 9.7, -5.7], mat(D.accent)), h.pair("head", [6.2, N + 8.55, -6], [7.2, N + 9.65, 6], mat(D.accent)), h.add("head", [-6.5, N + 8.5, 5.7], [6.5, N + 9.7, 6.6], mat(D.accent));
+  }),
+  make("pin-braidband", (h) => {
+    for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2, x = Math.sin(a) * 6.95, z = Math.cos(a) * 6.75; h.add("head", [x - 1.25, N + 8.3 + (i % 2) * 0.12, z - 0.6], [x + 1.25, N + 9.8 + (i % 2) * 0.12, z + 0.6], mat(D.accent, { lift: i % 2 ? 0.14 : -0.05 }), [0, (a * 180) / Math.PI, i % 2 ? 16 : -16]); }
+  }),
+  left("pin-comb", (h) => {
+    h.add("head", [6.5, N + 8.4, 0], [7.2, N + 9.6, 4.4], mat(gold));
+    for (let i = 0; i < 4; i++) h.add("head", [6.55, N + 6.6, 0.3 + i * 1.1], [7.05, N + 8.6, 0.8 + i * 1.1], mat(gold, { lift: -0.15 }));
+    for (const z of [1, 2.2, 3.4]) h.add("head", [6.6, N + 9.4, z - 0.45], [7.4, N + 10.3, z + 0.45], mat(D.accent), [45, 0, 0]);
+  }),
+  left("pin-star", (h) => {
+    for (const a of [0, 45]) h.add("head", [6.5 + a / 400, N + 7.2, -3], [7.2 + a / 400, N + 9.6, -0.6], mat(D.accent, { lift: a ? 0.12 : 0 }), [a, 0, 0]);
+    h.add("head", [6.6, N + 7.8, -2.4], [7.6, N + 9, -1.2], mat(D.trim));
+  }),
+  left("pin-leaf", (h) => {
+    const leaf = from("#63b257");
+    for (const [i, [y, z, r]] of [[7.4, -3.2, 20], [8.8, -1.2, -12], [7.6, 0.8, 32], [9.2, 1.8, -30]].entries()) h.add("head", [6.45 + i * 0.05, N + y - 0.6, z - 1.3], [7.1 + i * 0.05, N + y + 0.6, z + 1.3], mat(leaf, { lift: i % 2 ? 0.14 : 0 }), [r, 0, 0]);
+    h.add("head", [6.6, N + 8, -0.9], [7.6, N + 9, 0.1], mat(D.accent));
+  }),
   // ---- 손과 팔
   make("hand-short", (h) => {
     mitt(h, glove);

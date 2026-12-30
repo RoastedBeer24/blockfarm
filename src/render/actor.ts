@@ -114,12 +114,15 @@ export class Actor {
   hands = false;
   /** 키. 다음에 입을 때부터 바뀐다. */
   size = 1;
+  /** 성별에 따른 [골반, 어깨]의 너비. */
+  private taper: [number, number] = [1, 1];
   /** 몸집: 옆과 앞뒤로만 넓어진다. */
   build = 1;
   /** 가만히 서 있을 때의 동작. */
   stance = "idle";
   /** 외형에 적힌 키와 몸집, 자세를 따른다. */
-  like(l: { size: number; build: number; pose: string }): this {
+  like(l: { size: number; build: number; pose: string; sex?: string }): this {
+    this.taper = l.sex === "f" ? [1.09, 0.84] : l.sex === "m" ? [0.93, 1.13] : [1, 1];
     (this.size = l.size), (this.build = l.build), (this.stance = l.pose);
     return this;
   }
@@ -154,6 +157,9 @@ export class Actor {
     };
     const root = new THREE.Group();
     copy(parts[0].scene, root);
+    // 어깨가 넓거나 좁은 만큼 팔이 붙는 자리도 옮긴다. 몸통의 너비는 골반에서 어깨까지 곧게 바뀌므로 옷의 겹친 차례가 그대로다
+    const [hip, chest] = this.taper, shift = (4 * (chest - 1)) / 16;
+    if (shift) for (const [n, s] of [["armR", 1], ["armL", -1]] as const) { const b = bones.get(n); if (b) b.position.x += shift * s; }
     root.updateMatrixWorld(true);
     // gel-로 시작하는 부품은 비쳐 보이는 껍질로 따로 모은다
     const solid = { skin: [] as THREE.BufferGeometry[], hull: [] as THREE.BufferGeometry[] }, gel = { skin: [] as THREE.BufferGeometry[], hull: [] as THREE.BufferGeometry[] };
@@ -167,8 +173,15 @@ export class Actor {
         const bone = bones.get(plain(m.parent!.name));
         if (!bone) throw new Error(`${names[i]}: 공용 뼈대에 없는 뼈 ${m.parent!.name}`);
         const n = list.indexOf(bone), pair: THREE.BufferGeometry[] = [];
+        /** 이 조각의 옆 자리를 성별에 맞춘다. */
+        const widen = (g: THREE.BufferGeometry): void => {
+          if (hip === 1 && chest === 1) return;
+          const a = g.attributes.position as THREE.BufferAttribute, arm = /^(arm|fore)R$/.test(bone.name) || bone.name === "held" ? shift : /^(arm|fore)L$/.test(bone.name) ? -shift : 0, skirt = bone.name.startsWith("skirt");
+          if (!arm && !skirt && bone.name !== "body") return;
+          for (let k = 0; k < a.count; k++) a.setX(k, arm ? a.getX(k) + arm : a.getX(k) * (skirt ? hip : hip + ((chest - hip) * (a.getY(k) * 16 - 9.5)) / 8.5));
+        };
         for (const [src, out] of [[m.geometry, skin], [p.hulls.get(m.geometry)!, hull]] as const) {
-          const g = src.clone().applyMatrix4(m.matrixWorld), count = g.attributes.position.count, uv = g.attributes.uv as THREE.BufferAttribute;
+          const g = src.clone().applyMatrix4(m.matrixWorld); widen(g); const count = g.attributes.position.count, uv = g.attributes.uv as THREE.BufferAttribute;
           for (let k = 0; k < count; k++) uv.setXY(k, (uv.getX(k) * w + ox) / sheet.size, (uv.getY(k) * h + oy) / sheet.size);
           const idx = new Uint8Array(count * 4), wt = new Float32Array(count * 4);
           for (let k = 0; k < count; k++) (idx[k * 4] = n), (wt[k * 4] = 1);

@@ -194,7 +194,7 @@ export const liquid = {
       push(a, -ux * f * fa * 2, -uz * f * fa * 2), push(b, ux * f * fb * 2, uz * f * fb * 2);
       if (!same) continue;
       // 맞닿은 만큼 함께 움직인다. 그래서 부딪혀 튕기지 않고 한 몸으로 가라앉는다
-      const v = Math.min(0.5, FLOW[kind(a)].thick * (d < rest ? 2.6 : 1) * dt), wx = (b.vx ?? 0) - (a.vx ?? 0), wz = (b.vz ?? 0) - (a.vz ?? 0);
+      const v = Math.min(0.5, FLOW[kind(a)].thick * (d < rest ? 1.6 : 1) * dt), wx = (b.vx ?? 0) - (a.vx ?? 0), wz = (b.vz ?? 0) - (a.vz ?? 0);
       (a.vx = (a.vx ?? 0) + wx * v * fa), (a.vz = (a.vz ?? 0) + wz * v * fa), (b.vx = (b.vx ?? 0) - wx * v * fb), (b.vz = (b.vz ?? 0) - wz * v * fb);
       // 두꺼운 쪽에서 얇은 쪽으로 옮아가고, 마르는 때도 같아진다
       const g = (weigh(a.r) - weigh(b.r)) * 0.5 * Math.min(1, dt * 1.6);
@@ -221,7 +221,7 @@ export const liquid = {
       if (q.ice! > 0) (q.vx = q.vz = 0);
       else if (q.cold) q.cold = Math.max(0, q.cold - dt * 0.12);
       // 낮은 데로 흐른다. 조금 고인 것은 땅에 붙어 잘 움직이지 않는다
-      if (!(q.ice! > 0) && (q.y ?? 0) < 0.3) { const [gx, gz] = this.downhill(q.x, q.z), k = Math.min(1, weigh(q.r) / 1.6) * (kind(q) === "oil" ? 0.5 : 1), g = Math.hypot(gx, gz) * k; if (g > 0.12) push(q, gx * k * (1 - 0.12 / g), gz * k * (1 - 0.12 / g)); }
+      if (!(q.ice! > 0) && (q.y ?? 0) < 0.3) { const [gx, gz] = this.downhill(q.x, q.z), k = Math.min(1, weigh(q.r) / 1.6) * (kind(q) === "oil" ? 0.5 : 1), g = Math.hypot(gx, gz) * k; if (g > 0.23) push(q, gx * k * (1 - 0.23 / g), gz * k * (1 - 0.23 / g)); }
       // 턱 가까이에서는 낮은 쪽으로 끌려 넘친다
       const y = q.y ?? 0;
       if (y > 0 && !(q.ice! > 0)) for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.walls.land(q.x + ux * q.r * 0.9, q.z + uz * q.r * 0.9) < y) push(q, ux * 4, uz * 4);

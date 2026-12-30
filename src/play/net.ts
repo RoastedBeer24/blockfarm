@@ -1,5 +1,6 @@
 // 함께하기: 방장이 모두의 입력을 모아 순간마다 나눠 주고, 저마다 같은 계산을 돌린다. 그래서 오가는 것은 입력뿐이다.
 // 새로 들어온 사람과 어긋난 사람에게만 세상을 통째로 보낸다. 줄(Wire)만 바꾸면 다른 기기와도 이을 수 있다. 지금은 같은 브라우저의 창끼리다.
+import { type Self, selfOf } from "../sim/calling";
 import type { Look } from "../looks";
 import { plain, type Stats } from "../sim/growth";
 import type { Snapshot } from "../sim/sync";
@@ -10,10 +11,10 @@ export const MOST = 4;
 export interface Wire { send(m: Message & Tag): void; onMessage: (m: Message & Tag) => void; close(): void }
 /** 어느 방의 말인가. 같은 줄에 방이 여럿일 수 있다. 처음 묻는 말(hello)에만 없다. */
 interface Tag { room?: string }
-export interface Mate { id: number; name: string; look: Look; stats: Stats }
+export interface Mate { id: number; name: string; look: Look; stats: Stats; self: Self }
 type Change = { join: Mate; x: number; z: number } | { leave: number } | { wear: Mate };
 type Message =
-  | { t: "hello"; key: string; name: string; look: Look; stats: Stats }
+  | { t: "hello"; key: string; name: string; look: Look; stats: Stats; self: Self }
   | { t: "welcome"; key: string; id: number; snap: Snapshot; mates: Mate[] }
   | { t: "full"; key: string }
   | { t: "input"; id: number; list: Input[] }
@@ -59,9 +60,9 @@ export class Net {
   private send(m: Message): void {
     this.wire?.send({ ...m, room: this.room });
   }
-  private me: Mate = { id: 1, name: "", look: null as unknown as Look, stats: plain() };
+  private me: Mate = { id: 1, name: "", look: null as unknown as Look, stats: plain(), self: { calling: "", origin: "" } };
   private queue: Extract<Message, { t: "frame" }>[] = [];
-  private asked: { key: string; name: string; look: Look; stats: Stats }[] = [];
+  private asked: { key: string; name: string; look: Look; stats: Stats; self: Self }[] = [];
   private said = new Map<number, Input[]>();
   private kept = new Map<number, Input>();
   private heard = new Map<number, number>();
@@ -108,7 +109,7 @@ export class Net {
       else if (m.t === "frame" && this.me.id) this.queue.push(m), (this.lastFrame = performance.now());
       else if (m.t === "bye" && m.id === 1) this.end("방장이 나갔다");
     };
-    wire.send({ t: "hello", key: this.key, name: me.name, look: me.look, stats: me.stats });
+    wire.send({ t: "hello", key: this.key, name: me.name, look: me.look, stats: me.stats, self: me.self });
     this.wait = window.setTimeout(() => this.end("열린 방이 없다"), 2500);
   }
   /** 차림을 바꿨다. */
@@ -132,7 +133,7 @@ export class Net {
   }
   private apply(w: World, list: Change[]): void {
     for (const c of list) {
-      if ("join" in c) w.players.some((p) => p.id === c.join.id) || w.join(c.join.id, c.x, c.z, { ...c.join.stats });
+      if ("join" in c) w.players.some((p) => p.id === c.join.id) || w.welcome(w.join(c.join.id, c.x, c.z), selfOf(c.join.self), c.join.stats);
       else if ("leave" in c) w.leave(c.leave);
       if (this.role === "host") continue;
       if ("join" in c) c.join.id !== this.me.id && this.mates.set(c.join.id, c.join);
@@ -152,7 +153,7 @@ export class Net {
           this.send({ t: "full", key: q.key });
           continue;
         }
-        const h = w.players[0], a = id * 2.1, [x, z] = w.walls.settle(h.x + Math.cos(a) * 1.3, h.z + Math.sin(a) * 1.3, 0.45, h.y, 1.8), mate: Mate = { id, name: q.name, look: q.look, stats: q.stats };
+        const h = w.players[0], a = id * 2.1, [x, z] = w.walls.settle(h.x + Math.cos(a) * 1.3, h.z + Math.sin(a) * 1.3, 0.45, h.y, 1.8), mate: Mate = { id, name: q.name, look: q.look, stats: q.stats, self: q.self };
         this.mates.set(id, mate), this.heard.set(id, performance.now()), this.news.push({ join: mate, x, z }), greet.push({ key: q.key, id });
       }
       const change = this.news.splice(0), n = w.n, print = n % 120 === 0 ? w.print() : undefined;

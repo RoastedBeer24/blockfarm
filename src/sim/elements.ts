@@ -1,4 +1,5 @@
 // 속성: 불, 물, 기름, 번개, 얼음, 폭발. World에 붙는 함수들이다 (world.ts가 모은다).
+import { perk } from "./calling";
 import { maxHealth, mod } from "./growth";
 import { KEPT } from "./hoist";
 import { calm, type Change, chill, NATURE, pass, smear, soak, warm } from "./matter";
@@ -171,7 +172,7 @@ export const elements = {
       p.health -= got;
       p.hurtT = 0;
       if (this.n % 30 === 0) this.events.push({ type: "hurt", who: p.id, amount: Math.max(1, Math.round((got / TICK) / 2)) });
-    } else if (p.hurtT > 5) p.health = Math.min(maxHealth(p), p.health + 2 * TICK);
+    } else if (p.hurtT > 5) p.health = Math.min(maxHealth(p), p.health + 2 * perk(p, "heal") * TICK);
     if (p.health <= 0) {
       this.events.push({ type: "fell", who: p.id });
       // 함께 할 때는 모두 쓰러져야 날이 넘어간다. 지금은 혼자다

@@ -42,6 +42,7 @@ import { LANTERN, Works } from "./works";
 import { isPipe } from "../sim/channel";
 import { draft, heavyItem, sinks } from "../sim/soak";
 import { clearFilms, drawFilms } from "../render/film";
+import { type Self, selfOf, settleSelf } from "../sim/calling";
 import { RICH, spreads, stepOf } from "../sim/manure";
 import { HAND, isTile, laysOut, tileItem } from "../sim/tiles";
 import { Station } from "./station";
@@ -718,7 +719,7 @@ const dabble = (x: number, z: number): void => { if (POND && POND.edge(x, z) < 0
 
 // ---- 저장과 시작
 const host = {
-  look: look0, name: PRESETS[0].name, slot: -1, stats: plain(),
+  look: look0, name: PRESETS[0].name, slot: -1, stats: plain(), self: { calling: "", origin: "" } as Self,
   save: (i: number) => {
     if (net.role === "guest") return;
     const w = world.now!;
@@ -740,9 +741,10 @@ const host = {
   room: () => net.role,
   world: () => world.now,
   mates: () => [...net.mates.values()].map((m) => m.name || PRESETS[0].name),
-  open: () => (net.on ? net.stop() : net.host(windows("room"), { name: host.name, look: copyLook(look0), stats: world.now!.me.stats }, () => world.now!)),
-  join: () => net.join(windows("room"), { name: host.name, look: copyLook(look0), stats: { ...host.stats } }),
+  open: () => (net.on ? net.stop() : net.host(windows("room"), { name: host.name, look: copyLook(look0), stats: world.now!.me.stats, self: selfOf(world.now!.me) }, () => world.now!)),
+  join: () => net.join(windows("room"), { name: host.name, look: copyLook(look0), stats: { ...host.stats }, self: { ...host.self } }),
   resume: () => controls.drop(),
+  become: () => { const p = world.now?.me; if (p) settleSelf(p, host.self, p.stats, false); },
   studio: (on: boolean) => {
     studio = on;
     document.body.classList.toggle("studio", on);
@@ -853,7 +855,7 @@ function enter(i: number, q: Kept | null): void {
     for (const t of freshSlots()) if (t && !bag.slots.includes(t)) bag.slots[bag.slots.indexOf(null)] = t;
     settleScars(w);
     guide.start(q.guide ?? GUIDED, q.mail ?? 0);
-  } else guide.start(options.help && MAP.seasons ? 0 : GUIDED, 0), (w.luck = 1 + Math.floor(Math.random() * 1e6)), (p.stats = { ...host.stats }), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
+  } else guide.start(options.help && MAP.seasons ? 0 : GUIDED, 0), (w.luck = 1 + Math.floor(Math.random() * 1e6)), settleSelf(p, host.self, host.stats), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
   enterView(w);
 }
 /** 들어온 세상을 내 자리에서 보기 시작한다. */

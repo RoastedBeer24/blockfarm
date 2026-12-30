@@ -1,5 +1,6 @@
 // 온도: 하늘의 온도(계절, 시각, 날씨)에 둘레의 것(불, 물, 얼음)을 더한다. 마르고 얼고 녹는 빠르기와 사람의 추위를 정한다 (docs/climate.md).
 // 숫자는 모두 이 파일에 있다. 온도는 그때그때 셈하고 저장하지 않는다.
+import { perk } from "./calling";
 import { weigh } from "./liquid";
 import { chill } from "./matter";
 import { dateOf, seasonOf, type Sort, weatherOf, type Weather } from "./season";
@@ -112,7 +113,7 @@ export const climate = {
     p.snug = Math.max(0, p.snug - dt);
     // 추운 데서는 젖은 몸이 더디 마른다
     if (p.state.wet > 0 && t < 12) p.state.wet += dt * (t < COLD ? 0.6 : 0.35);
-    if (t < COLD && p.snug <= 0) p.cold = Math.min(1, p.cold + dt * (0.006 + -t * 0.0016) * (p.state.wet > 0 ? 2.5 : 1));
+    if (t < COLD && p.snug <= 0) p.cold = Math.min(1, p.cold + dt * (0.006 + -t * 0.0016) * (p.state.wet > 0 ? 2.5 : 1) * perk(p, "chill"));
     else p.cold = Math.max(0, p.cold - dt * (0.01 + Math.max(0, t) * 0.008));
     if (p.cold >= 0.5 && !p.numb) (p.numb = true), this.events.push({ type: "feel", who: p.id, what: "cold" });
     if (p.cold < 0.25) p.numb = false;

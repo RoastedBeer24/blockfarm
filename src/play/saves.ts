@@ -10,7 +10,7 @@ export const SLOTS_N = 3;
 /** 저절로 저장하는 칸. 손으로 저장한 칸은 건드리지 않는다. */
 export const AUTO = 3;
 const key = (i: number) => (i === AUTO ? "blockfarm-auto" : `blockfarm-slot-${i + 1}`), OLD = "blockfarm-save-2", MOVED = "blockfarm-moved";
-export const copyLook = (l: Look): Look => ({ parts: { ...l.parts }, colors: { ...l.colors }, size: l.size, build: l.build, pose: l.pose });
+export const copyLook = (l: Look): Look => ({ parts: { ...l.parts }, colors: { ...l.colors }, size: l.size, build: l.build, pose: l.pose, sex: l.sex });
 /** 덜 적히거나 망가진 저장: 없는 것은 처음 값으로 채워, 남은 것만이라도 이어 하게 한다. */
 const num = (v: unknown, or: number): number => (typeof v === "number" && Number.isFinite(v) ? v : or), list = <T>(v: T[] | undefined): T[] => (Array.isArray(v) ? v : []);
 const mend = (w: Save): Save => ({ ...w, day: num(w.day, 1), money: num(w.money, 0), can: num(w.can, 0), bag: w.bag ?? {}, fixed: list(w.fixed), plots: list(w.plots) }) as Save;

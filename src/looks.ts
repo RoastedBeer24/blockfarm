@@ -1,8 +1,10 @@
 // 플레이어의 외형: 칸마다 부품 하나, 채널마다 색 하나. 저장하고 주고받는 것은 이 자료뿐이다.
 import { BASE, type Channel } from "./art/dye";
 
-export type Slot = "face" | "brow" | "mouth" | "mark" | "hair" | "bang" | "ear" | "beard" | "top" | "bottom" | "shoes" | "hat" | "deco" | "extra" | "back" | "hand" | "waist" | "held";
-export interface Look { parts: Record<Slot, string>; colors: Record<Channel, string>; /** 키와 몸집 (1이 보통). */ size: number; build: number; /** 가만히 서 있는 자세 (POSES). */ pose: string }
+export type Slot = "face" | "brow" | "mouth" | "mark" | "hair" | "bang" | "ear" | "beard" | "top" | "bottom" | "shoes" | "hat" | "deco" | "extra" | "back" | "hand" | "waist" | "held" | "lock" | "pin";
+export interface Look { parts: Record<Slot, string>; colors: Record<Channel, string>; /** 키와 몸집 (1이 보통). */ size: number; build: number; /** 가만히 서 있는 자세 (POSES). */ pose: string; /** 성별: 어깨와 골반의 너비. 옷과 머리는 누구나 고른다. */ sex: Sex }
+export type Sex = "" | "m" | "f";
+export const SEXES: [Sex, string][] = [["m", "남성"], ["f", "여성"], ["", "정하지 않음"]];
 export const NONE = "";
 /** 키의 폭. 부딪히는 크기는 그대로라 놀이에는 영향이 없다. */
 export const SIZE = [0.9, 1.06] as const, BUILD = [0.92, 1.1] as const;
@@ -20,8 +22,8 @@ export const SLOTS: SlotDef[] = [
   list("mark", "표식", "face", ["accent"], "freckle:주근깨,scar:눈의 흉터,cheek:뺨의 흉터,mole:눈물점,beauty:입가의 점,blush:홍조,paint:얼굴 칠,tears:눈물 문양,rune:이마 문양,stripe:코의 흉터,tape:반창고,star:별,moon:초승달,leaf:나뭇잎,claw:발톱 자국,dots:이마의 점,shade:눈 밑 그늘,band:가로로 그은 칠,drop:눈물 칠", "없음"),
   list("beard", "수염", "face", ["hair"], "mustache:콧수염,goatee:턱수염,side:구레나룻,full:덥수룩한,long:긴 수염,stubble:까칠한,braided:땋은 수염", "없음"),
   list("ear", "귀", "head", ["skin", "accent"], "ring:귀걸이,stud:작은 귀걸이,cuff:귀 장식,elf:뾰족한,long:긴 귀,fin:지느러미", "보통"),
-  list("bang", "앞머리", "head", ["hair", "streak"], "short:옆으로 넘긴,bob:가지런한,blunt:일자,twin:내린,long:긴,pony:가벼운,braid:가른,curtain:커튼,wave:물결,part:옆가르마,veil:한쪽 눈 덮은,thin:숱 적은,curly:곱슬,spiky:삐죽,point:삼각,choppy:짧게 끊은,bun:동그란,crop:짧은,lock:한 가닥,back:뒤로 넘긴,sweep:크게 넘긴,strands:두 가닥,arch:둥근,slant:비스듬한,heavy:숱 많은", "없음"),
-  list("hair", "뒷머리", "back", ["hair", "tip", "accent"], "short:덥수룩,bob:단발,crop:짧게 친,shaved:바짝 깎은,undercut:옆을 민,swept:뒤로 넘긴,bald:민머리,part:턱선,layered:층진,flip:바깥으로 뻗친,long:긴 생머리,verylong:아주 긴,wave:물결,half:반묶음,pony:높이 묶은,low:낮게 묶은,side:옆으로 묶은,lowbun:낮게 올린,twin:양갈래,lowtwin:낮은 양갈래,ringlet:말아 내린,braid:땋은,braids:양 갈래 땋은,highbraid:높이 땋은,crown:땋아 두른,bun:올린,curly:곱슬,puff:부푼,spiky:삐죽,wolf:늑대 갈기,mohawk:모히칸"),
+  list("bang", "앞머리", "head", ["hair", "streak"], "short:옆으로 넘긴,bob:가지런한,blunt:일자,twin:내린,long:긴,pony:가벼운,braid:가른,curtain:커튼,wave:물결,part:옆가르마,veil:한쪽 눈 덮은,thin:숱 적은,curly:곱슬,spiky:삐죽,point:삼각,choppy:짧게 끊은,bun:동그란,crop:짧은,lock:한 가닥,back:뒤로 넘긴,sweep:크게 넘긴,strands:두 가닥,arch:둥근,slant:비스듬한,heavy:숱 많은,hime:옆만 긴,cross:엇갈린,rise:위로 세운,mini:아주 짧은,fluffy:부푼,oneside:한쪽으로 긴,split:갈라진,wet:축 처진", "없음"),
+  list("hair", "뒷머리", "back", ["hair", "tip", "accent"], "short:덥수룩,bob:단발,crop:짧게 친,shaved:바짝 깎은,undercut:옆을 민,swept:뒤로 넘긴,bald:민머리,part:턱선,layered:층진,flip:바깥으로 뻗친,long:긴 생머리,verylong:아주 긴,wave:물결,half:반묶음,pony:높이 묶은,low:낮게 묶은,side:옆으로 묶은,lowbun:낮게 올린,twin:양갈래,lowtwin:낮은 양갈래,ringlet:말아 내린,braid:땋은,braids:양 갈래 땋은,highbraid:높이 땋은,crown:땋아 두른,bun:올린,curly:곱슬,puff:부푼,spiky:삐죽,wolf:늑대 갈기,mohawk:모히칸,bunstail:말고 늘어뜨린,topknot:정수리에 묶은,sidebraid:옆으로 땋은,dread:굵게 꼰,pixie:가볍게 친,bowl:바가지,messy:헝클어진,slick:딱 붙여 넘긴,bigpony:풍성하게 묶은,longhalf:긴 반묶음,mane:뒤로 뻗친 긴,shortpony:짧게 묶은,shag:층진 긴,princess:층을 낸 긴 생머리"),
   list("top", "윗옷", "chest", ["top", "trim", "accent"], "tunic:모험가,robe:로브,ranger:사냥꾼,sailor:세일러,overall:멜빵,plate:기사 갑옷,coat:귀족 외투,bodice:마을 옷,gambeson:누빔 갑옷,smith:대장장이,traveler:여행자,vest:조끼,leather:가죽 갑옷,priest:사제복,shirt:셔츠,dress:드레스,knit:털스웨터,sleeveless:민소매,corset:코르셋,poncho:판초,chain:사슬 갑옷,bard:음유시인,tabard:문장 겉옷"),
   list("bottom", "아래옷", "legs", ["bottom", "accent"], "shorts:반바지,skirt:치마,pants:긴바지,long:긴 치마,breeches:무릎바지,baggy:통바지,plate:다리 갑옷,tights:붙는 바지,layer:겹치마,patched:덧댄 바지,plaid:격자 치마,slit:트인 치마,cargo:주머니 바지,bloomer:부푼 반바지,striped:줄무늬 바지"),
   list("shoes", "신발", "feet", ["shoe", "accent"], "boots:장화,leather:단화,greaves:정강이 보호대,tall:긴 장화,sandals:샌들,fur:털신,pointed:뾰족 신,socks:구두와 양말,cuffed:접은 장화,laced:끈 장화,plate:강철 장화,clogs:나무 신,heels:굽 있는 구두,stocking:긴 양말", "맨발"),
@@ -31,12 +33,14 @@ export const SLOTS: SlotDef[] = [
   list("back", "등", "back", ["cloak", "accent"], "cape:긴 망토,mantle:짧은 망토,halfcape:한쪽 망토,torn:찢긴 망토,pack:배낭,quiver:화살통,shield:방패,lute:류트,bedroll:침낭,basket:바구니", "없음", "extra"),
   list("hand", "손", "waist", ["glove", "accent"], "short:짧은 장갑,long:긴 장갑,half:손가락 장갑,lace:레이스 장갑,gauntlet:강철 장갑,bracer:팔보호대,wrap:감은 천,bangle:팔찌", "맨손"),
   list("waist", "허리", "waist", ["belt", "accent"], "belt:넓은 허리띠,pouch:주머니 허리띠,potion:물약 허리띠,sash:묶은 천,cloth:긴 허리천,chain:사슬,apron:앞치마,bow:큰 리본", "없음"),
+  list("lock", "옆머리", "head", ["hair", "accent"], "long:길게 내린,short:뾰족한,braid:땋은,curl:말린,wavy:굽이치는,thick:두꺼운,tied:끈으로 묶은,bead:구슬을 꿴", "없음"),
+  list("pin", "머리 장식", "head", ["accent", "trim"], "ribbon:큰 리본,bow:옆 리본,clip:머리핀,flower:꽃,feather:깃털,band:머리띠,comb:빗 장식,star:별,leaf:잎사귀,braidband:땋은 띠", "없음"),
   { slot: "held", name: "도구", near: "all", colors: [], items: [[NONE, "맨손"], ["held-sword", "검"], ["held-hoe", "괭이"]] },
 ];
 /** 꾸미는 화면의 갈래. */
 export const TABS: { id: string; name: string; slots: Slot[] }[] = [
   { id: "preset", name: "차림", slots: [] }, { id: "body", name: "몸", slots: [] },
-  { id: "hair", name: "머리", slots: ["bang", "hair"] }, { id: "face", name: "얼굴", slots: ["face", "brow", "mouth", "mark", "beard", "ear"] },
+  { id: "hair", name: "머리", slots: ["bang", "lock", "hair", "pin"] }, { id: "face", name: "얼굴", slots: ["face", "brow", "mouth", "mark", "beard", "ear"] },
   { id: "wear", name: "옷", slots: ["top", "bottom", "shoes", "hand", "waist"] }, { id: "deco", name: "꾸밈", slots: ["deco", "extra", "back"] },
 ];
 /** 꾸미기에서 고르지 않는 칸. 머리에 쓰는 것은 나중에 장비로 들어간다 (모델과 맞춤 규칙은 그대로 둔다). 도구는 손에 든 것을 따른다. */
@@ -58,11 +62,11 @@ export const COLORS: { channel: Channel; name: string; items: string[] }[] = [
   { channel: "hat", name: "모자", items: ["#5b4f8f", "#3f5f9e", "#4f8fd0", "#a84040", "#c85d74", "#e58a5a", "#f0c75e", "#6fb58a", "#5d8a78", "#6d4f48", "#3f3a50", "#e8e2ec"] },
   { channel: "cloak", name: "망토", items: ["#c94f56", "#a84040", "#5b4f8f", "#3f5f9e", "#4f8fd0", "#5d8a78", "#6fb58a", "#f0c75e", "#e08a3c", "#6d4f48", "#3f3a50", "#e8e2ec"] },
 ];
-const NAKED: Look["parts"] = { face: "face-round", brow: "brow-soft", mouth: "mouth-smile", mark: NONE, hair: "hair-short", bang: "bang-short", ear: NONE, beard: NONE, top: "top-tunic", bottom: "bottom-pants", shoes: "shoes-boots", hat: NONE, deco: NONE, extra: NONE, back: NONE, hand: NONE, waist: NONE, held: NONE };
+const NAKED: Look["parts"] = { face: "face-round", brow: "brow-soft", mouth: "mouth-smile", mark: NONE, hair: "hair-short", bang: "bang-short", ear: NONE, beard: NONE, top: "top-tunic", bottom: "bottom-pants", shoes: "shoes-boots", hat: NONE, deco: NONE, extra: NONE, back: NONE, hand: NONE, waist: NONE, held: NONE, lock: NONE, pin: NONE };
 /** 나중에 갈라진 색은 갈라지기 전의 색을 따른다. */
 export const fillColors = (c: Partial<Look["colors"]>): Look["colors"] => ({ ...BASE, ...c, eye2: c.eye2 ?? c.eye ?? BASE.eye, hat: c.hat ?? c.top ?? BASE.top, cloak: c.cloak ?? c.accent ?? BASE.accent, tip: c.tip ?? c.hair ?? BASE.hair, streak: c.streak ?? c.hair ?? BASE.hair, glove: c.glove ?? "#8a6a52", belt: c.belt ?? "#7a4a34" });
 /** 차림은 사람 이름으로 부른다. 이름을 적지 않으면 그대로 주인공의 이름이 된다. */
-const preset = (name: string, parts: Partial<Look["parts"]>, colors: Partial<Look["colors"]>, size = 1, build = 1, pose = "idle") => ({ name, look: { parts: { ...NAKED, ...parts }, colors: fillColors(colors), size, build, pose } });
+const preset = (name: string, parts: Partial<Look["parts"]>, colors: Partial<Look["colors"]>, size = 1, build = 1, pose = "idle", sex: Sex = "") => ({ name, look: { parts: { ...NAKED, ...parts }, colors: fillColors(colors), size, build, pose, sex } });
 export const PRESETS: { name: string; look: Look }[] = [
   preset("레온", { face: "face-round", hair: "hair-short", bang: "bang-short", top: "top-tunic", bottom: "bottom-pants", shoes: "shoes-greaves", hand: "hand-half", held: "held-sword", brow: "brow-soft", mouth: "mouth-smile" }, { hair: "#f3d27a", top: "#4f8fd0", bottom: "#6d5a52", accent: "#c94f56" }),
   preset("이리스", { face: "face-sharp", hair: "hair-twin", bang: "bang-twin", top: "top-robe", bottom: "bottom-skirt", shoes: "shoes-boots", brow: "brow-flat", mouth: "mouth-smirk" }, { hair: "#b9a4ec", eye: "#c9506e", top: "#5b4f8f", bottom: "#5b4f8f", accent: "#f0c75e", shoe: "#5a4660", tip: "#f0a6b8" }, 0.95, 0.95),
@@ -80,15 +84,20 @@ export const PRESETS: { name: string; look: Look }[] = [
   preset("노라", { face: "face-gentle", brow: "brow-soft", mouth: "mouth-calm", bang: "bang-arch", hair: "hair-lowtwin", top: "top-corset", bottom: "bottom-plaid", shoes: "shoes-laced", hand: "hand-short", waist: "waist-pouch", held: "held-sword" }, { hair: "#a8483c", eye: "#5bb36a", top: "#4f6a50", trim: "#f6f2ff", bottom: "#8a3f3f", accent: "#f0c75e", shoe: "#5a4b46", glove: "#5a4b46" }, 0.97, 1, "stand-calm"),
   preset("펠릭스", { face: "face-half", brow: "brow-arch", mouth: "mouth-smirk", bang: "bang-sweep", hair: "hair-swept", top: "top-bard", bottom: "bottom-striped", shoes: "shoes-pointed", waist: "waist-sash", back: "extra-lute", extra: "extra-ribbon", held: "held-sword" }, { hair: "#d99a4e", eye: "#8a62cc", top: "#5b4f8f", bottom: "#5b4f8f", accent: "#c94f56", belt: "#c94f56", shoe: "#5a4660" }, 1.02, 0.95, "stand-easy"),
   preset("위니", { face: "face-down", brow: "brow-worry", mouth: "mouth-round", mark: "mark-star", bang: "bang-heavy", hair: "hair-verylong", top: "top-poncho", bottom: "bottom-bloomer", shoes: "shoes-stocking", back: "extra-bedroll", extra: "extra-beads", held: "held-sword" }, { hair: "#eceaf4", tip: "#8fc7e8", eye: "#5b4f8f", top: "#5d8a78", bottom: "#d8cdbb", accent: "#e08a3c", cloak: "#5d8a78", shoe: "#7a4a34" }, 0.92, 0.95, "stand-shy"),
+  preset("에이바", { face: "face-cat", brow: "brow-flat", mouth: "mouth-smirk", bang: "bang-oneside", hair: "hair-pixie", ear: "ear-stud", top: "top-leather", bottom: "bottom-tights", shoes: "shoes-cuffed", hand: "hand-half", waist: "waist-pouch", extra: "extra-bandana", held: "held-sword" }, { hair: "#2f2a3a", eye: "#c98a2e", top: "#5a5676", bottom: "#3f3a50", accent: "#c94f56", shoe: "#5a4b46", streak: "#c94f56" }, 0.98, 0.96, "stand-wary"),
+  preset("가렛", { face: "face-keen", brow: "brow-thick", mouth: "mouth-line", beard: "beard-stubble", bang: "bang-back", hair: "hair-dread", top: "top-ranger", bottom: "bottom-patched", shoes: "shoes-laced", hand: "hand-wrap", back: "extra-quiver", held: "held-sword" }, { skin: "#94603f", hair: "#5f4438", eye: "#8a5a3c", top: "#4f6a50", bottom: "#6d4f48", accent: "#e08a3c", shoe: "#5a4b46" }, 1.05, 1.06, "stand-easy"),
+  preset("엘레나", { face: "face-gentle", brow: "brow-long", mouth: "mouth-calm", bang: "bang-hime", hair: "hair-princess", pin: "pin-flower", top: "top-robe", bottom: "bottom-long", shoes: "shoes-leather", extra: "extra-necklace", held: "held-sword" }, { hair: "#4a4260", eye: "#8a62cc", top: "#3f5f9e", bottom: "#3f5f9e", accent: "#f0a6b8", tip: "#8a62cc" }, 0.98, 0.95, "stand-calm"),
+  preset("핀", { face: "face-round", brow: "brow-short", mouth: "mouth-grin", mark: "mark-tape", bang: "bang-split", hair: "hair-messy", top: "top-smith", bottom: "bottom-cargo", shoes: "shoes-tall", hand: "hand-bracer", held: "held-sword" }, { hair: "#e0705a", eye: "#5bb36a", top: "#d8c4a4", bottom: "#46507e", accent: "#f4b63e", shoe: "#7a4a34" }, 0.94, 1.02, "stand-proud"),
 ];
+for (const [i, sex] of [..."mfm-mmffmmmfmfmffmfm"].entries()) PRESETS[i].look.sex = sex === "-" ? "" : (sex as Sex);
 /** 앞머리와 어울리지 않는 머리: 살갗이 드러나 앞머리만 판처럼 뜬다. */
 export const BARE = new Set(["hair-shaved", "hair-bald", "hair-mohawk"]);
 /** 정수리를 덮는 모자. 윗머리를 숨긴다. */
 const COVER = new Set(["hat-straw", "hat-witch", "hat-hood", "hat-helm", "hat-feather", "hat-scarf", "hat-beret", "hat-tricorn", "hat-elf"]);
 /** 외형을 부품 목록으로. 챙 있는 모자를 쓰면 정수리와 윗머리를 숨긴다. */
-export const partsOf = (l: Look): string[] => ["body", ...(["face", "mark", "brow", "mouth", "hair", "bang", "ear", "beard", "bottom", "shoes", "top", "hand", "waist", "back", "extra", "hat", "deco", "held"] as const).map((k) => (k === "bang" && BARE.has(l.parts.hair) ? "" : l.parts[k]))].filter(Boolean);
+export const partsOf = (l: Look): string[] => ["body", ...(["face", "mark", "brow", "mouth", "hair", "bang", "lock", "pin", "ear", "beard", "bottom", "shoes", "top", "hand", "waist", "back", "extra", "hat", "deco", "held"] as const).map((k) => (k === "bang" && BARE.has(l.parts.hair) ? "" : l.parts[k]))].filter(Boolean);
 /** 옛 저장의 외형을 지금 꼴로 옮긴다. 꾸미기로 쓰던 모자는 벗긴다. 하나였던 머리와 얼굴, 장신구는 갈라진 칸으로 나눈다. */
-export function upgrade(q?: { parts?: Partial<Record<Slot, string>>; colors?: Partial<Look["colors"]>; size?: number; build?: number; pose?: string }): Look {
+export function upgrade(q?: { parts?: Partial<Record<Slot, string>>; colors?: Partial<Look["colors"]>; size?: number; build?: number; pose?: string; sex?: unknown }): Look {
   const p = { ...q?.parts }, known = (s: SlotDef, k?: string) => k !== undefined && s.items.some(([n]) => n === k);
   for (const k of Object.keys(p) as Slot[]) if (typeof p[k] !== "string") delete p[k];
   if (p.hair && p.bang === undefined) p.bang = p.hair.replace("hair-", "bang-");
@@ -104,6 +113,6 @@ export function upgrade(q?: { parts?: Partial<Record<Slot, string>>; colors?: Pa
   const within = (v: unknown, [lo, hi]: readonly number[]) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 1);
   const parts = { ...NAKED };
   for (const s of SLOTS) if (s.slot !== "hat" && known(s, p[s.slot])) parts[s.slot] = p[s.slot]!;
-  return { parts, colors: fillColors(good), size: within(q?.size, SIZE), build: within(q?.build, BUILD), pose: POSES.some(([k]) => k === q?.pose) ? q!.pose! : "idle" };
+  return { parts, colors: fillColors(good), size: within(q?.size, SIZE), build: within(q?.build, BUILD), pose: POSES.some(([k]) => k === q?.pose) ? q!.pose! : "idle", sex: q?.sex === "m" || q?.sex === "f" ? q.sex : "" };
 }
 export const hidden = (l: Look): string[] => (COVER.has(l.parts.hat) ? ["hairTop", "hairCrown"] : l.parts.hat === "hat-crown" ? ["hairTop"] : []);

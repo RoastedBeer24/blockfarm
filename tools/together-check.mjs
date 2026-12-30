@@ -85,7 +85,8 @@ await wait(1200);
 for (const p of [a, c]) await p.evaluate(() => window.__play.endNight());
 await wait(500);
 await Promise.all([a.screenshot({ path: "records/play/together-a.png" }), c.screenshot({ path: "records/play/together-b.png" })]);
-ok("서로 보인다", (await a.evaluate(() => window.__play.others.get(2).me.group.visible)) && (await c.evaluate(() => window.__play.others.get(1).me.group.visible)));
+// 아침에는 잠깐 다치지 않으며 깜박이므로, 보이는 순간이 있는지 본다
+ok("서로 보인다", (await until(a, () => window.__play.others.get(2).me.group.visible)) && (await until(c, () => window.__play.others.get(1).me.group.visible)));
 await c.close();
 ok("손님이 나가면 방장의 창에서 사라진다", await until(a, () => window.__play.world.now.players.length === 1 && window.__play.others.size === 0));
 ok("오류 없음", !errs.length, [...new Set(errs)].slice(0, 5).join(" | "));

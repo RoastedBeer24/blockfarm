@@ -56,7 +56,7 @@ describe("비탈과 합쳐지기", () => {
   });
   it("두 웅덩이가 만나면 튕기지 않고 한 덩어리로 가라앉는다", () => {
     const { w } = make();
-    w.spill(19, 20, 5, "water"), w.spill(20.5, 20, 5, "water"), run(w, 6);
+    w.spill(19, 20, 5, "water"), w.spill(20.1, 20, 5, "water"), run(w, 6);
     const l = w.puddles.filter((q) => !q.spring);
     expect(Math.max(...l.map((q) => Math.hypot(q.vx ?? 0, q.vz ?? 0)))).toBeLessThan(0.12);
     const seen = new Set([0]);

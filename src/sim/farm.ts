@@ -1,4 +1,5 @@
 // 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
+import { selfOf } from "./calling";
 import { DEPTH } from "./elements";
 import { DEFAULT, levelOf, maxHealth, maxStamina, mod, statsOf } from "./growth";
 import { calm } from "./matter";
@@ -293,7 +294,7 @@ export const farm = {
       body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
       loot: this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1] : [l.kind, n3(l.x), n3(l.z)])),
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
-      stats: { ...p.stats }, skills: { ...p.skills }, points: p.points,
+      self: selfOf(p), stats: { ...p.stats }, skills: { ...p.skills }, points: p.points,
       luck: this.luck, ice: n3(this.ice), snow: n3(this.snow),
       v: 3, lay: 1, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
@@ -314,6 +315,7 @@ export const farm = {
   },
   load(this: World, q: Save): void {
     const p = this.players[0], bag = q.bag as Partial<Bag>;
+    Object.assign(p, selfOf(q.self));
     (p.stats = { ...(q.stats ?? statsOf(DEFAULT)) }), (p.skills = { farm: 0, gather: 0, fight: 0, ...q.skills }), (p.points = q.points ?? 0), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     (this.day = q.day), (this.money = q.money), (p.can = q.can), (this.clock = q.clock ?? DAY.from);
     (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered }), (this.orders = []);

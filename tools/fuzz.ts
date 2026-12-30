@@ -22,7 +22,7 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
   /** 세간의 수: 가방, 바닥, 상자, 세상에 있는 것. 만들지 않았는데 늘면 어디선가 복제된 것이다. */
   const KIN=ALL.filter(k=>ITEM[k].place), tally=(k:any)=>p.bag[k]+(W.shipped[k]??0)+W.loot.reduce((a:number,l:any)=>a+(l.kind===k&&l.t<1e8?l.n??1:0),0)+W.solid.reduce((a:number,b:any)=>a+(b.gone<=0?(packOf(b)===k?1:0)+(b.store?.[k]??0):0),0);
   let made=false; let had:Record<string,number>={}; let day=W.day;
-  let keep:Partial<Input>={};
+  let keep:Partial<Input>={}; /** 앞서 잴 때도 떠 있던 것. 받치던 것이 막 없어진 순간은 다음에 다시 본다. */ const hung=new Map<number,number>();
   for(let n=0;n<60*60;n++){
     if(n%(8+I(30))===0) keep={mx:R()<.6?R()*2-1:0,mz:R()<.6?R()*2-1:0,run:R()<.4,wield:R()<.5?I(5):null,item:R()<.5?(R()<.3?"can":R()<.2?"bare":ALL[I(ALL.length)]) as any:null};
     const i:any={...IDLE,...keep}; const q=R();
@@ -46,7 +46,7 @@ for(let s=seed0;s<seed0+N&&Date.now()-t0<50000;s++){
       for(const v of [b.x,b.y,b.z,b.vx,b.vy,b.vz,b.mass])if(!Number.isFinite(v))note("물건 숫자 "+b.kind);
       if(b.fill&&(b.fill.kg<-1e-6||b.fill.kg>b.cap+1e-6||Math.abs(b.mass-KINDS[b.kind as "jar"].mass*WOODS[(b.wood??"oak") as "oak"].mass-b.fill.kg)>1e-6))note("담긴 양 "+b.kind+" "+b.fill.kg.toFixed(2));
       if(b.y<-0.01||b.y>12)note("높이 "+b.kind+" "+b.y.toFixed(1));
-      if(b.y>0.05&&!b.by&&!b.vy&&!b.vx&&!b.vz&&!b.foe&&!(b.still>0)&&!(b.fly>0)&&W.under(b.x,b.z,b.y,b)<b.y-0.05)note("떠 있음 "+b.kind); }
+      if(b.y>0.05&&!b.by&&!b.vy&&!b.vx&&!b.vz&&!b.foe&&!(b.still>0)&&!(b.fly>0)&&W.under(b.x,b.z,b.y,b)<b.y-0.05){ if(hung.get(b.id)===b.y)note("떠 있음 "+b.kind); hung.set(b.id,b.y); } else hung.delete(b.id); }
     for(const b of W.tiles) if(b.gone<=0&&(W.tileAt(b.x,b.z)!==b||(b.fix.blocks.length&&b.fix.blocks.every((q:any)=>q.off)))&&!(b.fix.name==="gate"&&b.open)) note("지은 것 어긋남 "+b.fix.name);
     for(const b of W.tiles) if(b.gone<=0&&((b.fix.name==="mulch")!==!!W.plotAt(b.x,b.z)||(b.fix.name==="mulch"&&W.plotAt(b.x,b.z).rich)||(b.brew&&W.binOf(b).all>30))) note("거름 어긋남 "+b.fix.name);
     for(const l of W.loot)if(!Number.isFinite(l.x+l.y+l.z)||l.y<-0.01)note("전리품");

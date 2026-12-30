@@ -19,6 +19,7 @@ export const HATS: Record<string, Hat> = {
   "hat-hood": { kind: "shell", from: 0.8, x: 6.7, front: 6.6, back: 6.5, top: 11.8 },
   "hat-helm": { kind: "shell", from: 3, x: 6.6, front: 6.4, back: 6.4, top: 11.8 },
   "hat-straw": CAP, "hat-witch": CAP, "hat-feather": CAP, "hat-beret": CAP, "hat-tricorn": CAP, "hat-elf": CAP, "hat-scarf": { ...CAP, from: 8.8 },
+  "pin-band": { kind: "ring", from: 0, x: 0, front: 0, back: 0, top: 0 }, "pin-braidband": { kind: "ring", from: 0, x: 0, front: 0, back: 0, top: 0 },
   "hat-band": { kind: "ring", from: 0, x: 0, front: 0, back: 0, top: 0 }, "hat-flowers": { kind: "ring", from: 0, x: 0, front: 0, back: 0, top: 0 }, "hat-circlet": { kind: "ring", from: 0, x: 0, front: 0, back: 0, top: 0 },
   "hat-crown": { kind: "perch", from: 0, x: 0, front: 0, back: 0, top: 0 }, "hat-cat": { kind: "perch", from: 0, x: 0, front: 0, back: 0, top: 0 }, "hat-rabbit": { kind: "perch", from: 0, x: 0, front: 0, back: 0, top: 0 }, "hat-horns": { kind: "perch", from: 0, x: 0, front: 0, back: 0, top: 0 },
 };
@@ -29,7 +30,7 @@ const spots = (g: THREE.BufferGeometry) => g.attributes.position as THREE.Buffer
 const mid = (l: number[], k: number) => l.sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))];
 
 export function fit(pieces: Piece[], hide: string[]): void {
-  const hat = pieces.filter((p) => p.name.startsWith("hat-")), ears = pieces.filter((p) => p.name.startsWith("ear-")), hair = pieces.filter((p) => /^(hair|bang)-/.test(p.name) && !hide.includes(p.bone));
+  const pins = pieces.filter((p) => /^pin-(?!band|braidband|ribbon)/.test(p.name)), bow = pieces.filter((p) => p.name === "pin-ribbon"), hat = pieces.filter((p) => p.name.startsWith("hat-") || p.name === "pin-band" || p.name === "pin-braidband"), ears = pieces.filter((p) => p.name.startsWith("ear-")), hair = pieces.filter((p) => /^(hair|bang|lock)-/.test(p.name) && !hide.includes(p.bone));
   // 등에 멘 것이 두꺼우면 긴 뒷머리는 그 바깥으로 흘러내린다. 어깨 위에서는 그대로고 아래로 갈수록 밀려난다
   const load = pieces.filter((p) => p.name.startsWith("extra-") && p.bone === "back"), tail = hair.filter((p) => p.bone === "hairBack" || p.bone === "hairEnd");
   if (load.length && tail.length) {
@@ -45,7 +46,7 @@ export function fit(pieces: Piece[], hide: string[]): void {
       }
     }
   }
-  if (!hat.length && !ears.length) return;
+  if (!hat.length && !ears.length && !pins.length && !bow.length) return;
   // 모자가 닿는 높이에서 머리의 반폭을 잰다. 삐친 가닥 하나에 끌려가지 않게 거의 바깥쪽 값을 쓴다
   const xs = [5.55], zs = [5.05], tops = [10.05], sides = [5.6];
   for (const p of hair) {
@@ -84,6 +85,17 @@ export function fit(pieces: Piece[], hide: string[]): void {
       }
     });
   }
+  // 머리 장식은 그 자리의 머리카락 바로 위에 얹힌다
+  if (pins.length) {
+    const near = Math.min(...pins.flatMap((p) => { const a = spots(p.skin); return Array.from({ length: a.count }, (_, i) => Math.abs(a.getX(i))); })), out = Math.max(under(pins, hair, -4), 5.75 - near * U);
+    for (const p of pins) for (const g of [p.skin, p.hull]) { const a = spots(g); for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) - out / U); }
+  }
+  if (bow.length) {
+    // 뒤통수의 리본: 그 높이의 머리카락 가운데 가장 뒤로 나온 데에 단다
+    let back = 5.05;
+    for (const p of hair) { const a = spots(p.skin); for (let i = 0; i < a.count; i++) { const y = a.getY(i) * U - N; if (y > 5 && y < 11.5 && Math.abs(a.getX(i)) * U < 4) back = Math.max(back, a.getZ(i) * U); } }
+    for (const p of bow) for (const g of [p.skin, p.hull]) { const a = spots(g); for (let i = 0; i < a.count; i++) a.setZ(i, a.getZ(i) + (back - 6.5) / U); }
+  }
   // 귀는 머리카락 밖으로 나온다
   const trinket = ears.filter((p) => TRINKET.has(p.name)), push = Math.max(trinket.length ? under(trinket, hair) : 0, Math.max(0, Math.min(2.4, side - 6.6))) / U;
   if (push) for (const p of ears) for (const g of [p.skin, p.hull]) {
@@ -94,7 +106,7 @@ export function fit(pieces: Piece[], hide: string[]): void {
 /** 귀에 다는 작은 것. 조금만 묻혀도 부스러기처럼 보인다. */
 const TRINKET = new Set(["ear-ring", "ear-stud", "ear-cuff"]);
 /** 귀걸이가 머리카락에 묻히는 깊이: 귀걸이가 있는 자리를 지나는 머리카락의 가장 바깥까지. */
-function under(ears: Piece[], hair: Piece[]): number {
+function under(ears: Piece[], hair: Piece[], least = 0): number {
   let y0 = 99, y1 = -99, z0 = 99, z1 = -99, x0 = 99;
   for (const p of ears) for (let a = spots(p.skin), i = 0; i < a.count; i++) (y0 = Math.min(y0, a.getY(i))), (y1 = Math.max(y1, a.getY(i))), (z0 = Math.min(z0, a.getZ(i))), (z1 = Math.max(z1, a.getZ(i))), (x0 = Math.min(x0, Math.abs(a.getX(i))));
   let far = 0;
@@ -109,5 +121,5 @@ function under(ears: Piece[], hair: Piece[]): number {
       }
     }
   }
-  return Math.max(0, Math.min(3.4, (far - x0) * U - 0.12));
+  return Math.max(least, Math.min(3.4, (far - x0) * U - 0.12));
 }

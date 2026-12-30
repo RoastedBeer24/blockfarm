@@ -201,6 +201,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #menu.look .swatches { max-width: 345px; gap: 4px; }
 #menu.look .swatches button, #menu.look .own { width: 25px; height: 25px; border-width: 2px; }
 #menu .grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 4px; align-content: start; grid-auto-rows: max-content; }
+#menu .grid.borns { grid-template-columns: 1fr 1fr; gap: 6px; }
+#menu .born { flex-direction: column; align-items: flex-start; gap: 2px; min-height: 0; padding: 4px 6px; text-align: left; line-height: 1.35; white-space: normal; }
+#menu .born b { font-size: 15px; }
+#menu .born span { font-size: 12px; font-weight: 500; }
+#menu .born small { font-size: 12px; color: #b4475f; }
+#menu .born.on { border-image-source: var(--slot-on); }
+#menu .stats em { font-style: normal; font-size: 12px; color: #3f8a4a; }
+#menu .hush { font-size: 12px; margin: 0 0 6px; }
 #menu .grid .tile { flex-direction: column; gap: 0; min-height: 0; padding: 0; justify-content: flex-start; font-size: 12px; line-height: 1.2; }
 #menu .tile img { width: 100%; aspect-ratio: 1; opacity: 0; transition: opacity 0.15s; }
 #menu .tile img.ok { opacity: 1; }
