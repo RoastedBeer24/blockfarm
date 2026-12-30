@@ -1,4 +1,5 @@
 // 계산이 다루는 것들의 모양과 숫자. 함수는 두지 않는다.
+import type { Attack } from "./brawl";
 import type { Guest, Raid, Report, Track } from "./visits";
 import type { Creature } from "./creatures";
 import type { ClassId, OriginId } from "./calling";
@@ -329,6 +330,8 @@ export interface Life {
   /** 막혔던 까닭에 다른 생물도 비켜 가는 때까지 (셈의 순간). */
   jam?: number;
   /** 농장에 들어온 야생동물의 일 (visits.ts). 뛰어넘는 길, 들이받는 울타리, 마지막 발자국. */
+  /** 덤비는 야생동물의 싸움 (brawl.ts): 지금과 지난번의 공격, 이번에 맞힌 사람, 이은 수, 쌓인 비틀거림, 포효한 수. */
+  act?: Attack; last?: Attack; hits?: number[]; chain?: number; poise?: number; roars?: number;
   raid?: Raid; leap?: [number, number, number, number]; block?: number; px?: number; pz?: number;
 }
 /** 던전 태그가 달린 지역. 몬스터는 여기서만 나오고 밖으로 쫓아 나오지 않는다. 동물의 풀밭도 같은 틀을 쓴다. */
@@ -365,11 +368,13 @@ export interface Puddle { id: number; x: number; z: number; r: number; t: number
 export type Happening =
   | { type: "swing"; who: number; move: Blow; yaw: number }
   | { type: "knock"; target: number; x: number; y: number; z: number }
-  | { type: "faint" | "rise" | "vault" | "charge" | "flap"; target: number }
+  | { type: "faint" | "rise" | "vault" | "flap" | "reel"; target: number }
+  | { type: "charge"; target: number; act: Attack }
+  | { type: "warn"; target: number; kind: Guest; act: Attack }
   /** 야생동물: 숲에서 소리가 났다, 들어왔다, 돌아갔다, 예고, 놀람, 씹기, 앉을 데가 없다, 먹었다, 부딪혔다. */
   | { type: "near"; kind: Guest; x: number; z: number }
   | { type: "guest"; kind: Guest; n: number }
-  | { type: "left" | "warn" | "spook" | "munch" | "cry"; target: number; kind: Guest }
+  | { type: "left" | "spook" | "munch" | "cry"; target: number; kind: Guest }
   | { type: "singe"; x: number; y: number; z: number; item: Item; done: boolean }
   | { type: "trashed"; who: number; item: Item; n: number }
   | { type: "balk"; target: number; x: number; z: number }

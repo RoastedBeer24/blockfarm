@@ -128,7 +128,7 @@ const out = await Promise.all(jobs.map(async (job) => {
       await o.wear([kind]);
       v.look("slime");
       let a = 0, s = 0;
-      for (const clip of ["idle", "graze", "walk", "run", "down", "warn", "maul", "stare", "shake", "fly", "glide"]) {
+      for (const clip of ["idle", "graze", "walk", "run", "down", "warn", "maul", "dip", "gore", "windup", "swipe", "brace", "roar", "crouch", "pounce", "dizzy", "stare", "shake", "fly", "glide"]) {
         if (!o.actions.has(clip)) continue;
         o.play(clip, 1, 0);
         for (let k = 0; k < 7; k++) o.update(0.05);

@@ -279,6 +279,7 @@ export const combat = {
       n += more;
     }
     if ((b.left -= n) <= 0) b.life ? this.slay(b) : b.state.burn <= 0 ? this.lose(b, "broke") : b.fill?.liquid === "oil" && b.fill.kg > 1 ? this.blast(b) : this.lose(b, "ash");
+    else if (b.life?.raid) this.rattle(b, n);
   },
   /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */
   /** 다친다. blow면 막아 낼 수 있는 타격이다 (몬스터가 덮치거나 던진 것에 맞을 때). */

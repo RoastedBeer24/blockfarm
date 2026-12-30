@@ -30,6 +30,7 @@ import { beast } from "./beast";
 import { creatures } from "./creatures";
 import { route } from "./route";
 import { aloft, fowl } from "./fowl";
+import { brawl } from "./brawl";
 import { raid } from "./raid";
 import { type Gap, type Guest, type Track, visits } from "./visits";
 import { chest } from "./chest";
@@ -41,7 +42,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}

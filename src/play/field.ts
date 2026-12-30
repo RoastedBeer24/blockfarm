@@ -2,9 +2,10 @@
 import { PRINT } from "./prints";
 import type { Track } from "../sim/visits";
 import type { Mood } from "../sim/types";
+import { PATTERNS } from "../sim/brawl";
 import { familyOf } from "../sim/creatures";
 import { type ArtId, shielded } from "../sim/arts";
-import { World, type Body, type Life, TICK } from "../sim/world";
+import { World, type Body, type Life, dirOf, KINDS, TICK } from "../sim/world";
 import * as THREE from "three";
 import { SURFACE } from "../sim/pond";
 import { sinks, draft, heavyItem } from "../sim/soak";
@@ -141,7 +142,19 @@ function vital(g: { bar: HTMLElement | null }, b: Body, p: THREE.Vector3, high: 
   if (g.bar) g.bar.hidden = b.left >= b.hp;
 }
 /** 걷는 생물: 하는 일에 맞는 동작을 돌린다. 발은 실제로 나아가는 빠르기에 맞춘다. */
-export function beasts(dt: number, w: World, burning: Fire[]): void {
+/** 덤비는 동물이 칠 자리. 예고하는 동안 점점 커지고, 치는 동안 그대로 있다. */
+function menace(b: Body, f: Life, w: World, marks: Parameters<Fx["aim"]>[0]): void {
+  const q = f.act && PATTERNS[b.kind as "bear"]?.[f.act], last = q?.hits.at(-1);
+  // 포효는 다치게 하지 않으니 표시하지 않는다
+  if (!q || !last?.hurt || (f.mood !== "warn" && (f.mood !== "charge" || f.t > last.to))) return;
+  const k = f.mood === "warn" ? 0.4 + 0.6 * Math.min(1, f.t / f.wait) : 1, [dx, dz] = dirOf(f.yaw), nose = b.r + KINDS[b.kind].long!, y = b.y, p = w.players.find((o) => o.id === f.prey), put = (d: number, r: number): void => void marks.push({ x: b.x + dx * d, y, z: b.z + dz * d, r: r * k, kind: "danger" });
+  // 돌진: 앞으로 달려갈 길을 줄로 보인다. 벽 너머는 보이지 않는다
+  if (f.act === "charge") { for (let i = 0; i < 5; i++) { const d = nose + 0.35 + i * 1.05; if (w.walls.between(b.x, b.z, b.x + dx * d, b.z + dz * d, y + 0.5)) break; put(d, 0.5 - i * 0.03); } return; }
+  // 내달려 덮치는 것은 멈출 자리에, 제자리에서 치는 것은 코앞에
+  const far = q.lunge && f.act !== "swipe" && f.mood === "warn" && p ? Math.max(0, Math.min((q.lunge.to - q.lunge.from) * q.lunge.pace, w.gapTo(b, p))) : 0;
+  put(nose + far + last.reach * 0.45, last.reach * 0.75 + 0.45);
+}
+export function beasts(dt: number, w: World, burning: Fire[], marks: Parameters<Fx["aim"]>[0]): void {
   const list = w.bodies.filter((b) => b.life && b.gone <= 0 && familyOf(b).gait !== "hop");
   for (const [id, g] of herd) if (!list.some((b) => b.id === id)) {
     // 쓰러뜨린 것은 옆으로 넘어가 잠깐 누웠다가 땅으로 꺼진다
@@ -164,12 +177,13 @@ export function beasts(dt: number, w: World, burning: Fire[]): void {
     if (b.still > 0) o.position.x += Math.sin(performance.now() / 9) * 0.03;
     o.rotation.y += Math.atan2(Math.sin(f.yaw - o.rotation.y), Math.cos(f.yaw - o.rotation.y)) * Math.min(1, dt * 12);
     // 붙잡히면 버둥거리고, 쉬는 동안은 풀을 뜯다가 가끔 고개를 든다. 사람을 보고 있을 때는 뜯지 않는다
-    const r = f.raid, wild0: Partial<Record<Mood, string>> = { down: "down", fly: r?.phase === "circle" && Math.sin(drawnAt() * 1.3 + b.id) > 0.2 ? "glide" : "fly", vault: "run", eat: b.kind === "bear" && r?.goal?.what === "plot" ? "shake" : "graze", stare: "stare", warn: "warn", charge: b.kind === "bear" ? "maul" : "run", ram: b.kind === "bear" ? "shake" : "warn" };
+    const r = f.raid, wild0: Partial<Record<Mood, string>> = { down: "down", fly: r?.phase === "circle" && Math.sin(drawnAt() * 1.3 + b.id) > 0.2 ? "glide" : "fly", vault: "run", eat: b.kind === "bear" && r?.goal?.what === "plot" ? "shake" : "graze", stare: "stare", warn: { charge: "warn", gore: "dip", maul: "warn", swipe: "windup", roar: "brace", pounce: "crouch" }[f.act ?? "maul"], charge: { charge: "run", gore: "gore", maul: "maul", swipe: "swipe", roar: "roar", pounce: "pounce" }[f.act ?? "maul"], ...(PATTERNS[b.kind as "bear"] && { stun: "dizzy" }), ram: b.kind === "bear" ? "shake" : "warn" };
     const go = held ? "run" : r && wild0[f.mood] ? wild0[f.mood]! : f.mood === "down" ? "down" : v > 2 ? "run" : v > 0.25 && f.mood !== "stun" ? "walk" : f.mood === "idle" && !f.prey && (!r || (f.wait > 1.2 && f.t > 0.5)) && (Math.floor(drawnAt() / 4) + b.id) % 3 ? "graze" : "idle";
     g.actor.play(go, go === "run" ? (held ? 0.8 : f.mood === "vault" ? 0.55 : v / 3.4) : go === "walk" ? v / 1.05 : 1, 0.2);
     g.actor.tint(b.state.ice ? "ice" : null, 1);
     g.actor.update(b.still > 0 || b.state.ice ? 0 : dt);
     if (b.state.burn > 0) for (const k of [-1, 1]) burning.push({ x: o.position.x + Math.sin(f.yaw) * 0.25 * k, y: o.position.y + 0.6, z: o.position.z + Math.cos(f.yaw) * 0.25 * k, s: 0.55, key: `b${b.id}${k}` });
+    menace(b, f, w, marks);
     vital(g, b, o.position, b.h + 0.4);
   }
 }

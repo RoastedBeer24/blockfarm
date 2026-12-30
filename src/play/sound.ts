@@ -238,6 +238,11 @@ export class Sound {
     }
     this.near = was;
   }
+  /** 짧게 으르렁거린다. */
+  growl(near: number): void {
+    const was = this.near;
+    (this.near = near), this.tone(0.45, 96, 60, 0.3, "sawtooth"), this.tone(0.45, 62, 44, 0.28, "square"), this.air(0.45, 460, 200, 0.4, 1.1), (this.near = was);
+  }
   /** 날개 치는 소리. */
   flap(): void {
     for (const s of [0, 0.09, 0.18]) setTimeout(() => this.air(0.07, 900, 420, 0.3, 1.2), s * 1000);

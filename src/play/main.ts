@@ -226,7 +226,7 @@ function draw(dt: number, k: number): void {
     if (b.state.burn > 0 && b.gone <= 0) burning.push({ x: b.x, y: b.y + 0.02, z: b.z, s: 0.42 + Math.sin(n * 7) * 0.08, key: `g${n}` });
   });
   const marks: Parameters<Fx["aim"]>[0] = [];
-  jelly(dt, w, burning, marks), beasts(dt, w, burning), prints(w);
+  jelly(dt, w, burning, marks), beasts(dt, w, burning, marks), prints(w);
   fixtures(dt, w, burning);
   loot(w);
   volley(w, burning, k);

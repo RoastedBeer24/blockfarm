@@ -158,7 +158,10 @@ export const creatures = {
     f.jolt = 1;
     if (f.mood === "down" || aloft(b)) return;
     // 덤비는 야생동물은 얻어맞으면 성을 낸다. 내닫는 동안은 멈추지 않는다
-    if (f.raid && by && wild(b)) f.raid.angry = 6;
+    if (f.raid && by && wild(b)) this.enrage(f, by);
+    // 몸이 무거워 한 대로는 움찔하지 않는다. 비틀거림은 맞은 만큼 쌓인다 (brawl.ts의 rattle)
+    // 온몸이 굳을 만한 것(고함, 감전)은 크게 쌓인다
+    if (f.raid && wild(b)) return void (t >= 1 && this.rattle(b, b.hp * t * 0.06));
     if (f.mood === "charge") return;
     // 맞으면 때린 쪽을 돌아본다. 온순한 것은 정신이 들면 달아난다
     if (by && !wild(b)) this.startle(b, by.x, by.z);
