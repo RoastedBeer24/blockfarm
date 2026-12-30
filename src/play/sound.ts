@@ -207,6 +207,10 @@ export class Sound {
     this.tone(0.5, 620, 940, 0.16);
     this.air(0.3, 3000, 5200, 0.14, 4);
   }
+  /** 물뿌리개의 물줄기가 떨어지는 소리. */
+  sprinkle(): void {
+    this.air(0.13, 3800, 2200, 0.16, 1.2);
+  }
   splash(): void {
     this.air(0.4, 1500, 380, 0.7, 0.7);
   }

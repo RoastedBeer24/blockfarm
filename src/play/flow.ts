@@ -28,7 +28,7 @@ import { options } from "./options";
 import { maxMana } from "../sim/spells";
 import { type Item, ITEM } from "../sim/items";
 import { dateName } from "../sim/season";
-import { controls, $, bag, START, YARD, SPRINGS, farm, plants, felling, props, gels, herd, renderer, world, ZONES, POND, PLACES, stage, works, pools, above, fx, weather, lootA, scene, lootOf, myself, builds, bowls, filled, flames, bowl, look, look0, sound, view, me, now } from "./core";
+import { controls, $, bag, START, YARD, SPRINGS, farm, plants, felling, props, gels, herd, renderer, world, ZONES, POND, PLACES, stage, works, pools, above, fx, rills, weather, lootA, scene, lootOf, myself, builds, bowls, filled, flames, bowl, look, look0, sound, view, me, now } from "./core";
 import { dress, apply, dressDoll, booth, eye } from "./room";
 import { PHOTOS, say } from "./panel";
 import { rippleAt, tick } from "./happen";
@@ -70,7 +70,7 @@ export const ready = Promise.all([farm.fill(clear, extra), plants.load(), fellin
     }
     for (const n of scar.keys()) farm.fixed[n].stand.char(farm.fixed[n].i, 0, 0), farm.pose(n, 1);
     felling.clear();
-    scar.clear(), leafy.clear(), growing.clear(), works.clear(), clearFilms(), depths.clear(), afloat.clear(), (now.gusts = []), (now.darts = []);
+    scar.clear(), leafy.clear(), growing.clear(), works.clear(), clearFilms(), rills.clear(), depths.clear(), afloat.clear(), (now.gusts = []), (now.darts = []);
     farm.wild.forEach((_, n) => farm.grow(n, 1));
     pools.clear(), above.clear(), fx.clear(), weather.clear(), wipe(), setDown(), endNight();
     (now.dressed = ""), (now.stripped = null);
@@ -94,7 +94,11 @@ export const ready = Promise.all([farm.fill(clear, extra), plants.load(), fellin
     bowl(n, d.kind, d.stand);
   });
   fx.land = (x, z) => (high(x, z) > 0 ? RISE : 0);
+  fx.onHit = (b) => rills.strike(b.x, b.y, b.z, b.vx, b.vy, b.vz, b.c.r < 0.4 && b.c.b < 0.2, b.spin ? 0 : 0.24);
+  rills.onSplat = (x, y, z, nx, nz, oil) => fx.splat(x, y, z, nx, nz, oil);
+  rills.onGround = (x, y, z, oil) => ((y > RISE / 2 ? above : pools).dab(x, z, 0.12, oil), fx.onDrop(x, y, z));
   fx.onDrop = (x, y, z) => {
+    (y > RISE / 2 ? above : pools).dab(x, z, 0.09, false);
     if (world.now!.puddles.some((q) => level(q, y) && Math.hypot(x - q.x, z - q.z) < q.r)) rippleAt(x, y, z, 0.5);
   };
   look(1, START.x, START.z);

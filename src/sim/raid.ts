@@ -1,11 +1,13 @@
 // 농장에 들어온 걷는 동물의 행동: 먹을 것을 찾아가고, 울타리를 넘거나 부수고, 겁먹으면 달아나고, 몰리면 덤빈다. World에 붙는 함수들이다.
 import { become, type CreatureDef } from "./creatures";
 import { type Body, dirOf, type Life, type Player, spine, TICK, turnTo, yawOf } from "./types";
-import type { Guest } from "./visits";
+import { type Guest, LINGER } from "./visits";
 import type { World } from "./world";
 
 /** 덤비는 방법: 알아채는 거리, 예고하는 시간, 내닫는 시간과 빠르기, 피해. */
 const TEMPER: Partial<Record<Guest, { near: number; warn: number; dash: number; pace: number; hurt: number }>> = { boar: { near: 2.3, warn: 0.75, dash: 0.95, pace: 7.4, hurt: 14 }, bear: { near: 3.7, warn: 1.35, dash: 0.62, pace: 7.2, hurt: 34 } };
+/** 이만큼 놀라면 아주 돌아간다. */
+const ENOUGH = 4;
 /** 한 입에 걸리는 시간. */
 const BITE: Record<Guest, number> = { crow: 6, gorani: 4, boar: 5, bear: 3.5 };
 export const raid = {
@@ -86,7 +88,8 @@ export const raid = {
       if (f.t < f.wait) return;
       if (this.devour(kind, q, b.id) && !(kind === "bear" && q.what === "plot")) r.full--;
       r.goal = undefined;
-      if (r.full <= 0) r.leave = true;
+      // 배가 차면 조금 더 어슬렁거리다 돌아간다
+      if (r.full <= 0) (r.sated = true), (r.t = Math.min(r.t, LINGER));
       return become(f, "idle", 0.5);
     }
     if (f.mood === "ram") {
@@ -113,21 +116,22 @@ export const raid = {
   scheme(this: World, b: Body, f: Life, kind: Guest): void {
     const r = f.raid!, gap = this.gaps[r.gap], go = (way: [number, number][]) => ((f.path = way), (f.stuck = 0), become(f, r.leave ? "run" : "walk"));
     if (!r.leave) {
-      for (const q of this.lures(kind, b.x, b.z).slice(0, 3)) {
+      if (!r.sated) for (const q of this.lures(kind, b.x, b.z).slice(0, 3)) {
         if (this.solid.some((o) => o !== b && o.life?.raid?.goal?.id === q.id && o.gone <= 0)) continue;
         const reach = q.what === "loot" ? 0.7 : q.what === "chest" || kind === "bear" ? 1.6 : 0.95;
         if (Math.hypot(q.x - b.x, q.z - b.z) < reach + 0.15) return (r.goal = q), become(f, "eat", BITE[kind]);
         const way = this.trespass(kind, () => this.route(b, q.x, q.z, reach, 5000, 70));
         if (way) return go(way);
       }
-      // 먹을 만한 것이 없으면 밭 쪽으로 한 번 어슬렁거려 보고 돌아간다
-      const field = r.looked ? [] : this.sown(), hub = field[Math.floor(field.length / 2)];
-      if (hub && gap) {
+      // 먹을 만한 것이 없으면 밭 쪽으로 한 번 가 보고, 그다음에는 풀을 뜯으며 돌아다닌다
+      if (!r.looked && gap) {
         r.looked = true;
-        const k = Math.min(1, 9 / (Math.hypot(hub.x - b.x, hub.z - b.z) || 1)), way = this.route(b, b.x + (hub.x - b.x) * k, b.z + (hub.z - b.z) * k, 2);
+        const d = Math.hypot(r.hx! - b.x, r.hz! - b.z) || 1, k = Math.max(0, d - 4.5) / d, way = k > 0 && this.trespass(kind, () => this.route(b, b.x + (r.hx! - b.x) * k, b.z + (r.hz! - b.z) * k, 1.5, 5000, 70));
         if (way) return go(way);
       }
-      r.leave = true;
+      if (f.wait < 1.2) return become(f, "idle", 2.5 + this.dice() * 4);
+      for (let i = 0; i < 3; i++) { const at = this.haunt(kind, (b.x + r.hx!) / 2, (b.z + r.hz!) / 2, 9), way = at && this.route(b, at[0], at[1], 1.2, 1500, 16); if (way) return go(way); }
+      return become(f, "idle", 2 + this.dice() * 2);
     }
     if (!gap) return void (b.gone = 1e9);
     if (Math.hypot(b.x - gap.x, b.z - gap.z) < 1.3) return this.vault(b, f, gap.x + gap.dx * 3.4, gap.z + gap.dz * 3.4, 0.9);
@@ -137,11 +141,11 @@ export const raid = {
     if (r.t < -40 && !this.players.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < 16)) b.gone = 1e9;
     become(f, "idle", 1);
   },
-  /** 놀라 달아난다. 두 번 놀라면 아주 돌아간다. */
+  /** 놀라 달아난다. 거듭 놀라면 아주 돌아간다. */
   spook(this: World, b: Body, f: Life, x: number, z: number): void {
     const r = f.raid!;
     (r.goal = undefined), (f.tx = x), (f.tz = z), (f.shy = 0), (f.cool = 0.9);
-    if (++r.scares >= 2) r.leave = true;
+    if (++r.scares >= ENOUGH) r.leave = true;
     const way = this.trespass(b.kind as Guest, () => this.refuge(b, x, z, 6));
     this.events.push({ type: "spook", target: b.id, kind: b.kind as Guest });
     way.length ? ((f.path = way), (f.stuck = 0), become(f, "run")) : become(f, "idle", 0.3);

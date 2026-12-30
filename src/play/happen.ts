@@ -9,7 +9,7 @@ import { SKILLS } from "../sim/growth";
 import { ARTS } from "../sim/arts";
 import { JOBS } from "../sim/jobs";
 import { CAN } from "../sim/stuff";
-import { NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now, withEul } from "./core";
+import { NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, rills, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now, withEul } from "./core";
 import { read } from "./acts";
 import { dress } from "./room";
 import { number, say, peruse } from "./panel";
@@ -138,7 +138,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
     } else if (e.type === "logs") {
       sound.smash(false), fx.shards(e.x + e.dx * 1.4, 0.2, e.z + e.dz * 1.4, "wood");
       for (let k = 1; k < 4; k++) fx.leaves(e.x + e.dx * (k + 0.4), 0.3, e.z + e.dz * (k + 0.4), 10, e.coal ? SOOT : treeAt(e.x, e.z));
-    } else if (e.type === "cascade") fx.pour(e.x, e.y, e.z, e.x1, e.z1, e.liquid === "oil", e.y > 1 ? 14 : 7, e.y > 1 ? 3 : 0), rippleAt(e.x1, 0, e.z1, 1.4), Math.hypot(e.x - p.x, e.z - p.z) < 9 && sound.drip();
+    } else if (e.type === "cascade") e.film === undefined ? fx.pour(e.x, e.y, e.z, e.x1, e.z1, e.liquid === "oil", e.y > 1 ? 14 : 7, e.y > 1 ? 3 : 0) : rills.shed(w.bodies[e.film], e.x, e.y, e.z, e.x1, e.z1, e.liquid === "oil"), rippleAt(e.x1, 0, e.z1, 1.4), Math.hypot(e.x - p.x, e.z - p.z) < 9 && sound.drip();
     else if (e.type === "made") sound.got(1), number(p.x, p.z, `${ITEM[e.item].name} +${e.amount}`, "heal", p.y), fx.dust(p.x - Math.sin(p.yaw) * 0.6, p.z - Math.cos(p.yaw) * 0.6, p.y);
     else if (e.type === "built") (sooty[e.target] = 0), sound.bump(5), fx.dust(body(e.target).x, body(e.target).z, body(e.target).y);
     else if (e.type === "stowed") sound.got(0);
@@ -284,7 +284,9 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "flap") { const b = body(e.target); sound.near = loudness(b.x, b.z), sound.flap(), (sound.near = 1), fx.leaves(b.x, b.y + 0.3, b.z, 5, ["#4a4763", "#6a6390"]); }
     else if (e.type === "munch") { const b = body(e.target); e.kind === "boar" ? (fx.dust(b.x - Math.sin(b.life!.yaw) * 0.6, b.z - Math.cos(b.life!.yaw) * 0.6, 0), Math.hypot(b.x - p.x, b.z - p.z) < 9 && sound.dig()) : fx.leaves(b.x - Math.sin(b.life!.yaw) * 0.5, 0.25, b.z - Math.cos(b.life!.yaw) * 0.5, 4, ["#5fa84f", "#7cc25e"]); }
     else if (e.type === "eaten") { fx.leaves(e.x, 0.3, e.z, 12, e.kind === "boar" ? ["#5b4334", "#7a5b43"] : ["#5fa84f", "#7cc25e"]); if (e.crop) Math.hypot(e.x - p.x, e.z - p.z) < 14 && say(`${NAMES[e.kind]}${e.kind === "bear" ? "이" : "가"} ${e.kind === "bear" ? `${CROPS[e.crop].name} 나무를 흔들었다` : `${withEul(CROPS[e.crop].name)} ${e.kind === "gorani" ? "뜯어 먹었다" : "먹어 치웠다"}`}`, 3); }
-    else if (e.type === "balk") Math.hypot(e.x - p.x, e.z - p.z) < 18 && say("까마귀가 내려앉지 못하고 돌아갔다", 3);
+    else if (e.type === "singe") e.done ? (fx.sparks(e.x, e.y + 0.1, e.z, 8), Math.hypot(e.x - p.x, e.z - p.z) < 7 && say(`${ITEM[e.item].name}${withEul(ITEM[e.item].name).endsWith("을") ? "이" : "가"} 불에 탔다`, 3)) : fx.sparks(e.x, e.y + 0.1, e.z, 2);
+    else if (e.type === "trashed") e.who === w.self && (sound.bump(4), say(`${ITEM[e.item].name} ${e.n}개를 버렸다. 쓰레기통을 누르면 되찾는다`, 3));
+    else if (e.type === "balk") Math.hypot(e.x - p.x, e.z - p.z) < 18 && say("까마귀가 밭에 내려앉지 못한다", 3);
     else if (e.type === "barge") fx.dust(p.x, p.z, p.y), sound.shove(), e.who === w.self && say("고라니가 밀치고 지나갔다", 3);
     else if (e.type === "faint") { const b = body(e.target); fx.dust(b.x, b.z, b.y), sound.bump(6), Math.hypot(b.x - p.x, b.z - p.z) < 11 && say(`${NAMES[b.kind]}${b.kind === "bear" ? "이" : "가"} 쓰러졌다. 조금 쉬면 일어난다`, 4); }
     else if (e.type === "rise") { const b = body(e.target); fx.motes(b.x, b.y + 0.6, b.z, 8, HOLY); }

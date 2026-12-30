@@ -21,6 +21,8 @@ export const fowl = {
       if (b.y > this.under(b.x, b.z, b.y, b) + 0.03) return;
       if (f.mood !== "eat") return void (f.t >= f.wait && this.takeoff(b, f));
       const q = r.goal!, t = this.bodies[q.id];
+      // 먹을 것이 없어 쉬는 중: 땅을 쪼다가 날아오른다
+      if (q.what === "rest") return void (f.t >= f.wait && ((r.scares -= 1), this.takeoff(b, f)));
       if (t.gone > 0) return this.takeoff(b, f);
       f.yaw += turnTo(f.yaw, yawOf(q.x - b.x, q.z - b.z)) * 0.2;
       if ((this.n + b.id) % 40 === 0) this.events.push({ type: "munch", target: b.id, kind: "crow" });
@@ -36,10 +38,10 @@ export const fowl = {
       (tx = b.x + dx * 4), (tz = b.z + dz * 4), (high = 11), (pace = 6.4);
       if (b.y > 9 || b.x < -6 || b.z < -6 || b.x > this.wide + 6 || b.z > this.deep + 6) return void ((b.gone = 1e9), this.events.push({ type: "left", target: b.id, kind: "crow" }));
     } else if (r.phase === "land") {
-      const q = r.goal!, d = Math.hypot(q.x - b.x, q.z - b.z);
-      if (this.bodies[q.id].gone > 0 || this.watched("crow", q.x, q.z) || this.players.some((p) => Math.hypot(p.x - q.x, p.z - q.z) < SHY)) return void ((r.goal = undefined), (r.phase = "circle"), become(f, "fly", 2));
-      (tx = q.x), (tz = q.z), (high = Math.min(b.y, Math.max(0, (d - 0.35) * 0.9))), (pace = Math.max(1.6, Math.min(5.2, d * 2)));
-      if (d < 0.42 && b.y < 0.25) return void ((b.y = 0), (b.vx = b.vy = b.vz = 0), become(f, "eat", 6));
+      const q = r.goal!, d = Math.hypot(q.x - b.x, q.z - b.z), rest = q.what === "rest", on = rest ? this.walls.floor(q.x, q.z, 3) : 0;
+      if ((!rest && this.bodies[q.id].gone > 0) || this.watched("crow", q.x, q.z) || this.players.some((p) => Math.hypot(p.x - q.x, p.z - q.z) < SHY)) return void ((r.goal = undefined), (r.phase = "circle"), become(f, "fly", 2));
+      (tx = q.x), (tz = q.z), (high = Math.min(b.y, on + Math.max(0, (d - 0.35) * 0.9))), (pace = Math.max(1.6, Math.min(5.2, d * 2)));
+      if (d < 0.42 && b.y < on + 0.25) return void ((b.y = on), (b.vx = b.vy = b.vz = 0), become(f, "eat", rest ? 5 + this.dice() * 6 : 6));
     } else {
       // 밭 위를 맴돌며 내려앉을 자리를 본다
       const a = this.n * TICK * 1.05 + b.id * 2.1;
@@ -48,9 +50,14 @@ export const fowl = {
         const taken = (id: number) => this.solid.some((o) => o !== b && o.kind === "crow" && o.gone <= 0 && o.life?.raid?.goal?.id === id);
         const q = r.full > 0 ? this.lures("crow", r.hx!, r.hz!).find((g) => !taken(g.id) && Math.hypot(g.x - r.hx!, g.z - r.hz!) < 12 && !this.players.some((p) => Math.hypot(p.x - g.x, p.z - g.z) < SHY + 0.6)) : undefined;
         if (q) (r.goal = q), (r.phase = "land"), become(f, "fly");
-        // 앉을 데가 없으면 조금 더 맴돌다 돌아간다
-        else if (r.scares++ >= 2) (r.phase = "away"), this.events.push({ type: "balk", target: b.id, x: b.x, z: b.z });
-        else become(f, "fly", 4);
+        else {
+          // 쪼아 먹을 데가 없으면 둘레의 땅이나 바위, 울타리 위에 내려앉아 쉰다
+          if (!r.looked && this.sown().length) this.events.push({ type: "balk", target: b.id, x: b.x, z: b.z });
+          const at = this.haunt("crow", r.hx!, r.hz!, 9);
+          r.looked = true;
+          if (at && !this.players.some((p) => Math.hypot(p.x - at[0], p.z - at[1]) < SHY + 1)) (r.goal = { what: "rest", id: -1, x: at[0], z: at[1] }), (r.phase = "land"), become(f, "fly");
+          else become(f, "fly", 2);
+        }
       }
     }
     const want = yawOf(tx - b.x, tz - b.z), turn = Math.max(-1, Math.min(1, turnTo(f.yaw, want) * 3)) * 3.4 * TICK;
@@ -63,7 +70,7 @@ export const fowl = {
   takeoff(this: World, b: Body, f: Life): void {
     const r = f.raid!;
     r.goal = undefined;
-    if (r.phase !== "away") r.phase = ++r.scares >= 2 ? "away" : "circle";
+    if (r.phase !== "away") r.phase = ++r.scares >= 3 ? "away" : "circle";
     f.shy = 0;
     // 놀란 쪽의 반대로 난다
     const p = this.players.filter((q) => !q.down).sort((a, c) => Math.hypot(a.x - b.x, a.z - b.z) - Math.hypot(c.x - b.x, c.z - b.z))[0];

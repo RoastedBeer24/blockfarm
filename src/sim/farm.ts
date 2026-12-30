@@ -12,7 +12,7 @@ import { type Bag, type Crop, type CropDef, CROPS, isCrop, type Item, ITEM } fro
 import { seasonOf, WINTER } from "./season";
 import type { Block } from "./shape";
 import { LASTING } from "./hoist";
-import { CAN, DASH, DAY, type Liquid } from "./stuff";
+import { CAN, DASH, SHOWER, DAY, type Liquid } from "./stuff";
 import { type Body, fold, nameOf, type Night, type Player, RULES, type Save, TICK } from "./types";
 import { isTile, TILES } from "./tiles";
 import { ASHY, stepOf } from "./manure";
@@ -168,7 +168,7 @@ export const farm = {
     // 몸에 불이 붙었으면 제게도 뿌려 끈다
     this.drench(x, z, 0.35, "water", p.state.burn > 0 ? 0 : p.id, DEPTH.fall);
     if (plot) dry && this.gain(p, "farm", 1), (plot.moist = true);
-    else this.spill(x, z, 0.5, "water", 0, 0, DEPTH.fall);
+    else this.spill(x, z, SHOWER, "water", 0, 0, DEPTH.fall);
   },
   /** 물뿌리개를 채운다. 우물과 샘에서는 가득, 그릇에서는 담긴 만큼만 옮겨 담는다. */
   refill(this: World, p: Player, b: Body | null): void {
@@ -242,6 +242,7 @@ export const farm = {
     this.day++;
     (this.tracks = this.tracks.filter((q) => q.day === this.day - 1)), (this.visit = null);
     this.clock = DAY.from;
+    for (const p of this.players) p.trash = null;
     for (const b of this.bodies) {
       if (b.life) {
         // 몬스터는 밤사이 바뀌고, 온순한 생물은 푹 쉬어 낫는다

@@ -80,3 +80,5 @@ export const DAY = { from: 360, to: 1560, pace: 10 / 7 };
 export const CAN = 20;
 /** 한 번 뿌리는 물의 무게 (kg). 그릇에 붓고 그릇에서 다시 담을 때 이만큼씩 오간다. */
 export const DASH = 1.5;
+/** 한 번 뿌릴 때 땅이나 물건 위에 떨어지는 무게 (kg). 나머지는 튀어 흩어진다. */
+export const SHOWER = 0.9;

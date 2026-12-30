@@ -14,7 +14,7 @@ import { DRAWN, SHIELDED } from "../art/model/human/rig";
 import { PRESETS, type Look, partsOf, hidden } from "../looks";
 import { HUD } from "./ui";
 import { shielded } from "../sim/arts";
-import { hero, modelOf, scene, myself, bag, me, PLACES, world, sound, fx, hand, beats, type Hero, enact, sinkAt, POND, others, $, at, camera, makeHero } from "./core";
+import { hero, modelOf, scene, myself, bag, me, PLACES, world, sound, fx, rills, hand, beats, type Hero, enact, sinkAt, POND, others, $, at, camera, makeHero } from "./core";
 import { net } from "./flow";
 import { loudness, rippleAt } from "./happen";
 import { sprig, QZ, UP } from "./field";
@@ -161,9 +161,15 @@ function handsFull(p: World["players"][0], w: World, pt: number): void {
   can.group.position.copy(r).add(aside(p, 0.16, r));
   if (j?.deed === "fill") dipping(p, pt / JOBS.fill.time!, r, 0.4, can.group.position);
   can.group.rotation.set(j?.deed === "water" ? -0.7 : j?.deed === "fill" && pt < 0.55 ? 0.5 : 0, me.group.rotation.y, 0, "YXZ");
-  if (j?.deed === "water" && pt > 0.16 && pt < 0.6 && beats(60)) fx.drip(r.x + (j.x - r.x) * 0.55, r.y - 0.12, r.z + (j.z - r.z) * 0.55, beats(60) * 2, 0.5, 0.75);
+  if (j?.deed === "water" && p.can >= 0 && pt > 0.2 && pt < 0.66) {
+    // 주둥이의 꼭지에서 줄기들이 뻗어 나간다. 물건이 있으면 그 윗면을 겨눈다
+    can.group.updateMatrixWorld(), rose.set(0, -0.03, -0.43).applyMatrix4(can.group.matrixWorld), rills.watch(j.x, j.z);
+    const on = w.perch(j.x, j.z, w.walls.land(j.x, j.z));
+    beats(150) && fx.shower(rose.x, rose.y, rose.z, j.x, on?.y ?? w.walls.land(j.x, j.z), j.z, beats(150)), beats(11) && sound.sprinkle();
+  }
 }
 /** 힘에 부치는 것을 들면 좌우로 흔들리고 조금 처진다. 내려칠 때는 앞으로 내리꽂았다가 도로 든다. */
+const rose = new THREE.Vector3();
 const sagging = new THREE.Vector3(), stout = (a: Actor): number => Math.max(1, a.size * a.build);
 export function hefting(p: Player, b: Body): THREE.Vector3 {
   const k = Math.max(0, world.now!.strain(p, b) - 0.5) * 2, t = performance.now() / 1000, [fx, fz] = [-Math.sin(p.yaw), -Math.cos(p.yaw)];

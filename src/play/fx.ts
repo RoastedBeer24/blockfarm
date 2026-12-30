@@ -87,7 +87,7 @@ const STAR = star(false), NEEDLE = star(true);
 
 interface Card { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; frames: THREE.Texture[]; t: number; life: number; face: boolean }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; spin: number; c: THREE.Color }
-const SCARS = 120, BITS = 320, MOTES = 120, WHITE = new THREE.Color(), BLUE2 = new THREE.Color("#a9e0f6"), BLACK = new THREE.Color("#5a3614");
+const SCARS = 120, BITS = 620, MOTES = 120, WHITE = new THREE.Color(), BLUE2 = new THREE.Color("#a9e0f6"), BLACK = new THREE.Color("#5a3614");
 export class Fx {
   readonly group = new THREE.Group();
   private cards: Card[] = [];
@@ -100,6 +100,8 @@ export class Fx {
   private beads = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ emissive: "#1c3c4c", transparent: true, opacity: 0.72, depthWrite: false }), BITS);
   /** 방울이 땅에 닿은 자리. */
   onDrop: (x: number, y: number, z: number) => void = () => {};
+  /** 방울이 물건에 부딪혔는가. 부딪혔으면 사라진다. */
+  onHit: (b: Bit) => boolean = () => false;
   /** 땅의 높이. */
   land: (x: number, z: number) => number = () => 0;
   private marks: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -249,6 +251,23 @@ export class Fx {
       const r = () => (this.rnd() - 0.5) * 0.09, e = () => (this.rnd() - 0.5) * 0.35;
       if (this.wet.length >= BITS) this.wet.shift();
       this.wet.push({ x: x + r(), y: y + r(), z: z + r(), vx: (x1 - x) / time + e(), vy: up + e(), vz: (z1 - z) / time + e(), t: 0, life: 1.6, size: 0.035 + this.rnd() * 0.035, spin: 0, c: oil ? BLACK : BLUE2 });
+    }
+  }
+  /** 물뿌리개의 꼭지에서 부채처럼 퍼져 나가는 가는 물줄기들. */
+  shower(x: number, y: number, z: number, x1: number, y1: number, z1: number, n: number): void {
+    const time = 0.3, up = (y1 - y + 7.5 * time * time) / time;
+    for (let i = 0; i < n; i++) {
+      const a = this.rnd() * 6.28, d = Math.sqrt(this.rnd()), e = () => (this.rnd() - 0.5) * 0.05;
+      if (this.wet.length >= BITS) this.wet.shift();
+      this.wet.push({ x: x + Math.cos(a) * d * 0.07, y: y + e(), z: z + Math.sin(a) * d * 0.07, vx: (x1 - x + Math.cos(a) * d * 0.2) / time, vy: up * (0.94 + this.rnd() * 0.12), vz: (z1 - z + Math.sin(a) * d * 0.2) / time, t: 0, life: 1.6, size: 0.018 + this.rnd() * 0.02, spin: 0, c: BLUE2 });
+    }
+  }
+  /** 물건에 부딪혀 잘게 튄다. spin이 1인 방울은 다시 튀지 않는다. */
+  splat(x: number, y: number, z: number, nx: number, nz: number, oil: boolean): void {
+    for (let i = this.rnd() < 0.6 ? 1 : 2; i > 0; i--) {
+      const a = this.rnd() * 6.28, v = 0.3 + this.rnd() * 0.7;
+      if (this.wet.length >= BITS) return;
+      this.wet.push({ x: x + nx * 0.03, y: y + 0.02, z: z + nz * 0.03, vx: Math.cos(a) * v + nx * 0.7, vy: nx || nz ? 0.2 + this.rnd() * 0.5 : 0.7 + this.rnd() * 1.1, vz: Math.sin(a) * v + nz * 0.7, t: 0, life: 0.7, size: 0.012 + this.rnd() * 0.012, spin: 1, c: oil ? BLACK : BLUE2 });
     }
   }
   /** 물방울 몇 개. */
@@ -432,6 +451,7 @@ export class Fx {
     this.wet = this.wet.filter((b) => {
       b.vy -= 15 * dt;
       b.x += b.vx * dt, b.y += b.vy * dt, b.z += b.vz * dt;
+      if (this.onHit(b)) return false;
       const low = this.land(b.x, b.z);
       // 높은 땅의 옆을 떨어지는 것은 그 땅에 닿은 것이 아니다
       if (b.y < low + 0.03 && (low === 0 || b.y > low - 0.4)) return this.onDrop(b.x, low, b.z), false;

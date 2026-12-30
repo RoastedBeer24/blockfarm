@@ -28,7 +28,7 @@ describe("오는 날", () => {
     for (let luck = 1; luck < 300; luck++) for (let day = 1; day <= 7; day++) expect(["crow", undefined]).toContain(guestOf(luck, day)?.kind);
     expect(guestOf(77, 40)).toEqual(guestOf(77, 40));
   });
-  it("심은 것이 적거나, 어제 피해를 입었거나, 비가 오면 까마귀는 오지 않는다", () => { const { w } = farm(); expect(w.tempting("crow")).toBe(true); (w.spoiled = w.day - 1), expect(w.tempting("crow")).toBe(false); (w.spoiled = -9), (w.pouring = 1), expect(w.tempting("crow")).toBe(false); expect(farm("carrot", 0.6, 5).w.tempting("boar")).toBe(false); });
+  it("어제 피해를 입었거나, 비가 오면 까마귀는 오지 않는다", () => { const { w } = farm(); expect(w.tempting("crow")).toBe(true); (w.spoiled = w.day - 1), expect(w.tempting("crow")).toBe(false); (w.spoiled = -9), (w.pouring = 1), expect(w.tempting("crow")).toBe(false); expect(farm("carrot", 0.6, 0).w.tempting("boar")).toBe(true); });
 });
 describe("까마귀", () => {
   it("한 마리가 한 포기씩 먹고 날아간다", () => { const { w } = farm("carrot", 1); come(w, "crow"); let low = 9, n = 0; run(w, 70, () => ({}), () => { for (const b of of(w, "crow")) (low = Math.min(low, b.y)), (n = Math.max(n, of(w, "crow").length)); }); expect(n).toBeGreaterThanOrEqual(2), expect(18 - live(w)).toBe(n), expect(low).toBe(0), expect(of(w, "crow").length).toBe(0), expect(w.tracks.some((t) => t.k === "crow")).toBe(true); });
@@ -70,6 +70,18 @@ describe("보지 못할 때", () => {
   });
   it("저장하고 불러와도 같은 날 두 번 오지 않고, 흔적이 남는다", () => { const { w } = farm(); (w.called = 5), w.mark(9, 9, 1, "boar"); const n = farm().w; n.load(JSON.parse(JSON.stringify(w.save()))); expect([n.called, n.tracks.length]).toEqual([5, 1]); });
   it("와 있는 동안 옮겨 적은 세상에서도 똑같이 움직인다", () => { const { w } = farm(); come(w, "boar"), run(w, 8); const n = farm().w; n.restoreAll(JSON.parse(JSON.stringify(w.snapshot(), (_, v) => (v === Infinity ? 1e99 : v)))); run(w, 20), run(n, 20); const at = (q: World) => of(q, "boar").map((b: Body) => [b.x, b.z, b.life!.mood]); expect(at(n)).toEqual(at(w)); });
+});
+describe("심은 것이 없는 농장", () => {
+  it("바로 돌아가지 않고 두 시간 남짓 돌아다니다 나간다", () => {
+    for (const kind of GUESTS) {
+      const { w } = farm("carrot", 0.6, 0); come(w, kind);
+      let far = 0, x = 0, z = 0, sat = 0;
+      run(w, 90, () => ({}), () => { const b = of(w, kind)[0]; if (!b) return; if (x) far += Math.hypot(b.x - x, b.z - z); (x = b.x), (z = b.z); if (b.life!.mood === "eat") sat++; });
+      expect(of(w, kind).length, `${kind} 90초`).toBeGreaterThan(0), expect(far, kind).toBeGreaterThan(12);
+      if (kind === "crow") expect(sat).toBeGreaterThan(120);
+      run(w, 100), expect(of(w, kind).length, `${kind} 끝`).toBe(0);
+    }
+  });
 });
 describe("곰과 맞서기", () => {
   /** 곰 앞 2.4칸에 서 있다가, 덮치기 시작하면 f대로 한다. 덮치기부터 다칠 때까지의 시간과 남은 체력. */

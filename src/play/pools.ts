@@ -188,6 +188,12 @@ export class Pools {
     this.moist = left;
     this.damp.needsUpdate = true;
   }
+  /** 방울이 떨어진 자리를 적신다. */
+  dab(x: number, z: number, r: number, oil: boolean): void {
+    const w = LAND[0] * DOTS, h = LAND[1] * DOTS;
+    for (let j = Math.floor((z - r) * DOTS); j <= (z + r) * DOTS; j++) for (let i = Math.floor((x - r) * DOTS); i <= (x + r) * DOTS; i++) if (i >= 0 && j >= 0 && i < w && j < h) { const k = (j * w + i) * 2 + (oil ? 1 : 0); this.marks[k] = Math.max(this.marks[k], 150); }
+    this.moist = true;
+  }
   clear(): void {
     this.shown.clear(), this.iced.clear(), this.from.set(NaN, NaN);
     this.marks.fill(0);

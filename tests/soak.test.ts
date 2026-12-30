@@ -30,7 +30,7 @@ describe("물건 위의 물", () => {
     pour(w, 12, 12, 4), run(w, 0.75), expect(w.films.map((f) => f.id)).toEqual([c.id]);
     w.lose(c, "broke"), run(w, 0.1), expect([w.films.length, ground(w) > 3.4]).toEqual([0, true]);
     const d = w.build("crate", 20, 20);
-    (p.can = 3), w.sprinkle(p, 20, 20), expect(w.films.find((f) => f.id === d.id)!.kg).toBeCloseTo(0.5);
+    (p.can = 3), w.sprinkle(p, 20, 20), expect(w.films.find((f) => f.id === d.id)!.kg).toBeCloseTo(0.9);
   });
   it("그릇에는 담기고, 집처럼 높은 것은 벽을 타고 바닥으로 간다", () => {
     const { w } = make(), t = w.build("pail", 12, 12);

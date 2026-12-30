@@ -129,3 +129,15 @@ describe("작물 도감", () => {
     expect(isCrop("tomato")).toBe(true);
   });
 });
+describe("쓰레기통", () => {
+  it("버린 것은 가방에서 없어지고, 마지막에 버린 것만 되찾는다. 날이 바뀌면 아주 없어진다", () => {
+    const w = new World({ w: 20, h: 20, high: () => false, blocks: [] } as never), p = w.join(1, 10, 10), go = (trade: unknown) => w.tick(new Map([[1, { ...IDLE, trade } as never]]));
+    (p.bag.fiber = 12), (p.bag.carrot = 3), (p.bag.torch = 2), (p.worn.torch = [[5, 9]]);
+    go({ trash: "fiber", all: true }), expect([p.bag.fiber, p.trash?.n]).toEqual([0, 12]);
+    go({ restore: true }), expect([p.bag.fiber, p.trash]).toEqual([12, null]);
+    go({ trash: "carrot" }), go({ trash: "carrot" }), expect([p.bag.carrot, p.trash?.n]).toEqual([1, 2]);
+    // 쓰던 것은 남은 만큼도 함께 돌아온다
+    go({ trash: "torch", all: true }), expect(p.trash?.k).toBe("torch"), go({ restore: true }), expect(p.worn.torch).toEqual([[5, 9]]), expect(p.bag.carrot).toBe(1);
+    go({ trash: "torch", all: true }), w.dawn("sleep"), go({ restore: true }), expect(p.bag.torch).toBe(0);
+  });
+});

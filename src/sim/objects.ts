@@ -1,6 +1,7 @@
 // 물건: 들고 던지기, 구르고 부딪히기, 부서지고 돌아오기. World에 붙는 함수들이다 (world.ts가 모은다).
 import { perk } from "./calling";
-import { calm, canLift, flightTime, ICE, impact, jar, NATURE, PAVED, SOIL, THROW, throwFar, WATER } from "./matter";
+import { flies, FLOAT, substance } from "./heft";
+import { ache, calm, canLift, dents, flightTime, ICE, impact, jar, NATURE, PAVED, SOIL, THROW, throwFar, WATER } from "./matter";
 import { pushOut } from "./shape";
 import { KEPT, LASTING, LOOSE, ROOT } from "./hoist";
 import { LEAVE } from "./stuff";
@@ -8,7 +9,7 @@ import { inWood, WOODS } from "./woods";
 import { type Crop, CROPS, type Item, ITEM, isCrop } from "./items";
 import { isItem } from "./jobs";
 import type { Liquid } from "./stuff";
-import { type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, spine, TICK, turnTo, yawOf } from "./types";
+import { type Body, dirOf, type Kind, KINDS, type Loot, nameOf, type Player, RULES, spine, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
 import { heavyItem, sinks } from "./soak";
 import { aloft } from "./fowl";
@@ -26,10 +27,10 @@ export const objects = {
     for (const f of this.around(x, z, 1)) {
       if (f.gone > 0 || !f.fix || !f.fix.blocks.some((q) => !q.off && q.hi > b.y - 0.05 && q.lo < b.y + b.h && pushOut(x, z, b.r + 0.02, q.p))) continue;
       if (b.state.burn > 0) this.feed(f, 1.6), (f.state.fed = 2);
-      if (f.mat === "tree") this.shake(f, -ux, -uz, b.y);
+      if (f.mat === "tree") b.mass * into * NATURE[b.mat].hard > 6 && this.shake(f, -ux, -uz, b.y);
       else if (f.mat !== "stone") {
-        const n = Math.round(impact(Math.hypot(into, b.vy * 0.5), b.mass) * NATURE[f.mat].guard.blunt);
-        if (n <= 0 || into * NATURE[b.mat].hard <= Math.min(5.5, NATURE[f.mat].tough) * 0.6) return NATURE[f.mat].hard;
+        const n = Math.round(ache(Math.hypot(into, b.vy * 0.5), b.mass, NATURE[b.mat].hard) * NATURE[f.mat].guard.blunt);
+        if (n <= 0 || into * NATURE[b.mat].hard <= Math.min(5.5, NATURE[f.mat].tough) * 0.6 || !dents(into, b.mass, NATURE[b.mat].hard, f.mat, f.hp)) return NATURE[f.mat].hard;
         this.events.push({ type: "hit", who: b.thrower, target: f.id, kind: "blunt", precise: false, crit: false, weak: false, amount: n, fire: 0, x: x - ux * b.r, y: Math.max(0, b.y - 0.4), z: z - uz * b.r, dx: -ux, dz: -uz });
         this.damage(f, n);
       }
@@ -265,11 +266,13 @@ export const objects = {
     const kg = Math.min(f.kg, 0.5 + (f.kg / b.cap!) * 0.9);
     this.fillTo(b, f.kg - kg), this.spill(p.x, p.z, kg, f.liquid, 0, 0, 1.8), this.events.push({ type: "drip", x: p.x, y: b.y, z: p.z, liquid: f.liquid });
   },
+  /** 그 사람이 그것을 던질 수 있는 거리. */
+  castFar(p: Player, b: Body): number { return throwFar(p.stats.str * perk(p, "fling"), b.mass) * flies(b.mass, b.mat); },
   fling(this: World, p: Player, b: Body): void {
     // 모닥불은 던지지 못하고 앞에 내려놓는다
     if (b.fixed) return this.put(p, b);
     const [fx, fz] = dirOf(p.yaw), { up, high } = THROW, t = flightTime;
-    const far = Math.max(0.8, Math.min(throwFar(p.stats.str * perk(p, "fling"), b.mass), p.far));
+    const far = Math.max(0.8, Math.min(this.castFar(p, b), p.far));
     this.free(p, b);
     (b.y = p.y + high), ([b.x, b.z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, b.y, b.h));
     (b.vx = (fx * far) / t), (b.vz = (fz * far) / t), (b.vy = up), (b.thrower = p.id), (b.fly = 0.3);
@@ -279,10 +282,12 @@ export const objects = {
   preview(this: World, p: Player, yaw: number, far: number): { path: [number, number, number][]; blocked: boolean } {
     const b = this.bodies[p.hold], path: [number, number, number][] = [];
     if (!b) return { path, blocked: false };
-    const [fx, fz] = dirOf(yaw), v = Math.max(0.8, Math.min(throwFar(p.stats.str * perk(p, "fling"), b.mass), far)) / flightTime;
+    const [fx, fz] = dirOf(yaw), airy = b.kind === "bit" && flies(b.mass, b.mat) < 1;
+    let v = Math.max(0.8, Math.min(this.castFar(p, b), far)) / flightTime;
     let y = p.y + THROW.high, vy = THROW.up, [x, z] = this.walls.settle(p.x + fx * 0.3, p.z + fz * 0.3, b.r, y, b.h);
-    for (let n = 0; n < 60; n++) {
+    for (let n = 0; n < (airy ? 150 : 60); n++) {
       vy -= THROW.gravity * TICK;
+      if (airy) (vy = Math.max(vy, -FLOAT.fall)), (v *= FLOAT.keep);
       const nx = x + fx * v * TICK, nz = z + fz * v * TICK, [sx, sz] = this.walls.sweep(x, z, fx * v * TICK, fz * v * TICK, b.r, y, b.h);
       if (Math.hypot(sx - nx, sz - nz) > 1e-3) return path.push([sx, y, sz]), { path, blocked: true };
       (x = nx), (z = nz);
@@ -393,6 +398,7 @@ export const objects = {
     const ground = this.under(b.x, b.z, b.y, b), v = Math.hypot(b.vx, b.vz), bounce = NATURE[b.mat].bounce;
     if (b.y > ground + 1e-4 || b.vy > 0) b.vy -= RULES.jump.gravity * TICK;
     else if (!afloat && (v > 0 || b.y > 0.05)) this.rub(b);
+    if (b.kind === "bit" && b.y > ground + 0.02 && flies(b.mass, b.mat) < 1) (b.vy = Math.max(b.vy, -FLOAT.fall)), (b.vx *= FLOAT.keep), (b.vz *= FLOAT.keep);
     if (b.kind === "bit" && b.y <= ground + 0.02 && Math.hypot(b.vx, b.vz, b.vy) < 0.5) return this.settleBit(b);
     if (!b.vx && !b.vz && !b.vy) return;
     const nx = b.x + b.vx * TICK, nz = b.z + b.vz * TICK;
@@ -416,10 +422,10 @@ export const objects = {
       const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), r = o.r + b.r;
       // 위에서 떨어진 것은 몬스터를 짓누르고 옆으로 구른다
       if (o.life && !b.life && b.vy < -3 && -b.vy > v && d < r * 0.8 && b.y > o.y + o.h * 0.35) {
-        const got = Math.max(1, Math.round(impact(-b.vy, b.mass) * NATURE[o.mat].guard.blunt)), [ux, uz] = d > 0.05 ? [-dx / d, -dz / d] : dirOf(b.id);
-        this.events.push({ type: "hit", who: b.thrower, target: o.id, kind: "blunt", precise: false, crit: false, weak: false, amount: got, fire: 0, x: b.x, y: Math.max(0, b.y - 0.4), z: b.z, dx: -ux, dz: -uz });
+        const got = Math.round(ache(-b.vy, b.mass, NATURE[b.mat].hard) * NATURE[o.mat].guard.blunt), [ux, uz] = d > 0.05 ? [-dx / d, -dz / d] : dirOf(b.id);
+        if (got > 0) this.events.push({ type: "hit", who: b.thrower, target: o.id, kind: "blunt", precise: false, crit: false, weak: false, amount: got, fire: 0, x: b.x, y: Math.max(0, b.y - 0.4), z: b.z, dx: -ux, dz: -uz });
         if (b.state.burn > 0) this.feed(o, 1.3);
-        this.stagger(o, 0.6, null), this.damage(o, got);
+        if (got > 0) this.stagger(o, 0.6, null), this.damage(o, got);
         (b.vx += ux * 2), (b.vz += uz * 2);
         this.crash(b, -b.vy, NATURE[o.mat].hard), (b.vy *= -0.15);
         if (b.gone > 0) return;
@@ -435,14 +441,14 @@ export const objects = {
       // 불타는 것이 날아와 부딪히면 불똥이 옮는다
       if (b.state.burn > 0 && into > 1.2) this.feed(o, 1.3);
       if (o.gone > 0) continue;
-      const m = o.fixed ? 1 : o.mass / (o.mass + b.mass), hurt = Math.hypot(into, b.vy * 0.5), n = o.life || o.gem || !Number.isFinite(o.hp) ? impact(hurt, b.mass) : WHOLE.has(o.kind) ? 0 : jar(hurt, b.mass, o.mat, NATURE[b.mat].hard, Math.min(o.mat === "stone" ? 8 : 5.5, frail(o)));
+      const m = o.fixed ? 1 : o.mass / (o.mass + b.mass), hurt = Math.hypot(into, b.vy * 0.5), n = o.life || o.gem || !Number.isFinite(o.hp) ? ache(hurt, b.mass, NATURE[b.mat].hard) : WHOLE.has(o.kind) || !dents(hurt, b.mass, NATURE[b.mat].hard, o.mat, o.hp) ? 0 : jar(hurt, b.mass, o.mat, NATURE[b.mat].hard, Math.min(o.mat === "stone" ? 8 : 5.5, frail(o)));
       // 둘의 힘의 합은 그대로다. 되튀는 정도는 두 재질의 가운데다
       const back = 1 + (bounce + NATURE[o.mat].bounce) / 2;
       (b.vx -= ux * into * m * back), (b.vz -= uz * into * m * back);
       if (o.fixed) (o.wx += ux * into * Math.min(1.4, b.mass / 16)), (o.wz += uz * into * Math.min(1.4, b.mass / 16));
       else (o.vx += ux * into * (1 - m) * back), (o.vz += uz * into * (1 - m) * back), (o.thrower = b.thrower), (o.fly = 0.2), o.rolls && !o.lying && b.mass > 5 && into > 2.8 && this.topple(o, ux, uz);
-      if (o.life && (!b.life || b.hurled) && into > 1.5) this.stagger(o, 0.5, null);
-      if (n > 0 && !(o.life && b.life && !b.hurled && !o.hurled)) {
+      if (o.life && (!b.life || b.hurled) && into > 1.5 && n >= 1) this.stagger(o, 0.5, null);
+      if (n >= (o.life ? 1 : 0.01) && !(o.life && b.life && !b.hurled && !o.hurled)) {
         const got = Math.max(1, Math.round(o.life || !Number.isFinite(o.hp) ? n * NATURE[o.mat].guard.blunt : n));
         o.still = 0.05;
         if (o.gem) {
@@ -467,7 +473,7 @@ export const objects = {
       // 위에서 떨어진 것에 머리를 맞는다
       const hx = b.x - p.x, hz = b.z - p.z, hd = Math.hypot(hx, hz);
       if (b.vy < -4 && !b.life && b.fly <= 0 && hd < b.r + RULES.radius && b.y > p.y + 0.9 && b.y + b.vy * TICK < p.y + RULES.tall) {
-        this.wound(p, Math.round(impact(-b.vy, b.mass) * 0.6), b.x + 0.01, b.z);
+        { const n = Math.round(ache(-b.vy, b.mass, NATURE[b.mat].hard) * 0.6); if (n > 0) this.wound(p, n, b.x + 0.01, b.z); }
         (b.vy *= -0.15), (b.vx += (hd > 0.05 ? hx / hd : 1) * 2.4), (b.vz += hd > 0.05 ? (hz / hd) * 2.4 : 0);
         continue;
       }
@@ -479,7 +485,7 @@ export const objects = {
       (b.vx -= (dx / d) * into * 1.2 * heft), (b.vz -= (dz / d) * into * 1.2 * heft);
       if (gain > 0.4 && (p.act === "none" || p.act === "guard")) (p.gx += (dx / d) * gain), (p.gz += (dz / d) * gain);
       // 던지거나 굴린 것에 맞으면 사람도 다친다
-      const n = b.life && !b.hurled ? 0 : Math.round(impact(Math.hypot(into, b.vy * 0.5), b.mass) * 0.6);
+      const n = b.life && !b.hurled ? 0 : Math.round(ache(Math.hypot(into, b.vy * 0.5), b.mass, NATURE[b.mat].hard) * 0.6);
       // 제가 치거나 끌어온 것에는 다치지 않는다
       if (n > 2 && b.thrower !== p.id) this.wound(p, n, b.x, b.z, true, b.life ? 1 : Math.max(0.5, Math.min(2, gain / 2)));
       if (into > 2) this.events.push({ type: "bump", target: b.id, power: into * 2, x: b.x, y: b.y, z: b.z });
@@ -591,6 +597,19 @@ export const objects = {
     this.busy.delete(b);
     this.events.push({ type: "grow", target: b.id, x: b.x, y: b.y, z: b.z });
   },
+  /** 떨어져 있는 것이 불에 닿았는가. 다 타면 재가 되거나 없어진다. */
+  toast(this: World, l: Loot): void {
+    const n = NATURE[substance(l.kind)[1]], hot = n.ignite !== undefined && l.kind !== "coal" && l.kind !== "ash" && this.pouring < 0.25 && this.flames.some((q) => q.r > 0.12 && Math.hypot(q.x - l.x, q.z - l.z) < q.r + 0.22 && Math.abs(l.y - this.walls.land(q.x, q.z)) < 0.6);
+    if (!hot) return void (l.heat && (l.heat = Math.max(0, l.heat - 0.12)));
+    l.heat = (l.heat ?? 0) + 0.25;
+    const done = l.heat >= n.ignite! * 6;
+    if (done || Math.round(l.heat * 4) % 4 === 0) this.events.push({ type: "singe", x: l.x, y: l.y, z: l.z, item: l.kind, done });
+    if (!done) return;
+    // 묶음은 하나씩 탄다
+    if ((l.n ?? 1) > 1) return void (l.n!--, (l.heat = n.ignite! * 4));
+    if (["straw", "grass", "leaf"].includes(substance(l.kind)[1]) && this.dice() < 0.4) return void ((l.kind = "ash"), (l.heat = 0));
+    l.t = 1e9;
+  },
   /** 떨어진 것은 튀었다가, 가까이 가면 끌려온다. */
   scoop(this: World): void {
     for (const l of this.loot) {
@@ -614,6 +633,8 @@ export const objects = {
         (l.x += ux * TICK * k), (l.z += uz * TICK * k);
       }
       if (l.t < 0.6) continue;
+      // 불길에 닿은 채로 있으면 재질대로 탄다: 섬유와 짚은 금세, 나무는 조금 뒤에, 채소는 한참 뒤에. 숯과 재는 이미 탄 것이다
+      if ((this.n + l.id) % 15 === 0 && l.t < 1e8) this.toast(l);
       // 불타는 모닥불에 떨어진 땔감은 그대로 땔감이 된다
       const fuel = ITEM[l.kind].fuel, fire = fuel && l.t < 1e8 && l.vy <= 0 ? this.solid.find((o) => o.kind === "campfire" && o.gone <= 0 && o.state.burn > 0 && Math.abs(o.y - l.y) < 0.6 && Math.hypot(o.x - l.x, o.z - l.z) < o.r + 0.16) : undefined;
       if (fire) {

@@ -161,6 +161,17 @@ export const work = {
       const old = p.worn[t.toss]?.pop();
       this.loot.push({ id: ++this.drops, kind: t.toss, x: p.x, y: p.y + 0.6, z: p.z, vx: dx * 4.2, vy: 3, vz: dz * 4.2, t: 0, shy: p.id, ...(old && { old }) });
     }
+    if (t.trash && p.bag[t.trash] > 0) {
+      const k = t.trash, n = t.all ? p.bag[k] : 1, old = p.worn[k]?.splice(-n) ?? [];
+      // 같은 것을 이어서 버리면 함께 되찾을 수 있다
+      const same = p.trash?.k === k ? p.trash : null;
+      (p.bag[k] -= n), (p.trash = { k, n: n + (same?.n ?? 0), old: [...(same?.old ?? []), ...old] });
+      this.events.push({ type: "trashed", who: p.id, item: k, n });
+    }
+    if (t.restore && p.trash) {
+      const { k, n, old } = p.trash;
+      (p.bag[k] += n), old.length && (p.worn[k] ??= []).push(...old), (p.trash = null);
+    }
     if (t.sell) {
       move(p.bag, this.shipped, t.sell);
       // 쓰던 것은 나중에 팔린다. 도로 꺼낼 때를 위해 따로 적어 둔다

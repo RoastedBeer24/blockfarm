@@ -13,9 +13,9 @@ export const GUESTS: Guest[] = ["crow", "gorani", "boar", "bear"];
 /** 담의 틈: 안쪽에 내려서는 자리와, 바깥을 보는 방향. */
 export interface Gap { x: number; z: number; dx: number; dz: number }
 /** 농장에 온 동물의 마음. t는 머무는 시간, full은 더 먹을 수, scares는 놀란 수. */
-export interface Raid { t: number; full: number; scares: number; gap: number; leave?: boolean; /** 먹을 것을 못 찾아 둘러보았는가. */ looked?: boolean; goal?: Goal; phase?: "circle" | "land" | "away"; hx?: number; hz?: number; angry?: number }
-/** 노리는 것: 심은 것, 떨어진 먹이, 상자. */
-export type Goal = { what: "plot" | "loot" | "chest"; id: number; x: number; z: number };
+export interface Raid { t: number; full: number; scares: number; gap: number; leave?: boolean; /** 먹을 것을 못 찾아 둘러보았는가. */ looked?: boolean; /** 배가 찼는가. */ sated?: boolean; goal?: Goal; phase?: "circle" | "land" | "away"; hx?: number; hz?: number; angry?: number }
+/** 노리는 것: 심은 것, 떨어진 먹이, 상자. rest는 까마귀가 쉬려고 고른 자리다. */
+export type Goal = { what: "plot" | "loot" | "chest" | "rest"; id: number; x: number; z: number };
 /** 남은 흔적. */
 export interface Track { x: number; z: number; a: number; k: Guest | "dirt"; day: number }
 /** 밤사이 다녀간 것: 누가, 무엇을 몇 포기, 먹을 것을 몇 개, 부순 울타리. */
@@ -25,12 +25,12 @@ export interface Report { kind: Guest; lost: [Crop, number][]; food: number; bro
 export const CHANCE: Record<Guest, [number, number, number, number]> = { crow: [0.18, 0.14, 0.22, 0.06], gorani: [0.1, 0.08, 0.1, 0.06], boar: [0.03, 0.06, 0.12, 0.03], bear: [0.03, 0.02, 0.04, 0] };
 /** 깨어 있을 때 오는 때(분)와, 자는 동안 오는 몫. */
 const HOURS: Record<Guest, [number, number, number]> = { crow: [365, 720, 0], gorani: [1080, 1400, 0.55], boar: [1110, 1440, 0.6], bear: [1110, 1400, 0.5] };
-/** 이보다 적게 심었으면 오지 않는다. 처음 이만큼의 날에는 까마귀만 온다. */
-const FEWEST = 10, GENTLE = 7;
+/** 처음 이만큼의 날에는 까마귀만 온다. */
+const GENTLE = 7;
 /** 허수아비, 등불, 불이 지키는 거리. */
 export const SCARE = 6, LIT = 5, HOT = 4;
-/** 머무는 시간 (초. 게임으로 두 시간)과, 소리가 난 뒤 나타날 때까지. */
-export const STAY = 84, WARN = 8;
+/** 머무는 시간 (초. 게임으로 세 시간쯤), 배가 찬 뒤 더 어슬렁거리는 시간, 소리가 난 뒤 나타날 때까지. */
+export const STAY = 130, LINGER = 30, WARN = 8;
 const ASLEEP = 9999;
 const roll = (luck: number, day: number, s: number): number => { const v = Math.sin((luck % 9973) * 12.9898 + day * 78.233 + s * 37.719) * 43758.5453; return v - Math.floor(v); };
 /** 그날 올 동물과 때. 농장의 씨앗이 정하므로 불러와도 바뀌지 않는다. 때가 9999면 자는 동안이다. */
@@ -64,9 +64,9 @@ export const visits = {
     if (kind === "gorani" && (night || this.dark) && this.tiles.some((b) => b.gone <= 0 && b.fix!.name === "lamp" && near(b, LIT))) return true;
     return night ? this.solid.some((b) => b.gone <= 0 && b.fire && b.state.burn > NIGHT / 2 && near(b, HOT)) : this.flames.some((q) => q.r > 0.12 && near(q, HOT));
   },
-  /** 올 만한 날인가. */
+  /** 올 만한 날인가. 심은 것이 없어도 온다. */
   tempting(this: World, kind: Guest): boolean {
-    return this.sown().length >= FEWEST && this.spoiled !== this.day - 1 && !(kind === "crow" && (this.pouring > 0.2 || this.force("wind", "blizzard") > 0.3)) && (kind === "crow" || this.gaps.length > 0);
+    return this.spoiled !== this.day - 1 && !(kind === "crow" && (this.pouring > 0.2 || this.force("wind", "blizzard") > 0.3)) && (kind === "crow" || this.gaps.length > 0);
   },
   /** 때가 되었는지 본다. 반 초에 한 번. */
   greet(this: World): void {
@@ -96,16 +96,16 @@ export const visits = {
   arrive(this: World, kind: Guest, gap: number): void {
     const n = kind === "crow" ? 2 + Math.floor(this.dice() * 2) : kind === "gorani" ? 1 + Math.floor(this.dice() * 1.6) : 1, g = this.gaps[gap], make = KINDS[kind];
     if (!g && kind !== "crow") return;
-    // 까마귀가 맴돌 밭: 심은 것들의 가운데에 가까운 것
-    const field = this.sown(), hub = field.length ? field[Math.floor(this.dice() * field.length)] : { x: this.wide / 2, z: this.deep / 2 };
+    // 먼저 가 볼 데: 밭이 있으면 밭, 없으면 사람이 있는 쪽
+    const field = this.sown(), someone = this.players[Math.floor(this.dice() * this.players.length)] ?? { x: this.wide / 2, z: this.deep / 2 }, hub = field.length ? field[Math.floor(this.dice() * field.length)] : { x: Math.max(6, Math.min(this.wide - 8, someone.x)), z: Math.max(6, Math.min(this.deep - 8, someone.z + 3)) };
     for (let i = 0; i < n; i++) {
       const old = this.solid.find((b) => b.kind === kind && b.life && b.gone > 0), side = i * 0.9 * (i % 2 ? 1 : -1);
       const [x, z] = kind === "crow" ? [hub.x - 16 + i * 1.5, hub.z - 9 - i] : [g.x + g.dx * 3.2 + g.dz * side, g.z + g.dz * 3.2 + g.dx * side];
       const b = old ?? this.add(kind as Creature, x, z);
       Object.assign(b, { gone: 0, hp: make.hp, left: make.hp, x, z, y: kind === "crow" ? 6 + i * 0.6 : 0, vx: 0, vy: 0, vz: 0, by: 0, hurled: false, state: { burn: 0, hot: 0, wet: 0, heat: 0, oil: 0, fed: 0 } });
       const f = (b.life = born(x, z, -1, 0, kind === "crow" ? yawOf(1, 0.6) : yawOf(-g.dx, -g.dz)));
-      f.raid = { t: STAY, full: kind === "crow" ? 1 : kind === "gorani" ? 2 : 3, scares: 0, gap };
-      if (kind === "crow") become(f, "fly"), Object.assign(f.raid, { phase: "circle", hx: hub.x, hz: hub.z }), (f.wait = 3 + i * 1.6);
+      f.raid = { t: STAY, full: kind === "crow" ? 1 : kind === "gorani" ? 2 : 3, scares: 0, gap, hx: hub.x, hz: hub.z };
+      if (kind === "crow") become(f, "fly"), (f.raid.phase = "circle"), (f.wait = 3 + i * 1.6);
       else this.vault(b, f, g.x + g.dz * side * 0.7, g.z + g.dx * side * 0.7, 0.8 + i * 0.35);
     }
     this.events.push({ type: "guest", kind, n });
@@ -132,6 +132,15 @@ export const visits = {
       out.push([far(b) - (kind === "boar" && isRoot(b) ? 8 : 0), { what: "plot", id: b.id, x: b.x, z: b.z }]);
     }
     return out.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).map((q) => q[1]);
+  },
+  /** 어슬렁거리다 갈 자리: 농장 안의 아무 데나. 지키는 것의 둘레는 피한다. */
+  haunt(this: World, kind: Guest, x: number, z: number, far: number): [number, number] | null {
+    const e = this.edge ?? { x1: this.wide, z1: this.deep };
+    for (let i = 0; i < 8; i++) {
+      const a = this.dice() * 6.28, d = far * (0.4 + 0.6 * this.dice()), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      if (px > 3 && pz > 3 && px < e.x1 - 2 && pz < e.z1 - 2 && this.walls.land(px, pz) === 0 && !(this.pond && this.pond.edge(px, pz) < 0.6) && !this.watched(kind, px, pz)) return [px, pz];
+    }
+    return null;
   },
   /** 먹은 것을 셈한다: 심은 것은 없어지거나 덜 자란 데로 돌아간다. */
   devour(this: World, kind: Guest, q: Goal, by = -1): Crop | Item | null {

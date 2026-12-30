@@ -79,7 +79,8 @@ export interface Input {
   /** 출하하거나 살 것. */
   /** sell은 상자에 넣고, back은 도로 꺼내고, buy는 씨앗을 주문하고, undo는 주문을 무른다. all이면 있는 대로 모두. */
   /** toss는 하나를 바닥에 내던진다. */
-  trade: { toss?: Item; sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean;
+  /** trash는 쓰레기통에 버리고(all이면 모두), restore는 마지막에 버린 것을 도로 꺼낸다. */
+  trade: { toss?: Item; trash?: Item; restore?: boolean; sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean;
     /** 보관 상자(box는 몸의 번호): 넣기, 꺼내기, 같은 것 모두 넣기, 모두 꺼내기. */
     box?: number; put?: Item; take?: Item; same?: boolean; empty?: boolean } | null;
   /** 연장을 바꾼다: 다음(1)이나 앞(-1). */
@@ -108,6 +109,8 @@ export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: str
 export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "pound" | "heat" | "hurt" | "power" | "draw" | "guard";
 
 export interface Player {
+  /** 쓰레기통에 마지막으로 버린 것. 다음 것을 버리거나 날이 바뀌면 아주 없어진다. */
+  trash?: { k: Item; n: number; old: [number, number][] } | null;
   id: number; x: number; y: number; z: number; vy: number; air: boolean; airV: number; yaw: number;
   /** 실제로 움직인 빠르기. */
   speed: number;
@@ -331,6 +334,8 @@ export interface Loot { id: number; kind: Item; x: number; y: number; z: number;
   shy?: number;
   /** 쓰던 물건이면 남은 튼튼함과 땔감. */
   old?: [number, number];
+  /** 불 곁에서 쌓인 열 (초). */
+  heat?: number;
   /** 한 묶음에 든 수. 적지 않으면 하나다. */
   n?: number }
 /** 헤치고 지나가는 것: 작물과 덤불. slow는 그 안에서 걷는 빠르기의 몫, h는 높이. */
@@ -361,6 +366,8 @@ export type Happening =
   | { type: "near"; kind: Guest; x: number; z: number }
   | { type: "guest"; kind: Guest; n: number }
   | { type: "left" | "warn" | "spook" | "munch" | "cry"; target: number; kind: Guest }
+  | { type: "singe"; x: number; y: number; z: number; item: Item; done: boolean }
+  | { type: "trashed"; who: number; item: Item; n: number }
   | { type: "balk"; target: number; x: number; z: number }
   | { type: "eaten"; kind: Guest; by: number; x: number; z: number; crop?: Crop }
   | { type: "barge"; target: number; who: number }
@@ -387,7 +394,7 @@ export type Happening =
   | { type: "swung"; target: number; open: boolean; x: number; z: number }
   | { type: "sheet"; target: number; x: number; y: number; z: number; kg: number; liquid: Liquid }
   /** 턱이나 물건의 윗면(y)에서 물이 흘러내린다. */
-  | { type: "cascade"; x: number; y: number; z: number; x1: number; z1: number; liquid: Liquid }
+  | { type: "cascade"; x: number; y: number; z: number; x1: number; z1: number; liquid: Liquid; /** 물건 위에 얹혔던 물이면 그 몸의 번호. */ film?: number }
   | { type: "made"; who: number; item: Item; amount: number }
   | { type: "built"; target: number }
   | { type: "uproot"; target: number; body: number; x: number; y: number; z: number }

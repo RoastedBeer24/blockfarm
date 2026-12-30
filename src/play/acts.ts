@@ -12,7 +12,7 @@ import { packOf } from "../sim/craft";
 import { JOBS, isItem } from "../sim/jobs";
 import { stepOf, RICH } from "../sim/manure";
 import { ripeOn } from "./calendar";
-import { ABOUT, throwFar } from "../sim/matter";
+import { ABOUT } from "../sim/matter";
 import { held as storedKinds } from "../sim/chest";
 import { about, HUD, DONUT, donut, icon } from "./ui";
 import { fed } from "../sim/crops";
@@ -169,7 +169,7 @@ const SPLASH = 2.4;
 /** 던질 자리. 가리킨 땅이다. 제자리로 되돌리면 던지지 않는다. */
 function target(w: World, g: Grip): { yaw: number; far: number; pour: boolean } | null {
   // 들기 단추로는 통째로 던지고, 상호작용 단추로는 담긴 것을 끼얹는다
-  const p = w.me, b = w.bodies[p.hold], max = g.lift ? throwFar(p.stats.str * perk(p, "fling"), b.mass) : SPLASH;
+  const p = w.me, b = w.bodies[p.hold], max = g.lift ? w.castFar(p, b) : SPLASH;
   if (!g.lift && (b.fill?.kg ?? 0) <= 0.5) return null;
   const made = (yaw: number, far: number) => ({ yaw, far, pour: !g.lift });
   const q = ground(g.x + g.dx, g.y + g.dy, p.y), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 0;

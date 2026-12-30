@@ -57,10 +57,10 @@ export const soaking = {
     for (const f of this.films) {
       const b = this.bodies[f.id], lost = b.gone > 0 || !!b.by;
       if (!lost && !b.fix) (f.x = b.x), (f.z = b.z), (f.y = b.y + b.h);
-      const run = lost ? f.kg : Math.max(0, f.kg - CLING) * Math.min(1, TICK * 2.4) + (f.kg > CLING ? TICK * 0.12 : 0);
+      const run = lost ? f.kg : Math.max(0, f.kg - CLING) * Math.min(1, TICK * 1.5) + (f.kg > CLING ? TICK * 0.1 : 0);
       (f.kg -= run), (f.drip += run);
       if (f.kg <= CLING) f.kg -= TICK * 0.012;
-      if (f.drip < 0.3 && (f.kg > CLING || f.drip <= 0) && !lost) continue;
+      if (f.drip < 0.14 && (f.kg > CLING || f.drip <= 0) && !lost) continue;
       if (f.drip < 0.02) { f.drip = 0; continue; }
       const kg = f.drip, [gx, gz] = this.downhill(f.x, f.z), a = Math.atan2(gz, gx) + (f.n % 5 === 0 ? 0 : Math.sin(f.n * 2.4 + f.id) * (0.5 + Math.min(2.6, f.kg))), ux = Math.cos(a), uz = Math.sin(a), land = this.walls.land(f.x, f.z);
       (f.drip = 0), f.n++;
@@ -68,7 +68,7 @@ export const soaking = {
       let far = b.fix ? 0.15 : f.r;
       if (b.fix) while (far < f.r + 0.6 && b.fix.blocks.some((q) => !q.off && over(f.x + ux * far, f.z + uz * far, 0.03, q.p))) far += 0.06;
       const [x, z] = this.walls.settle(f.x + ux * (far + 0.12), f.z + uz * (far + 0.12), 0.12, land, 0.3);
-      this.events.push({ type: "cascade", x: f.x + ux * far, y: f.y, z: f.z + uz * far, x1: x, z1: z, liquid: f.liquid });
+      this.events.push({ type: "cascade", x: f.x + ux * far, y: f.y, z: f.z + uz * far, x1: x, z1: z, liquid: f.liquid, film: f.id });
       this.spill(x, z, kg, f.liquid, ux * 0.7, uz * 0.7, 0.3);
     }
     this.films = this.films.filter((f) => f.kg > 0 && this.bodies[f.id].gone <= 0 && !this.bodies[f.id].by);

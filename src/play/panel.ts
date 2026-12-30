@@ -11,7 +11,6 @@ import { type Player, World, type Body } from "../sim/world";
 import { type ArtId, setOf, artAt, ARTS } from "../sim/arts";
 import * as THREE from "three";
 import { isTile, laysOut } from "../sim/tiles";
-import { throwFar } from "../sim/matter";
 import { perk } from "../sim/calling";
 import { keyName, options } from "./options";
 import { isTool } from "./bag";
@@ -107,7 +106,7 @@ export function offer(w: World): void {
   const p = w.me, held = p.hold >= 0 ? w.bodies[p.hold] : null, hot = p.blade.hot, act = keyOf("act"), o = held ? null : options0(w), best = o && usual(o);
   let html = "";
   const full = (held?.fill?.kg ?? 0) > 0.5, lift = keyOf("grab"), able = !held && !p.tow && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") ? w.nearest(p) : null, how = able ? w.grasp(p, able) : "", grabs = how ? able : null, verb = able && isTile(able) ? "뽑아서 가방에" : how === "haul" ? "끌기" : how === "pull" ? "뽑아 들기" : "들기";
-  if (aiming && held) html = aiming.pour ? `${icon("pour")}떼면 붓는다` : `${icon("throw")}떼면 던진다 <b>${aiming.far.toFixed(1)}칸</b> (${throwFar(p.stats.str * perk(p, "fling"), held.mass).toFixed(0)}칸까지)`;
+  if (aiming && held) html = aiming.pour ? `${icon("pour")}떼면 붓는다` : `${icon("throw")}떼면 던진다 <b>${aiming.far.toFixed(1)}칸</b> (${w.castFar(p, held).toFixed(0)}칸까지)`;
   else if (held && douse(w)) html = `<b>${act}</b>${icon("pour")}톡 눌러 몸의 불 끄기`;
   else if (held) html = `${w.canDraw(p) ? `<b>${act}</b>${icon("draw")}톡 눌러 뜨기` : w.packable(held) === "" ? `<b>${act}</b>${icon("stow")}톡 눌러 가방에 넣기` : ""}${full ? `<b>${act}</b>${icon("pour")}누른 채 끌어 붓기` : ""}<b>${lift}</b>${icon("put")}톡 눌러 놓기${icon("throw")}누른 채 끌어 던지기${held.mass > 1 && !full ? `<b>${keyName(options.bind.use[0])}</b>${icon("shove")}내려치기` : ""}`;
   else if (p.tow) html = `<b>${lift}</b>${icon("put")}${p.tow.id < 0 ? "동료를 끌고 있다. 놓기" : "끌고 있다. 놓기"}`;

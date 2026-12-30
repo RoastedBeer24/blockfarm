@@ -2,7 +2,7 @@
 // 새 재질이나 성질은 여기에 줄을 더한다. 물건마다 따로 짜지 않는다.
 import type { Guard } from "./weapons";
 
-export type Matter = "wood" | "tree" | "leaf" | "grass" | "straw" | "clay" | "stone" | "iron" | "flesh" | "gel";
+export type Matter = "wood" | "tree" | "leaf" | "grass" | "straw" | "clay" | "stone" | "iron" | "flesh" | "gel" | "pulp";
 export interface Nature {
   /** 불에 이만큼(초) 닿으면 불이 붙는다. 없으면 타지 않는다. */
   ignite?: number;
@@ -33,6 +33,8 @@ export const NATURE: Record<Matter, Nature> = {
   iron: { glow: 1.5, keep: 20, bounce: 0.28, grip: 0.8, hard: 1, tough: 99, guard: { slash: 0.1, pierce: 0.1, blunt: 0.5, fire: 0 } },
   // 젤리는 물리 충격을 먹는다. 참격이 가장 안 듣고, 타격은 그나마 듣는다
   gel: { ignite: 1.4, burn: 4, hurt: 4, bounce: 0.3, grip: 1, hard: 0.3, tough: 0, guard: { slash: 0.2, pierce: 0.4, blunt: 0.75, fire: 1.1 } },
+  // 채소와 열매: 물기가 많아 더디게 타고, 무르다
+  pulp: { ignite: 3.2, burn: 5, hurt: 6, ash: true, bounce: 0.18, grip: 1.2, hard: 0.28, tough: 99, guard: { slash: 1, pierce: 1, blunt: 0.6, fire: 1 } },
   flesh: { ignite: 0.45, burn: 4, hurt: 4, bounce: 0.1, grip: 1.2, hard: 0.35, tough: 0, guard: { slash: 1, pierce: 1, blunt: 1, fire: 1 } },
 };
 /** 달궈진 날이 더하는 화염 피해의 몫. */
@@ -50,6 +52,16 @@ export const impact = (speed: number, mass: number): number => (speed < 2.6 ? 0 
 
 /** 떨어진 자리가 충격을 돌려주는 정도: 흙과 풀밭, 깐 길, 얼음, 물. */
 export const SOIL = 0.55, PAVED = 1, ICE = 0.8, WATER = 0.12;
+/**
+ * 무른 것에 맞으면 덜 아프다. 나무보다 단단하면 그대로다.
+ * 부딪힌 것이 상대를 상하게 할 만큼 묵직한가는 dents가 본다: 무게 x 빠르기 x 단단함이 상대의 튼튼함(체력과 재질)을 넘어야 한다.
+ * 그래서 섬유나 당근은 아무리 던져도 집에 흠도 못 내고, 항아리는 제가 깨질 뿐이고, 돌은 팻말을 상하게 한다.
+ */
+export const soft = (hard: number): number => Math.min(1, hard / 0.8);
+const HOLD: Partial<Record<Matter, number>> = { wood: 0.22, stone: 0.4, iron: 0.5, clay: 0.12, straw: 0.12, tree: 0.3 };
+export const dents = (speed: number, mass: number, hard: number, m: Matter, hp: number): boolean => mass * speed * hard >= Math.min(hp, 1e4) * (HOLD[m] ?? 0.1);
+/** 살아 있는 것이 던진 것에 맞은 아픔. */
+export const ache = (speed: number, mass: number, hard: number): number => impact(speed, mass) * soft(hard);
 /** 부딪힌 것이 스스로 받는 피해. 무른 데에 떨어지거나 재질이 견디는 충격이면 없다. */
 export const jar = (speed: number, mass: number, m: Matter, hard: number, tough = NATURE[m].tough): number => {
   const over = speed * hard - tough;
@@ -126,5 +138,5 @@ export function pass(s: State, dt: number): Change {
 /** 살피기에서 보여 줄 재질의 이름과 성질. */
 export const ABOUT: Record<Matter, string> = {
   wood: "나무. 불에 탄다", tree: "살아 있는 나무. 오래 불을 대면 탄다", leaf: "잎. 쉽게 탄다", grass: "풀. 빨리 탄다", straw: "짚. 쉽게 탄다", clay: "도자기. 부딪히면 깨진다",
-  stone: "돌. 타지 않고 단단하다", iron: "철. 불에 대면 달궈진다", flesh: "사람의 몸. 불에 타고 물에 젖는다", gel: "젤리. 참격과 관통이 잘 통하지 않는다. 안쪽의 코어가 약점이다",
+  stone: "돌. 타지 않고 단단하다", iron: "철. 불에 대면 달궈진다", pulp: "채소와 열매. 무르고 물기가 많다", flesh: "사람의 몸. 불에 타고 물에 젖는다", gel: "젤리. 참격과 관통이 잘 통하지 않는다. 안쪽의 코어가 약점이다",
 };

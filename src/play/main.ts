@@ -26,7 +26,7 @@ import { pushOut } from "../sim/shape";
 import { type Pose, shoot } from "../render/icons";
 import { tell } from "./hint";
 import { SLOTS, PRESETS } from "../looks";
-import { bag, myself, controls, $, sound, world, others, enact, yard, type Prop, props, builds, scaleOf, me, hand, fx, beats, bowls, VESSEL, filled, YAW, camera, at, farm, felling, works, ghosts, modelOf, scene, wellWater, sky, weather, porch, flames, lamps, FIRELIGHT, POND, pondView, view, pools, above, renderer, look, plants, stage, now } from "./core";
+import { bag, myself, controls, $, sound, world, others, enact, yard, type Prop, props, builds, scaleOf, me, hand, fx, rills, beats, bowls, VESSEL, filled, YAW, camera, at, farm, felling, works, ghosts, modelOf, scene, wellWater, sky, weather, porch, flames, lamps, FIRELIGHT, POND, pondView, view, pools, above, renderer, look, plants, stage, now } from "./core";
 import { net, build, host, settleScars, front, enterView, title, station, paused, shop, frozen, autosave, guide, ready, endNight } from "./flow";
 import { setting, rotate, menu, aiming, pointAt, aimYaw, ring, laid, spin, razed, ringMark, hover, shoveYaw, foreseen, focused, focus } from "./acts";
 import { drawRoom, shieldOn, dress, dressDoll } from "./room";
@@ -55,6 +55,7 @@ $("#bagwho").addEventListener("click", (e) => {
   const k = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-raise]")?.dataset.raise as Stat | undefined;
   if (k) (now.raising = k), sound.got(1), net.on || tick();
 });
+bag.onRefuse = () => (sound.bump(3), say("연장은 버릴 수 없다"));
 bag.onTrade = (t) => (now.sales.push(t), sound.got(1), net.on || tick());
 function draw(dt: number, k: number): void {
   if (now.studio) return drawRoom(dt);
@@ -161,6 +162,7 @@ function draw(dt: number, k: number): void {
       d.stand.rotation.set(-1.75 * k, yawOf(u, v), 0, "YXZ");
       if (flow.t < RUN && !frozen()) {
         const n = flow.t / RUN, land = fx.land(flow.x1, flow.z1);
+        rills.watch(flow.x + (flow.x1 - flow.x) * n, flow.z + (flow.z1 - flow.z) * n);
         fx.stream(px.x + u * b.h * 0.85, px.y + 0.08, px.z + v * b.h * 0.85, flow.x + (flow.x1 - flow.x) * n, land, flow.z + (flow.z1 - flow.z) * n, LAG + 0.14, beats(420), flow.liquid === "oil");
       }
     } else if (d.stand.rotation.order === "YXZ" && !b.by) d.stand.rotation.set(0, 0, 0, "XYZ");
@@ -356,7 +358,10 @@ function draw(dt: number, k: number): void {
     if (q.sweat && q.speed > 3 && beats(1.5)) fx.drip(q.x, q.y + 1.6, q.z, 2, 0.5);
   }
   pools.shore = w.ice <= 0.05;
-  drawFilms(w.films, frozen() ? 0 : dt, view.x, view.z);
+  drawFilms(w.films, frozen() ? 0 : dt, view.x, view.z, w.force("rain", "storm"));
+  // 비가 오면 물건마다 빗물이 흘러내린다
+  if (w.force("rain", "storm") > 0.1 && beats(40)) rills.watch(view.x, view.z), rills.rain(beats(40), fx.land);
+  rills.draw(w, frozen() ? 0 : dt, fx.land);
   above.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
   pools.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
   for (const [n, v] of growing) {

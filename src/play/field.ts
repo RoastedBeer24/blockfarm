@@ -154,7 +154,7 @@ export function beasts(dt: number, w: World, burning: Fire[]): void {
     o.rotation.y += Math.atan2(Math.sin(f.yaw - o.rotation.y), Math.cos(f.yaw - o.rotation.y)) * Math.min(1, dt * 12);
     // 붙잡히면 버둥거리고, 쉬는 동안은 풀을 뜯다가 가끔 고개를 든다. 사람을 보고 있을 때는 뜯지 않는다
     const r = f.raid, wild0: Partial<Record<Mood, string>> = { down: "down", fly: r?.phase === "circle" && Math.sin(drawnAt() * 1.3 + b.id) > 0.2 ? "glide" : "fly", vault: "run", eat: b.kind === "bear" && r?.goal?.what === "plot" ? "shake" : "graze", stare: "stare", warn: "warn", charge: b.kind === "bear" ? "maul" : "run", ram: b.kind === "bear" ? "shake" : "warn" };
-    const go = held ? "run" : r && wild0[f.mood] ? wild0[f.mood]! : f.mood === "down" ? "down" : v > 2 ? "run" : v > 0.25 && f.mood !== "stun" ? "walk" : f.mood === "idle" && !f.prey && !r && (Math.floor(drawnAt() / 4) + b.id) % 3 ? "graze" : "idle";
+    const go = held ? "run" : r && wild0[f.mood] ? wild0[f.mood]! : f.mood === "down" ? "down" : v > 2 ? "run" : v > 0.25 && f.mood !== "stun" ? "walk" : f.mood === "idle" && !f.prey && (!r || (f.wait > 1.2 && f.t > 0.5)) && (Math.floor(drawnAt() / 4) + b.id) % 3 ? "graze" : "idle";
     g.actor.play(go, go === "run" ? (held ? 0.8 : f.mood === "vault" ? 0.55 : v / 3.4) : go === "walk" ? v / 1.05 : 1, 0.2);
     g.actor.tint(b.state.ice ? "ice" : null, 1);
     g.actor.update(b.still > 0 || b.state.ice ? 0 : dt);

@@ -3,6 +3,7 @@
 import { dressUi, HUD, icon } from "./ui";
 import { makeStage } from "../render/stage";
 import { Farm, W, H, high } from "../render/farm";
+import { Rills } from "./rills";
 import { Plants } from "../render/plants";
 import { MAX_PLOTS } from "../sim/farm";
 import { Works } from "./works";
@@ -95,8 +96,8 @@ export const now = {
 };
 export const $ = (s: string) => document.querySelector(s) as HTMLElement;
 export const { renderer, scene, camera, follow, sun, hemi } = makeStage($("#view") as HTMLCanvasElement);
-export const farm = new Farm(true), plants = new Plants(MAX_PLOTS), works = new Works(), felling = new Felling(), pools = new Pools(0, undefined, MAP.pond?.rounds), above = new Pools(RISE, { w: W, h: H, at: (x, z) => high(x, z) > 0 }), fx = new Fx(), weather = new Weather(), sound = new Sound();
-scene.add(farm.group, plants.group, works.group, felling.group, pools.mesh, above.mesh, fx.group, weather.group);
+export const farm = new Farm(true), plants = new Plants(MAX_PLOTS), works = new Works(), felling = new Felling(), pools = new Pools(0, undefined, MAP.pond?.rounds), above = new Pools(RISE, { w: W, h: H, at: (x, z) => high(x, z) > 0 }), fx = new Fx(), rills = new Rills(), weather = new Weather(), sound = new Sound();
+scene.add(farm.group, plants.group, works.group, felling.group, pools.mesh, above.mesh, fx.group, rills.group, weather.group);
 export const sky = new Sky(scene, sun, hemi), bag = new BagView();
 TINT.value = sky.tint.value;
 

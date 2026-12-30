@@ -2,7 +2,7 @@
 // 나중에 방장의 기기가 이것을 돌리고 결과만 나눈다.
 import { callings, perk, type Self, settleSelf } from "./calling";
 import { growth, maxHealth, maxStamina, plain, type Stats } from "./growth";
-import { calm, type Matter, throwFar, warm } from "./matter";
+import { calm, type Matter, warm } from "./matter";
 import { type Block, Walls } from "./shape";
 import { type Bag, type Crop, emptyBag, type Item } from "./items";
 import { JOBS, timing } from "./jobs";
@@ -339,7 +339,7 @@ export class World {
     } else if (p.want.use > 0 && loose && held) {
       if (this.spend(p, Math.min(40, 6 + held.mass * 0.5))) {
         this.begin(p, "throw");
-        p.yaw = i.aim ?? this.lean(p, go ? yawOf(wx, wz) : p.yaw, throwFar(p.stats.str * perk(p, "fling"), held.mass));
+        p.yaw = i.aim ?? this.lean(p, go ? yawOf(wx, wz) : p.yaw, this.castFar(p, held));
         p.far = i.far ?? Infinity;
         p.pouring = i.pour && (held.fill?.kg ?? 0) > 0;
         this.events.push({ type: "throw", who: p.id });

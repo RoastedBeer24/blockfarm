@@ -1,7 +1,8 @@
 // 들기: 땅에 놓인 붙박이를 움직이는 물건으로 바꾸고, 무거운 것은 끌고, 든 것으로 내려친다. 막는 것은 무게뿐이다 (docs/lifting.md).
 // 새로 들 수 있는 것은 LOOSE에 한 줄, KINDS에 무게 한 줄을 더한다.
 import { isCrop, type Item, ITEM } from "./items";
-import { canLift, NATURE } from "./matter";
+import { substance } from "./heft";
+import { canLift, dents, NATURE, soft } from "./matter";
 import { type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
 import type { World } from "./world";
@@ -24,8 +25,7 @@ export const ROOT = 1.6;
 const HAUL = 10;
 const heavier = (size = 1): number => size ** 3;
 /** 가방에서 꺼내 쥔 작은 물건의 무게와 재질. */
-export const bitMass = (k: Item): number => (ITEM[k].fuel ? 0.8 : k === "stone" ? 1.6 : 0.5);
-const bitMat = (k: Item): Body["mat"] => (k === "stone" || k === "flint" ? "stone" : ITEM[k].fuel ? "wood" : "clay");
+export const bitMass = (k: Item): number => substance(k)[0];
 
 export const hoist = {
   /** 들려고 할 때의 무게. 붙박이도 셈한다. */
@@ -126,7 +126,7 @@ export const hoist = {
   },
   /** 든 것으로 앞을 내려친다. 무거울수록 세다. 든 것도 함께 상한다. */
   pound(this: World, p: Player, b: Body): void {
-    const [fx, fz] = dirOf(p.yaw), x = p.x + fx * (0.5 + b.r), z = p.z + fz * (0.5 + b.r), force = Math.round((5 + 2.4 * b.mass ** 0.62) * (1 + (p.stats.str - 10) * 0.03));
+    const [fx, fz] = dirOf(p.yaw), x = p.x + fx * (0.5 + b.r), z = p.z + fz * (0.5 + b.r), hard = NATURE[b.mat].hard, force = (5 * Math.min(1, b.mass / 1.5) + 2.4 * b.mass ** 0.62) * soft(hard) * (1 + (p.stats.str - 10) * 0.03);
     this.events.push({ type: "pound", who: p.id, x, y: p.y, z, power: Math.min(14, 2 + b.mass ** 0.6) });
     this.noise(x, z);
     // 그릇의 것은 앞으로 절반쯤 쏟아진다
@@ -143,7 +143,9 @@ export const hoist = {
       hit = Math.max(hit, NATURE[o.mat].hard);
       if (o.gem) { this.burst(o, p.id); continue; }
       if (this.spare(o, p.x, p.z, 2)) continue;
-      const n = Math.max(1, Math.round(force * this.guardOf(o).blunt));
+      // 무른 것이나 가벼운 것으로는 단단한 것에 흠도 내지 못한다. 손으로 휘두르는 빠르기는 1초에 9칸이다
+      const n = o.life || !Number.isFinite(o.hp) || dents(9, b.mass, hard, o.mat, o.hp) ? Math.round(force * this.guardOf(o).blunt) : 0;
+      if (n < 1) { if (!o.fixed && !o.life) this.kick(o, fx, fz, Math.min(5, (b.mass * 7) / (o.mass + 4)), p.id); continue; }
       if (o.state.ice) this.shatter(o);
       this.events.push({ type: "hit", who: p.id, target: o.id, kind: "blunt", precise: false, crit: false, weak: false, amount: n, fire: 0, x: o.x - fx * o.r, y: p.y, z: o.z - fz * o.r, dx: fx, dz: fz });
       if (o.life) this.stagger(o, 0.5, p);
@@ -156,7 +158,7 @@ export const hoist = {
   /** 가방의 작은 물건을 손에 쥔다. */
   palm(this: World, p: Player, k: Item): Body {
     const b = this.build("bit", p.x, p.z, p.y, undefined, { form: k });
-    (b.mass = bitMass(k)), (b.mat = bitMat(k)), p.bag[k]--;
+    ([b.mass, b.mat] = substance(k)), p.bag[k]--;
     const old = p.worn[k]?.pop();
     if (old) (b.left = old[0]), (b.fuel = old[1]), (b.worn = { [k]: [old] });
     return b;
