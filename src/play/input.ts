@@ -112,7 +112,7 @@ export class Controls {
     if (on("eat")) this.meal = true;
     if (on("run")) this.shift = t;
     if (on("skill3") && this.onTwist()) return true;
-    for (let i = 0; i < 3; i++) if (on(`skill${i + 1}` as Action)) this.ready = i;
+    for (let i = 0; i < 4; i++) if (on(`skill${i + 1}` as Action)) this.ready = i;
     for (let i = 0; i < 12; i++) if (on(`slot${i + 1}`)) this.onSlot(i);
     return true;
   }

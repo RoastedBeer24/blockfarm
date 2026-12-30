@@ -15,11 +15,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #help b { color: #b4475f; }
 #help button { font: inherit; font-size: 14px; line-height: 1; padding: 4px 6px; color: inherit; background: none; border: 0; cursor: pointer; }
 #help button:hover { color: #b4475f; }
-#skills button { position: relative; width: 56px; height: 56px; padding: 0; display: grid; place-items: center; font: inherit; font-size: 11px; color: inherit; border: 0; background: var(--coin28) center / 100% 100%; image-rendering: pixelated; cursor: pointer; touch-action: none; }
-#skills b { position: absolute; left: -2px; top: -4px; font-size: 15px; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
-#skills span { position: absolute; bottom: -9px; font-size: 13px; white-space: nowrap; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
-#skills button.down, #skills button.on { background-image: var(--coin28on); }
-#skills button.off { opacity: 0.5; }
+#skills button, #power { position: relative; width: 56px; height: 56px; padding: 0; display: grid; place-items: center; font: inherit; font-size: 11px; color: inherit; border: 0; background: var(--coin28) center / 100% 100%; image-rendering: pixelated; cursor: pointer; touch-action: none; }
+#skills b, #power b { position: absolute; left: -2px; top: -4px; font-size: 15px; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+#skills span, #power span { position: absolute; bottom: -9px; font-size: 13px; white-space: nowrap; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
+#skills button.down, #skills button.on, #power.down, #power.on { background-image: var(--coin28on); }
+#skills button.off, #power.off { opacity: 0.5; }
 #ring { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; }
 #ring .disc { position: absolute; left: -164px; top: -164px; width: 328px; height: 328px; background: center / 100% 100% no-repeat; image-rendering: pixelated; opacity: 0.2; }
 #ring .disc.on { opacity: 0.5; }
@@ -82,7 +82,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #bagbtn { position: fixed; left: calc(50% + 306px); bottom: 26px; width: 48px; height: 48px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; z-index: 3; }
 #skills { position: fixed; left: 50%; bottom: 102px; transform: translateX(-50%); display: flex; gap: 18px; pointer-events: none; }
 #skills button { pointer-events: auto; }
-#skills[hidden] { display: none; }
+#skills[hidden], #power[hidden] { display: none; }
+#power { position: fixed; left: 50%; bottom: 102px; margin-left: 138px; }
+#power i { display: grid; }
+#power em { position: absolute; right: -1px; top: -4px; font-style: normal; font-size: 13px; color: #ffe27a; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; }
 #offer { position: fixed; left: 50%; bottom: 172px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 10px solid transparent; border-image: var(--panel) 5 fill / 10px; pointer-events: none; white-space: nowrap; }
 #offer[hidden], #focus[hidden], #grabtag[hidden], #bagwin[hidden], #night[hidden], #ship[hidden], #own[hidden] { display: none; }
 #focus, #grabtag { position: fixed; left: 0; top: 0; display: flex; align-items: center; gap: 5px; border: 8px solid transparent; border-image: var(--panel) 5 fill / 8px; font-size: 13px; white-space: nowrap; pointer-events: none; }
@@ -119,7 +122,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #drag { position: fixed; left: 0; top: 0; z-index: 40; pointer-events: none; filter: drop-shadow(0 4px 0 #43304a55); }
 #bars { bottom: 60px; }
 #menubtn { position: fixed; left: calc(50% + 358px); bottom: 26px; width: 48px; height: 48px; display: grid; place-items: center; border: 0; background: none; cursor: pointer; z-index: 3; }
-#skills button.aim { background-image: var(--coin28on); }
+#skills button.aim, #power.aim { background-image: var(--coin28on); }
 #station, #menu, #letter { position: fixed; inset: 0; display: grid; place-items: center; background: #2a1c30a8; z-index: 25; }
 #station[hidden], #menu[hidden], #letter[hidden] { display: none; }
 #station .win { width: 420px; }
@@ -168,7 +171,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #menu footer { position: sticky; bottom: -4px; display: flex; justify-content: flex-end; gap: 8px; padding: 8px 0 4px; background: #fff4d8; }
 #menu.look { background: none; place-items: center end; padding-right: 16px; pointer-events: none; }
 #menu.look .win { pointer-events: auto; }
-.titled #bars, .titled #clock, .titled #toolbar, .titled #bagbtn, .titled #menubtn, .titled #skills, .titled #help, .titled #focus, .titled #grabtag, .titled #offer, .titled #chips, .titled #say, .titled #foes, .titled #nums, .studio #bars, .studio #clock, .studio #toolbar, .studio #bagbtn, .studio #menubtn, .studio #skills, .studio #help, .studio #focus, .studio #grabtag, .studio #chips, .studio #say, .studio #foes, .studio #nums, .studio #offer { display: none !important; }
+.titled #bars, .titled #clock, .titled #toolbar, .titled #bagbtn, .titled #menubtn, .titled #skills, .titled #power, .titled #help, .titled #focus, .titled #grabtag, .titled #offer, .titled #chips, .titled #say, .titled #foes, .titled #nums, .studio #bars, .studio #clock, .studio #toolbar, .studio #bagbtn, .studio #menubtn, .studio #skills, .studio #power, .studio #help, .studio #focus, .studio #grabtag, .studio #chips, .studio #say, .studio #foes, .studio #nums, .studio #offer { display: none !important; }
 #help[hidden] { display: none; }
 @media (max-height: 420px) { #menu .row { min-height: 44px; } #menu h1 { font-size: 30px; } #menu .sub { margin: 2px 0 6px; } #menu.look .win { width: 400px; } }
 @media (max-width: 1000px) { #bars { bottom: 96px; } }
@@ -300,7 +303,7 @@ body:has(#skills[hidden]) #offer { bottom: 92px; }
 #drag .ic { zoom: var(--ui, 1); }
 #bagwin header #close { margin-bottom: 8px; }
 /* 놀이 화면의 것들도 큰 화면에서는 함께 커진다 (--hud) */
-#toolbar, #skills, #offer, #clock, #bars, #bagbtn, #menubtn, #chips, #say, #help, #menu .win { zoom: var(--hud, 1); }
+#toolbar, #skills, #power, #offer, #clock, #bars, #bagbtn, #menubtn, #chips, #say, #help, #menu .win { zoom: var(--hud, 1); }
 #say { max-width: calc(88vw / var(--hud, 1)); }
 #menu .win { max-width: calc((100vw - 16px) / var(--hud, 1)); max-height: calc((100vh - 16px) / var(--hud, 1)); }
 #menu.look .win { height: calc((100dvh - 16px) / var(--hud, 1)); }
@@ -378,3 +381,8 @@ body:has(#skills[hidden]) #offer { bottom: 92px; }
 #bagcal .lost { color: #c2242f; }
 #bagcal .note { min-height: 68px; margin-top: 8px; font-size: 14px; }
 #bagcal .note b { color: #b4475f; font-size: 16px; }
+
+/* 인물 탭의 종족, 직업, 출신: 한 줄씩 작게 */
+#bagwin .line.kin { display: grid; grid-template-columns: 1fr; gap: 1px; margin: 0; font-size: 13.5px; line-height: 1.35; }
+#bagwin .stats > div { min-height: 0; padding-top: 2px; padding-bottom: 2px; }
+#bagwin .stats { gap: 2px; margin-top: 6px; }

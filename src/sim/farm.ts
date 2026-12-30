@@ -1,6 +1,7 @@
 // 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
 import { perk, selfOf } from "./calling";
 import { DEPTH } from "./elements";
+import { refreshed } from "./species";
 import { DEFAULT, levelOf, maxHealth, maxStamina, mod, statsOf } from "./growth";
 import { calm } from "./matter";
 import { type Bed, fed } from "./crops";
@@ -197,7 +198,8 @@ export const farm = {
     if (!this.book[name]) this.events.push({ type: "first", who: p.id, crop: name });
     this.book[name] = (this.book[name] ?? 0) + n;
     // 덤: 지혜로운 눈과 익은 솜씨가 하나 더 찾아낸다
-    if (this.dice() < 0.05 * Math.max(0, mod(p.stats.wis)) + 0.02 * levelOf(p.skills.farm) + (b.rich === "ash" ? ASHY : 0) + perk(p, "luck")) p.bag[c.item]++, this.events.push({ type: "got", who: p.id, loot: c.item });
+    const more = 0.05 * Math.max(0, mod(p.stats.wis)) + 0.02 * levelOf(p.skills.farm) + (b.rich === "ash" ? ASHY : 0) + perk(p, "luck");
+    if (this.dice() < more || (perk(p, "again") && this.dice() < more)) p.bag[c.item]++, this.events.push({ type: "got", who: p.id, loot: c.item });
     if (c.form !== "tree" && c.form !== "shrub" && this.dice() < (c.again ? 0.12 : 0.4)) p.bag[c.seed]++;
     this.exhaust(b);
     if (c.again && !b.giant) b.grown = 1 - c.again / c.days;
@@ -264,6 +266,7 @@ export const farm = {
     for (const p of this.players) {
       if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
       p.tow = null;
+      refreshed(p);
       this.endChore(p);
       this.end(p);
       Object.assign(p, { cold: 0, numb: false, sweat: false, snug: 0, health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
@@ -294,7 +297,7 @@ export const farm = {
       body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
       loot: this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1] : [l.kind, n3(l.x), n3(l.z)])),
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
-      self: selfOf(p), stats: { ...p.stats }, skills: { ...p.skills }, points: p.points,
+      self: selfOf(p), used: [p.used ?? 0, p.gritted ? 1 : 0], stats: { ...p.stats }, skills: { ...p.skills }, points: p.points,
       luck: this.luck, ice: n3(this.ice), snow: n3(this.snow),
       v: 3, lay: 1, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
@@ -315,7 +318,7 @@ export const farm = {
   },
   load(this: World, q: Save): void {
     const p = this.players[0], bag = q.bag as Partial<Bag>;
-    Object.assign(p, selfOf(q.self));
+    Object.assign(p, selfOf(q.self)), (p.used = q.used?.[0] ?? 0), (p.gritted = !!q.used?.[1]);
     (p.stats = { ...(q.stats ?? statsOf(DEFAULT)) }), (p.skills = { farm: 0, gather: 0, fight: 0, ...q.skills }), (p.points = q.points ?? 0), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     (this.day = q.day), (this.money = q.money), (p.can = q.can), (this.clock = q.clock ?? DAY.from);
     (this.shipped = { ...q.shipped }), (this.ordered = { ...q.ordered }), (this.orders = []);

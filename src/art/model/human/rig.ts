@@ -36,6 +36,9 @@ export const bones: BoneDef[] = [
   { name: "skirtF", parent: "body", pivot: [0, HIP + 1, -1.8] },
   { name: "skirtB", parent: "body", pivot: [0, HIP + 1, 1.8] },
   { name: "back", parent: "body", pivot: [0, N - 2, 2.2] },
+  // 꼬리: 동작에 적지 않고 화면에서 흔든다 (actor.ts의 wag)
+  { name: "tail", parent: "body", pivot: [0, HIP - 0.4, 1.4] },
+  { name: "tailEnd", parent: "tail", pivot: [0, HIP - 5, 5.4] },
 ];
 
 type Turn = [number, number, number];
@@ -367,6 +370,37 @@ const hurl: AnimDef = {
     legL: { rot: [[0, 0, 0, 0], [0.45, 30, 0, 0], [0.7, 28, 0, 0], [1, 0, 0, 0]] },
     shinL: { rot: [[0, 0, 0, 0], [0.45, -28, 0, 0], [1, 0, 0, 0]] },
     back: { rot: [[0, 0, 0, 0], [0.5, -26, 0, 0], [1, 0, 0, 0]] },
+  },
+};
+/** 왼손을 펴서 앞으로 내민다: 빛을 붙이거나 회복시킨다. 오른손의 도구는 그대로 둔다. */
+const cast: AnimDef = {
+  name: "cast", length: 1, loop: "once",
+  tracks: {
+    body: { rot: [[0, 0, 0, 0], [0.22, 6, 14, 0], [0.42, -8, -14, 0], [0.72, -7, -11, 0], [1, 0, 0, 0]] },
+    head: { rot: [[0, 0, 0, 0], [0.22, -6, -10, 0], [0.42, 6, 10, 0], [0.72, 5, 8, 0], [1, 0, 0, 0]] },
+    armL: { rot: [[0, 0, 0, -5], [0.22, 62, 0, 14], [0.42, 100, -8, 0], [0.72, 94, -6, 0], [1, 0, 0, -5]] },
+    foreL: { rot: [[0, 14, 0, 0], [0.22, 74, 0, 0], [0.42, 6, 0, 0], [0.72, 8, 0, 0], [1, 14, 0, 0]] },
+    armR: { rot: [[0, 0, 0, 5], [0.42, 4, 0, 14], [0.72, 4, 0, 12], [1, 0, 0, 5]] },
+    foreR: { rot: still([14, 0, 0]) },
+    held: { rot: [[0, CARRY, 0, 0], [0.42, CARRY + 18, 0, 0], [0.72, CARRY + 16, 0, 0], [1, CARRY, 0, 0]] },
+    legR: { rot: [[0, 0, 0, 0], [0.42, 14, 0, 0], [0.72, 12, 0, 0], [1, 0, 0, 0]] },
+    legL: { rot: [[0, 0, 0, 0], [0.42, -14, 0, 0], [0.72, -12, 0, 0], [1, 0, 0, 0]] },
+  },
+};
+/** 숨을 들이쉬며 몸을 젖혔다가 앞으로 길게 뿜는다. */
+const breathe: AnimDef = {
+  name: "breathe", length: 1, loop: "once",
+  tracks: {
+    tumble: { pos: [[0, 0, 0, 0], [0.24, 0, 0.2, 0.8], [0.36, 0, -1, -1], [0.72, 0, -1, -1], [1, 0, 0, 0]] },
+    body: { rot: [[0, 0, 0, 0], [0.24, 14, 0, 0], [0.36, -22, 0, 0], [0.5, -20, 8, 0], [0.64, -20, -8, 0], [0.76, -18, 0, 0], [1, 0, 0, 0]] },
+    head: { rot: [[0, 0, 0, 0], [0.24, 12, 0, 0], [0.36, 6, 0, 0], [0.76, 6, 0, 0], [1, 0, 0, 0]] },
+    armR: { rot: [[0, 0, 0, 5], [0.24, 4, 0, 16], [0.36, 16, 0, 24], [0.76, 16, 0, 22], [1, 0, 0, 5]] },
+    armL: { rot: [[0, 0, 0, -5], [0.24, -10, 0, -16], [0.36, -34, 0, -22], [0.76, -32, 0, -20], [1, 0, 0, -5]] },
+    foreR: { rot: still([14, 0, 0]) }, foreL: { rot: still([14, 0, 0]) },
+    held: { rot: [[0, CARRY, 0, 0], [0.24, CARRY + 6, 0, 0], [0.36, CARRY + 34, 0, 0], [0.76, CARRY + 32, 0, 0], [1, CARRY, 0, 0]] },
+    legR: { rot: [[0, 0, 0, 0], [0.36, 26, 0, 0], [0.76, 24, 0, 0], [1, 0, 0, 0]] },
+    legL: { rot: [[0, 0, 0, 0], [0.36, -20, 0, 0], [0.76, -18, 0, 0], [1, 0, 0, 0]] },
+    shinR: { rot: [[0, 0, 0, 0], [0.36, -22, 0, 0], [0.76, -20, 0, 0], [1, 0, 0, 0]] },
   },
 };
 /** 왼손에 든 가벼운 것을 한 손으로 던진다. 오른손의 도구는 그대로 든 채 몸을 틀어 균형을 잡는다. */
@@ -799,4 +833,4 @@ const drop: AnimDef = {
     held: { rot: [[0, CARRY, 0, 0], [0.24, 24, 0, 0], [0.33, -50, 0, 0], [0.7, -44, 0, 0], [1, CARRY, 0, 0]] },
   },
 };
-export const anims: AnimDef[] = [idle, ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];
+export const anims: AnimDef[] = [idle, ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cast, breathe, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];

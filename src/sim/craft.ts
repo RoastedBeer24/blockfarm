@@ -98,10 +98,13 @@ export const craft = {
   made(this: World, p: Player, j: Job): void {
     const r = RECIPES[j.recipe!];
     if (this.canMake(p, r) < 1 || !this.benches(p).has(r.at)) return void (j.more = 0);
+    const spent: Item[] = [];
     for (const [k, n] of Object.entries(r.needs) as [Item | Tag, number][]) {
       let left = n;
-      for (const q of anyOf(k)) { const use = Math.min(left, p.bag[q]); (p.bag[q] -= use), (left -= use), p.worn[q] && (p.worn[q]!.length = Math.min(p.worn[q]!.length, p.bag[q])); }
+      for (const q of anyOf(k)) { const use = Math.min(left, p.bag[q]); use > 0 && spent.push(q); (p.bag[q] -= use), (left -= use), p.worn[q] && (p.worn[q]!.length = Math.min(p.worn[q]!.length, p.bag[q])); }
     }
+    // 손재주 좋은 종족은 가끔 재료 하나를 남긴다
+    if (perk(p, "thrift") && spent.length && this.dice() < perk(p, "thrift")) { const k = spent[Math.floor(this.dice() * spent.length)]; p.bag[k]++, this.events.push({ type: "got", who: p.id, loot: k }); }
     p.bag[r.make] += r.n ?? 1;
     this.events.push({ type: "made", who: p.id, item: r.make, amount: r.n ?? 1 });
   },

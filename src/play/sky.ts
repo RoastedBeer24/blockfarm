@@ -33,8 +33,8 @@ export class Sky {
   night = 0;
   constructor(private scene: THREE.Scene, private sun: THREE.DirectionalLight, private hemi: THREE.HemisphereLight) {}
   /** minutes는 자정부터 잰 분. 새벽 1시는 1500이다. */
-  /** late는 해가 늦게 지는 시간(여름은 +, 겨울은 -), cloud는 흐린 정도, flash는 번개의 번쩍임, white는 눈보라. */
-  set(minutes: number, late = 0, cloud = 0, flash = 0, white = 0): void {
+  /** late는 해가 늦게 지는 시간(여름은 +, 겨울은 -), cloud는 흐린 정도, flash는 번개의 번쩍임, white는 눈보라, see는 밤눈(0..1). */
+  set(minutes: number, late = 0, cloud = 0, flash = 0, white = 0, see = 0): void {
     const real = Math.max(6, Math.min(26, minutes / 60)), dusk = 20 + late;
     // 오후부터 해 질 녘까지를 늘이거나 줄이고, 밤은 남은 만큼에 맞춘다
     const h = !late || real < 14 ? real : real < dusk ? 14 + ((real - 14) * 6) / (dusk - 14) : 20 + ((real - dusk) * 6) / (26 - dusk);
@@ -66,6 +66,8 @@ export class Sky {
     (fog.near = 48 - white * 36), (fog.far = 78 - white * 44);
     (this.scene.fog as THREE.Fog).color.copy(this.scene.background as THREE.Color);
     this.night = Math.max(0, Math.min(1, (h - 18.6) / 2.2));
+    // 밤눈이 있으면 어두울수록 하늘빛이 밝아지고 푸른 기가 옅어진다
+    if (see > 0) (this.hemi.intensity += see * this.night * 1.15), this.hemi.color.lerp(A.set("#e4e2f6"), see * this.night * 0.7), this.hemi.groundColor.lerp(A.set("#a9a4d8"), see * this.night * 0.6);
     // 가장 밝을 때를 1로 본다
     this.tint.value.copy(this.sun.color).multiplyScalar(this.sun.intensity).add(A.copy(this.hemi.color).multiplyScalar(this.hemi.intensity)).multiplyScalar(1 / 4.3);
   }

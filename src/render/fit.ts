@@ -29,6 +29,15 @@ export interface Piece { name: string; bone: string; skin: THREE.BufferGeometry;
 const spots = (g: THREE.BufferGeometry) => g.attributes.position as THREE.BufferAttribute;
 const mid = (l: number[], k: number) => l.sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))];
 
+/** 꼬리는 치마와 망토 밖으로 나온다. 자락이 가장 벌어진 만큼 뒤로 물리고, 뿌리는 옷 속에 남긴다. */
+function tails(pieces: Piece[]): void {
+  const mine = pieces.filter((p) => p.bone === "tail" || p.bone === "tailEnd");
+  if (!mine.length) return;
+  let far = 0;
+  for (const p of pieces) if (p.bone === "skirtB" || (p.bone === "back" && /cape|torn/.test(p.name))) sift(p, (x, y, z) => { if (Math.abs(x) * U < 2.6 && y * U > 2 && y * U < 9.5) far = Math.max(far, z * U); });
+  const out = Math.min(3.4, Math.max(0, far - 3.2));
+  if (out) for (const p of mine) for (const g of [p.skin, p.hull]) for (let a = spots(g), i = 0; i < a.count; i++) a.setZ(i, a.getZ(i) + (out * (p.bone === "tailEnd" ? 1 : Math.max(0, Math.min(1, (9.2 - a.getY(i) * U) / 2.2)))) / U);
+}
 /** 치마 위에 겹치는 자락: 하의, 상의, 허리 차례로 한 겹씩 바깥에 놓는다. 자락마다 벌어진 정도가 달라 그대로 두면 서로 뚫고 나온다. */
 function hems(pieces: Piece[]): void {
   for (const [bone, s] of [["skirtF", -1], ["skirtB", 1]] as const) {
@@ -48,7 +57,7 @@ function hems(pieces: Piece[]): void {
   }
 }
 export function fit(pieces: Piece[], hide: string[]): void {
-  hems(pieces);
+  hems(pieces), tails(pieces);
   const pins = pieces.filter((p) => /^pin-(feather|comb)/.test(p.name)), badge = pieces.filter((p) => /^pin-(bow|clip|flower|star|leaf)/.test(p.name)), bow = pieces.filter((p) => p.name === "pin-ribbon"), hat = pieces.filter((p) => p.name.startsWith("hat-") || p.name === "pin-band" || p.name === "pin-braidband"), ears = pieces.filter((p) => p.name.startsWith("ear-")), hair = pieces.filter((p) => /^(hair|bang|lock)-/.test(p.name) && !hide.includes(p.bone));
   // 등에 멘 것이 두꺼우면 긴 뒷머리는 그 바깥으로 흘러내린다. 어깨 위에서는 그대로고 아래로 갈수록 밀려난다
   const load = pieces.filter((p) => p.name.startsWith("extra-") && p.bone === "back"), tail = hair.filter((p) => p.bone === "hairBack" || p.bone === "hairEnd");

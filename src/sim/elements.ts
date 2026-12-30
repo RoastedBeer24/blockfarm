@@ -7,6 +7,7 @@ import { BREEZE, BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from
 import { type Item, isCrop } from "./items";
 import { SCORCH } from "./climate";
 import { spread, weigh } from "./liquid";
+import { refreshed } from "./species";
 import { WOODS } from "./woods";
 import { type Body, nameOf, level, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
 import type { World } from "./world";
@@ -173,11 +174,11 @@ export const elements = {
       p.hurtT = 0;
       if (this.n % 30 === 0) this.events.push({ type: "hurt", who: p.id, amount: Math.max(1, Math.round((got / TICK) / 2)) });
     } else if (p.hurtT > 5 * perk(p, "rest")) p.health = Math.min(maxHealth(p), p.health + 2 * this.blessed(p, "heal") * TICK);
-    if (p.health <= 0) {
+    if (p.health <= 0 && !this.endure(p)) {
       this.events.push({ type: "fell", who: p.id });
       // 함께 할 때는 모두 쓰러져야 날이 넘어간다. 지금은 혼자다
       if (this.bed) this.fall(p);
-      else (p.health = maxHealth(p)), (p.mercy = 3), (p.state = calm());
+      else (p.health = maxHealth(p)), (p.mercy = 3), (p.state = calm()), refreshed(p);
     }
   },
   feed(this: World, b: Body, t: number): boolean {

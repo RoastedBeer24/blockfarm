@@ -24,7 +24,7 @@ const rows = await p.evaluate(async ([only, who]) => {
   if (who.dice) {
     roll(), roll();
     for (const q of g.LOOKS) if (q.slot !== "hat" && q.slot !== "held") g.host.look.parts[q.slot] = any(q.items)[0];
-    (g.host.look.size = 0.9 + roll() * 0.16), (g.host.look.build = 0.92 + roll() * 0.18), (g.host.look.pose = any(["idle", "stand-proud", "stand-calm", "stand-easy", "stand-wary", "stand-shy"]));
+    (g.host.look.size = 0.8 + roll() * 0.26), (g.host.look.build = 0.92 + roll() * 0.24), (g.host.look.pose = any(["idle", "stand-proud", "stand-calm", "stand-easy", "stand-wary", "stand-shy"]));
     g.host.studio(false), await new Promise((q) => setTimeout(q, 900));
   }
   if (who.look !== undefined || who.size || who.build || who.pose) {
@@ -162,6 +162,9 @@ const rows = await p.evaluate(async ([only, who]) => {
     await act(`${T}: 뛰어 두 번 치기`, t, open, 110, (k) => ({ jump: k === 0, use: k === 6 || k === 26 }));
   }
   for (const s of [0, 1, 2]) await act(`검: 스킬 ${["돌진 찌르기", "회전 베기", "칼자루 치기"][s]}`, 0, () => reset(), 80, once({ skill: s }));
+  // 종족의 힘
+  for (const [s, k, gift] of [["drow", "요정 불"], ["tiefling", "불꽃"], ["aasimar", "치유의 손"], ["dragonkin", "숨결", "fire"], ["dragonkin", "냉기 숨결", "ice"]]) for (const t of [0, 1, 3, 4]) await act(`${NAMES[t]}: ${k}`, t, () => { reset(), Object.assign(me, { species: s, gift: gift ?? "", used: 0, health: 40 }); for (const o of w.solid) if (o.foe) o.gone = 1e9; if (s === "drow") { const o = w.add("slime", me.x, me.z - 3); o.foe = { mood: "stun", t: 0, wait: 1e9, cool: 0, zone: 0, tx: o.x, tz: o.z, cx: 0, cz: 0, jolt: 0, prey: 0, full: 0, soak: null, yaw: 0, alert: 0 }; } }, 70, once({ power: true, aim: 0 }));
+  me.species = "";
   await act("검: 달구기", 0, by(() => one("campfire")), 60, (i) => ({ heat: i < 45 }));
   await act("검: 기름 바르기", 0, pool("oil"), 80, once({ deed: "coat" }));
   await act("도끼: 나무 베기", 1, by(() => fix("tree-0"), 0.3), 100, once({ deed: "chop" }));
@@ -245,7 +248,9 @@ let bad = 0;
 // 물건을 막 꺼내거나 구르기에 들어서며 팔이 옮겨 가는 몇 장은 스친 것으로 본다. 도구에는 봐주지 않는다
 const brief = (k, d, n) => (n <= 2 && d < 1.8) || (k === "땅" && n <= 4 && d < 2.6) || (k.includes(" ") && !k.startsWith("오른") && n <= 9 && d < 3.6);
 /** 앞뒤 장보다 훌쩍 크게 옮겨 간 때 (빠르게 휘두르는 것은 앞뒤도 함께 크다). */
-const snap = (trace) => { for (const q of trace ?? []) for (let i = 1; i < q.length - 1; i++) if (q[i] > 0.55 || (q[i] > 0.45 && q[i] > 2.4 * Math.max(q[i - 1], q[i + 1]))) return i; return 0; };
+// 몸이 크면 같은 동작에도 손이 그만큼 멀리 간다
+const WIDE = Math.max(1, +(process.env.SIZE ?? 1) * +(process.env.BUILD ?? 1));
+const snap = (trace) => { for (const q of trace ?? []) for (let i = 1; i < q.length - 1; i++) if (q[i] > 0.55 * WIDE || (q[i] > 0.45 * WIDE && q[i] > 2.4 * Math.max(q[i - 1], q[i + 1]))) return i; return 0; };
 // 맨손은 옷자락을 스친다
 const over = (k, name) => (k === "땅" && DIG[name]) || (k.startsWith("손") || k === "왼팔" ? 1.3 : LIMIT);
 for (const r of rows) {

@@ -41,7 +41,7 @@ DICE=101 node tools/grip-check.mjs all   # 부품, 키, 체격, 자세를 아무
 LOOK=9 SIZE=1.06 node tools/grip-check.mjs   # 다른 차림(0~11)과 키(0.9~1.06)로 잰다
 node tools/grip-check.mjs     # 손에 든 것이 제 몸과 땅을 뚫는가, 자세가 튀는가 (40초쯤). 뒤에 이름을 주면 그것만, all이면 모두 보인다
 npx tsx tools/hair-check.ts        # 뒷머리, 앞머리, 옆머리의 모든 조합에서 살이 비치는 좁은 틈을 찾는다 (40초쯤). 이름을 주면 그 조합만. 머리를 고치면 돌린다
-node tools/flicker.mjs hat extra   # 깜빡임. 이름을 주면 그 묶음만 (preset top hair scene wear extra hat new face held). 한꺼번에 돌리면 느리니 두세 묶음씩 나눈다
+node tools/flicker.mjs hat extra   # 깜빡임. 이름을 주면 그 묶음만 (preset top hair scene wear extra hat new face held lock kin). 한꺼번에 돌리면 느리니 두세 묶음씩 나눈다
 node tools/check.mjs    # 빌드한 시안의 단추를 모두 눌러 오류를 본다
 npm run build           # 타입 검사와 빌드
 ```

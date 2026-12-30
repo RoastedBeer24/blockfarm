@@ -282,6 +282,18 @@ export class Actor {
     this.update(0);
   }
 
+  private wagged = { t: 0, x: 0, z: 0, yaw: 0, sway: 0, push: 0 };
+  /** 꼬리: 가만히 있으면 천천히 흔들고, 뛰면 뒤로 펴지고, 돌면 늦게 따라온다. 몸을 낮추면 땅에 닿지 않게 든다. */
+  private wag(dt: number): void {
+    const a = this.bones.get("tail"), b = this.bones.get("tailEnd");
+    if (!a || !b) return;
+    const w = this.wagged, g = this.group, k = Math.min(1, dt * 6), turn = Math.atan2(Math.sin(g.rotation.y - w.yaw), Math.cos(g.rotation.y - w.yaw)), pace = dt > 0 ? Math.min(6, Math.hypot(g.position.x - w.x, g.position.z - w.z) / dt) : 0;
+    w.t += dt * (1 + pace * 0.9);
+    if (dt > 0) (w.sway += (Math.max(-0.9, Math.min(0.9, (turn / dt) * 0.12)) - w.sway) * k), (w.push += (pace / 6 - w.push) * k);
+    (w.yaw = g.rotation.y), (w.x = g.position.x), (w.z = g.position.z);
+    const low = Math.max(0, -(this.bones.get("tumble")!.position.y * 16 - 13)), lean = this.bones.get("body")!.rotation.x, up = w.push * 0.35 + low * 0.13 - Math.max(-0.5, Math.min(0.6, lean)) * 0.5;
+    a.rotation.set(-up, Math.sin(w.t * 1.7) * 0.13 - w.sway * 0.6, 0), b.rotation.set(-up * 0.35 + Math.sin(w.t * 1.3 + 1) * 0.07, Math.sin(w.t * 1.7 - 0.9) * 0.24 - w.sway * 0.5, 0);
+  }
   /** 뼈의 세계 자리. off는 뼈에서 떨어진 정도(칸). */
   spot(name: string, off: THREE.Vector3): THREE.Vector3 {
     const b = this.bones.get(name);
@@ -415,6 +427,7 @@ export class Actor {
     if (this.glow > 0 && this.skin) this.skin.emissive.setScalar((this.glow = Math.max(0, this.glow - dt * 7)) * 0.2);
     if (this.ember) this.ember.opacity = this.hot * 0.92;
     if (this.hands) this.bones.get("held")?.scale.setScalar(this.sheathed ? 1e-4 : 1), dodge(this.group, this.bones, this.tool, this.cuff, (b) => void (this.under.has(b) || this.under.set(b, b.quaternion.clone())));
+    this.wag(dt);
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.6 + ((this.blink * 7919) % 1) * -2.4;
     const shut = this.blink < 0;

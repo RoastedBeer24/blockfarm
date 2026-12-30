@@ -1,5 +1,6 @@
 // 계산이 다루는 것들의 모양과 숫자. 함수는 두지 않는다.
 import type { ClassId, OriginId } from "./calling";
+import type { Power, SpeciesId } from "./species";
 import type { Rich } from "./manure";
 import type { Skill, Stat, Stats } from "./growth";
 import { type Change, type Matter, soak, type State } from "./matter";
@@ -59,6 +60,8 @@ export interface Input {
   mark: string | null;
   /** 마우스로 가리킨 땅. 일구고, 심고, 물을 뿌릴 자리다. */
   at: [number, number] | null;
+  /** 종족의 힘을 쓴다. */
+  power?: boolean;
   /** 담긴 것을 끼얹는다 (use와 함께). */
   pour: boolean;
   /** 가진 음식을 먹는다. 이름을 주면 그것을, true면 알아서 고른다. */
@@ -92,7 +95,7 @@ export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "d
 /** 만드는 자리: 맨손, 톱질대, 작업대, 불가. */
 export type Bench = "hand" | "saw" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
-export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "pound" | "heat" | "hurt";
+export type Act = "job" | "none" | "blow" | "roll" | "shove" | "throw" | "pound" | "heat" | "hurt" | "power";
 
 export interface Player {
   id: number; x: number; y: number; z: number; vy: number; air: boolean; airV: number; yaw: number;
@@ -107,7 +110,7 @@ export interface Player {
   still: number;
   health: number; hurtT: number; stamina: number; rest: number; tired: number;
   combo: number; comboT: number; airCombo: number;
-  want: Record<"use" | "roll" | "jump" | "shove" | "grab" | "skill", number>;
+  want: Record<"use" | "roll" | "jump" | "shove" | "grab" | "skill" | "power", number>;
   /** 기억해 둔 스킬. */
   pick: number;
   dx: number; dz: number; struck: number[];
@@ -139,7 +142,9 @@ export interface Player {
   bed?: boolean; down?: boolean;
   /** 끌고 있는 것과, 잡은 자리에서 그것까지의 거리. 번호가 음수면 쓰러진 친구다. */
   /** 직업과 출신 (calling.ts). 비어 있으면 정하지 않았다. */
-  calling?: ClassId | ""; origin?: OriginId | ""; spread?: number;
+  calling?: ClassId | ""; origin?: OriginId | ""; spread?: number; species?: SpeciesId | ""; gift?: string;
+  /** 오늘 쓴 종족의 힘과, 쓰러질 일을 버텼는가. */
+  used?: number; gritted?: boolean;
   tow?: { id: number; dx: number; dz: number } | null;
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
   ox?: number; oz?: number;
@@ -262,6 +267,8 @@ export interface Foe {
   cx: number; cz: number; zone: number; cool: number; jolt: number;
   /** 빨아들인 액체와 그 정도 (0..1). */
   soak: Liquid | null; full: number;
+  /** 요정 불이 붙어 있을 때까지 (셈의 시각). */
+  lit?: number;
   /** 소리를 듣고 경계하는 시간. */
   alert: number;
 }
@@ -302,6 +309,13 @@ export type Happening =
   | { type: "first"; who: number; crop: Crop }
   | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][] }
   | { type: "late" }
+  /** 종족의 힘: 쓰기 시작했다, 빛이 붙었다, 회복시켰다, 불을 뿜었다, 불씨가 날아갔다, 버텼다. */
+  | { type: "power"; who: number; power: Power; ice: boolean }
+  | { type: "lit"; target: number }
+  | { type: "mend"; who: number; target: number; amount: number }
+  | { type: "puff"; x: number; y: number; z: number; r: number; ice: boolean }
+  | { type: "ember"; x: number; y: number; z: number; x1: number; y1: number; z1: number }
+  | { type: "endure"; who: number }
   | { type: "till"; target: number; x: number; z: number; on: boolean }
   /** 물이 물에 닿았다: 연못에 떨어지거나 흘러들고, pool이면 웅덩이에 더 부어졌다. */
   | { type: "join"; x: number; y: number; z: number; kg: number; pool?: boolean }
@@ -376,7 +390,7 @@ export interface Save {
   /** 이 농장의 날씨를 정하는 수, 연못의 얼음과 쌓인 눈. */
   luck?: number; ice?: number; snow?: number;
   /** 직업과 출신. */
-  self?: { calling: ClassId | ""; origin: OriginId | ""; spread?: number };
+  self?: { calling: ClassId | ""; origin: OriginId | ""; spread?: number; species?: SpeciesId | ""; gift?: string }; used?: [number, number];
   /** 땅의 판. 1은 돌담이 생긴 뒤의 것이고, 적지 않은 것은 나무 울타리가 있던 때의 것이다. */
   lay?: number;
   v: 2 | 3; /** 어느 지도의 저장인가. 적지 않은 옛 저장은 시험장의 것이다. */ map?: string; day: number; money: number; can: number; bag: Bag; fixed: [number, number, number?, number?][]; plots: [number, number, string, number, number?, Bed?, Rich?][];

@@ -5,7 +5,7 @@ import { ITEM } from "../src/sim/items";
 import { IDLE, World } from "../src/sim/world";
 
 const make = () => { const w = new World({ w: 30, h: 30, high: () => false, blocks: [], zones: [{ name: "들", x0: 5, z0: 5, x1: 25, z1: 25, foe: "slime", max: 0, every: 1e9 }] }); return { w, p: w.join(1, 10, 10) }; };
-const self = (calling: ClassId | "", origin: keyof typeof ORIGINS | "" = "", spread = 0) => ({ calling, origin, spread });
+const self = (calling: ClassId | "", origin: keyof typeof ORIGINS | "" = "", spread = 0) => ({ calling, origin, spread, species: "" as const, gift: "" });
 describe("직업과 출신", () => {
   it("직업 열둘은 처음 점수 여섯을 나눠 갖고, 생명 주사위가 체력을 바꾼다", () => {
     expect(CLASS_LIST.length).toBe(12);

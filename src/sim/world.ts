@@ -21,6 +21,7 @@ import { combat } from "./combat";
 import { elements } from "./elements";
 import { liquid } from "./liquid";
 import { objects } from "./objects";
+import { kinOf, POWERS, powers } from "./species";
 import { slime } from "./slime";
 import { chest } from "./chest";
 import { craft, RECIPES } from "./craft";
@@ -31,7 +32,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...callings, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -116,7 +117,7 @@ export class World {
     const p: Player = {
       id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, stats, skills: { farm: 0, gather: 0, fight: 0 }, points: 0, still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
-      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, feels: 17, cold: 0, snug: 0, numb: false, sweat: false, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), ...(this.kit ?? { seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 }) }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
+      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0, power: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, feels: 17, cold: 0, snug: 0, numb: false, sweat: false, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), ...(this.kit ?? { seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 }) }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
     };
     (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
@@ -209,6 +210,7 @@ export class World {
     p.grip = i.item;
     if (i.grab) p.mark = i.mark;
     for (const k of ["use", "roll", "jump", "shove", "grab"] as const) p.want[k] = i[k] ? RULES.buffer : Math.max(0, p.want[k] - TICK);
+    p.want.power = i.power ? RULES.buffer : Math.max(0, p.want.power - TICK);
     p.want.skill = i.skill >= 0 ? ((p.pick = i.skill), RULES.buffer) : Math.max(0, p.want.skill - TICK);
     if (i.deed || i.swap) p.later = { deed: i.deed, item: i.item, mark: i.mark, at: i.at, to: i.to, turn: i.turn, swap: i.swap, t: RULES.buffer + 0.2 };
     else if ((p.later.t -= TICK) <= 0) (p.later.deed = null), (p.later.swap = 0);
@@ -224,11 +226,11 @@ export class World {
     const m = p.move;
     // 내리꽂는 동안은 땅에 닿을 때까지 동작을 붙들어 둔다
     if (p.act === "blow" && m!.plunge && p.air && p.t > m!.to) p.t = m!.to;
-    const span = p.act === "blow" ? m!.time : p.act === "roll" ? RULES.roll.time : p.act === "shove" ? RULES.shove.time : p.act === "throw" ? RULES.throw.time : p.act === "pound" ? RULES.pound.time : p.act === "hurt" ? RULES.hurt.time : p.act === "job" ? timing(this, p.job!).time : Infinity;
+    const span = p.act === "blow" ? m!.time : p.act === "roll" ? RULES.roll.time : p.act === "shove" ? RULES.shove.time : p.act === "throw" ? RULES.throw.time : p.act === "pound" ? RULES.pound.time : p.act === "hurt" ? RULES.hurt.time : p.act === "power" ? POWERS[kinOf(p)!.power!].time : p.act === "job" ? timing(this, p.job!).time : Infinity;
     // 여럿을 만들 때는 움직이지 않는 한 이어진다
     if (p.act === "job" && (p.job!.deed === "craft" || p.job!.deed === "pump") && p.t >= span && p.job!.more! > 0 && !go && !p.want.roll && !p.want.jump && !p.want.use) (p.job!.more!--), (p.job!.done = false), (p.t = 0);
     if (p.t >= span || (p.act === "heat" && !(i.heat && this.fireNear(p)))) this.end(p);
-    const loose = p.act === "none" || p.act === "heat" || (p.act === "blow" && p.t >= m!.free) || (p.act === "roll" && p.t >= RULES.roll.free) || (p.act === "shove" && p.t >= RULES.shove.free) || (p.act === "throw" && p.t >= RULES.throw.free) || (p.act === "pound" && p.t >= RULES.pound.free);
+    const loose = p.act === "none" || p.act === "heat" || (p.act === "blow" && p.t >= m!.free) || (p.act === "roll" && p.t >= RULES.roll.free) || (p.act === "shove" && p.t >= RULES.shove.free) || (p.act === "throw" && p.t >= RULES.throw.free) || (p.act === "pound" && p.t >= RULES.pound.free) || (p.act === "power" && p.t >= POWERS[kinOf(p)!.power!].time * 0.75);
     // 구르기는 휘두르기 전의 준비 동작도 끊을 수 있다
     const early = (p.act === "blow" && !p.air && p.t < m!.from * 0.7) || (p.act === "job" && !p.job!.done);
 
@@ -297,6 +299,8 @@ export class World {
       this.begin(p, "shove");
       p.yaw = i.aim ?? this.lean(p, go ? yawOf(wx, wz) : p.yaw, RULES.shove.reach, true);
       this.events.push({ type: "shove", who: p.id });
+    } else if (p.want.power > 0 && loose && !held && !p.air && this.invoke(p, i)) {
+      p.combo = 0;
     } else if (p.want.skill > 0 && loose && !held && !p.air && p.weapon.skills[p.pick] && this.spend(p, p.weapon.skills[p.pick].cost)) {
       p.combo = 0;
       this.strike(p, p.weapon.skills[p.pick], 0, i, go ? yawOf(wx, wz) : p.yaw);
@@ -355,7 +359,8 @@ export class World {
       const cold = (JOBS[q.deed].fire || (q.deed === "craft" && RECIPES[q.recipe!].at === "fire")) && !q.done && (this.bodies[q.target]?.state.burn ?? 0) <= 0;
       if (cold) this.end(p), this.events.push({ type: "lack", who: p.id, need: "불이 꺼졌다" });
       else if (!q.done && p.t >= timing(this, q).at) this.finish(p, q);
-    } else if (p.act === "hurt") {
+    } else if (p.act === "power") this.wielding(p);
+    else if (p.act === "hurt") {
       const k = Math.max(0, 1 - p.t / 0.22);
       (vx = p.dx * k * 5), (vz = p.dz * k * 5);
     } else {

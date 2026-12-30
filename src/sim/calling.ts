@@ -2,7 +2,8 @@
 // 직업은 생명 주사위(체력)와 어울리는 능력치, 특기 하나를 준다. 출신은 능력치 셋 가운데 +2와 +1(또는 셋에 +1씩), 익힌 기술 하나, 시작 재주 하나, 짐을 준다.
 // 아직 없는 것(주문, 판정, 내성)은 지금 있는 규칙(불, 추위, 회복, 만들기)에 맞춰 옮겼다. 새 직업이나 출신은 여기에 한 줄이면 된다.
 import { type Item, ITEM } from "./items";
-import { MOST_STAT, needs, type Skill, SKILLS, type Stat, type Stats, statsOf } from "./growth";
+import { MOST_STAT, levelOf, needs, type Skill, SKILLS, type Stat, type Stats, statsOf } from "./growth";
+import { ELEMENTS, isSpecies, type Kin, SPECIES, type SpeciesId } from "./species";
 import type { Player } from "./types";
 import type { World } from "./world";
 
@@ -18,8 +19,10 @@ export interface Perk {
   burn?: number; chill?: number; feast?: number; craft?: number; fling?: number; learn?: number;
   /** 더하는 것: 약점 피해의 배수, 추가 수확의 확률, 몬스터가 알아채는 거리(칸, 준다), 최대 체력, 몬스터를 쓰러뜨리면 차는 체력. */
   crit?: number; luck?: number; hush?: number; tough?: number; reap?: number;
+  /** 종족의 것: 바위를 캐는 위력(곱한다). 밤눈(1, 깊은 것은 2), 빛나는 몸, 한 번 더 오는 추가 수확의 기회, 재료를 아낄 확률, 쓰러질 일을 버티기. */
+  mine?: number; night?: number; glow?: number; again?: number; thrift?: number; grit?: number;
 }
-const PLUS = new Set<keyof Perk>(["crit", "luck", "hush", "tough", "reap"]);
+const PLUS = new Set<keyof Perk>(["crit", "luck", "hush", "tough", "reap", "night", "glow", "again", "thrift", "grit"]);
 export interface Calling { name: string; about: string; /** 생명 주사위. */ die: 6 | 8 | 10 | 12; trait: string; effect: string; perk: Perk; /** 곁(AURA)의 동료에게도 미치는 것. */ aura?: Perk; /** 어울리는 능력치 (STATS의 차례). */ stats: number[] }
 export const AURA = 6;
 export const CLASSES = {
@@ -46,6 +49,14 @@ export const FEATS = {
   crafter: ["제작자", "만드는 시간 -20%", { craft: 0.8 }], skilled: ["다재다능", "기술 경험치 +20%", { learn: 1.2 }], alert: ["경계", "몬스터가 1칸 더 가까이 와야 알아챈다", { hush: 1 }], musician: ["연주자", "스태미나 회복 +10%", { wind: 1.1 }],
   tough: ["강골", "최대 체력 +15", { tough: 15 }], healer: ["치료사", "음식으로 회복하는 체력 +25%", { feast: 1.25 }], lucky: ["행운", "추가 수확 확률 +5%", { luck: 0.05 }], brawler: ["선술집 싸움꾼", "던지고 밀치는 힘 +20%", { fling: 1.2 }], savage: ["맹렬한 공격", "무기 피해 +5%", { hurt: 1.05 }],
 } satisfies Record<string, [string, string, Perk]>;
+export type FeatId = keyof typeof FEATS;
+/** 종족과 함께 고르는 것: [이름, 부르는 말, 하는 일]. */
+export const giftsOf = (s: SpeciesId): [string, string, string][] => {
+  const g = (SPECIES[s] as Kin).gift;
+  if (g === "feat") return Object.entries(FEATS).map(([k, [n, t]]) => [k, n, t]);
+  if (g === "skill") return SKILLS.map(([k, n]) => [k, n, `${n} 기술을 1레벨 더 높게 시작한다`]);
+  return g === "element" ? Object.entries(ELEMENTS).map(([k, [n]]) => [k, n, k === "ice" ? "추위에 절반만 얼고, 냉기를 뿜는다" : "불에 절반만 다치고, 불을 뿜는다"]) : [];
+};
 export interface Origin { name: string; about: string; /** 올릴 수 있는 능력치 셋. */ up: [Stat, Stat, Stat]; feat: keyof typeof FEATS; /** 1레벨로 시작하는 기술. */ skill: Skill; /** 가지고 오는 것. */ kit: Partial<Record<Item, number>> }
 export const ORIGINS = {
   acolyte: { name: "수행사제", about: "사원에서 기도하며 밭을 돌보았다", up: ["int", "wis", "cha"], feat: "faith", skill: "farm", kit: { lamp: 1 } },
@@ -69,22 +80,35 @@ export type OriginId = keyof typeof ORIGINS;
 /** 출신의 능력치를 나누는 법: [+2, +1]의 자리. 마지막은 셋에 +1씩이다. */
 export const SPREADS: [number, number][] = [[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1], [-1, -1]];
 /** 고른 것. 비어 있으면 정하지 않았다. spread는 SPREADS의 차례다. */
-export interface Self { calling: ClassId | ""; origin: OriginId | ""; spread: number }
-export const NOBODY: Self = { calling: "", origin: "", spread: 0 };
+/** species는 종족, gift는 종족과 함께 고른 것(재주, 기술, 원소)이다. */
+export interface Self { calling: ClassId | ""; origin: OriginId | ""; spread: number; species: SpeciesId | ""; gift: string }
+export const NOBODY: Self = { calling: "", origin: "", spread: 0, species: "", gift: "" };
 export const CLASS_LIST = Object.entries(CLASSES) as [ClassId, Calling][], ORIGIN_LIST = Object.entries(ORIGINS) as [OriginId, Origin][];
 export const isClass = (k: unknown): k is ClassId => typeof k === "string" && Object.hasOwn(CLASSES, k);
 export const isOrigin = (k: unknown): k is OriginId => typeof k === "string" && Object.hasOwn(ORIGINS, k);
 /** 53판의 출신을 가장 가까운 것으로 옮긴다. */
 const OLD: Record<string, OriginId> = { woodcutter: "guide", miner: "artisan", smith: "artisan", cook: "hermit", scholar: "sage", drifter: "wayfarer" };
 /** 망가지거나 모르는 값은 정하지 않은 것으로 읽는다. */
-export const selfOf = (q?: { calling?: unknown; origin?: unknown; spread?: unknown } | null): Self => {
+export const selfOf = (q?: { calling?: unknown; origin?: unknown; spread?: unknown; species?: unknown; gift?: unknown } | null): Self => {
   const o = typeof q?.origin === "string" ? OLD[q.origin] ?? q.origin : "";
-  return { calling: isClass(q?.calling) ? q.calling : "", origin: isOrigin(o) ? o : "", spread: typeof q?.spread === "number" && SPREADS[q.spread] ? q.spread : 0 };
+  const species = isSpecies(q?.species) ? q.species : "", gifts = species ? giftsOf(species) : [];
+  return { species, gift: gifts.find(([k]) => k === q?.gift)?.[0] ?? gifts[0]?.[0] ?? "", calling: isClass(q?.calling) ? q.calling : "", origin: isOrigin(o) ? o : "", spread: typeof q?.spread === "number" && SPREADS[q.spread] ? q.spread : 0 };
 };
-/** 직업의 특기와 출신의 재주를 합친 몫. */
+/** 직업의 특기, 출신의 재주, 종족의 특성을 합친 몫. */
 export function perk(p: Partial<Self>, k: keyof Perk): number {
-  const plus = PLUS.has(k), a = p.calling ? (CLASSES[p.calling] as Calling).perk[k] : undefined, b = p.origin ? (FEATS[ORIGINS[p.origin].feat][2] as Perk)[k] : undefined;
-  return plus ? (a ?? 0) + (b ?? 0) : (a ?? 1) * (b ?? 1);
+  let out = PLUS.has(k) ? 0 : 1;
+  const put = (q?: Perk): void => { const v = q?.[k]; if (v !== undefined) out = PLUS.has(k) ? out + v : out * v; };
+  if (p.calling) put(CLASSES[p.calling].perk);
+  const feat = p.origin ? ORIGINS[p.origin].feat : "";
+  if (feat) put(FEATS[feat][2]);
+  if (p.species) {
+    const kin: Kin = SPECIES[p.species], g = p.gift ?? "";
+    put(kin.perk);
+    // 같은 재주를 두 번 가질 수는 없다
+    if (kin.gift === "feat" && g in FEATS && g !== feat) put(FEATS[g as FeatId][2]);
+    if (kin.gift === "element") put(ELEMENTS[g]?.[1]);
+  }
+  return out;
 }
 /** 최대 체력에 더하는 몫: 생명 주사위와 강골. */
 export const sturdy = (p: Partial<Self>): number => (p.calling ? DIE[CLASSES[p.calling].die] : 0) + perk(p, "tough");
@@ -97,11 +121,15 @@ export function bonus(q: Self): Partial<Stats> {
 export const natural = (c: ClassId | ""): Stats => statsOf(CLASSES[c || "fighter"].stats);
 /** 새 모험가에게 직업과 출신을 준다: 능력치, 처음 기술, 짐. */
 export function settleSelf(p: Player, self: Self, stats: Stats, kit = true): void {
+  // 이미 받은 것은 다시 받지 않는다 (종족만 나중에 고를 때)
+  const fresh = !p.origin && !!self.origin, born = !p.species && !!self.species;
   Object.assign(p, self), (p.stats = { ...stats });
-  if (!self.origin) return;
-  const o: Origin = ORIGINS[self.origin];
+  const learn = (): void => { if (born && (SPECIES[self.species as SpeciesId] as Kin).gift === "skill") { const k = self.gift as Skill; p.skills[k] = Math.max(p.skills[k], needs(levelOf(p.skills[k]) + 1)); } };
+  if (!fresh) return learn();
+  const o: Origin = ORIGINS[self.origin as OriginId];
   for (const [k, n] of Object.entries(bonus(self)) as [Stat, number][]) p.stats[k] = Math.min(MOST_STAT, p.stats[k] + n);
   p.skills[o.skill] = Math.max(p.skills[o.skill], needs(1));
+  learn();
   if (kit) for (const [k, n] of Object.entries(o.kit) as [Item, number][]) if (k in ITEM) p.bag[k] += n;
 }
 export const callings = {

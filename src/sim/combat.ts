@@ -5,6 +5,7 @@ import { calm, HOT_EDGE, NATURE, shoveFar } from "./matter";
 import { FALL, FLAME_EDGE, LIQUIDS } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { KEPT } from "./hoist";
+import { isLit } from "./species";
 import { type Act, type Body, dirOf, type Input, nameOf, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
 import { type Blow, CRIT, TOOLS } from "./weapons";
 import { type Wood, woodOf } from "./woods";
@@ -94,8 +95,8 @@ export const combat = {
       // 무엇으로든 상한다. 다만 알맞은 연장은 몇 배로 잘 듣는다
       const bite = p.weapon.bite?.[b.mat] ?? 0;
       const g = this.guardOf(b), crit = !!m.precise && !!b.foe && this.pierced(p, m, b);
-      const force = m.power * might(p) * (b.foe ? perk(p, "hunt") : 1) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1);
-      const amount = Math.max(1, Math.round(crit ? force * (CRIT + 0.1 * mod(p.stats.dex) + perk(p, "crit")) : bite ? force * bite : force * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire * perk(p, "fire")) : 0;
+      const force = m.power * might(p) * (b.foe ? perk(p, "hunt") : 1) * (b.fix ? 1 + 0.04 * levelOf(p.skills.gather) : 1) * (b.mat === "stone" && !b.foe ? perk(p, "mine") : 1);
+      const amount = Math.max(1, Math.round(crit ? force * (CRIT + 0.1 * mod(p.stats.dex) + perk(p, "crit") + (isLit(this, b) ? 0.5 : 0)) : bite ? force * bite : force * g[m.kind])), fire = hot ? Math.round(m.power * (flaming ? FLAME_EDGE.share : HOT_EDGE) * g.fire * perk(p, "fire")) : 0;
       p.still = Math.max(p.still, crit ? m.stop + 0.07 : m.stop);
       b.still = crit ? m.stop + 0.07 : m.stop;
       this.events.push({ type: "hit", who: p.id, target: b.id, kind: m.kind, precise: !!m.precise, crit, weak: !crit && !bite && g[m.kind] < 0.5, amount, fire, x: b.x - nx * b.r, y: p.y, z: b.z - nz * b.r, dx: nx, dz: nz });

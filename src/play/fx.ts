@@ -87,12 +87,14 @@ const STAR = star(false), NEEDLE = star(true);
 
 interface Card { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; frames: THREE.Texture[]; t: number; life: number; face: boolean }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; spin: number; c: THREE.Color }
-const SCARS = 120, BITS = 320, WHITE = new THREE.Color(), BLUE2 = new THREE.Color("#a9e0f6"), BLACK = new THREE.Color("#5a3614");
+const SCARS = 120, BITS = 320, MOTES = 120, WHITE = new THREE.Color(), BLUE2 = new THREE.Color("#a9e0f6"), BLACK = new THREE.Color("#5a3614");
 export class Fx {
   readonly group = new THREE.Group();
   private cards: Card[] = [];
   private bits: Bit[] = [];
   private cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), BITS);
+  private lights: Bit[] = [];
+  private glints = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), MOTES);
   /** 물방울은 비쳐 보이고, 나는 쪽으로 길어진다. */
   private wet: Bit[] = [];
   private beads = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ emissive: "#1c3c4c", transparent: true, opacity: 0.72, depthWrite: false }), BITS);
@@ -111,7 +113,8 @@ export class Fx {
     this.beads.count = this.dots.count = 0;
     this.beads.renderOrder = 28;
     this.beads.setColorAt(0, WHITE);
-    this.group.add(this.beads, this.dots);
+    this.glints.frustumCulled = false, (this.glints.count = 0), this.glints.setColorAt(0, WHITE);
+    this.group.add(this.beads, this.dots, this.glints);
     this.cubes.frustumCulled = false;
     this.cubes.count = 0;
     this.cubes.setColorAt(0, new THREE.Color());
@@ -355,6 +358,14 @@ export class Fx {
     m.position.set(s.x, s.y + 0.06, s.z);
     m.rotation.y = s.yaw;
   }
+  /** 위로 떠오르는 작은 빛. 떨어지지 않고 천천히 오르다 사라진다. */
+  motes(x: number, y: number, z: number, n: number, colors: string[]): void {
+    for (let i = 0; i < n; i++) {
+      const a = this.rnd() * 6.28, d = 0.25 + this.rnd() * 0.3;
+      this.lights.push({ x: x + Math.cos(a) * d, y: y + this.rnd() * 0.5, z: z + Math.sin(a) * d, vx: Math.cos(a) * 0.15, vy: 0.5 + this.rnd() * 0.7, vz: Math.sin(a) * 0.15, t: 0, life: 0.7 + this.rnd() * 0.6, size: 0.05 + this.rnd() * 0.035, spin: this.rnd() * 6, c: new THREE.Color(colors[Math.floor(this.rnd() * colors.length)]) });
+      if (this.lights.length > MOTES) this.lights.shift();
+    }
+  }
   sparks(x: number, y: number, z: number, n: number): void {
     this.scatter(x, y, z, 0, 0, n, ["#ffe27a", "#ffb23e", "#f5792a"], 1.6, 0.6);
   }
@@ -375,7 +386,7 @@ export class Fx {
   clear(): void {
     for (const c of this.cards) this.group.remove(c.mesh), c.mesh.geometry.dispose(), c.mesh.material.dispose();
     for (const b of this.bolts) this.group.remove(b.g);
-    (this.cards = []), (this.bits = []), (this.wet = []), (this.bolts = []), (this.scars = []);
+    (this.cards = []), (this.bits = []), (this.lights = []), (this.wet = []), (this.bolts = []), (this.scars = []);
   }
   update(dt: number, camera: THREE.Camera): void {
     this.cards = this.cards.filter((c) => {
@@ -403,6 +414,13 @@ export class Fx {
       this.cubes.setMatrixAt(i, o.matrix);
       this.cubes.setColorAt(i, b.c);
     });
+    this.lights = this.lights.filter((b) => (b.t += dt) < b.life);
+    this.lights.forEach((b, i) => {
+      b.x += (b.vx + Math.sin(b.t * 5 + b.spin) * 0.2) * dt, b.y += b.vy * dt, b.z += b.vz * dt;
+      o.position.set(b.x, b.y, b.z), o.rotation.set(b.spin, b.spin + b.t * 3, 0), o.scale.setScalar(b.size * Math.min(1, (b.life - b.t) * 4, b.t * 9)), o.updateMatrix();
+      this.glints.setMatrixAt(i, o.matrix), this.glints.setColorAt(i, b.c);
+    });
+    if (this.lights.length || this.glints.count) (this.glints.count = this.lights.length), (this.glints.instanceMatrix.needsUpdate = true), (this.glints.instanceColor!.needsUpdate = true);
     this.bolts = this.bolts.filter((b) => ((b.g.visible = Math.floor(b.t * 30) % 3 !== 2), (b.t += dt) < 0.24 || (this.group.remove(b.g), false)));
     this.scars = this.scars.filter((s) => (s.t += dt) < 45);
     this.scars.forEach((s, i) => {
