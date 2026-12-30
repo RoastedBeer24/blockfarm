@@ -124,6 +124,10 @@ export interface Player {
   mana?: number; ward?: number; board?: number; blaze?: number;
   /** 롱소드 없이 시작한 직업인가, 직업의 시작 장비를 받았는가. */
   unarmed?: boolean; outfitted?: boolean;
+  /** 남의 농장에 들어온 사람인가. 빈 가방으로 들어온다. */
+  guest?: boolean;
+  /** 막 누른 만들기. 하던 동작이 끝날 때까지 잠깐 기억한다. */
+  plan?: { make: Item; count: number; t: number } | null;
   /** 앞 순간에 쓰기를 누르고 있었는가. */
   using?: boolean;
   /** 맞는 순간의 멈춤. */

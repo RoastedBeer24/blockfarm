@@ -222,6 +222,8 @@ export const farm = {
   },
   stoke(this: World, p: Player, b: Body, k: Item): void {
     if (!(p.bag[k] > 0)) return;
+    // 거의 가득이면 땔감을 버리지 않게 막는다
+    if ((b.state.burn > 0 ? b.state.burn : b.fuel ?? 0) > 1200 - ITEM[k].fuel! * 0.5) return void this.events.push({ type: "lack", who: p.id, need: "땔감이 가득하다" });
     p.bag[k]--;
     const l = p.worn[k];
     if (l) l.length = Math.min(l.length, p.bag[k]);
@@ -304,7 +306,8 @@ export const farm = {
     return {
       rest: { falls: this.falls.map((f) => ({ ...f })), streams: this.streams.map((f) => ({ ...f })), holes: this.holes.map((h) => ({ ...h })), parched: this.parched, cold: n3(p.cold), snug: n3(p.snug), shelved: agedOf(this.shelved) },
       body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
-      loot: [...this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1] : [l.kind, n3(l.x), n3(l.z)]) as NonNullable<Save["loot"]>[number]), ...this.arrows.filter((a) => !a.burn).map((a) => ["arrow", n3(a.x), n3(a.z)] as NonNullable<Save["loot"]>[number])],
+      // 함께하던 사람이 모은 것은 그 사람이 서 있던 자리에 두고 간 셈으로 적는다
+      loot: [...this.players.slice(1).flatMap((q) => this.spares(q).map(([k, n]) => [k, n3(q.x), n3(q.z), null, n] as NonNullable<Save["loot"]>[number])), ...this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1] : [l.kind, n3(l.x), n3(l.z)]) as NonNullable<Save["loot"]>[number]), ...this.arrows.filter((a) => !a.burn).map((a) => ["arrow", n3(a.x), n3(a.z)] as NonNullable<Save["loot"]>[number])],
       puddles: this.puddles.map(({ id: _id, ...q }) => q),
       self: selfOf(p), used: [p.used ?? 0, p.gritted ? 1 : 0], stats: { ...p.stats }, skills: { ...p.skills }, points: p.points, sets: structuredClone(p.sets), taught: [...(p.taught ?? [])], own: [...(p.own ?? [])], shield: !!p.shield, board: p.board, unarmed: p.unarmed, outfitted: p.outfitted,
       luck: this.luck, ice: n3(this.ice), snow: n3(this.snow),

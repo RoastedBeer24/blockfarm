@@ -13,7 +13,7 @@ export function ripeOn(w: World, b: Body): number {
   let g = b.grown ?? 1;
   if (g >= 1) return w.day;
   // 자라는 셈은 날이 바뀐 뒤의 계절로 한다 (farm.ts의 grow, season.ts의 turn)
-  for (let d = w.day + 1; d <= w.day + LONG * 4; d++) {
+  for (let d = w.day + 1; d <= w.day + LONG * 8; d++) {
     const on = b.bed === "pot" || !w.seasons || c.when.includes(seasonOf(d) as never);
     if (on) g += stepOf(c, g, b.rich);
     else if (!c.year) return 0;

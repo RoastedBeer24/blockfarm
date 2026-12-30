@@ -105,6 +105,12 @@ export class Controls {
       (rolled = 0), (lastStep = t);
       this.hold && !this.hold.lift ? this.onTurn(to) : this.onWheel(to);
     }, { passive: false });
+    // 가방과 만들기를 마우스 단추에 걸었으면 창이 떠 있을 때도 듣는다
+    addEventListener("mousedown", (e) => {
+      const code = `Mouse${e.button}`, on = options.bind.craft.includes(code) ? this.onCraft : options.bind.bag.includes(code) ? this.onBag : null;
+      if (!on || (e.button === 0 && e.target !== pad)) return;
+      e.preventDefault(), this.cancel(), on();
+    });
     pad.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("pointermove", (e) => {
       this.mouse = { x: e.clientX, y: e.clientY };

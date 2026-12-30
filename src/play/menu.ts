@@ -10,7 +10,7 @@ import { ITEM, type Item } from "../sim/items";
 import { dateName, SEASONS, type Sort, WEATHER } from "../sim/season";
 import type { World } from "../sim/world";
 import { ACTIONS, type Action, defaults, keyName, kept, options, rebind, saveOptions } from "./options";
-import { AUTO, copyLook, empty, erase, type Kept, keepOutfits, latest, OUTFITS, outfits, peek, SLOTS_N } from "./saves";
+import { AUTO, autos, copyLook, empty, erase, type Kept, keepOutfits, latest, OUTFITS, outfits, peek, SLOTS_N } from "./saves";
 import { type Icon, icon } from "./ui";
 
 export interface Host {
@@ -184,7 +184,8 @@ export class Menu {
       if (free >= 0) this.begin(free);
       else this.go("new");
     } else if (a === "slot") {
-      if (this.screen === "load") this.enter(() => h.load(i));
+      // 놀던 중이면 한 번 더 묻는다. 하던 것은 부르기 전에 자동 칸에 적힌다
+      if (this.screen === "load") (this.trail[0] !== "pause" || twice(`load${i}`)) && this.enter(() => h.load(i));
       else if (this.screen === "save") {
         if (!peek(i) || i === h.slot || twice(`save${i}`)) h.save(i), (this.sure = ""), (this.note = `${i + 1}번 칸에 저장했다`), this.draw();
       } else if (!peek(i) || twice(`new${i}`)) this.begin(i);
@@ -395,7 +396,7 @@ export class Menu {
   private card(i: number, q: Kept | null): string {
     const mode = this.screen, sure = this.sure === `${mode}${i}`;
     if (!q) return `<div class="card"><button data-act="slot" data-i="${i}" ${mode === "load" ? "disabled" : ""}><b>${i + 1}</b><span>빈 칸</span></button></div>`;
-    return `<div class="card${i === this.host.slot ? " now" : ""}"><button data-act="slot" data-i="${i}"><b>${i === AUTO ? "자동" : i + 1}</b><span>${sure ? "한 번 더 누르면 덮어쓴다" : `${safeText(q.name)}<small>${dateName(q.w.day)}, ${q.w.money}골드. ${when(q.at)}</small>`}</span></button><button data-act="erase" data-i="${i}" aria-label="${i + 1}번 칸 지우기">${this.sure === `erase${i}` ? "정말 지우기" : "지우기"}</button></div>`;
+    return `<div class="card${i === this.host.slot ? " now" : ""}"><button data-act="slot" data-i="${i}"><b>${i > AUTO ? `자동 ${i - AUTO}` : i === AUTO ? "자동" : i + 1}</b><span>${sure ? mode === "load" ? "한 번 더 누르면 하던 것을 두고 부른다" : "한 번 더 누르면 덮어쓴다" : `${safeText(q.name)}<small>${dateName(q.w.day)}, ${q.w.money}골드. ${when(q.at)}</small>`}</span></button><button data-act="erase" data-i="${i}" aria-label="${i + 1}번 칸 지우기">${this.sure === `erase${i}` ? "정말 지우기" : "지우기"}</button></div>`;
   }
   private draw(): void {
     const s = this.screen, h = this.host, top = this.box.scrollTop, deep = this.box.querySelector(".grid")?.scrollTop ?? 0, head = (t: string) => `<header><h2>${t}</h2>${button("back", "back", "뒤로")}</header>`;
@@ -409,7 +410,7 @@ export class Menu {
       const room = h.room(), mates = h.mates();
       html = `<h2>멈춤</h2><nav>${button("resume", "play", "계속하기")}${room === "guest" ? "" : button("go", "save", "저장하기", 'data-to="save"') + (latest() >= 0 && !room ? button("go", "load", "불러오기", 'data-to="load"') : "") + button("room", "home", room ? `방 닫기<small>${mates.length ? `함께: ${mates.map(safeText).join(", ")}` : "이 브라우저의 다른 창에서 함께하기를 누른다"}</small>` : "방 열기<small>이 브라우저의 다른 창과 함께한다</small>")}${button("go", "shirt", "꾸미기", 'data-to="look"')}${button("go", "gear", "설정", 'data-to="options"')}${button("go", "keys", "조작", 'data-to="keys"')}${button("title", "home", this.sure === "title" ? "한 번 더 누르면 나간다" : "메인 화면으로")}</nav>${room ? "<p>함께하는 동안에는 세상이 멈추지 않는다</p>" : ""}`;
     } else if (s === "save" || s === "load" || s === "new") {
-      html = head(s === "save" ? "저장하기" : s === "load" ? "불러오기" : "어느 칸에 시작할까") + (s === "load" && peek(AUTO) ? this.card(AUTO, peek(AUTO)) : "") + Array.from({ length: SLOTS_N }, (_, i) => this.card(i, peek(i))).join("") + note + lost + (s === "save" ? `<p>잠을 자면 하던 칸에 저장된다. 하던 것은 1분마다, 그리고 창을 닫을 때 자동 칸에 따로 저장된다</p>` : "");
+      html = head(s === "save" ? "저장하기" : s === "load" ? "불러오기" : "어느 칸에 시작할까") + (s === "load" ? autos().map(([i, q]) => this.card(i, q)).join("") : "") + Array.from({ length: SLOTS_N }, (_, i) => this.card(i, peek(i))).join("") + note + lost + (s === "save" ? `<p>잠을 자면 하던 칸에 저장된다. 하던 것은 1분마다, 그리고 창을 닫을 때 그 칸의 자동 저장에 따로 적힌다</p>` : "");
     } else if (s === "options") {
       const flag = (k: "shake" | "shadow" | "help", t: string) => `<div class="row"><span>${t}</span><button data-act="flag" data-k="${k}" aria-pressed="${options[k]}">${options[k] ? "켬" : "끔"}</button></div>`;
       html = head("설정") + `<label class="row"><span>소리 크기</span><input type="range" min="0" max="1" step="0.05" value="${options.volume}" data-set="volume"></label>`

@@ -23,12 +23,17 @@ export const sync = {
     if (!p) return;
     this.setdown(p);
     // 가방에 모은 것은 두고 간다. 들어올 때 받은 것만 도로 가져간다
-    const kit: Partial<Record<Item, number>> = { ...this.startKit(), ...(p.outfitted && p.calling && (CLASSES[p.calling].gear as string[]).includes("bow") && { arrow: 20 }) }, at = { x: p.x, z: p.z };
-    for (const k of Object.keys(p.bag) as Item[]) { const n = p.bag[k] - (kit[k] ?? 0); if (n > 0) this.drop(k, at.x, at.z, p.y, n); }
+    for (const [k, n] of this.spares(p)) this.drop(k, p.x, p.z, p.y, n), (this.loot.at(-1)!.n = n);
     this.players = this.players.filter((q) => q !== p);
     // 제 화살을 받고 들어왔으므로 쏜 것도 가지고 나간다
     if (p.outfitted) this.arrows = this.arrows.filter((a) => a.who !== id);
-    this.gather0();
+    // 남은 사람이 모두 누워 있으면 다음 순간에 날이 넘어간다. 여기서 넘기면 화면이 모른다
+    this.parted = true;
+  },
+  /** 그 사람의 가방에서 들어올 때 받은 것을 뺀 나머지. */
+  spares(this: World, p: Player): [Item, number][] {
+    const kit: Partial<Record<Item, number>> = { ...(p.guest ? {} : this.startKit()), ...(p.outfitted && p.calling && (CLASSES[p.calling].gear as string[]).includes("bow") && { arrow: 20 }) };
+    return (Object.keys(p.bag) as Item[]).map((k) => [k, p.bag[k] - (kit[k] ?? 0)] as [Item, number]).filter(([, n]) => n > 0);
   },
   /** 모두 자리에 누웠거나 쓰러졌으면 날이 넘어간다. */
   gather0(this: World): void {

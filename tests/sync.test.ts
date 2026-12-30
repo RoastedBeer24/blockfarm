@@ -88,7 +88,8 @@ describe("여럿일 때", () => {
     const jar = w.bodies.find((q) => q.kind === "jar")!;
     w.pickUp(w.players[1], jar);
     w.rest(w.players[0]);
-    w.leave(2);
+    // 날은 다음 순간에 넘어간다. 그래야 화면과 저장도 안다
+    w.leave(2), w.tick(new Map());
     expect([jar.by, w.players.length, w.day]).toEqual([0, 1, 2]);
   });
 });

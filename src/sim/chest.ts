@@ -53,7 +53,7 @@ export const chest = {
     all.forEach((k, i) => {
       const old = b.worn?.[k] ?? [], n = b.store![k]! - old.length, a = i * 2.4, v = 1 + 1.6 * Math.sqrt(i / 12);
       const at = { kind: k, x: b.x, y: b.y + 0.4, z: b.z, vx: Math.cos(a) * v, vy: 4.4, vz: Math.sin(a) * v, t: 0 };
-      if (n > 0) this.loot.push({ ...at, id: ++this.drops, ...(n > 1 && { n }) });
+      if (n > 0) this.loot.push({ ...at, id: ++this.drops, n });
       for (const o of old) this.loot.push({ ...at, id: ++this.drops, old: o });
     });
     (b.store = {}), (b.worn = {}), this.weighChest(b);

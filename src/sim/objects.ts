@@ -628,6 +628,6 @@ export const objects = {
     // 주울 때까지 남아 있는다. 너무 많으면 오래된 것부터 없앤다
     this.loot = this.loot.filter((l) => l.t < 1e8);
     // 묶음은 상자에서 쏟아진 것이라 남긴다
-    for (let over = this.loot.length - 120, i = 0; over > 0 && i < this.loot.length; ) this.loot[i].n ? i++ : (this.loot.splice(i, 1), over--);
+    for (let over = this.loot.length - 120, i = 0; over > 0 && i < this.loot.length; ) this.loot[i].n || this.loot[i].old ? i++ : (this.loot.splice(i, 1), over--);
   },
 };

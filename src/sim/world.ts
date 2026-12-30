@@ -92,6 +92,8 @@ export class World {
   /** 물을 긷는 곳. */
   springs: { x: number; z: number; r: number }[] = [];
   falls: Falling[] = [];
+  /** 막 누가 나갔다. */
+  parted = false;
   /** 방금 타고 있던 자리. 슬라임이 피한다. */
   flames: { x: number; z: number; r: number }[] = [];
   /** 한 칸보다 큰 붙박이 (집). 칸으로 찾지 않고 늘 본다. */
@@ -139,6 +141,7 @@ export class World {
   }
   /** 들어온 사람에게 직업과 출신, 능력치를 준다. 남의 농장에 들어올 때는 짐을 받지 않는다. */
   welcome(p: Player, self: Self, stats: Stats): void {
+    (p.guest = true), Object.assign(p.bag, emptyBag());
     settleSelf(p, self, stats, false), this.outfit(p, false);
     (p.mana = maxMana(p)), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
   }
@@ -187,6 +190,7 @@ export class World {
   tick(inputs: Map<number, Input>): void {
     this.events = [];
     this.n++;
+    if (this.parted) (this.parted = false), this.gather0();
     if (this.flowing) {
       const was = this.clock;
       this.clock += TICK * DAY.pace;
@@ -241,6 +245,9 @@ export class World {
     if (i.trade) this.trade(p, i.trade);
     if (i.raise) this.raise1(p, i.raise);
     if (i.fit) this.fitArt(p, i.fit);
+    if (i.craft && p.hold >= 0) this.events.push({ type: "lack", who: p.id, need: "손에 든 것을 내려놓고 만든다" });
+    else if (i.craft) p.plan = { ...i.craft, t: 1 };
+    else if (p.plan && (p.plan.t -= TICK) <= 0) p.plan = null;
     if (p.still > 0) return void (p.still -= TICK);
     p.t += TICK;
     p.mercy = Math.max(0, p.mercy - TICK);
@@ -307,7 +314,7 @@ export class World {
       p.later.swap = 0;
     } else if (i.eat && loose && !p.air && !held && this.eat(p, i.eat)) {
       // 먹기 시작했다
-    } else if (i.craft && loose && !p.air && !held && this.craft(p, i.craft.make, i.craft.count)) {
+    } else if (p.plan && loose && !p.air && !held && ((q) => ((p.plan = null), this.craft(p, q.make, q.count)))(p.plan)) {
       // 만들기 시작했다
     } else if (p.later.deed && loose && !p.air && this.tryDeed(p)) {
       // 일을 시작했다

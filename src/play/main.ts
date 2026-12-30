@@ -31,12 +31,12 @@ import { BagView, freshSlots, isTool, ROW, type Thing, WIELD } from "./bag";
 import { Hint, tell } from "./hint";
 import { Menu } from "./menu";
 import { keyName, options } from "./options";
-import { adopt, AUTO, copyLook, type Kept, keep, peek } from "./saves";
+import { adopt, AUTO, autoOf, copyLook, type Kept, keep, peek } from "./saves";
 import { packOf } from "../sim/craft";
 import { inWood, type Wood } from "../sim/woods";
 import { held as storedKinds } from "../sim/chest";
 import { BookView } from "./book";
-import { CalendarView } from "./calendar";
+import { CalendarView, ripeOn } from "./calendar";
 import { Guide, GUIDED, LETTER } from "./guide";
 import { LANTERN, Works } from "./works";
 import { isPipe } from "../sim/channel";
@@ -301,6 +301,9 @@ function daysLeft(b: Body): number {
   while (g < 1 - 1e-6 && n < 99) (g += stepOf(c, g, b.rich)), n++;
   return n;
 }
+/** 철이 아니라 쉬는 과일나무. */
+const w0 = (): World => world.now!;
+const resting = (b: Body): string => { const d = ripeOn(w0(), b); return d ? `지금은 철이 아니다. 물을 주면 ${d - w0().day}일 뒤에 열린다` : "지금은 철이 아니다"; };
 /** 살펴본 것을 말로 옮긴다: 첫 줄은 이름, 나머지는 알아본 것. */
 function describe(b: Body): string[] {
   const s = b.state, out = [`${nameOf(b)}${b.fixed ? "" : ` ${kg(b.mass)}`}`];
@@ -315,7 +318,7 @@ function describe(b: Body): string[] {
   if (s.wet > 0 && !b.foe) out.push("젖어 있어 불이 붙지 않는다");
   if ((s.oil ?? 0) > 0 && !b.foe) out.push("기름이 묻어 불이 쉽게 붙는다");
   if (b.dead) out.push("시들었다. 낫으로 치운다");
-  else if (b.fix && isCrop(b.fix.name) && (b.grown ?? 1) < 1) out.push(fed(b.bed) ? `${daysLeft(b)}일 더 자라야 한다` : `물 준 날로 ${daysLeft(b)}일 더 자라야 한다. 땅이 ${b.moist ? "젖어 있다" : "말라 있다"}`);
+  else if (b.fix && isCrop(b.fix.name) && (b.grown ?? 1) < 1) out.push(!w0().grows(b.fix.name) && b.bed !== "pot" ? resting(b) : fed(b.bed) ? `${daysLeft(b)}일 더 자라야 한다` : `물 준 날로 ${daysLeft(b)}일 더 자라야 한다. 땅이 ${b.moist ? "젖어 있다" : "말라 있다"}`);
   const tool = b.mat === "tree" ? "도끼" : b.mat === "stone" && !b.gem ? "곡괭이" : b.fix && isBrush(b.fix.name) ? "낫" : "";
   if (b.stump) out[1] = b.burnt ? "숯이 된 그루터기. 제거하면 숯이 조금 나온다" : "그대로 두면 다시 자란다. 제거하면 자리가 빈다";
   else if (b.burnt) out[1] = "다 타서 숯이 되었다. 베면 숯이 나온다";
@@ -464,7 +467,8 @@ function read(w: World): Input {
         out.at = pointAt;
         const cell = deed === "plant" && pointAt ? w.canSet(thing as Item, ...w.ahead(p, pointAt)) : null, o = deed && w.offers(p, deed, null, pointAt).list.find((q) => q.deed === deed);
         // 가리킨 곳에 할 수 있으면 하고, 못 하면 처음 누를 때 한 번 까닭을 말한다
-        const ok = deed === "water" ? p.can > 0 && (!!pointAt || !!o) : cell ? cell.ok : !!o?.ok;
+        // 누른 채로는 새 땅만 간다. 간 밭을 도로 메우는 것은 새로 눌렀을 때만 한다
+        const ok = deed === "till" && !fresh && w.plotAt(...w.ahead(p, pointAt)) ? false : deed === "water" ? p.can > 0 && (!!pointAt || !!o) : cell ? cell.ok : !!o?.ok;
         // 그릇을 고르고 뜰 수 있는 것을 가리키면 놓지 않고 뜬다
         const dip = deed === "place" && w.canDraw(p) && w.offers(p, "draw").spot;
         if (dip && pointAt && Math.hypot(pointAt[0] - dip.x, pointAt[1] - dip.z) < dip.r + 0.35) fresh && (out.deed = "draw");
@@ -764,9 +768,10 @@ const host = {
   load: (i: number) => {
     const q = peek(i);
     if (!q) return say("불러올 것이 없다");
+    autosave();
     // 망가져 읽지 못하는 저장이면 하다 만 세상에 남지 않고 메인 화면으로 돌아간다. 저장은 그대로 둔다
     try {
-      enter(i === AUTO ? q.from ?? -1 : i, q);
+      enter(i >= AUTO ? q.from ?? -1 : i, q);
     } catch (err) {
       console.error("불러오기", err), title(), front.tell("이 저장은 망가져서 읽을 수 없다");
     }
@@ -819,7 +824,7 @@ function autosave(): void {
   const w = world.now;
   if (!playing || !w) return;
   since = 0;
-  keep(AUTO, { w: w.save(), slots: bag.slots, look: copyLook(look0), name: host.name, at: Date.now(), from: host.slot, guide: guide.done, mail: guide.mail });
+  keep(autoOf(host.slot), { w: w.save(), slots: bag.slots, look: copyLook(look0), name: host.name, at: Date.now(), from: host.slot, guide: guide.done, mail: guide.mail });
 }
 addEventListener("pagehide", () => (autosave(), net.on && net.stop()));
 document.addEventListener("visibilitychange", () => document.hidden && autosave());
@@ -837,7 +842,8 @@ let making: Input["craft"] = null;
 /** 가방 창의 탭: 가방, 손으로 만드는 것, 도감, 인물. */
 function page(tab: "bag" | "craft" | "book" | "cal" | "gear" | "who"): void {
   const craft = tab === "craft", about = tab === "who", read = tab === "book", days = tab === "cal", arms = tab === "gear";
-  if (!bag.open) bag.show("bag");
+  // 상자를 열어 둔 채면 상자부터 닫는다
+  if (bag.open !== "bag") bag.show("bag");
   shop.show(craft ? "hand" : null);
   book.show(read, world.now), calendar.show(days, world.now), gear.show(arms, bag.now), guide.did(3);
   $("#about").hidden = tab !== "bag", ($("#tidy").hidden = about || read || days || arms);

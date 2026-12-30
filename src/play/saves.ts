@@ -7,9 +7,15 @@ import { store } from "./options";
 
 export interface Kept { w: Save; slots: (Thing | null)[]; look: Look; name: string; at: number; /** 저절로 저장한 것이면 하던 칸. */ from?: number; /** 처음 안내에서 해 본 것과 우편함을 읽은 날. 없는 옛 저장은 안내를 마친 것으로 친다. */ guide?: number; mail?: number }
 export const SLOTS_N = 3;
-/** 저절로 저장하는 칸. 손으로 저장한 칸은 건드리지 않는다. */
+/** 저절로 저장하는 칸은 농장마다 하나씩 있다 (AUTO는 칸 없이 하는 것과 예전 저장). 손으로 저장한 칸은 건드리지 않는다. */
 export const AUTO = 3;
-const key = (i: number) => (i === AUTO ? "blockfarm-auto" : `blockfarm-slot-${i + 1}`), OLD = "blockfarm-save-2", MOVED = "blockfarm-moved";
+export const autoOf = (slot: number): number => (slot >= 0 && slot < SLOTS_N ? AUTO + 1 + slot : AUTO);
+/** 불러올 만한 자동 저장: 손으로 저장한 것보다 나중에 적힌 것만. */
+export const autos = (): [number, Kept][] => Array.from({ length: SLOTS_N + 1 }, (_, i) => AUTO + i).flatMap((i) => {
+  const q = peek(i), slot = i > AUTO ? i - AUTO - 1 : q?.from ?? -1;
+  return q && q.at > (slot >= 0 ? Math.max(peek(slot)?.at ?? 0, i === AUTO ? peek(autoOf(slot))?.at ?? 0 : 0) : 0) ? [[i, q] as [number, Kept]] : [];
+});
+const key = (i: number) => (i === AUTO ? "blockfarm-auto" : i > AUTO ? `blockfarm-auto-${i - AUTO}` : `blockfarm-slot-${i + 1}`), OLD = "blockfarm-save-2", MOVED = "blockfarm-moved";
 export const copyLook = (l: Look): Look => ({ parts: { ...l.parts }, colors: { ...l.colors }, size: l.size, build: l.build, pose: l.pose, sex: l.sex });
 /** 덜 적히거나 망가진 저장: 없는 것은 처음 값으로 채워, 남은 것만이라도 이어 하게 한다. */
 const num = (v: unknown, or: number): number => (typeof v === "number" && Number.isFinite(v) ? v : or), list = <T>(v: T[] | undefined): T[] => (Array.isArray(v) ? v : []);
@@ -29,7 +35,7 @@ export const erase = (i: number): void => store.drop(key(i));
 /** 가장 나중에 저장한 칸. 없으면 -1. */
 export function latest(): number {
   let best = -1, t = -1;
-  for (let i = 0; i <= AUTO; i++) {
+  for (let i = 0; i <= AUTO + SLOTS_N; i++) {
     const q = peek(i);
     if (q && q.at > t) (t = q.at), (best = i);
   }
