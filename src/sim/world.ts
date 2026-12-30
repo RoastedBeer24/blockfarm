@@ -212,7 +212,7 @@ export class World {
       if (this.clock >= DAY.to) this.dawn("late");
     }
     for (const p of this.players) this.step(p, inputs.get(p.id) ?? IDLE);
-    for (const b of this.solid) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), aloft(b) || this.drift(b);
+    for (const b of this.solid) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), aloft(b) ? this.hang(b) : this.drift(b);
     for (const q of this.zones) this.stock(q);
     this.volley();
     if (this.bolts.length) this.bolting();

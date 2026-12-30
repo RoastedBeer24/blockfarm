@@ -165,12 +165,13 @@ export const farm = {
     p.can--;
     const b = this.vesselAt(x, z);
     if (b) return this.fillTo(b, Math.min(b.cap!, b.fill!.kg + DASH), "water");
+    // 몸에 불이 붙었으면 제게도 뿌려 끈다
+    const soak = () => this.drench(x, z, 0.35, "water", p.state.burn > 0 ? 0 : p.id, DEPTH.fall);
     // 홈통에 뿌리면 이어진 데까지 차오르고 넘친 것만 땅으로 간다
     const pipe = this.tileAt(x, z);
-    if (isPipe(pipe)) { const over = this.charge(pipe, SHOWER, "water"); return void (over > 0.05 && this.spill(x, z, over, "water", 0, 0, DEPTH.fall)); }
+    if (isPipe(pipe)) { soak(); const over = this.charge(pipe, SHOWER, "water"); return void (over > 0.05 && this.spill(x, z, over, "water", 0, 0, DEPTH.fall)); }
     const plot = this.plotAt(x, z), dry = !!plot && !plot.moist && !fed(plot.bed) && plot.gone <= 0;
-    // 몸에 불이 붙었으면 제게도 뿌려 끈다
-    this.drench(x, z, 0.35, "water", p.state.burn > 0 ? 0 : p.id, DEPTH.fall);
+    soak();
     if (plot) dry && this.gain(p, "farm", 1), (plot.moist = true);
     else this.spill(x, z, SHOWER, "water", 0, 0, DEPTH.fall);
   },

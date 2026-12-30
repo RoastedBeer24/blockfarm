@@ -7,6 +7,13 @@ import type { World } from "./world";
 /** 맴도는 높이와 반지름, 사람이 이보다 가까우면 날아오른다. */
 const HIGH = 4.4, WIDE = 4.5, SHY = 3.1;
 export const fowl = {
+  /** 날거나 뛰어넘는 동안에는 물건의 움직임(drift)을 하지 않으므로, 굳은 시간과 불과 얼음은 여기서 흐른다. 언 새는 떨어진다. */
+  hang(this: World, b: Body): void {
+    if (b.gone > 0 || b.by) return;
+    b.still = Math.max(0, b.still - TICK);
+    this.age(b);
+    if (b.gone <= 0 && b.state.ice! > 0 && b.life!.mood === "fly") (b.vx *= 0.3), (b.vz *= 0.3), become(b.life!, "stun", 0.6);
+  },
   flying(this: World, b: Body, f: Life, c: CreatureDef): void {
     const r = f.raid;
     if (f.mood === "down") return void (f.t >= f.wait && (r && (r.phase = "away"), this.rouse(b, f)));
@@ -14,7 +21,7 @@ export const fowl = {
     if (!r) return;
     f.shy = Math.max(0, (f.shy ?? 0) - TICK);
     if ((r.t -= TICK) <= 0 || b.state.burn > 0) r.phase = "away";
-    const near = this.players.some((p) => !p.down && !this.veiled(p) && Math.hypot(p.x - b.x, p.z - b.z) < SHY);
+    const near = this.players.some((p) => !p.down && !p.bed && !this.veiled(p) && Math.hypot(p.x - b.x, p.z - b.z) < SHY);
     if (f.mood !== "fly") {
       // 앉아 있는 동안
       if (near || f.shy > 0 || r.phase === "away" || this.pouring > 0.3) return this.takeoff(b, f);

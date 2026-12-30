@@ -243,7 +243,7 @@ export class BagView {
     // 상자가 없어지거나 멀어지면 닫는다
     if (this.open === "chest" && !w.opens(p, box)) this.show("");
     this.sync(p);
-    const look = JSON.stringify([this.slots, this.at, this.open, this.held, this.over, this.seen, this.bulk, this.whole, box?.store, this.seeding, this.kind, this.look, p.can, p.bag, p.trash, $("#grid").hidden, w.money, w.shipped, w.ordered, w.day]);
+    const look = JSON.stringify([this.slots, this.at, this.open, this.held, this.over, this.seen, this.bulk, this.whole, box?.store, this.seeding, this.kind, this.look, p.can, p.bag, p.trash, $("#grid").hidden, $("#bagcraft").hidden, w.money, w.shipped, w.ordered, w.day]);
     if (look === this.last) return;
     this.last = look;
     const fill = (b: HTMLElement, i: number) => {
@@ -259,7 +259,7 @@ export class BagView {
     [...$("#grid").children].forEach((b, i) => fill(b as HTMLElement, i));
     const ship = this.open === "ship", into = this.open === "chest", t = this.seen >= 0 ? this.slots[this.seen] : null, sum = (Object.entries(w.shipped) as [Item, number][]).reduce((a, [k, n]) => a + w.worth(k) * n, 0);
     const seeds = ship && this.seeding, bin = $("#trash"), was = p.trash;
-    (bin.hidden = this.open !== "bag" || $("#grid").hidden), (this.binned = !!was);
+    (bin.hidden = this.open !== "bag" || $("#grid").hidden || !$("#bagcraft").hidden), (this.binned = !!was);
     const say = was ? `쓰레기통. 누르면 마지막에 버린 ${ITEM[was.k].name} ${was.n}개를 되찾는다` : "쓰레기통. 물건을 끌어다 놓으면 버린다";
     if (bin.title !== say || !bin.innerHTML) (bin.title = say), bin.setAttribute("aria-label", say), (bin.innerHTML = `<span class="lid">${icon("binlid", 2)}</span>${icon("bincan", 2)}${was ? `<span class="last">${icon(was.k as Icon)}<b>${was.n}</b></span>` : ""}`);
     $("#bagname").textContent = ship ? "출하 상자" : into ? "보관 상자" : "가방";

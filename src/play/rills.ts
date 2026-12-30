@@ -46,7 +46,7 @@ export class Rills {
     for (const s of this.shapes) if (!s.soft && s.hi > h && s.hi <= y + 0.06 && this.inside(s, x, z)) (h = s.hi), (on = s);
     return [h, on];
   }
-  /** 물방울이 무엇에 부딪혔는가. 부딪혔으면 튀고, more의 확률로 물줄기가 된다. */
+  /** 물방울이 무엇에 부딪혔는가. 부딪혔으면 튀고, more의 확률로 물줄기가 된다. 이미 튄 방울(more가 0)은 사라질 뿐이다. */
   strike(x: number, y: number, z: number, vx: number, vy: number, vz: number, oil: boolean, more: number): boolean {
     for (const s of this.shapes) {
       if (y > s.hi || y < s.lo || !this.inside(s, x, z)) continue;
@@ -56,7 +56,7 @@ export class Rills {
         if (s.p) { const q = pushOut(x, z, 0.012, s.p); if (q) { const d = Math.hypot(q[0], q[1]) || 1; (nx = q[0] / d), (nz = q[1] / d), (x += q[0]), (z += q[1]); } }
         else { const d = Math.hypot(x - s.x, z - s.z) || 1; (nx = (x - s.x) / d), (nz = (z - s.z) / d), (x = s.x + nx * (s.r + 0.012)), (z = s.z + nz * (s.r + 0.012)); }
       }
-      this.onSplat(x, above ? s.hi : y, z, above ? 0 : nx, above ? 0 : nz, oil);
+      if (more > 0) this.onSplat(x, above ? s.hi : y, z, above ? 0 : nx, above ? 0 : nz, oil);
       if (!s.soft && Math.random() < more) this.start(x, above ? s.hi : y, z, !above, s, oil);
       return true;
     }

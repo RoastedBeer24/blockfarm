@@ -3,6 +3,7 @@
 import { become, born, type Creature } from "./creatures";
 import { NIGHT } from "./craft";
 import { type Crop, CROPS, isCrop, type Item, ITEM } from "./items";
+import { reachOf } from "./raid";
 import type { Path } from "./route";
 import { seasonOf } from "./season";
 import { type Body, KINDS, nameOf, yawOf } from "./types";
@@ -91,7 +92,7 @@ export const visits = {
     if (kind === "crow") return first;
     const at = this.gaps.map((_, k) => (first + k) % this.gaps.length), me = (k: number) => ({ ...KINDS[kind], id: -1, kind, x: this.gaps[k].x, y: 0, z: this.gaps[k].z }) as Body;
     const open = at.filter((k) => this.passable(me(k))(this.gaps[k].x, this.gaps[k].z));
-    return open.find((k) => { const g = this.gaps[k], q = this.lures(kind, g.x, g.z)[0]; return q && this.trespass(kind, () => this.route(me(k), q.x, q.z, 1.25, 5000, 70)); }) ?? open[0] ?? first;
+    return open.find((k) => { const g = this.gaps[k], q = this.lures(kind, g.x, g.z)[0]; return q && this.trespass(kind, () => this.route(me(k), q.x, q.z, reachOf(kind, q), 5000, 70)); }) ?? open[0] ?? first;
   },
   arrive(this: World, kind: Guest, gap: number): void {
     const n = kind === "crow" ? 2 + Math.floor(this.dice() * 2) : kind === "gorani" ? 1 + Math.floor(this.dice() * 1.6) : 1, g = this.gaps[gap], make = KINDS[kind];
@@ -133,12 +134,17 @@ export const visits = {
     }
     return out.sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).map((q) => q[1]);
   },
+  /** 집처럼 높은 것의 속이거나 나뭇잎 밑인가. 새가 내려앉으면 파묻힌다. */
+  lofty(this: World, x: number, z: number): boolean {
+    const [sx, sz] = this.walls.settle(x, z, 0.3, 3, 9);
+    return Math.hypot(sx - x, sz - z) > 1e-3 || [...this.around(x, z, 2)].some((b) => b.gone <= 0 && b.mat === "tree" && Math.hypot(b.x - x, b.z - z) < 2);
+  },
   /** 어슬렁거리다 갈 자리: 농장 안의 아무 데나. 지키는 것의 둘레는 피한다. */
   haunt(this: World, kind: Guest, x: number, z: number, far: number): [number, number] | null {
     const e = this.edge ?? { x1: this.wide, z1: this.deep };
     for (let i = 0; i < 8; i++) {
       const a = this.dice() * 6.28, d = far * (0.4 + 0.6 * this.dice()), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
-      if (px > 3 && pz > 3 && px < e.x1 - 2 && pz < e.z1 - 2 && this.walls.land(px, pz) === 0 && !(this.pond && this.pond.edge(px, pz) < 0.6) && !this.watched(kind, px, pz)) return [px, pz];
+      if (px > 3 && pz > 3 && px < e.x1 - 2 && pz < e.z1 - 2 && this.walls.land(px, pz) === 0 && !(this.pond && this.pond.edge(px, pz) < 0.6) && !this.watched(kind, px, pz) && !(kind === "crow" && this.lofty(px, pz))) return [px, pz];
     }
     return null;
   },
@@ -196,7 +202,7 @@ export const visits = {
       if (!k) for (let i = 0; i < 4; i++) this.mark(gap.x - gap.dx * i * 0.9 + (i % 2) * 0.3, gap.z - gap.dz * i * 0.9 + (i % 2) * 0.3, yawOf(-gap.dx, -gap.dz), kind);
       for (const q of this.lures(kind, gap.x, gap.z, true).slice(0, 8)) {
         if (left <= 0) break;
-        const way = this.trespass(kind, () => this.route(me, q.x, q.z, 1.1, 5000, 70));
+        const way = this.trespass(kind, () => this.route(me, q.x, q.z, reachOf(kind, q) + 0.15, 5000, 70));
         if (!way) continue;
         out.broke += this.smashed(kind, me, way), this.trail0(kind, me, way);
         const end = way.at(-1)!;

@@ -147,7 +147,7 @@ export const creatures = {
     for (const p of this.players) {
       const d = Math.hypot(p.x - b.x, p.z - b.z);
       // 몸이 가벼운 사람은 늦게 알아챈다
-      if (!p.down && !this.veiled(p) && d < near && d < c.sight[f.alert > 0 ? 1 : 0] - 0.4 * mod(p.stats.dex) - perk(p, "hush") && this.roams(f, p.x, p.z, 1.2)) (near = d), (prey = p);
+      if (!p.down && !p.bed && !this.veiled(p) && d < near && d < c.sight[f.alert > 0 ? 1 : 0] - 0.4 * mod(p.stats.dex) - perk(p, "hush") && this.roams(f, p.x, p.z, 1.2)) (near = d), (prey = p);
     }
     return [prey, near];
   },

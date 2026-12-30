@@ -1,13 +1,15 @@
 // 농장에 들어온 걷는 동물의 행동: 먹을 것을 찾아가고, 울타리를 넘거나 부수고, 겁먹으면 달아나고, 몰리면 덤빈다. World에 붙는 함수들이다.
 import { become, type CreatureDef } from "./creatures";
 import { type Body, dirOf, type Life, type Player, spine, TICK, turnTo, yawOf } from "./types";
-import { type Guest, LINGER } from "./visits";
+import { type Goal, type Guest, LINGER } from "./visits";
 import type { World } from "./world";
 
 /** 덤비는 방법: 알아채는 거리, 예고하는 시간, 내닫는 시간과 빠르기, 피해. */
 const TEMPER: Partial<Record<Guest, { near: number; warn: number; dash: number; pace: number; hurt: number }>> = { boar: { near: 2.3, warn: 0.75, dash: 0.95, pace: 7.4, hurt: 14 }, bear: { near: 3.7, warn: 1.35, dash: 0.62, pace: 7.2, hurt: 34 } };
 /** 이만큼 놀라면 아주 돌아간다. */
 const ENOUGH = 4;
+/** 먹을 것에 이만큼 다가가면 닿는다. 곰은 몸이 커서 상자나 나무에 더 붙지 못한다. */
+export const reachOf = (kind: Guest, q: Goal): number => (q.what === "loot" ? 0.7 : kind === "bear" ? 1.6 : 0.95);
 /** 한 입에 걸리는 시간. */
 const BITE: Record<Guest, number> = { crow: 6, gorani: 4, boar: 5, bear: 3.5 };
 export const raid = {
@@ -43,14 +45,14 @@ export const raid = {
       if (p && f.t < f.wait - 0.25) f.yaw += turnTo(f.yaw, yawOf(p.x - b.x, p.z - b.z)) * 0.2;
       if (f.t < f.wait) return;
       // 곰은 물러서면 봐준다
-      if (!p || p.down || (kind === "bear" && !r.angry && Math.hypot(p.x - b.x, p.z - b.z) > temper!.near)) return (f.cool = 1.5), become(f, "idle", 0.4);
+      if (!p || p.down || p.bed || (kind === "bear" && !r.angry && Math.hypot(p.x - b.x, p.z - b.z) > temper!.near)) return (f.cool = 1.5), become(f, "idle", 0.4);
       return become(f, "charge"), void this.events.push({ type: "charge", target: b.id });
     }
     if (f.mood === "charge") {
       const [dx, dz] = dirOf(f.yaw), gone = Math.hypot(b.x - (f.lx ?? b.x), b.z - (f.lz ?? b.z)) / TICK;
       (f.lx = b.x), (f.lz = b.z);
       // 곰은 앞발이 내려오는 동안에만 닿고, 찍은 다음에는 제자리에 선다
-      const slam = kind === "bear", hit = (!slam || (f.t > 0.24 && f.t < 0.44)) && this.players.find((p) => !p.down && Math.abs(p.y - b.y) < 0.9 && this.beside(b, p) < b.r + 0.55 && Math.abs(turnTo(f.yaw, yawOf(p.x - b.x, p.z - b.z))) < 1.1);
+      const slam = kind === "bear", hit = (!slam || (f.t > 0.24 && f.t < 0.44)) && this.players.find((p) => !p.down && !p.bed && Math.abs(p.y - b.y) < 0.9 && this.beside(b, p) < b.r + 0.55 && Math.abs(turnTo(f.yaw, yawOf(p.x - b.x, p.z - b.z))) < 1.1);
       if (hit) return this.wound(hit, temper!.hurt, b.x, b.z, true, 1.7), (b.vx *= 0.2), (b.vz *= 0.2), (f.cool = slam ? 1.9 : 2.6), become(f, "idle", 0.7);
       // 나무나 벽을 들이받으면 잠깐 어지럽다
       if (!slam && f.t > 0.2 && gone < 1.2) return this.events.push({ type: "bump", target: b.id, power: 8, x: b.x, y: b.y, z: b.z }), (f.cool = 2.6), become(f, "stun", 1.3);
@@ -118,7 +120,7 @@ export const raid = {
     if (!r.leave) {
       if (!r.sated) for (const q of this.lures(kind, b.x, b.z).slice(0, 3)) {
         if (this.solid.some((o) => o !== b && o.life?.raid?.goal?.id === q.id && o.gone <= 0)) continue;
-        const reach = q.what === "loot" ? 0.7 : q.what === "chest" || kind === "bear" ? 1.6 : 0.95;
+        const reach = reachOf(kind, q);
         if (Math.hypot(q.x - b.x, q.z - b.z) < reach + 0.15) return (r.goal = q), become(f, "eat", BITE[kind]);
         const way = this.trespass(kind, () => this.route(b, q.x, q.z, reach, 5000, 70));
         if (way) return go(way);

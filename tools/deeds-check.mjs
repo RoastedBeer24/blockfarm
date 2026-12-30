@@ -213,6 +213,8 @@ const out = await p.evaluate(async () => {
     reset(17, 24);
     for (const o of w.bodies.filter((q) => q.made)) w.lose(o, "harvest");
     w.build("bench", 18.2, 24), w.build("saw", 17, 22.8), (w.build("campfire", 15.7, 24).state.burn = 200);
+    // 앞의 시험에서 떨어진 것을 주워 수가 어긋나지 않게 한다
+    w.loot = [];
     const was = me.bag[r.make];
     for (const k in r.needs) me.bag[k] = r.needs[k];
     g.shop.show(r.at), g.draw(0.05, 1);

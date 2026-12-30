@@ -94,6 +94,10 @@ describe("우편함", () => {
   });
 });
 describe("물뿌리개 (68판)", () => {
+  it("불붙은 홈통은 물을 뿌리면 꺼진다", () => {
+    const w = new World({ w: 24, h: 24, high: () => false, blocks: [], tillable: () => true } as never), p = w.join(1, 10, 10); p.can = 5;
+    const t = w.setTile("trough", 12.5, 10.5); (t.state.burn = 30), w.sprinkle(p, 12.5, 10.5), expect(t.state.burn).toBe(0);
+  });
   it("홈통에 뿌리면 담기고, 물건에서 흘러내린 물은 몇 덩이로 모인다", () => {
     const w = new World({ w: 24, h: 24, high: () => false, blocks: [], tillable: () => true } as never), p = w.join(1, 10, 10); p.can = 20;
     const t = w.setTile("trough", 12.5, 10.5); w.link(12.5, 10.5), w.sprinkle(p, 12.5, 10.5);

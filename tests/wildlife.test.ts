@@ -1,6 +1,7 @@
 // 농장에 들어오는 야생동물 (docs/wildlife.md).
 import { describe, expect, it } from "vitest";
 import { aloft } from "../src/sim/fowl";
+import { Pond } from "../src/sim/pond";
 import type { Crop } from "../src/sim/items";
 import { type Body, IDLE, type Input, World } from "../src/sim/world";
 import { CHANCE, type Guest, GUESTS, guestOf } from "../src/sim/visits";
@@ -112,5 +113,41 @@ describe("담의 틈", () => {
     w.gaps = [...GAP, { x: 36, z: 38, dx: 0, dz: 1 }];
     const b = w.build("chest", 20, 38, 0); (b.x = 20), (b.z = 38);
     for (const k of ["gorani", "boar"] as Guest[]) for (const first of [0, 1]) expect(w.way(k, first)).toBe(1);
+  });
+});
+
+describe("검토에서 나온 것 (68판)", () => {
+  it("틈을 넘거나 나는 동안 맞아도 공중에서 굳지 않는다", () => {
+    for (const kind of GUESTS) {
+      const { w } = farm("carrot", 0.6, 0); w.arrive(kind, 0), run(w, 0.3);
+      const b = of(w, kind)[0]; expect(aloft(b), kind).toBe(true), (b.still = 0.2), run(w, 2);
+      expect(b.still, kind).toBe(0), expect(kind === "crow" || b.life!.mood !== "vault", kind).toBe(true);
+    }
+  });
+  it("못에 빠지면 스스로 나온다", () => {
+    for (const kind of ["gorani", "boar", "bear"] as Guest[]) {
+      const w = new World({ w: 40, h: 44, high: () => false, blocks: [box(0, 39, 40, 39.6)], gaps: GAP, seasons: true, pond: new Pond([{ x: 14, z: 16, r: 4 }]) } as never); w.join(1, 14, 23), (w.flowing = false), (w.forced = "sun"), (w.called = 1);
+      w.arrive(kind, 0), run(w, 2); const b = of(w, kind)[0]; (b.x = 13), (b.z = 16), run(w, 15);
+      expect(w.pond!.edge(b.x, b.z), kind).toBeGreaterThan(-0.1);
+    }
+  });
+  it("누워 기다리는 사람은 덮치지 않는다", () => {
+    for (const kind of ["boar", "bear"] as Guest[]) {
+      const { w, p } = farm("carrot", 0.6, 0); w.join(2, 38, 3), come(w, kind), run(w, 4);
+      const b = of(w, kind)[0]; Object.assign(p, { x: b.x + 1.8, z: b.z, bed: true }), run(w, 12), expect(p.health, kind).toBe(100);
+    }
+  });
+  it("자는 동안의 곰도 상자의 먹을 것을 뒤진다", () => {
+    let ate = 0;
+    for (let luck = 1; luck < 4000 && !ate; luck++) {
+      if (guestOf(luck, 60)?.kind !== "bear") continue;
+      const { w } = farm("carrot", 0.6, 0), c = w.build("chest", 19.5, 25.5); (c.store = { apple: 5 }), (w.luck = luck), (w.day = 60), (w.called = 0);
+      ate = w.nightly()?.food ?? 0;
+    }
+    expect(ate).toBeGreaterThan(0);
+  });
+  it("까마귀는 높은 건물 속이나 나무 밑에 내려앉지 않는다", () => {
+    const w = new World({ w: 40, h: 40, high: () => false, blocks: [{ p: [[10, 10], [20, 10], [20, 20], [10, 20]], lo: 0, hi: 5 }] } as never); w.join(1, 3, 3);
+    expect([w.lofty(15, 15), w.lofty(30, 30)]).toEqual([true, false]);
   });
 });

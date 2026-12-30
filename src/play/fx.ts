@@ -97,6 +97,8 @@ export class Fx {
   private glints = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), MOTES);
   /** 물방울은 비쳐 보이고, 나는 쪽으로 길어진다. */
   private wet: Bit[] = [];
+  /** 이번 장면에 부딪혀 튄 방울. 있던 방울을 거르는 동안 생기므로 따로 모았다가 붙인다. */
+  private fresh: Bit[] = [];
   private beads = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ emissive: "#1c3c4c", transparent: true, opacity: 0.72, depthWrite: false }), BITS);
   /** 방울이 땅에 닿은 자리. */
   onDrop: (x: number, y: number, z: number) => void = () => {};
@@ -266,8 +268,8 @@ export class Fx {
   splat(x: number, y: number, z: number, nx: number, nz: number, oil: boolean): void {
     for (let i = this.rnd() < 0.6 ? 1 : 2; i > 0; i--) {
       const a = this.rnd() * 6.28, v = 0.3 + this.rnd() * 0.7;
-      if (this.wet.length >= BITS) return;
-      this.wet.push({ x: x + nx * 0.03, y: y + 0.02, z: z + nz * 0.03, vx: Math.cos(a) * v + nx * 0.7, vy: nx || nz ? 0.2 + this.rnd() * 0.5 : 0.7 + this.rnd() * 1.1, vz: Math.sin(a) * v + nz * 0.7, t: 0, life: 0.7, size: 0.012 + this.rnd() * 0.012, spin: 1, c: oil ? BLACK : BLUE2 });
+      if (this.wet.length + this.fresh.length >= BITS) return;
+      this.fresh.push({ x: x + nx * 0.03, y: y + 0.02, z: z + nz * 0.03, vx: Math.cos(a) * v + nx * 0.7, vy: nx || nz ? 0.2 + this.rnd() * 0.5 : 0.7 + this.rnd() * 1.1, vz: Math.sin(a) * v + nz * 0.7, t: 0, life: 0.7, size: 0.012 + this.rnd() * 0.012, spin: 1, c: oil ? BLACK : BLUE2 });
     }
   }
   /** 물방울 몇 개. */
@@ -457,6 +459,7 @@ export class Fx {
       if (b.y < low + 0.03 && (low === 0 || b.y > low - 0.4)) return this.onDrop(b.x, low, b.z), false;
       return (b.t += dt) < b.life;
     });
+    this.wet.push(...this.fresh.splice(0));
     this.wet.forEach((b, i) => {
       o.position.set(b.x, b.y, b.z);
       o.lookAt(b.x + b.vx, b.y + b.vy, b.z + b.vz);
