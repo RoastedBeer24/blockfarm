@@ -11,7 +11,7 @@ import { type Icon, icon } from "./ui";
 export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can";
 export type Thing = Tool | Item;
 export const TOOLS: Record<Tool, [string, string]> = {
-  sword: ["롱소드", "싸움에 쓴다. 나무나 바위에는 효과가 적다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무와 나무로 된 물건에 3배의 피해를 준다"], pick: ["곡괭이", "바위와 도자기에 3배의 피해를 준다"], sickle: ["낫", "곡식과 양배추처럼 베어 거두는 작물을 수확한다. 풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 밭으로 만든다. 빈 밭에 다시 쓰면 원래 땅으로 되돌린다"], can: ["물뿌리개", "가리킨 곳에 물을 뿌린다. 빈 그릇도 채운다. 연못이나 우물에서 채운다"],
+  sword: ["롱소드", "싸움에 쓴다. 나무나 바위에는 효과가 적다. 불에 달구거나 기름을 바를 수 있다"], axe: ["도끼", "나무와 나무로 된 물건에 3배의 피해를 준다"], pick: ["곡괭이", "바위와 도자기에 3배의 피해를 준다. 깔아 둔 길을 걷어 낸다"], sickle: ["낫", "곡식과 양배추처럼 베어 거두는 작물을 수확한다. 풀과 덤불을 한 번에 넓게 벤다"], hoe: ["괭이", "땅을 밭으로 만든다. 빈 밭에 다시 쓰면 원래 땅으로 되돌린다"], can: ["물뿌리개", "가리킨 곳에 물을 뿌린다. 빈 그릇도 채운다. 연못이나 우물에서 채운다"],
 };
 export const isTool = (t: Thing | null): t is Tool => !!t && t in TOOLS;
 export const ROW = 12, SIZE = 72;
@@ -35,6 +35,7 @@ const rank = (t: Thing | null): number => {
 };
 export class BagView {
   slots = freshSlots();
+  private fit: () => void = () => {};
   at = 0;
   /** 가방이 열렸는가. ship이면 출하 상자, chest면 보관 상자(box는 몸의 번호)다. */
   open: Open = "";
@@ -83,7 +84,9 @@ export class BagView {
       return b;
     };
     for (let i = 0; i < ROW; i++) bar.append(cell(i));
-    for (let i = 0; i < SIZE; i++) grid.append(cell(i));
+    // 칸은 가진 종류에 맞춰 한 줄씩 늘고 준다
+    this.fit = () => { while (grid.children.length < this.slots.length) grid.append(cell(grid.children.length)); while (grid.children.length > this.slots.length) grid.lastChild!.remove(); };
+    this.fit();
     bar.addEventListener("pointerdown", (e) => {
       const i = this.index(e);
       e.stopPropagation();
@@ -211,9 +214,13 @@ export class BagView {
   sync(p: Player): void {
     this.slots.forEach((t, i) => t && !isTool(t) && !p.bag[t] && (this.slots[i] = null));
     for (const k of Object.keys(ITEM) as Item[]) if (p.bag[k] > 0 && !this.slots.includes(k)) {
-      const i = this.slots.indexOf(null);
-      if (i >= 0) this.slots[i] = k;
+      let i = this.slots.indexOf(null);
+      // 칸보다 종류가 많으면 한 줄을 더한다. 가진 것이 보이지 않는 일은 없다
+      if (i < 0) (i = this.slots.length), this.slots.push(...Array(ROW).fill(null));
+      this.slots[i] = k;
     }
+    while (this.slots.length > SIZE && this.slots.slice(-ROW).every((t) => !t)) this.slots.length -= ROW;
+    this.fit();
   }
   draw(w: World): void {
     const p = w.me, box = this.open === "chest" ? w.bodies[this.box] : null;

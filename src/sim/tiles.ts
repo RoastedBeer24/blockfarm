@@ -63,6 +63,10 @@ export const tiles = {
   tileAt(this: World, x: number, z: number): Body | undefined {
     return this.lawn.get(fold(x, z))?.find((b) => b.gone <= 0 && isTile(b));
   },
+  /** 그 둘레에 지은 것이나 깐 길이 있는가. 나무나 나뭇가지는 거기에 다시 나지 않는다. */
+  built(this: World, x: number, z: number, r: number): boolean {
+    return !!this.floorAt(x, z) || this.tiles.some((o) => o.gone <= 0 && Math.abs(o.x - x) < r + 0.5 && Math.abs(o.z - z) < r + 0.5);
+  },
   floorAt(this: World, x: number, z: number): Floor | undefined {
     return this.floors[`${Math.floor(x)},${Math.floor(z)}`];
   },

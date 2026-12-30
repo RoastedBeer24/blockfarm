@@ -1,13 +1,13 @@
 // 함께하기의 계산 쪽: 들어오고 나가기, 세상을 통째로 옮겨 적기, 서로 같은지 견주기. World에 붙는 함수들이다.
 // 모두가 같은 입력으로 같은 계산을 돌린다. 그래서 오가는 것은 입력뿐이고, 처음 들어올 때와 어긋났을 때만 세상을 통째로 보낸다.
 import type { Block } from "./shape";
-import { isCrop } from "./items";
+import { isCrop, type Item } from "./items";
 import type { Body, Player } from "./types";
 import { isTile, TILES } from "./tiles";
 import { type Blow, TOOLS } from "./weapons";
 import type { World } from "./world";
 
-const FLAT = ["day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "orders", "book", "luck", "forced", "ice", "holes", "floors", "floorsN", "snow", "pouring", "thunder", "gust", "parched", "loot", "puddles", "streams", "films", "zones", "falls", "flames"] as const;
+const FLAT = ["day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "orders", "book", "luck", "forced", "ice", "holes", "floors", "floorsN", "snow", "pouring", "thunder", "gust", "parched", "loot", "puddles", "streams", "films", "zones", "falls", "flames", "shelved"] as const;
 type Edge = Pick<Block, "off" | "hi" | "full">;
 /** 세상을 옮겨 적은 것. 그대로 보내거나(structuredClone) 다른 세상에 덮어쓸 수 있다. */
 export interface Snapshot { flat: Record<string, unknown>; players: Player[]; bodies: (Omit<Body, "fix" | "shape"> & { fix?: { name: string; edges: Edge[]; soft?: { r: number; h: number; slow: number; off?: boolean } }; shape?: Edge[] })[]; plots: number[]; busy: number[] }
@@ -19,7 +19,10 @@ export const sync = {
   leave(this: World, id: number): void {
     const p = this.players.find((q) => q.id === id);
     if (!p) return;
-    if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
+    this.setdown(p);
+    // 가방에 모은 것은 두고 간다. 들어올 때 받은 것만 도로 가져간다
+    const kit = this.startKit(), at = { x: p.x, z: p.z };
+    for (const k of Object.keys(p.bag) as Item[]) { const n = p.bag[k] - (kit[k] ?? 0); if (n > 0) this.drop(k, at.x, at.z, p.y, n); }
     this.players = this.players.filter((q) => q !== p);
     this.gather0();
   },
@@ -35,7 +38,7 @@ export const sync = {
   },
   /** 쓰러진다. 남은 사람이 있으면 그 자리에 누워 기다린다. */
   fall(this: World, p: Player): void {
-    if (p.hold >= 0) this.free(p, this.bodies[p.hold]);
+    this.setdown(p);
     p.tow = null;
     this.endChore(p), this.end(p);
     (p.down = true), (p.health = 0), (p.bed = false), (p.gx = p.gz = 0);
@@ -51,8 +54,10 @@ export const sync = {
   /** 갓 지은 세상에 옮겨 적은 것을 덮어쓴다. 벽과 덤불은 이 세상의 것을 그대로 쓰고 상태만 맞춘다. */
   restoreAll(this: World, s: Snapshot): void {
     const q = structuredClone(s);
+    // 없는 몸을 모두 세운 다음에 상태를 맞춘다. 함께 하면 나중에 세운 울타리가 앞서 맞춘 이웃의 팔을 도로 켠다
+    q.bodies.forEach(({ fix, ...o }, i) => void (this.bodies[i] ?? (fix && isCrop(fix.name) ? this.addPlot(o.x, o.z, o.bed) : fix && fix.name in TILES ? this.setTile(fix.name, o.x, o.z, o.wood, o.turn) : this.add(o.kind, o.x, o.z, o.y))));
     q.bodies.forEach((o, i) => {
-      const { fix, shape, ...plain } = o, b = this.bodies[i] ?? (fix && isCrop(fix.name) ? this.addPlot(o.x, o.z, o.bed) : fix && fix.name in TILES ? this.setTile(fix.name, o.x, o.z, o.wood, o.turn) : this.add(o.kind, o.x, o.z, o.y));
+      const { fix, shape, ...plain } = o, b = this.bodies[i];
       if (b.id !== i) throw new Error(`몸의 차례가 어긋난다: ${i} ${o.kind}`);
       for (const k of Object.keys(b) as (keyof Body)[]) if (k !== "fix" && k !== "shape" && !(k in plain)) delete b[k];
       Object.assign(b, plain);

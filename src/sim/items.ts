@@ -42,9 +42,9 @@ const GOODS = item({
   skewer: { name: "꼬치", price: 2, about: "나뭇가지를 깎아 만들었다. 모닥불에서 재료를 꿰어 굽는다" },
   straw: { name: "짚", price: 2, fuel: 30, tile: "mulch", about: "밀이나 벼 같은 곡식의 마른 줄기. 밭에 깔면 물이 이틀 가고 무더위에도 마르지 않는다. 대신 불이 쉽게 번진다" },
   fiber: { name: "섬유", price: 1, fuel: 24, about: "잡초와 부들에서 얻는 질긴 풀잎. 끈과 횃불을 만들고, 퇴비통에 넣는다" },
-  compost: { name: "퇴비", price: 6, rich: "compost", about: "밭에 섞으면 자라는 날이 4분의 1 줄어든다. 한 칸에 하나를 쓰고, 거두면 사라진다" },
-  ash: { name: "재", price: 1, rich: "ash", about: "풀이 타고 남은 것. 밭에 섞으면 추가 수확이 나올 가능성이 커진다. 거두면 사라진다" },
-  composter: { name: "퇴비통", price: 20, tile: "composter", about: "섬유, 짚, 남는 작물을 넣으면 3일 뒤 같은 수의 퇴비가 된다. 서른 개까지 들어간다" },
+  compost: { name: "퇴비", price: 6, rich: "compost", about: "밭에 섞으면 자라는 날이 4분의 1쯤, 적어도 하루 줄어든다. 한 칸에 하나를 쓰고, 수확하면 사라진다" },
+  ash: { name: "재", price: 1, rich: "ash", about: "풀이 타고 남은 것. 밭에 섞으면 추가 수확이 나올 가능성이 커진다. 수확하면 사라진다" },
+  composter: { name: "퇴비통", price: 20, tile: "composter", about: "섬유, 짚, 남는 작물을 넣으면 3일 뒤 같은 수의 퇴비가 된다. 30개까지 들어간다" },
   stone: { name: "돌", price: 3, about: "바위에서 캔 돌" },
   shard: { name: "항아리 조각", price: 1, about: "깨진 항아리에서 나온 조각. 다시 구우면 항아리가 된다" },
   rope: { name: "끈", price: 6, about: "섬유나 짚을 꼬아 만든 끈" },
@@ -55,11 +55,11 @@ const GOODS = item({
   lamp: { name: "등불 기둥", price: 18, tile: "lamp", about: "밤이 되면 저절로 켜져 둘레를 밝힌다. 비에 꺼지지 않는다" },
   trough: { name: "홈통", price: 5, fuel: 50, tile: "trough", about: "이으면 물이 흐르고, 옆에 붙은 밭을 적신다. 양동이로 붓거나 손펌프에 잇는다. 밟고 넘어갈 수 있다" },
   sluice: { name: "홈통 마개", price: 9, fuel: 60, tile: "sluice", about: "홈통 사이에 두고 여닫는다. 끝에 달고 열면 물이 땅으로 쏟아진다" },
-  pump: { name: "손펌프", price: 40, tile: "pump", about: "연못가에 세우고 젓는다. 이어진 홈통이나 곁에 둔 그릇에 물이 담긴다" },
+  pump: { name: "손펌프", price: 40, tile: "pump", about: "연못가에 세우고 펌프질한다. 이어진 홈통이나 곁에 둔 그릇에 물이 담긴다" },
   wheel: { name: "물레방아", price: 120, tile: "wheel", about: "연못가에 세우면 아침마다 저절로 돌아 이어진 홈통에 물을 올린다. 연못이 얼면 멈춘다" },
   pave: { name: "돌길", price: 3, floor: "pave", about: "바닥에 깐다. 끌면 넓게 깔린다. 풀이 나지 않아 불이 건너오지 못하고, 걸음이 조금 빨라진다" },
   gravel: { name: "자갈길", price: 1, floor: "gravel", about: "돌 하나로 넉넉히 깐다. 돌길처럼 풀이 나지 않고 걸음이 조금 빨라진다" },
-  saw: { name: "톱질대", price: 24, place: "saw", about: "가까이 서면 통나무를 켜서 판자로 만들 수 있다" },
+  saw: { name: "톱질대", price: 24, place: "saw", about: "가까이 서면 통나무를 잘라 판자로 만들 수 있다" },
   tub: { name: "큰 통", price: 28, place: "water", about: "참나무로만 만든다. 물이나 기름을 24kg까지 담는다" },
   jar: { name: "항아리", price: 10, place: "jar", about: "담아서 던지면 깨지며 쏟아진다" },
   paddy: { name: "논둑", price: 4, bed: "paddy", about: "갈아 둔 빈 밭에 놓으면 물이 고여 논이 된다. 물을 주지 않아도 된다" },
@@ -68,11 +68,11 @@ const GOODS = item({
 });
 /** 나무마다 따로 있는 것: 이름, 값, 쓰임. */
 const WOODEN = item({
-  trunk: { name: "통나무", price: 10, fuel: 260, place: "log", about: "톱질대에서 켜면 판자 셋이 된다. 땅에 놓고 도끼로 치면 장작이 된다" },
+  trunk: { name: "통나무", price: 10, fuel: 260, place: "log", about: "톱질대에서 자르면 판자 3개가 된다. 땅에 놓고 도끼로 치면 장작이 된다" },
   plank: { name: "판자", price: 4, fuel: 90, about: "작업대에서 물건을 만드는 재료" },
   bench: { name: "작업대", price: 30, place: "bench", about: "가까이 서면 나무로 된 물건을 만들 수 있다" },
   crate: { name: "상자", price: 15, place: "crate", about: "쌓거나 밟고 올라설 수 있다" },
-  chest: { name: "보관 상자", price: 34, place: "chest", about: "가방의 물건을 넣어 둔다. 마흔여덟 칸이고, 한 칸에 같은 것이 몇 개든 들어간다" },
+  chest: { name: "보관 상자", price: 34, place: "chest", about: "가방의 물건을 넣어 둔다. 48칸이고, 한 칸에 같은 것이 몇 개든 들어간다" },
   rail: { name: "울타리", price: 4, fuel: 60, tile: "rail", about: "칸에 맞춰 놓고, 끌면 한 줄로 놓는다. 이웃한 것끼리 이어진다" },
   gate: { name: "울타리 문", price: 10, fuel: 80, tile: "gate", about: "울타리 사이에 놓는다. 여닫을 수 있다" },
   pail: { name: "양동이", price: 12, place: "pail", about: "물이나 기름을 담아 옮긴다" },
@@ -85,7 +85,7 @@ export type Tag = "#trunk" | "#plank" | "#veg" | "#mush" | "#fruit" | "#fiber";
 export const TAG_NAMES: Record<Tag, string> = { "#trunk": "아무 통나무", "#plank": "아무 판자", "#veg": "아무 채소", "#mush": "아무 버섯", "#fruit": "아무 과일", "#fiber": "섬유나 짚" };
 type Goods = keyof typeof GOODS;
 export type Item = Goods | Wooden<WoodenBase> | Crop | Seed;
-const span = (c: CropDef): string => `${fed(c.bed) ? "" : "물을 주면 "}${c.days}일 만에 다 자란다${c.again && c.again !== c.days ? `. 그 뒤 ${c.again}일마다 다시 거둔다` : ""}`;
+const span = (c: CropDef): string => `${fed(c.bed) ? "" : "물을 주면 "}${c.days}일 만에 다 자란다${c.again && c.again !== c.days ? `. 그 뒤 ${c.again}일마다 다시 수확한다` : ""}`;
 const grown = Object.fromEntries((Object.keys(CROPS) as Crop[]).flatMap((k) => {
   const c = CROPS[k], { cost, ...worth } = worthOf(k);
   return [
@@ -101,6 +101,8 @@ export const SEEDS = ALL.filter((k) => ITEM[k].seed);
 export const RAW = ALL.filter((k) => ITEM[k].raw);
 export const FUELS = ALL.filter((k) => ITEM[k].fuel).sort((a, b) => ITEM[a].fuel! - ITEM[b].fuel!);
 /** 알아서 먹을 때의 차례: 많이 채우는 것부터. */
+/** 먹으면 몸이 데워지는 것: 갓 구운 음식. */
+export const warming = (k: Item): boolean => k === "roast" || k.startsWith("kebab");
 export const MEALS = ALL.filter((k) => ITEM[k].food).sort((a, b) => ITEM[b].food! - ITEM[a].food!);
 /** 태그에 드는 물건. */
 const veg = new Set(["root", "leaf", "fruit", "bean"]);

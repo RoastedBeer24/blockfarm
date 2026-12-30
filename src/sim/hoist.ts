@@ -20,7 +20,8 @@ export const LASTING = new Set<Kind>(["sign", "mailbox", "bin"]);
 /** 챙기면 되는 재료. */
 export const PICKED: Partial<Record<Kind, Item>> = { branch: "stick", stone: "stone" };
 /** 뽑을 때 더 드는 힘과, 끌 수 있는 무게 (근력의 배수). */
-const ROOT = 1.6, HAUL = 10;
+export const ROOT = 1.6;
+const HAUL = 10;
 const heavier = (size = 1): number => size ** 3;
 /** 가방에서 꺼내 쥔 작은 물건의 무게와 재질. */
 export const bitMass = (k: Item): number => (ITEM[k].fuel ? 0.8 : k === "stone" ? 1.6 : 0.5);
@@ -57,6 +58,8 @@ export const hoist = {
     const o = this.build(giant ? "giant" : q.kind, x, z, y, undefined, { form: giant || q.kind === "stone" ? name : undefined, size: giant ? undefined : b.fix.size });
     (o.turn = b.fix.turn ?? 0), (o.hp = Math.min(o.hp, b.hp > 1 && !giant ? b.hp : o.hp)), (o.left = giant ? o.hp : Math.min(o.hp, b.left));
     Object.assign(o.state, b.state);
+    // 큰 작물을 들어내면 거둔 것과 같아서 밑의 거름과 짚도 없어진다
+    if (giant) this.exhaust(b);
     this.lose(b, "harvest"), (b.until = 1e9);
     if (giant) b.giant = false;
     this.events.push({ type: "uproot", target: b.id, body: o.id, x, y, z });
@@ -152,14 +155,14 @@ export const hoist = {
     const b = this.build("bit", p.x, p.z, p.y, undefined, { form: k });
     (b.mass = bitMass(k)), (b.mat = bitMat(k)), p.bag[k]--;
     const old = p.worn[k]?.pop();
-    if (old) (b.left = old[0]), (b.fuel = old[1]);
+    if (old) (b.left = old[0]), (b.fuel = old[1]), (b.worn = { [k]: [old] });
     return b;
   },
   /** 던진 작은 물건은 멎으면 주울 수 있는 것이 된다. */
   settleBit(this: World, b: Body): void {
-    const kind = b.form as Item;
+    const kind = b.form as Item, old = b.worn?.[kind]?.[0];
     this.lose(b, "harvest");
-    if (kind in ITEM) this.loot.push({ id: ++this.drops, kind, x: b.x, y: b.y, z: b.z, vx: 0, vy: 0, vz: 0, t: 0.3, shy: b.thrower || undefined });
+    if (kind in ITEM) this.loot.push({ id: ++this.drops, kind, x: b.x, y: b.y, z: b.z, vx: 0, vy: 0, vz: 0, t: 0.3, shy: b.thrower || undefined, ...(old && { old }) });
   },
   /** 큰 작물이 쪼개지면 낱개로 쏟아진다. */
   splitGiant(this: World, b: Body): void {

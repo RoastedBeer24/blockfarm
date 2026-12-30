@@ -88,7 +88,7 @@ export const craft = {
   craft(this: World, p: Player, make: Item, count: number): boolean {
     const i = RECIPES.findIndex((r) => r.make === make), r = RECIPES[i];
     if (!r) return false;
-    const lack = !this.benches(p).has(r.at) ? (r.at === "bench" ? "작업대 근처에서 만든다" : r.at === "saw" ? "톱질대 근처에서 켠다" : "타고 있는 모닥불 근처에서 만든다") : this.canMake(p, r) < 1 ? "재료가 부족하다" : "";
+    const lack = !this.benches(p).has(r.at) ? (r.at === "bench" ? "작업대 근처에서 만든다" : r.at === "saw" ? "톱질대 근처에서 자른다" : "타고 있는 모닥불 근처에서 만든다") : this.canMake(p, r) < 1 ? "재료가 부족하다" : "";
     if (lack) return this.events.push({ type: "lack", who: p.id, need: lack }), false;
     const kind = r.at === "fire" ? "campfire" : r.at, site = r.at === "hand" ? null : this.solid.filter((b) => b.kind === kind && b.gone <= 0 && !b.by && (r.at !== "fire" || b.state.burn > 0)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     const [fx, fz] = dirOf(p.yaw);

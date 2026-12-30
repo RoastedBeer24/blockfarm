@@ -73,9 +73,9 @@ export class CalendarView {
     const d = this.pick, sky = d ? this.sky(w, d) : null, crops = d >= w.day ? [...(all.get(d) ?? [])] : [], names = (l: [Crop, number][]) => l.map(([k, n]) => `${CROPS[k].name}${n > 1 ? ` ${n}` : ""}`).join(", ");
     const lines = !d ? [] : [
       sky ? `${WEATHER[sky]}, ${rangeOf(w.luck, d, sky).join("도에서 ")}도` : d === w.day + 1 ? "내일 날씨는 우편함에서 볼 수 있다" : "",
-      crops.length ? `${d === w.day ? "거둘 수 있다" : "다 자란다"}: ${names(crops)}` : "",
+      crops.length ? `${d === w.day ? "수확할 수 있다" : "다 자란다"}: ${names(crops)}` : "",
       d === end && late ? `<span class="lost">계절이 끝나기 전에 다 자라지 못한다: ${names([...late])}</span>` : "",
     ].filter(Boolean);
-    $("#bagcal .note").innerHTML = d ? `<div><b>${SEASONS[seasonOf(d)]} ${dateOf(d)}일</b>${d === w.day ? " 오늘" : d === w.day + 1 ? " 내일" : d > w.day ? ` ${d - w.day}일 뒤` : ""}<br>${lines.join("<br>") || "적힌 것이 없다"}</div>` : "<div>날을 가리키면 자세히 볼 수 있다. 다 자랄 날은 날마다 물을 준다고 치고 셈한다</div>";
+    $("#bagcal .note").innerHTML = d ? `<div><b>${SEASONS[seasonOf(d)]} ${dateOf(d)}일</b>${d === w.day ? " 오늘" : d === w.day + 1 ? " 내일" : d > w.day ? ` ${d - w.day}일 뒤` : ""}<br>${lines.join("<br>") || "적힌 것이 없다"}</div>` : "<div>날을 가리키면 자세히 볼 수 있다. 다 자랄 날은 날마다 물을 준다고 보고 계산한다</div>";
   }
 }

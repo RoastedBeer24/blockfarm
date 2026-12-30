@@ -2,6 +2,7 @@
 import { levelOf, maxHealth } from "./growth";
 import { type Bag, CROPS, FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./items";
 import { fed } from "./crops";
+import { warming } from "./items";
 import { fits, HOE, isItem, type Job, JOBS, supply } from "./jobs";
 import { CAN, DASH, type Liquid, POOL, POUR } from "./stuff";
 import { type Body, type Deed, dirOf, type Found, type Input, isBrush, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
@@ -17,8 +18,10 @@ export const work = {
     this.events.push({ type: "swap", who: p.id });
   },
   eat(this: World, p: Player, what: Item | true): boolean {
-    const k = what === true ? MEALS.find((q) => p.bag[q] > 0) : ITEM[what].food && p.bag[what] > 0 ? what : undefined;
-    if (!k || p.health >= maxHealth(p)) {
+    // 추울 때는 배가 불러도 따뜻한 것을 먹어 몸을 데울 수 있다
+    const full = p.health >= maxHealth(p), chilly = p.cold > 0.02 && p.snug <= 0, may = (q: Item) => p.bag[q] > 0 && (!full || (chilly && warming(q)));
+    const k = what === true ? MEALS.find(may) ?? MEALS.find((q) => p.bag[q] > 0) : ITEM[what].food && p.bag[what] > 0 ? what : undefined;
+    if (!k || !may(k)) {
       this.events.push({ type: "lack", who: p.id, need: k ? "체력이 이미 가득하다" : "먹을 것이 없다" });
       return false;
     }
@@ -159,11 +162,15 @@ export const work = {
     }
     if (t.sell) {
       move(p.bag, this.shipped, t.sell);
-      // 쓰던 것은 나중에 팔린다. 남은 수보다 많이 적혀 있으면 지운다
+      // 쓰던 것은 나중에 팔린다. 도로 꺼낼 때를 위해 따로 적어 둔다
       const l = p.worn[t.sell];
-      if (l) l.length = Math.min(l.length, p.bag[t.sell]);
+      if (l && l.length > p.bag[t.sell]) (this.shelved[t.sell] ??= []).push(...l.splice(p.bag[t.sell]));
     }
-    if (t.back) move(this.shipped, p.bag, t.back);
+    if (t.back) {
+      move(this.shipped, p.bag, t.back);
+      const l = this.shelved[t.back], n = this.shipped[t.back] ?? 0;
+      if (l && l.length > n) (p.worn[t.back] ??= []).push(...l.splice(n));
+    }
     if (t.undo && (this.ordered[t.undo] ?? 0) > 0) {
       this.ordered[t.undo]!--, (this.money += ITEM[t.undo].cost!);
       // 제가 한 주문부터 거둔다

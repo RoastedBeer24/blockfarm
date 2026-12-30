@@ -50,7 +50,11 @@ export const climate = {
   air(this: World): number {
     if (!this.seasons) return MILD;
     const [lo, hi] = bare(this.luck, this.day), k = this.today().kind;
-    return lo + (hi - lo) * swing(this.clock) + WEIGH[k] * this.force(k);
+    const f = this.force(k), t = lo + (hi - lo) * swing(this.clock) + WEIGH[k] * f, on = Math.min(1, f * 5);
+    // 비가 오는 동안에는 얼지 않고, 눈이 오는 동안에는 녹을 만큼 따뜻하지 않다
+    if ((k === "rain" || k === "storm") && t < 1) return t + (1 - t) * on;
+    if ((k === "snow" || k === "blizzard") && t > 2) return t + (2 - t) * on;
+    return t;
   },
   /** 그 자리의 온도: 가장 가까운 불 하나와, 물과 얼음의 몫을 더한다. */
   warmth(this: World, x: number, z: number, y = 0): number {
@@ -94,8 +98,9 @@ export const climate = {
         else if (!b.by && this.dice() < (dt * 0.006 * -t) / Math.max(1, b.fill.kg / 4)) {
           const c = chill(b.state, 12);
           if (c) this.events.push({ type: "change", what: "body", id: b.id, change: c });
+          if (b.fix) this.busy.add(b);
         }
-      } else if (t > 5 && b.state.ice! > 0) b.state.ice = Math.max(0.01, b.state.ice! - dt * (t - 5) * 0.1);
+      } else if (t > 5 && b.state.ice! > 0) b.fix && this.busy.add(b), b.state.ice = Math.max(0.01, b.state.ice! - dt * (t - 5) * 0.1);
     }
     // 쌓인 눈은 따뜻하면 줄고, 불 곁에서 녹아 고인다
     if (this.snow > 0) {
@@ -111,6 +116,8 @@ export const climate = {
   shiver(this: World, p: Player, t: number, dt: number): void {
     p.feels = t;
     p.snug = Math.max(0, p.snug - dt);
+    // 추운 날 불 곁에서 쬐면 떠난 뒤에도 한동안 따뜻하다
+    if (t > COLD && this.air() < COLD && p.feels - this.air() > 8) p.snug = Math.max(p.snug, Math.min(60, p.snug + dt * 7));
     // 추운 데서는 젖은 몸이 더디 마른다
     if (p.state.wet > 0 && t < 12) p.state.wet += dt * (t < COLD ? 0.6 : 0.35);
     if (t < COLD && p.snug <= 0) p.cold = Math.min(1, p.cold + dt * (0.006 + -t * 0.0016) * (p.state.wet > 0 ? 2.5 : 1) * perk(p, "chill"));
@@ -131,6 +138,6 @@ export const climate = {
   fate(this: World, q: { x: number; z: number; r: number; y?: number; ice?: number }): string {
     const t = this.warmth(q.x, q.z, q.y ?? 0);
     if (q.ice! > 0) return t < COLD ? "미끄럽다. 추워서 녹지 않는다" : "미끄럽다. 천천히 녹고 있다";
-    return t < COLD ? "가장자리부터 얼고 있다" : this.drying() <= 0 ? "비가 와서 마르지 않는다" : this.drying() > 1.5 ? "더워서 빨리 마른다" : this.drying() < 0.7 ? "서늘해서 천천히 마른다" : "조금씩 마른다";
+    return t < COLD ? "가장자리부터 얼고 있다" : this.drying(t) <= 0 ? (this.pouring > 0.1 ? "비가 와서 마르지 않는다" : "추워서 마르지 않는다") : this.drying(t) > 1.5 ? "더워서 빨리 마른다" : this.drying(t) < 0.7 ? "서늘해서 천천히 마른다" : "조금씩 마른다";
   },
 };

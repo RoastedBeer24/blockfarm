@@ -87,7 +87,7 @@ export const FARM: MapDef = {
   pond: new Pond(POND), seasons: true,
   once: ["rock", "bush", "stone-0", "stone-1", "branch", "weed-0", "weed-1", "reed", "lily"],
   kit: { seedCarrot: 10 },
-  sign: "동쪽 길을 따라가면 연못이 나온다. 새벽 2시 전에는 잠들 것",
+  sign: "동쪽 길을 따라가면 연못이 나온다. 새벽 2시 전에는 잠들어야 한다",
   porch: [13.9, 2.1, 11.2], view: { x: 19, z: 13.5 },
   inside: { x0: 2, z0: 2, x1: EAST, z1: SOUTH },
   rim: {
@@ -144,7 +144,7 @@ export const YARD: MapDef = {
   springs: [{ x: 31.4, z: 30.6, r: 1.3, liquid: "water" }, { x: 34.6, z: 32.4, r: 1.1, liquid: "oil" }],
   places: [{ kind: "well", x: 4.2, z: 11.6, r: 0.6 }, { kind: "door", x: 8, z: 9, r: 0.55 }],
   pond: null, once: [],
-  sign: "서쪽은 우물, 북쪽은 집. 동남쪽 풀밭에는 슬라임이 산다. 새벽 2시 전에는 잠들 것",
+  sign: "서쪽은 우물, 북쪽은 집. 동남쪽 풀밭에는 슬라임이 산다. 새벽 2시 전에는 잠들어야 한다",
   porch: [8.9, 2.1, 9.7], view: { x: 17, z: 14 },
   inside: { x0: 0, z0: 0, x1: 42, z1: 40 },
 };

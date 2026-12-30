@@ -28,14 +28,21 @@ export function windows(room: string): Wire {
   ch.onmessage = (e) => wire.onMessage(e.data as Message & Tag);
   return wire;
 }
+/** 사고파는 말은 한 순간에 하나만 셈하므로, 두 번째부터는 다음 순간으로 넘긴다. */
+function pull(list: Input[]): Input[] {
+  const first = list.findIndex((i) => i.trade), next = first < 0 ? -1 : list.findIndex((i, n) => n > first && i.trade);
+  return list.splice(0, next < 0 ? list.length : next);
+}
 /** 순간을 놓치지 않게 모은다: 누른 것은 하나라도 있으면 남기고, 이어지는 것은 마지막 것을 쓴다. */
 function merge(list: Input[]): Input {
   const last = { ...list.at(-1)! };
   for (const i of list) {
-    for (const k of ["use", "roll", "jump", "shove", "grab"] as const) if (i[k]) last[k] = true;
+    for (const k of ["use", "roll", "jump", "shove", "grab", "power"] as const) if (i[k]) last[k] = true;
     if (i.skill >= 0 && last.skill < 0) (last.skill = i.skill), (last.aim ??= i.aim);
-    if (i.deed && !last.deed) Object.assign(last, { deed: i.deed, item: i.item, mark: i.mark, at: i.at, turn: i.turn });
+    if (i.deed && !last.deed) Object.assign(last, { deed: i.deed, item: i.item, mark: i.mark, at: i.at, to: i.to, turn: i.turn });
     if (i.grab && !last.mark) last.mark = i.mark;
+    // 가리킨 데에 내려놓게, 누른 순간에 가리킨 자리를 쓴다
+    if (i.grab && !last.deed) last.at = i.at;
     if (i.eat && !last.eat) last.eat = i.eat;
     if (i.trade && !last.trade) last.trade = i.trade;
     if (i.raise && !last.raise) last.raise = i.raise;
@@ -52,7 +59,7 @@ export class Net {
   mates = new Map<number, Mate>();
   onChange: () => void = () => {};
   /** 세상을 통째로 받았다. */
-  onWorld: (s: Snapshot, id: number) => void = () => {};
+  onWorld: (s: Snapshot, id: number, again: boolean) => void = () => {};
   onEnd: (why: string) => void = () => {};
   private wire: Wire | null = null;
   private key = "";
@@ -99,11 +106,12 @@ export class Net {
         if (this.room && m.room !== this.room) return wire.send({ t: "bye", id: m.id, room: m.room });
         this.room = m.room ?? "";
         clearTimeout(this.wait);
+        const again = this.me.id === m.id;
         this.me.id = m.id;
         this.queue = [];
         this.lastFrame = performance.now();
         this.mates = new Map(m.mates.filter((q) => q.id !== m.id).map((q) => [q.id, q]));
-        this.onWorld(m.snap, m.id), this.onChange();
+        this.onWorld(m.snap, m.id, again), this.onChange();
       } else if (m.t === "full" && m.key === this.key && !this.room) clearTimeout(this.wait), (this.wait = window.setTimeout(() => this.end("방이 가득 찼다"), 400));
       else if (!this.room || m.room !== this.room) return;
       else if (m.t === "frame" && this.me.id) this.queue.push(m), (this.lastFrame = performance.now());
@@ -124,6 +132,8 @@ export class Net {
   stop(): void {
     clearTimeout(this.wait);
     if (this.wire && this.me.id) this.send({ t: "bye", id: this.me.id });
+    // 방장이 방을 닫으면 손님은 세상에서도 떠난다. 남아 있으면 밤이 넘어가지 않는다
+    if (this.role === "host") { const w = this.worldOf(); for (const p of [...(w?.players ?? [])]) if (p.id !== 1) w.leave(p.id); }
     this.wire?.close();
     (this.role = ""), (this.wire = null), this.mates.clear(), (this.queue = []), (this.asked = []), this.said.clear(), this.kept.clear(), this.heard.clear(), (this.news = []), (this.out = []);
     this.onChange();
@@ -162,7 +172,7 @@ export class Net {
       for (const id of this.mates.keys()) {
         const list = this.said.get(id);
         // 말이 늦으면 가던 쪽으로 조금 더 간다. 누른 것은 되풀이하지 않는다
-        const i = list?.length ? merge(list.splice(0)) : this.kept.get(id) ?? IDLE;
+        const i = list?.length ? merge(pull(list)) : this.kept.get(id) ?? IDLE;
         this.kept.set(id, { ...IDLE, mx: i.mx, mz: i.mz, run: i.run, high: i.high, heat: i.heat, item: i.item, face: i.face });
         inputs.push([id, i]);
       }

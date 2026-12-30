@@ -85,7 +85,8 @@ export const liquid = {
   dry(this: World, dt: number): void {
     const loose = this.puddles.filter((q) => !q.spring && kind(q) === "water" && !(q.ice! > 0));
     if (!loose.length) return;
-    const pace = this.drying();
+    // 추운 날에도 불 곁의 웅덩이는 그 자리의 온기에 마른다
+    const pace = this.drying(), near = this.seasons && this.flames.length > 0 && this.air() < 12;
     const herd = loose.map((_, i) => i), top = (i: number): number => { while (herd[i] !== i) i = herd[i] = herd[herd[i]]; return i; };
     for (let i = 0; i < loose.length; i++) for (let j = i + 1; j < loose.length; j++) if (level(loose[i], loose[j].y ?? 0) && Math.hypot(loose[i].x - loose[j].x, loose[i].z - loose[j].z) < (loose[i].r + loose[j].r) * 0.9) herd[top(i)] = top(j);
     const mass = new Map<number, number>();
@@ -93,13 +94,13 @@ export const liquid = {
     loose.forEach((q, i) => {
       const m = weigh(q.r), all = mass.get(top(i))!;
       // 다 줄어든 끄트머리가 오래 버티지 않게 한다
-      q.r = spread(Math.max(0, m - (m * Math.max(0.6, all) ** -0.55 * 0.028 + 0.0008) * pace * dt));
+      const k = near && this.flames.some((f) => Math.hypot(f.x - q.x, f.z - q.z) < 5) ? this.drying(this.warmth(q.x, q.z, q.y ?? 0)) : pace;
+      q.r = spread(Math.max(0, m - (m * Math.max(0.6, all) ** -0.55 * 0.028 + 0.0008) * k * dt));
     });
   },
   /** 마르는 빠르기. 보통 날이 1이다. */
-  drying(this: World): number {
+  drying(this: World, t: number = this.air()): number {
     if (!this.seasons) return 1;
-    const t = this.air();
     if (this.pouring > 0.1 || t < 0) return 0;
     // 17도가 보통이다. 더우면 두 배까지, 서늘하면 절반까지
     return Math.max(0.4, Math.min(2.2, 2 ** ((t - 17) / 13))) * (1 + 0.5 * this.force("wind"));

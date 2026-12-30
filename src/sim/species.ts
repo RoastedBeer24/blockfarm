@@ -17,17 +17,17 @@ export const POWERS: Record<Power, { name: string; about: string; uses: number; 
 export interface Kin { name: string; about: string; /** 늘 있는 특성. */ traits: string[]; perk: Perk; power?: Power; /** 함께 고르는 것: 재주, 기술, 원소. */ gift?: "feat" | "skill" | "element" }
 const NIGHT = "밤눈: 밤에 더 밝게 본다";
 export const SPECIES = {
-  human: { name: "인간", about: "어디서나 뿌리내리는 가장 흔한 사람들", traits: ["다재다능: 시작 재주를 하나 더 고른다"], perk: {}, gift: "feat" },
+  human: { name: "인간", about: "어디서나 뿌리내리는 가장 흔한 사람들", traits: ["폭넓은 재능: 시작 재주를 하나 더 고른다"], perk: {}, gift: "feat" },
   elf: { name: "엘프", about: "오래 살며 숲의 소리를 듣는 사람들", traits: [NIGHT, "가벼운 발: 몬스터가 1칸 더 가까이 와야 알아챈다"], perk: { night: 1, hush: 1 } },
   halfelf: { name: "하프엘프", about: "두 세계에서 자라 무엇이든 빨리 배운다", traits: [NIGHT, "재빠른 배움: 고른 기술 하나를 1레벨 더 높게 시작한다"], perk: { night: 1 }, gift: "skill" },
   drow: { name: "드로우", about: "땅속 깊은 도시에서 온 어둠의 엘프", traits: ["깊은 밤눈: 밤에도 낮처럼 본다"], perk: { night: 2 }, power: "faerie" },
   dwarf: { name: "드워프", about: "산 밑에서 돌과 쇠를 다루어 온 사람들", traits: [NIGHT, "단단한 몸: 최대 체력 +10", "돌을 아는 손: 바위를 캐는 위력 +20%"], perk: { night: 1, tough: 10, mine: 1.2 } },
-  halfling: { name: "하플링", about: "작고 느긋하며 운이 따르는 사람들", traits: ["행운: 추가 수확에 실패하면 한 번 더 기회가 있다"], perk: { again: 1 } },
+  halfling: { name: "하플링", about: "작고 느긋하며 운이 따르는 사람들", traits: ["타고난 운: 추가 수확에 실패하면 한 번 더 기회가 있다"], perk: { again: 1 } },
   gnome: { name: "노움", about: "작은 손으로 별난 물건을 만들어 낸다", traits: [NIGHT, "아끼는 손: 만들 때 20% 확률로 재료 하나를 아낀다"], perk: { night: 1, thrift: 0.2 } },
   halforc: { name: "하프오크", about: "쉽게 쓰러지지 않는 강인한 사람들", traits: [NIGHT, "끈질김: 하루에 한 번, 쓰러지는 대신 체력 1로 버틴다"], perk: { night: 1, grit: 1 } },
   tiefling: { name: "티플링", about: "먼 조상의 뿔과 불을 물려받았다", traits: [NIGHT, "불의 피: 불에 절반만 다친다"], perk: { night: 1, burn: 0.5 }, power: "spark" },
   aasimar: { name: "아시마르", about: "하늘의 빛을 조금 나누어 가졌다", traits: ["빛나는 몸: 밤에 둘레를 은은하게 밝힌다"], perk: { glow: 1 }, power: "heal" },
-  dragonkin: { name: "용인", about: "사람의 모습에 용의 뿔과 꼬리를 지녔다", traits: ["용의 비늘: 고른 원소에 절반만 다친다"], perk: {}, power: "breath", gift: "element" },
+  dragonkin: { name: "용인", about: "사람의 모습에 용의 뿔과 꼬리를 지녔다", traits: ["용의 비늘: 고른 원소를 절반만 받는다"], perk: {}, power: "breath", gift: "element" },
 } satisfies Record<string, Kin>;
 export type SpeciesId = keyof typeof SPECIES;
 export const SPECIES_LIST = Object.entries(SPECIES) as [SpeciesId, Kin][];

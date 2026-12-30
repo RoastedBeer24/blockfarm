@@ -55,6 +55,6 @@ export class BookView {
       $("#bagbook .pages").innerHTML = pageOf(this.season).map((k) => `<button class="slot${w.book[k] ? "" : " unknown"}" data-crop="${k}" aria-label="${CROPS[k].name}${w.book[k] ? "" : ", 아직 수확하지 않았다"}">${icon(CROPS[k].item as Icon)}</button>`).join("");
     }
     const k = this.pick, c = k && CROPS[k], n = (k && w.book[k]) ?? 0;
-    $("#bagbook .note").innerHTML = k && c ? `<span class="${n ? "" : "unknown"}">${icon(c.item as Icon, 2)}</span><div><b>${c.name}</b> <small>${KINDS_OF[c.sort]}${n ? `, 지금까지 ${n}개 수확` : ", 아직 수확하지 않았다"}</small>${n ? `${c.about}. ` : ""}${PLACES[c.bed]}. 심는 철: ${seasonsOf(k)}.${n && traits(k).length ? ` ${traits(k).join(", ")}.` : ""}${c.level > 1 ? ` 씨앗은 농사 레벨 ${c.level}부터 주문한다.` : ""}</div>` : `<div>한 번이라도 수확한 작물은 그림이 채워진다. 작물을 가리키면 심는 곳과 철을 볼 수 있다</div>`;
+    $("#bagbook .note").innerHTML = k && c ? `<span class="${n ? "" : "unknown"}">${icon(c.item as Icon, 2)}</span><div><b>${c.name}</b> <small>${KINDS_OF[c.sort]}${n ? `, 지금까지 ${n}개 수확` : ", 아직 수확하지 않았다"}</small>${n ? `${c.about}. ` : ""}${PLACES[c.bed]}. 심는 계절: ${seasonsOf(k)}.${n && traits(k).length ? ` ${traits(k).join(", ")}.` : ""}${c.level > 1 ? ` 씨앗은 농사 레벨 ${c.level}부터 주문한다.` : ""}</div>` : `<div>한 번이라도 수확한 작물은 그림이 채워진다. 작물을 가리키면 심는 곳과 철을 볼 수 있다</div>`;
   }
 }

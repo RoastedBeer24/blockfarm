@@ -6,9 +6,9 @@ export interface WoodDef {
   mass: number; hard: number; tough: number; last: number;
 }
 export const WOODS = {
-  oak: { name: "참나무", tail: "", about: "무겁고 단단하다. 불이 더디 붙고 오래 탄다", mass: 1, hard: 1, tough: 1, last: 1 },
+  oak: { name: "참나무", tail: "", about: "무겁고 단단하다. 불이 늦게 붙고 오래 탄다", mass: 1, hard: 1, tough: 1, last: 1 },
   pine: { name: "소나무", tail: "Pine", about: "가볍다. 무르고, 송진이 많아 불이 쉽게 붙는다", mass: 0.72, hard: 0.7, tough: 0.55, last: 0.75 },
-  cherry: { name: "벚나무", tail: "Cherry", about: "붉은 빛이 돈다. 무게와 단단함이 중간이다", mass: 0.86, hard: 0.88, tough: 0.9, last: 0.9 },
+  cherry: { name: "벚나무", tail: "Cherry", about: "붉은빛이 돈다. 무게와 단단함이 중간이다", mass: 0.86, hard: 0.88, tough: 0.9, last: 0.9 },
 } satisfies Record<string, WoodDef>;
 export type Wood = keyof typeof WOODS;
 export const WOOD_KEYS = Object.keys(WOODS) as Wood[];

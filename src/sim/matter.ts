@@ -126,5 +126,5 @@ export function pass(s: State, dt: number): Change {
 /** 살피기에서 보여 줄 재질의 이름과 성질. */
 export const ABOUT: Record<Matter, string> = {
   wood: "나무. 불에 탄다", tree: "살아 있는 나무. 오래 불을 대면 탄다", leaf: "잎. 쉽게 탄다", grass: "풀. 빨리 탄다", straw: "짚. 쉽게 탄다", clay: "도자기. 부딪히면 깨진다",
-  stone: "돌. 타지 않고 단단하다", iron: "철. 불에 대면 달궈진다", flesh: "사람의 몸. 불에 타고 물에 젖는다", gel: "젤리. 베기와 찌르기가 잘 통하지 않는다. 안쪽의 코어가 약점이다",
+  stone: "돌. 타지 않고 단단하다", iron: "철. 불에 대면 달궈진다", flesh: "사람의 몸. 불에 타고 물에 젖는다", gel: "젤리. 참격과 관통이 잘 통하지 않는다. 안쪽의 코어가 약점이다",
 };

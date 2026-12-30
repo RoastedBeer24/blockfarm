@@ -21,7 +21,7 @@ export const LEAVE: Record<string, Leave> = {
   bin: { broke: ["plank", "plank"], ash: ["coal"] },
   rail: { broke: ["stick"], ash: ["coal"] }, gate: { broke: ["plank"], ash: ["coal"] }, mulch: { broke: ["straw"] }, composter: { broke: ["plank", "plank"], ash: ["coal"] }, lamp: { broke: ["plank"], ash: ["coal"] }, dike: { broke: ["stone"] }, trough: { broke: ["stick"], ash: ["coal"] }, sluice: { broke: ["plank"], ash: ["coal"] }, pump: { broke: ["plank", "stone", "stone"], ash: ["coal"] }, wheel: { broke: ["plank", "plank", "plank", "firewood"], ash: ["coal", "coal"] },
 barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", "plank"], ash: ["coal"] }, oil: { broke: ["plank", "plank"], ash: ["coal"] },
-  pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { ash: ["coal"] }, bench: { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },
+  pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { broke: ["stick"], ash: ["coal"] }, bench: { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },
   chest: { broke: ["plank", "plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },
   log: { broke: ["firewood", "firewood"], ash: ["coal", "coal"] }, saw: { broke: ["firewood", "firewood"], ash: ["coal", "coal"] },
 };
@@ -31,6 +31,8 @@ barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", 
  */
 export const BURN: Record<string, { last: number; tough?: number }> = {
   grass: { last: 2.5 }, carrot: { last: 5, tough: 2.2 }, tomato: { last: 9, tough: 1.8 }, cabbage: { last: 8, tough: 3.5 }, sunflower: { last: 8, tough: 1.5 }, bush: { last: 13, tough: 1.4 }, "weed-0": { last: 4 }, reed: { last: 6, tough: 1.4 }, lily: { last: 4, tough: 60 }, "weed-1": { last: 4 }, branch: { last: 14, tough: 0.8 }, mailbox: { last: 16, tough: 1.2 },
+  // 물기가 많고 두꺼운 큰 작물
+  giant: { last: 24, tough: 7 },
   scarecrow: { last: 10 }, dummy: { last: 14 },
   mulch: { last: 5 }, composter: { last: 30, tough: 1.3 },
   rail: { last: 24, tough: 1.3 }, gate: { last: 24, tough: 1.3 }, lamp: { last: 20, tough: 1.4 }, trough: { last: 20, tough: 1.2 }, sluice: { last: 20, tough: 1.2 }, pump: { last: 30, tough: 1.6 }, wheel: { last: 45, tough: 1.8 },

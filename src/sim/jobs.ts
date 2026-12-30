@@ -4,7 +4,7 @@ import { perk } from "./calling";
 import { maxHealth } from "./growth";
 import { soak } from "./matter";
 import { RECIPES } from "./craft";
-import { CROPS, type Crop, type Item, ITEM, RAW, FUELS } from "./items";
+import { CROPS, type Crop, type Item, ITEM, RAW, FUELS, warming } from "./items";
 import { FLAME_EDGE } from "./stuff";
 import { type Body, type Deed, type Grip, nameOf, type Player } from "./types";
 import { isTile } from "./tiles";
@@ -74,7 +74,7 @@ export const JOBS: Record<Deed, JobDef> = {
     const got = Math.round(ITEM[j.item!].food! * perk(p, "feast"));
     p.health = Math.min(maxHealth(p), p.health + got);
     // 갓 구운 것은 몸을 데운다
-    if (j.item === "roast" || j.item!.startsWith("kebab")) (p.snug = 150), (p.cold = Math.max(0, p.cold - 0.5));
+    if (warming(j.item!)) (p.snug = 150), (p.cold = Math.max(0, p.cold - 0.5));
     w.events.push({ type: "ate", who: p.id, item: j.item!, amount: got });
   } },
   ship: { name: "출하하기", clip: "open", time: 0.4, at: 0.22, near: 0.8 },

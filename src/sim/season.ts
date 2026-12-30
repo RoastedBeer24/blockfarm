@@ -85,7 +85,7 @@ export const season = {
     // 몹시 더우면 한낮이 지나 물 준 밭이 마른다
     if (this.clock >= 840 && this.clock < 1080 && this.air() >= SCORCH - 1 && this.parched !== this.day) {
       this.parched = this.day;
-      if (this.plots.some((b) => b.moist)) this.events.push({ type: "parched" });
+      if (this.plots.some((b) => b.moist && !fed(b.bed) && !this.mulchOf(b))) this.events.push({ type: "parched" });
       for (const b of this.plots) if (!fed(b.bed) && !this.mulchOf(b)) b.moist = false;
     }
   },
@@ -100,15 +100,17 @@ export const season = {
       if (b.fix || b.fire) b.fuel = was;
       if (c) this.events.push({ type: "change", what: "body", id: b.id, change: c });
     };
-    for (const b of this.solid) if (b.gone <= 0 && !b.by) {
+    for (const b of this.solid) if (b.gone <= 0) {
+      // 들고 있는 횃불도 비를 맞으면 꺼진다
       out(b);
+      if (b.by) continue;
       // 빈 그릇과 물그릇에는 빗물이 고인다
       if (b.cap && b.fill && !b.lying && !(b.state.ice! > 0) && b.fill.kg < b.cap && (b.fill.kg < 0.05 || b.fill.liquid === "water")) this.fillTo(b, Math.min(b.cap, b.fill.kg + dt * k * 0.06 * (b.r / 0.3)), "water");
     }
     for (const b of [...this.busy]) out(b);
     for (const p of this.players) if (!p.bed) {
-      if (p.state.burn > 0 || p.blade.hot > 0) {
-        const c = soak(p.state, 5), h = p.blade.hot > 0 ? soak(p.blade, 3) : null;
+      if (p.state.burn > 0 || p.blade.hot > 0 || p.blade.burn > 0) {
+        const c = soak(p.state, 5), h = p.blade.hot > 0 || p.blade.burn > 0 ? soak(p.blade, 3) : null;
         if (c) this.events.push({ type: "change", what: "player", id: p.id, change: c });
         if (h) this.events.push({ type: "change", what: "blade", id: p.id, change: h });
       }
@@ -160,7 +162,7 @@ export const season = {
     }
     // 바람이 불고 난 아침에는 치웠던 자리에 나뭇가지가 새로 떨어져 있다
     if (was === "wind") {
-      const gone = this.bodies.filter((b) => b.gone > 0 && b.fix?.name === "branch" && !this.plotAt(b.x, b.z) && !this.solid.some((o) => o.gone <= 0 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + b.r + 0.1));
+      const gone = this.bodies.filter((b) => b.gone > 0 && b.fix?.name === "branch" && !this.plotAt(b.x, b.z) && !this.built(b.x, b.z, b.r) && !this.solid.some((o) => o.gone <= 0 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + b.r + 0.1));
       for (let i = 0; i < 4 && gone.length; i++) this.restore(gone.splice(Math.floor(this.dice() * gone.length), 1)[0]);
       for (const t of this.bodies.filter((b) => b.mat === "tree" && b.gone <= 0 && !b.stump && !b.burnt)) if (this.dice() < 0.2) this.drop("stick", t.x + 0.6, t.z + 0.6, 0.4);
     }
@@ -171,7 +173,7 @@ export const season = {
   },
   /** 철이 아닐 때 하는 말. */
   offSeason(this: World, crop: keyof typeof CROPS): string {
-    return `지금은 자라지 않는다. ${CROPS[crop].when.map((s) => SEASONS[s]).join("과 ")}에 심는다`;
+    return `지금은 자라지 않는다. ${CROPS[crop].when.map((s) => SEASONS[s]).join(", ")}에 심는다`;
   },
   /** 시험: 계절을 바로 옮긴다. 겨울이면 한겨울의 얼음과 눈으로 시작한다. */
   leap(this: World, s: number): void {

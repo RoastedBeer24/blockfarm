@@ -1,5 +1,6 @@
 // 물건의 툴팁: 툴바, 가방, 출하 상자, 만들기 창 어디서든 물건 위에 마우스를 올리면 무엇인지 곁에 띄운다.
 // 화면의 어느 요소든 data-thing에 이름을 적으면 저절로 된다.
+import { perk } from "../sim/calling";
 import { RECIPES } from "../sim/craft";
 import { CROPS, isTag, type Item, ITEM, TAGS } from "../sim/items";
 import { WOODS } from "../sim/woods";
@@ -33,20 +34,20 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
     }
     return { name: TOOLS[t][0], about: TOOLS[t][1], facts };
   }
-  const d = ITEM[t], used = [...new Set(RECIPES.filter((r) => Object.keys(r.needs).some((k) => k === t || (isTag(k) && TAGS[k].includes(t)))).map((r) => ITEM[r.make].name))];
+  const heals = (n: number) => Math.round(n * perk(p, "feast")), d = ITEM[t], used = [...new Set(RECIPES.filter((r) => Object.keys(r.needs).some((k) => k === t || (isTag(k) && TAGS[k].includes(t)))).map((r) => ITEM[r.make].name))];
   facts.push(["가진 것", `${p.bag[t]}개`]);
-  if (d.food) facts.push(["먹으면", `체력 +${d.food}`]);
-  if (d.raw) facts.push(["구우면", `${ITEM.roast.name}, 체력 +${ITEM.roast.food}`]);
+  if (d.food) facts.push(["먹으면", `체력 +${heals(d.food)}`]);
+  if (d.raw) facts.push(["구우면", `${ITEM.roast.name}, 체력 +${heals(ITEM.roast.food!)}`]);
   if (d.fuel) facts.push(["땔감", span(d.fuel)]);
   if (d.seed) {
     const c = CROPS[d.seed], own = traits(d.seed);
-    facts.push(["심는 곳", { soil: "밭", paddy: "논", shore: "물가", log: "버섯 재배목", tree: "빈 땅", pot: "화분" }[c.bed]], ["심는 철", seasonsOf(d.seed)], ["성장 기간", `${c.days}일${c.again && c.again !== c.days ? `, 그 뒤 ${c.again}일마다` : ""}`], ["주문", `${d.cost}골드`]);
+    facts.push(["심는 곳", { soil: "밭", paddy: "논", shore: "물가", log: "버섯 재배목", tree: "빈 땅", pot: "화분" }[c.bed]], ["심는 계절", seasonsOf(d.seed)], ["성장 기간", `${c.days}일${c.again && c.again !== c.days ? `, 그 뒤 ${c.again}일마다` : ""}`], ["주문", `${d.cost}골드`]);
     if (own.length) facts.push(["특징", own.join(", ")]);
   }
   if (d.bed) facts.push(["쓰기", d.bed === "paddy" ? "빈 밭을 가리켜 놓는다" : "빈 땅을 가리켜 놓는다"]);
   if (d.wood && d.wood !== "oak") {
     const q = WOODS[d.wood], pct = (v: number) => `${v < 1 ? "-" : "+"}${Math.round(Math.abs(v - 1) * 100)}%`;
-    facts.push(["참나무에 견주어", `무게 ${pct(q.mass)}, 튼튼함 ${pct(q.hard)}`]);
+    facts.push(["참나무와 비교하면", `무게 ${pct(q.mass)}, 튼튼함 ${pct(q.hard)}`]);
   }
   if (d.wood) facts.push([WOODS[d.wood].name, WOODS[d.wood].about]);
   if (d.place) facts.push(["쓰기", "땅을 가리켜 놓는다"]);

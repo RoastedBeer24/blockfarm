@@ -8,7 +8,7 @@ import { type Bag, type Crop, emptyBag, type Item } from "./items";
 import { JOBS, timing } from "./jobs";
 import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
-import { level, type Body, dirOf, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
+import { level, type Body, dirOf, type Falling, type Stream, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
 import { LONGSWORD, TOOLS } from "./weapons";
 import type { Wood } from "./woods";
 import { type Pond, WADE } from "./pond";
@@ -45,13 +45,15 @@ export class World {
   /** 쏟아지고 있는 줄기. */
   /** 물건 위에 얹힌 물. */
   films: Film[] = [];
-  streams: { who: number; x: number; z: number; x1: number; z1: number; fx: number; fz: number; kg: number; all: number; liquid: Liquid; t: number }[] = [];
+  streams: Stream[] = [];
   events: Happening[] = [];
   loot: Loot[] = [];
   zones: (Zone & { t: number })[] = [];
   /** 며칠째인가, 지금 몇 분인가, 가진 돈, 출하 상자에 든 것, 주문한 씨앗. */
   day = 1; clock = DAY.from; money = 300;
   shipped: Partial<Bag> = {}; ordered: Partial<Bag> = {};
+  /** 출하 상자에 넣은 것 가운데 쓰던 것. 도로 꺼내면 그대로 돌려준다. */
+  shelved: Player["worn"] = {};
   /** 넘을 수 없는 둘레 (동쪽과 남쪽의 돌담)와, 둘레가 없던 저장의 붙박이 차례를 옮기는 표. */
   edge: { x1: number; z1: number } | null = null; moved: number[] = [];
   /** 도감: 작물마다 거둔 수. 농장의 것이라 함께하는 사람과 같이 채운다. */
@@ -82,7 +84,7 @@ export class World {
   wells = 0;
   /** 물을 긷는 곳. */
   springs: { x: number; z: number; r: number }[] = [];
-  falls: { x: number; z: number; dx: number; dz: number; t: number; by: number; lying: boolean; wood?: Wood; /** 널빤지 넷 가운데 숯이 되는 수. */ coal: number }[] = [];
+  falls: Falling[] = [];
   /** 방금 타고 있던 자리. 슬라임이 피한다. */
   flames: { x: number; z: number; r: number }[] = [];
   /** 한 칸보다 큰 붙박이 (집). 칸으로 찾지 않고 늘 본다. */
@@ -117,12 +119,16 @@ export class World {
     const p: Player = {
       id, x, y: 0, z, vy: 0, air: false, airV: 0, yaw: Math.PI, speed: 0, gx: 0, gz: 0, ledge: 0, mercy: 0, act: "none", t: 0, blow: 0, move: null, weapon: LONGSWORD, stats, skills: { farm: 0, gather: 0, fight: 0 }, points: 0, still: 0,
       health: 100, hurtT: 0, stamina: RULES.stamina, rest: 0, tired: 0, combo: 0, comboT: 0, pick: 0, airCombo: 0,
-      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0, power: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, feels: 17, cold: 0, snug: 0, numb: false, sweat: false, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), ...(this.kit ?? { seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 }) }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
+      want: { use: 0, roll: 0, jump: 0, shove: 0, grab: 0, skill: 0, power: 0 }, dx: 0, dz: 0, struck: [], hold: -1, far: 0, brush: 1, feels: 17, cold: 0, snug: 0, numb: false, sweat: false, state: calm(), blade: calm(), blades: [], bag: { ...emptyBag(), ...this.startKit() }, worn: {}, tool: 0, pouring: false, later: { deed: null, item: null, mark: null, at: null, swap: 0, t: 0 }, grip: null, mark: null, job: null, can: CAN, chore: null,
     };
     (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
     p.blades = [p.blade, ...TOOLS.slice(1).map(calm)];
     this.players.push(p);
     return p;
+  }
+  /** 처음에 가방에 든 것. */
+  startKit(): Partial<Bag> {
+    return this.kit ?? { seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 };
   }
   /** 들어온 사람에게 직업과 출신, 능력치를 준다. 남의 농장에 들어올 때는 짐을 받지 않는다. */
   welcome(p: Player, self: Self, stats: Stats): void {
@@ -203,7 +209,14 @@ export class World {
 
   // ------------------------------------------------------------------ 사람
   step(p: Player, i: Input): void {
-    if (p.down) return void (p.speed = 0);
+    if (p.down) {
+      p.speed = 0;
+      // 뛰다가 쓰러졌으면 땅까지 떨어진다
+      const floor = this.under(p.x, p.z, p.y);
+      if (p.y > floor + 1e-4) (p.vy = Math.min(0, p.vy) - RULES.jump.gravity * TICK), (p.y = Math.max(floor, p.y + p.vy * TICK));
+      else (p.vy = 0), (p.air = false);
+      return;
+    }
     // 자리에서 일어난다
     if (p.bed && (Math.hypot(i.mx, i.mz) > 0.3 || i.use || i.roll || i.jump)) p.bed = false;
     // 누른 것은 멈춘 동안에도 기억한다

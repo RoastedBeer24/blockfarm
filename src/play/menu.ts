@@ -31,6 +31,8 @@ export interface Host {
   world(): World | null;
   open(): void;
   join(): void;
+  /** 들어가기를 그만둔다. */
+  quit(): void;
   resume(): void;
   /** 직업이 없던 저장에 한 번 고른 직업과 출신을 준다. */
   become(): void;
@@ -57,6 +59,8 @@ function regift(s: Self): Self {
   if (!list.some(([k]) => k === s.gift)) s.gift = list[0]?.[0] ?? "";
   return s;
 }
+/** 바꾸기 전의 모습. whole이 있으면 차림이나 종족처럼 모습 말고도 바뀐 것이 있다. */
+interface Step { look: Look; whole?: "preset" | "kin"; self: Self; stats: Stats; name: string; model: number; lent: [Look, Look] | null }
 type Birth = "species" | "calling" | "origin";
 const BIRTH: [Birth, string][] = [["species", "종족"], ["calling", "직업"], ["origin", "출신"]];
 /** 꾸미기에 덧붙는 갈래: 새로 시작할 때만 나온다. */
@@ -87,12 +91,12 @@ export class Menu {
   /** 차림 갈래에서 내가 담아 둔 것을 보고 있는가. */
   private mine = false;
   /** 바꾸기 전의 모습들. 끝이 가장 최근이다. */
-  private past: Look[] = [];
+  private past: Step[] = [];
   private touched = { what: "", at: 0 };
   /** 모습을 바꾸기 직전에 부른다. 막대를 끄는 동안처럼 잇달아 바꾸는 것은 한 번으로 친다. */
-  private before(what = ""): void {
+  private before(what = "", whole: Step["whole"] = undefined): void {
     const now = performance.now();
-    if (!what || what !== this.touched.what || now - this.touched.at > 900) this.past.push(copyLook(this.host.look)), this.past.length > 60 && this.past.shift();
+    if (!what || what !== this.touched.what || now - this.touched.at > 900) this.past.push({ look: copyLook(this.host.look), whole, self: { ...this.host.self }, stats: { ...this.host.stats }, name: this.host.name, model: this.model, lent: this.lent }), this.past.length > 60 && this.past.shift();
     this.touched = { what, at: now };
   }
   /** 색을 바꾼다. 같게 두었던 색(왼쪽 눈, 머리 끝, 앞머리 한 가닥)은 따라간다. */
@@ -138,6 +142,7 @@ export class Menu {
   }
   /** 화면을 바꾼다. 앞 화면은 기억해 두었다가 돌아간다. */
   go(to: Screen, keepTrail = true): void {
+    if (!to) this.fresh = -1;
     if (this.screen === "look") this.unborn && this.told && this.host.become(), (this.unborn = false), this.host.studio(false);
     if (keepTrail && this.screen) this.trail.push(this.screen);
     else if (!keepTrail) this.trail = [];
@@ -154,6 +159,8 @@ export class Menu {
     this.box.scrollTop = 0;
   }
   back(): void {
+    // 들어가기를 기다리다 그만두면 답이 와도 들어가지 않는다
+    if (this.fresh === JOIN) this.host.quit();
     const to = this.trail.pop();
     if (to) {
       const rest = this.trail;
@@ -211,14 +218,22 @@ export class Menu {
     else if (a === "born") (this.born = d.k as "species"), this.draw(), this.box.querySelector(".grid")?.scrollTo(0, 0);
     else if (a === "class" && isClass(d.k)) (h.self.calling = d.k), (this.told = true), this.set || (h.stats = natural(d.k)), this.draw();
     else if (a === "origin" && isOrigin(d.k)) (h.self.origin = d.k), (h.self.spread = 0), regift(h.self), (this.told = true), this.draw();
-    else if (a === "species" && isSpecies(d.k)) this.before(), (h.self.species = d.k), regift(h.self), (this.told = true), this.turn(d.k), h.dress(), this.draw();
+    else if (a === "species" && isSpecies(d.k)) this.before("", "kin"), (h.self.species = d.k), regift(h.self), (this.told = true), this.turn(d.k), h.dress(), this.draw();
     else if (a === "gift") (h.self.gift = d.k!), this.draw();
     else if (a === "spread") (h.self.spread = +d.k!), this.draw();
     else if (a === "undo") {
       let was = this.past.pop();
       // 이미 고른 것을 다시 눌러 달라진 것이 없는 걸음은 건너뛴다
-      while (was && this.past.length && JSON.stringify(was) === JSON.stringify(copyLook(h.look))) was = this.past.pop();
-      if (was) Object.assign(h.look, fitKin(was, h.self.species)), (this.touched.what = this.note = ""), h.dress(), this.draw();
+      while (was && !was.whole && this.past.length && JSON.stringify(was.look) === JSON.stringify(copyLook(h.look))) was = this.past.pop();
+      // 차림이나 종족을 바꾼 걸음이면 함께 바뀐 것도 되돌린다. 그 뒤에 손수 고른 것은 그대로 둔다
+      if (was?.whole === "kin") (h.self.species = was.self.species), (h.self.gift = was.self.gift), (this.lent = was.lent);
+      if (was?.whole === "preset") {
+        if (h.name === PRESETS[this.model].name) h.name = was.name;
+        this.model = was.model;
+        if (this.fresh >= 0 && !this.told) h.self = { ...was.self };
+        if (this.fresh >= 0 && !this.set) h.stats = { ...was.stats };
+      }
+      if (was) Object.assign(h.look, fitKin(was.look, h.self.species)), (this.touched.what = this.note = ""), h.dress(), this.draw();
     } else if (a === "mine") (this.mine = d.k === "mine"), (this.note = ""), this.draw(), this.box.querySelector(".grid")?.scrollTo(0, 0);
     else if (a === "stash") {
       const l = outfits();
@@ -233,12 +248,12 @@ export class Menu {
     }
     else if (a === "preset") {
       // 손수 적은 이름은 차림을 바꿔도 그대로 둔다
-      if (!h.name || PRESETS.some((q) => q.name === h.name)) h.name = PRESETS[i].name;
+      this.before("", "preset");
+      if (this.fresh >= 0 && (!h.name || PRESETS.some((q) => q.name === h.name))) h.name = PRESETS[i].name;
       // 손수 고른 직업과 능력치도 그대로 둔다
       // 이어 하는 중이면 종족과 직업은 이미 정해져 있다. 차림만 바뀐다
       if (this.fresh >= 0 && !this.told) h.self = born(i);
       if (this.fresh >= 0 && !this.set) h.stats = natural(h.self.calling);
-      this.before();
       (this.model = i), Object.assign(h.look, fitKin(copyLook(PRESETS[i].look), h.self.species, copyLook(h.look))), h.dress(), this.draw();
     }
     else if (a === "dice") {
@@ -260,7 +275,7 @@ export class Menu {
       if (all || this.tab === "body") (h.look.sex = any(SEXES)[0]), h.look.sex === "f" && (h.look.parts.beard = NONE), (h.look.size = size[0] + Math.random() * (size[1] - size[0])), (h.look.build = build[0] + Math.random() * (build[1] - build[0])), (h.look.pose = any(POSES)[0]);
       h.dress(), this.draw();
     } else if (a === "season") h.world()?.leap(i), this.draw();
-    else if (a === "ripen" || a === "gift") h.world()?.[a](), this.tell(a === "ripen" ? "심은 작물이 모두 자랐다" : "가방에 씨앗을 넣었다");
+    else if (a === "ripen" || a === "seeds") h.world()?.[a === "ripen" ? "ripen" : "gift"](), this.tell(a === "ripen" ? "심은 작물이 모두 자랐다" : "가방에 씨앗을 넣었다");
     else if (a === "sort") {
       const w = h.world();
       if (w) w.forced = (d.k || null) as Sort | null;
@@ -277,7 +292,7 @@ export class Menu {
     const w = this.host.world();
     if (!w?.seasons || this.trail[0] === "title" || this.host.room()) return "";
     const now = Math.floor((w.day - 1) / 28) % 4, on = (q: boolean) => (q ? "on" : "");
-    return `<div class="trial"><b>시험: 계절과 날씨, 작물</b><div class="pick">${SEASONS.map((n, i) => `<button data-act="season" data-i="${i}" class="${on(i === now)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="sort" data-k="" class="${on(!w.forced)}">무작위</button>${(Object.entries(WEATHER) as [Sort, string][]).map(([k, n]) => `<button data-act="sort" data-k="${k}" class="${on(w.forced === k)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="ripen">작물 모두 키우기</button><button data-act="gift">이 계절 씨앗 받기</button></div></div>`;
+    return `<div class="trial"><b>시험: 계절과 날씨, 작물</b><div class="pick">${SEASONS.map((n, i) => `<button data-act="season" data-i="${i}" class="${on(i === now)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="sort" data-k="" class="${on(!w.forced)}">무작위</button>${(Object.entries(WEATHER) as [Sort, string][]).map(([k, n]) => `<button data-act="sort" data-k="${k}" class="${on(w.forced === k)}">${n}</button>`).join("")}</div><div class="pick"><button data-act="ripen">작물 모두 키우기</button><button data-act="seeds">이 계절 씨앗 받기</button></div></div>`;
   }
   /** 앞의 종족이 바꿔 놓은 것을 되돌리고 새 종족의 모습을 입힌다. */
   private lent: [Look, Look] | null = null;
@@ -315,7 +330,7 @@ export class Menu {
   private set = false;
   /** 꾸미기를 여는 모습과 이름: 저장한 것이 있으면 그대로, 없으면 첫 차림. */
   private guise(q: Kept | null): void {
-    (this.lent = null), (this.model = 0), (this.set = !!q?.w.stats), (this.told = false), (this.host.self = q ? selfOf(q.w.self) : born(0)), (this.host.stats = q?.w.stats ? before(q.w.stats, this.host.self) : natural(this.host.self.calling));
+    (this.lent = null), (this.model = 0), (this.set = !!q?.w.stats), (this.told = !!q), (this.host.self = q ? selfOf(q.w.self) : born(0)), (this.host.stats = q?.w.stats ? before(q.w.stats, this.host.self) : natural(this.host.self.calling));
     Object.assign(this.host.look, fitKin(copyLook((q ?? PRESETS[0]).look), this.host.self.species)), (this.host.name = q?.name || PRESETS[0].name);
     this.host.dress();
   }
@@ -430,7 +445,7 @@ export class Menu {
         : `<div class="grid">${PRESETS.map((q, i) => tile("preset", `data-i="${i}"`, String(i), q.name, false)).join("")}</div>`);
       else if (tab.id === "body") html += `<div class="row"><span>성별</span><div class="pick">${chips("sex", SEXES, l.sex)}</div></div><p class="hush">어깨와 골반의 너비가 달라진다. 옷과 머리는 무엇이든 고를 수 있다</p><label class="row"><span>키</span><input type="range" min="${KIN[h.self.species || "human"].size[0]}" max="${KIN[h.self.species || "human"].size[1]}" step="0.01" value="${l.size}" data-set="size"></label><label class="row"><span>체격</span><input type="range" min="${KIN[h.self.species || "human"].build[0]}" max="${KIN[h.self.species || "human"].build[1]}" step="0.01" value="${l.build}" data-set="build"></label>${swatches(["skin"])}<div class="row"><span>서 있는 자세</span></div><div class="grid">${POSES.map(([k, n]) => tile("pose", `data-k="${k}"`, k, n, l.pose === k)).join("")}</div>`;
       else html += `<div class="subs">${chips("sub", tab.slots.map((k) => SLOTS.find((q) => q.slot === k)!).filter((q) => itemsOf(q, h.self.species).length).map((q) => [q.slot, q.slot === "sign" ? { halforc: "엄니", dragonkin: "비늘", dwarf: "코", gnome: "코", halfling: "발" }[h.self.species as string] ?? "무늬" : q.slot === "horn" && h.self.species === "aasimar" ? "빛" : q.name]), this.slot)}</div>${swatches(tintsOf(slot, h.self.species))}${slot.slot === "bang" && BARE.has(l.parts.hair) ? "<p>지금 고른 뒷머리는 이마가 드러나 앞머리가 보이지 않는다</p>" : ""}<div class="grid">${itemsOf(slot, h.self.species).map(([k, n]) => tile("part", `data-slot="${slot.slot}" data-k="${k}"`, k, n, l.parts[slot.slot] === k)).join("")}</div>`;
-      html += (this.fresh >= 0 && this.fresh !== JOIN ? `<div class="row"><span>처음 안내</span><button data-act="flag" data-k="help" aria-pressed="${options.help}">${options.help ? "받기" : "건너뛰기"}</button></div>` : "") + `${note}<footer>${this.fresh >= 0 ? button("back", "back", "그만두기") + button("begin", "play", this.fresh === JOIN ? "들어간다" : "시작한다") : button("back", "back", "다 됐다")}</footer>`;
+      html += `${note}<footer>${this.fresh >= 0 && this.fresh !== JOIN ? `<button class="helps" data-act="flag" data-k="help" aria-pressed="${options.help}">처음 안내 ${options.help ? "받기" : "건너뛰기"}</button>` : ""}${this.fresh >= 0 ? button("back", "back", "그만두기") + button("begin", "play", this.fresh === JOIN ? "들어간다" : "시작한다") : button("back", "back", "다 됐다")}</footer>`;
     }
     this.box.innerHTML = html;
     this.box.scrollTop = top;

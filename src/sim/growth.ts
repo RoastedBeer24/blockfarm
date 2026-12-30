@@ -43,7 +43,7 @@ export const growth = {
   /** 기술이 는다. 레벨이 오르면 알린다. 전투 레벨은 능력치 1점을 준다. */
   gain(this: World, p: Player, k: Skill, xp: number): void {
     const was = levelOf(p.skills[k]);
-    p.skills[k] = Math.min(needs(TOP), p.skills[k] + Math.round(xp * perk(p, "learn")));
+    p.skills[k] = Math.min(needs(TOP), Math.round((p.skills[k] + xp * perk(p, "learn")) * 10) / 10);
     const now = levelOf(p.skills[k]);
     if (now <= was) return;
     if (k === "fight") (p.points += now - was), (p.health = Math.min(maxHealth(p), p.health + 5 * (now - was)));

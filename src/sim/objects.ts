@@ -2,7 +2,7 @@
 import { perk } from "./calling";
 import { calm, canLift, flightTime, ICE, impact, jar, NATURE, PAVED, SOIL, THROW, throwFar, WATER } from "./matter";
 import { pushOut } from "./shape";
-import { KEPT, LASTING } from "./hoist";
+import { KEPT, LASTING, LOOSE, ROOT } from "./hoist";
 import { LEAVE } from "./stuff";
 import { inWood, WOODS } from "./woods";
 import { type Crop, CROPS, type Item, ITEM, isCrop } from "./items";
@@ -77,7 +77,7 @@ export const objects = {
     // 들고 있던 것이 없어지면 손이 빈다
     const bearer = b.by ? this.players.find((q) => q.hold === b.id) : undefined;
     if (bearer) this.free(bearer, b);
-    const leave = LEAVE[nameOf(b)], { vx, vz } = b;
+    const leave = LEAVE[nameOf(b)], { vx, vz } = b, cold = b.state.ice! > 0;
     if (how === "cut" || how === "broke" || how === "ash") this.events.push({ type: how, target: b.id, x: b.x, y: b.y, z: b.z });
     // 풀은 곧 자란다. 심는 것은 다시 심을 때까지 없고, 나머지는 며칠 뒤 아침에 돌아온다
     b.gone = b.kind === "grass" ? RULES.grow : 1e9;
@@ -100,12 +100,18 @@ export const objects = {
     if (how === "ash") this.cinder(b);
     if (b.brew?.length && how !== "harvest") how === "ash" ? (b.brew = []) : this.emptyBin(b, null);
     if (b.store && how !== "harvest") this.unload(b);
-    if (b.kind === "giant" && how !== "harvest") this.splitGiant(b);
+    // 큰 작물을 부수면 낱개로 쏟아지고, 다 타면 남는 것이 없다
+    if (b.kind === "giant" && how !== "harvest" && how !== "ash") this.splitGiant(b);
     // 짚은 곡식의 마른 줄기에서만, 들풀과 다른 시든 작물에서는 섬유가 나온다 (docs/materials.md 6장)
     if (how === "cut" && b.dead && isCrop(nameOf(b))) this.drop(CROPS[nameOf(b) as Crop].straw ? "straw" : "fiber", b.x, b.z, b.y);
     if (how === "cut" && b.fix) for (let i = nameOf(b) === "reed" ? 2 : nameOf(b).startsWith("weed") ? 1 : 0; i > 0; i--) this.drop("fiber", b.x, b.z, b.y);
     if (how === "broke") this.noise(b.x, b.z);
-    if (b.fill?.kg) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6, Math.max(0.9, b.y - this.walls.land(b.x, b.z) + 0.9)), this.fillTo(b, 0);
+    if (b.fill?.kg) {
+      const from = this.wells;
+      this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, vx * 0.6, vz * 0.6, Math.max(0.9, b.y - this.walls.land(b.x, b.z) + 0.9)), this.fillTo(b, 0);
+      // 얼어 있던 것은 얼음으로 깨져 나온다
+      if (cold) for (const q of this.puddles) if (q.id > from && q.liquid !== "oil") (q.ice = 12), (q.t = Math.max(q.t, 14)), (q.vx = q.vz = 0);
+    }
   },
   /** 다 탄 나무: 잎은 재가 되고, 숯이 된 줄기는 베거나 며칠이 지날 때까지 서 있다. */
   sear(this: World, b: Body): void {
@@ -173,7 +179,7 @@ export const objects = {
     if (how === "haul") return this.tow(p, this.loosen(b0));
     // 박힌 것은 용을 써서 뽑는다
     if (how === "pull") return void this.start(p, { deed: "uproot", target: b0.id, x: b0.x, z: b0.z, done: false });
-    if (!how) return void this.events.push({ type: "heavy", who: p.id, mass: Math.round(this.heft(b0)), limit: p.stats.str * 4 });
+    if (!how) return void this.events.push({ type: "heavy", who: p.id, mass: Math.round(this.heft(b0) * (b0.fix && !b0.giant && (isTile(b0) || LOOSE[b0.fix.name]?.rooted) ? ROOT : 1)), limit: p.stats.str * 4 });
     this.hoistUp(p, this.loosen(b0));
   },
   /** 두 손에 든다. */
@@ -218,6 +224,13 @@ export const objects = {
   crowd(this: World, b: Body, x: number, z: number, y: number): boolean {
     return this.solid.some((o) => o !== b && o.gone <= 0 && !o.by && o.y < y + b.h && o.y + o.h > y + 0.05 && Math.hypot(o.x - x, o.z - z) < o.r + b.r);
   },
+  /** 들고 있던 것을 발 앞에 내려놓는다. 쓰러지거나, 날이 바뀌거나, 나갈 때. 놓을 데가 없으면 발밑에 둔다. */
+  setdown(this: World, p: Player): void {
+    const b = this.bodies[p.hold];
+    if (!b) return;
+    if (b.gone <= 0) this.put(p, b);
+    if (p.hold >= 0) this.free(p, b), (b.y = p.y), (b.vx = b.vy = b.vz = 0);
+  },
   free(this: World, p: Player, b: Body): void {
     p.hold = -1;
     b.by = 0;
@@ -232,7 +245,7 @@ export const objects = {
     b.y = p.y + (small ? 0.6 : 1.92);
     // 달리면 넘쳐흐른다. 기름이면 불길이 따라올 자국이 남는다
     const f = b.fill;
-    if (f && f.kg > b.cap! * 0.25 && !p.air) {
+    if (f && f.kg > b.cap! * 0.25 && !p.air && !(b.state.ice! > 0)) {
       // 가득할수록, 갑자기 돌거나 멈출수록 많이 넘친다
       const jerk = Math.hypot(p.gx - (b.vx || 0), p.gz - (b.vz || 0));
       if (p.speed > 4) f.leak += TICK * 1.3;
@@ -327,7 +340,12 @@ export const objects = {
     if (b.by) return this.age(b);
     if (b.still > 0) return void (b.still -= TICK);
     const hands = this.haulers(b);
-    if (hands.length) return this.hauled(b, hands);
+    if (hands.length) {
+      // 끌려가는 동안에도 타고, 새고, 터진다
+      if (b.fill) this.gush(b);
+      this.age(b);
+      return b.gone > 0 ? undefined : this.hauled(b, hands);
+    }
     if (b.kind === "dummy") {
       // 용수철처럼 기울었다 돌아온다
       b.wx += (-b.tx * 190 - b.wx * 7) * TICK;
@@ -443,7 +461,7 @@ export const objects = {
       b.vy = v2 > 2.8 && b.mass < 40 ? v2 * bounce * 0.75 : 0;
       if (v2 > 1.8) this.plop(b, v2), this.trample(b, true);
       if (v2 > 0) (b.vx *= 0.75), (b.vz *= 0.75);
-      if (v2 > 3 && b.fill?.kg && !b.rolls) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, b.vx * 0.7, b.vz * 0.7, Math.min(1.3, 0.3 + v2 * 0.1)), this.fillTo(b, 0);
+      if (v2 > 3 && b.fill?.kg && !b.rolls && !(b.state.ice! > 0)) this.spill(b.x, b.z, b.fill.kg, b.fill.liquid, b.vx * 0.7, b.vz * 0.7, Math.min(1.3, 0.3 + v2 * 0.1)), this.fillTo(b, 0);
       // 울타리처럼 좁은 것 위에는 얹히지 않고, 상하게 하며 굴러떨어진다
       if (v2 > 2.5 && floor > 0.3 && !b.foe) {
         const d = Math.hypot(b.vx, b.vz) || 1, ux = b.vx / d, uz = b.vz / d;
@@ -550,6 +568,7 @@ export const objects = {
         continue;
       }
       for (const p of this.players) {
+        if (p.down || p.bed) continue;
         const dx = p.x - l.x, dz = p.z - l.z, d = Math.hypot(dx, dz);
         // 턱 위나 담 너머의 것은 끌려오지 않는다
         if (d > 1.5 || Math.abs(l.y - p.y) > 1 || (l.t < 1e8 && this.walls.between(p.x, p.z, l.x, l.z, p.y + 0.5, 0, 0.2))) {

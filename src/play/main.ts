@@ -1,5 +1,5 @@
 // 첫 시험판: 농장을 걸어 다니며 구르고, 롱소드로 허수아비를 때린다.
-import { maxHealth, maxStamina, plain, type Stat, SKILLS } from "../sim/growth";
+import { maxHealth, maxStamina, plain, type Stat, SKILLS, MOST_STAT } from "../sim/growth";
 import { sheet } from "./sheet";
 import * as THREE from "three";
 import { hidden, type Look, partsOf, PRESETS, SLOTS } from "../looks";
@@ -42,6 +42,7 @@ import { LANTERN, Works } from "./works";
 import { isPipe } from "../sim/channel";
 import { draft, heavyItem, sinks } from "../sim/soak";
 import { clearFilms, drawFilms } from "../render/film";
+import { fed } from "../sim/crops";
 import { NOBODY, perk, type Self, selfOf, settleSelf } from "../sim/calling";
 import { isLit, kinOf, left as leftOf, type Power, POWERS } from "../sim/species";
 import { RICH, spreads, stepOf } from "../sim/manure";
@@ -218,6 +219,8 @@ function size(): void {
   // 툴바와 시계, 안내, 메뉴도 큰 화면에서는 함께 커진다
   HUD.k = Math.max(1, Math.min(2.5, Math.floor(Math.min(innerWidth / 1280, innerHeight / 720) * 4) / 4));
   document.body.style.setProperty("--hud", String(HUD.k));
+  // 보관 상자의 창은 조금 더 높다
+  document.body.style.setProperty("--ui2", String(Math.max(1, Math.min(2.5, Math.floor(Math.min(innerWidth / 672, innerHeight / 572) * 4) / 4))));
   // 창(가방, 만들기, 인물, 불가)은 화면에 맞춰 키운다. 가방 창(640x520)이 들어가는 만큼, 0.25배씩
   document.body.style.setProperty("--ui", String(Math.max(1, Math.min(2.5, Math.floor(Math.min(innerWidth / 672, innerHeight / 536) * 4) / 4))));
 }
@@ -254,19 +257,22 @@ let stoke = false;
 /** 누르고 있던 것과 새로 누른 것을 가린다. 출하하거나 살 것. */
 /** 칸에 맞춰 놓으려고 누른 자리. */
 let lining: [number, number] | null = null;
-let usedLast = false, sale: Input["trade"] = null, raising: Stat | null = null;
+let usedLast = false, sales: NonNullable<Input["trade"]>[] = [], raising: Stat | null = null;
 /** 창에서 고른 일. 고르는 판에서 휠로 고른 대상. 마우스가 가리킨 땅과 방향. */
 let order: { deed: Deed; item: Item; mark: string } | null = null, ringMark: string | null = null, pointAt: [number, number] | null = null, aimYaw: number | null = null;
 /** 겨눈 자리: 방향과 거리. */
 let aiming: { yaw: number; far: number; pour: boolean } | null = null;
+/** 손으로 적은 이름을 글로만 보이게 한다. */
+const plainText = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const kg = (n: number) => `${Math.round(n * 10) / 10}kg`;
+const EMPTY = { soil: "빈 밭", paddy: "빈 논", shore: "빈 물가 밭", log: "빈 버섯 재배목", tree: "빈 나무 자리", pot: "빈 화분" } as const;
 function nameOf(b: Body): string {
   if (b.stump) return b.burnt ? "불탄 그루터기" : "나무 그루터기";
   if (b.burnt) return "불탄 나무";
   if (b.foe?.soak && b.foe.full > 0.15) return `${LIQUIDS[b.foe.soak].into.name} 슬라임`;
   if (b.kind === "jar") return b.fill!.kg > 0.5 ? `${LIQUIDS[b.fill!.liquid].name} 항아리` : "항아리";
   if (b.fill) return b.kind === "pail" ? `${b.fill.kg > 0.5 ? LIQUIDS[b.fill.liquid].name + " 든 " : "빈 "}양동이` : b.fill.kg > 0.5 ? `${LIQUIDS[b.fill.liquid].name}통` : "빈 통";
-  if (b.fix && isCrop(b.fix.name)) return b.gone > 0 ? "빈 밭" : ITEM[CROPS[b.fix.name].item].name;
+  if (b.fix && isCrop(b.fix.name)) return b.gone > 0 ? EMPTY[b.bed ?? "soil"] : ITEM[CROPS[b.fix.name].item].name;
   if (isTile(b)) return ITEM[tileItem(b)].name;
   return b.fix ? FIXED[b.fix.name].name : b.kind === "bit" ? ITEM[b.form as Item].name : b.kind === "giant" ? `큰 ${ITEM[b.form as Item].name}` : b.wood ? ITEM[packOf(b)!].name : NAMES[b.kind];
 }
@@ -292,7 +298,7 @@ function describe(b: Body): string[] {
   const s = b.state, out = [`${nameOf(b)}${b.fixed ? "" : ` ${kg(b.mass)}`}`];
   if (b.foe?.soak && b.foe.full > 0.15) out.push(LIQUIDS[b.foe.soak].into.about);
   else out.push(ABOUT[b.mat]);
-  if (b.gem) out[1] = b.gem === "spark" ? "치면 번개가 튄다. 물을 타고 번지니 젖은 몸으로 가까이 서지 말 것" : "치면 냉기가 퍼져 불을 끄고 물을 얼린다";
+  if (b.gem) out[1] = b.gem === "spark" ? "치면 번개가 튄다. 물을 타고 번지니 젖은 몸으로 가까이 서면 위험하다" : "치면 냉기가 퍼져 불을 끄고 물을 얼린다";
   if (b.store) out.push(storedKinds(b) ? `${storedKinds(b)}가지가 들어 있다` : "비어 있다");
   if ((s.ice ?? 0) > 0) out.push("얼어 있다. 타격에 약하다");
   if (b.fill?.liquid === "oil" && b.fill.kg > 1) out.push("불이 붙으면 터진다");
@@ -300,14 +306,15 @@ function describe(b: Body): string[] {
   else if (s.burn > 0) out.push("타고 있다");
   if (s.wet > 0 && !b.foe) out.push("젖어 있어 불이 붙지 않는다");
   if ((s.oil ?? 0) > 0 && !b.foe) out.push("기름이 묻어 불이 쉽게 붙는다");
-  if (b.fix && isCrop(b.fix.name) && (b.grown ?? 1) < 1) out.push(`물 준 날로 ${daysLeft(b)}일 더 자라야 한다${b.moist ? ". 오늘은 물을 주었다" : ". 땅이 말랐다"}`);
+  if (b.dead) out.push("시들었다. 낫으로 치운다");
+  else if (b.fix && isCrop(b.fix.name) && (b.grown ?? 1) < 1) out.push(fed(b.bed) ? `${daysLeft(b)}일 더 자라야 한다` : `물 준 날로 ${daysLeft(b)}일 더 자라야 한다. 땅이 ${b.moist ? "젖어 있다" : "말라 있다"}`);
   const tool = b.mat === "tree" ? "도끼" : b.mat === "stone" && !b.gem ? "곡괭이" : b.fix && isBrush(b.fix.name) ? "낫" : "";
   if (b.stump) out[1] = b.burnt ? "숯이 된 그루터기. 제거하면 숯이 조금 나온다" : "그대로 두면 다시 자란다. 제거하면 자리가 빈다";
   else if (b.burnt) out[1] = "다 타서 숯이 되었다. 베면 숯이 나온다";
   if (b.rich) out.push(RICH[b.rich]);
   if (b.brew) { const q = world.now!.binOf(b); out.push(!q.all ? "비어 있다" : [q.done ? `다 된 퇴비 ${q.done}개` : "", q.all > q.done ? `${q.all - q.done}개가 퇴비가 되는 중이다. ${q.next}일 뒤에 나온다` : ""].filter(Boolean).join(". ")); }
   if (isPipe(b)) out.push(b.fill!.kg > 0.05 ? `${LIQUIDS[b.fill!.liquid].name} ${b.fill!.kg.toFixed(1)}kg` : "비어 있다");
-  if (isTile(b)) out.push(`${keyOf("grab")}로 뽑아서 가방에 넣는다`);
+  if (isTile(b)) out.push(`${keyOf("grab")} 키로 뽑아서 가방에 넣는다`);
   else if (tool) out.push(`${withEul(tool)} 들면 이어서 ${b.mat === "tree" ? "벨" : b.mat === "stone" ? "캘" : "베어 낼"} 수 있다`);
   if (b.hp < 1e6 && b.left < b.hp * 0.6 && !b.foe) out.push("금이 갔다");
   return out;
@@ -340,17 +347,17 @@ function focus(w: World): void {
   for (const b of w.bodies) {
     if (b.kind === "grass" || far(b.x, b.z) || (b.gone > 0 && !w.plots.includes(b)) || b.by) continue;
     const plot = !!b.fix && isCrop(b.fix.name), tree = b.mat === "tree";
-    see(b.x, b.z, b.y, plot && b.gone > 0 ? 0.05 : tree ? 3.4 : b.h * (plot ? 0.4 + 0.6 * (b.grown ?? 1) : 1), plot ? 0.45 : tree ? 0.8 : b.r + 0.1, b, () => (plot && b.gone > 0 ? ["빈 밭", b.moist ? "젖어 있다" : "말라 있다", ...(b.rich ? [RICH[b.rich]] : []), "씨앗을 들고 가리키면 심는다"] : describe(b)));
+    see(b.x, b.z, b.y, plot && b.gone > 0 ? 0.05 : tree ? 3.4 : b.h * (plot ? 0.4 + 0.6 * (b.grown ?? 1) : 1), plot ? 0.45 : tree ? 0.8 : b.r + 0.1, b, () => (plot && b.gone > 0 ? [EMPTY[b.bed ?? "soil"], ...(fed(b.bed) ? ["물을 주지 않아도 된다"] : [b.moist ? "젖어 있다" : "말라 있다"]), ...(b.rich ? [RICH[b.rich]] : []), "씨앗을 들고 가리키면 심는다"] : describe(b)));
   }
   for (const l of w.loot) if (l.t < 1e8 && !far(l.x, l.z)) see(l.x, l.z, l.y, 0.4, 0.35, null, () => [ITEM[l.kind].name, ITEM[l.kind].about, "가까이 가면 줍는다"]);
   for (const q of w.places) if (q.kind === "well") see(q.x, q.z, 0, 1.6, q.r + 0.1, null, () => ["우물", "물뿌리개를 채우고, 그릇으로 뜨고, 씻을 수 있다"]);
-  see(p.x, p.z, p.y, 1.7, 0.4, null, () => [host.name || "나", `체력 ${Math.ceil(p.health)}/${maxHealth(p)}`, ...(p.hold >= 0 ? [`${withEul(nameOf(w.bodies[p.hold]))} 들고 있다`] : []), ...(p.state.wet > 0 ? ["젖어 있다"] : []), ...(w.seasons ? [`서 있는 곳은 ${Math.round(p.feels)}도${p.cold >= 0.5 ? ". 몸이 얼어 스태미나가 느리게 찬다" : p.sweat ? ". 더워서 스태미나가 느리게 찬다" : p.snug > 0 ? ". 몸이 따뜻하다" : ""}`] : []), ...((p.state.oil ?? 0) > 0 ? ["기름이 묻었다"] : [])]);
+  see(p.x, p.z, p.y, 1.7, 0.4, null, () => [plainText(host.name) || "나", `체력 ${Math.ceil(p.health)}/${maxHealth(p)}`, ...(p.hold >= 0 ? [`${withEul(nameOf(w.bodies[p.hold]))} 들고 있다`] : []), ...(p.state.wet > 0 ? ["젖어 있다"] : []), ...(w.seasons ? [`서 있는 곳은 ${Math.round(p.feels)}도${p.cold >= 0.5 ? ". 몸이 얼어 스태미나가 느리게 찬다" : p.sweat ? ". 더워서 스태미나가 느리게 찬다" : p.snug > 0 ? ". 몸이 따뜻하다" : ""}`] : []), ...((p.state.oil ?? 0) > 0 ? ["기름이 묻었다"] : [])]);
   if (!best) {
     // 아무것도 없으면 바닥의 액체를 본다
     const up = ground(at0.x, at0.y, RISE)?.clone(), top = !!up && high(up.x, up.z) > 0, g = top ? up! : ground(at0.x, at0.y, 0), q = g && w.puddles.find((k) => level(k, top ? RISE : 0) && Math.hypot(k.x - g.x, k.z - g.z) < k.r);
     if (q) {
       const oil = q.liquid === "oil", name = oil ? "기름" : (q.ice ?? 0) > 0 ? "얼음" : "물";
-      best = { d: 0, b: null, lines: [q.pond ? "연못" : q.spring ? `${name} 샘` : `고인 ${name}`, (q.burn ?? 0) > 0 ? "불타고 있다" : oil ? "미끄럽고 불이 잘 붙는다. 물과 섞이지 않는다" : (q.ice ?? 0) > 0 ? "언 물이다" : "불을 끄고 번개를 옮긴다", q.spring ? "마르지 않는다" : oil ? `${about(q.t)}쯤 뒤에 땅에 스민다` : w.fate(q)], spot: { x: g!.x, y: q.y ?? 0, z: g!.z, r: 0.3 } };
+      best = { d: 0, b: null, lines: [q.pond ? "연못" : q.spring ? `${name} 샘` : `고인 ${name}`, (q.burn ?? 0) > 0 ? "불타고 있다" : oil ? "미끄럽고 불이 잘 붙는다. 물과 섞이지 않는다" : (q.ice ?? 0) > 0 ? "물이 얼었다" : "불을 끄고 번개를 옮긴다", q.spring ? "마르지 않는다" : oil ? `${about(q.t)}쯤 뒤에 땅에 스민다` : w.fate(q)], spot: { x: g!.x, y: q.y ?? 0, z: g!.z, r: 0.3 } };
     }
   }
   if (!best) return;
@@ -381,7 +388,7 @@ const SPLASH = 2.4;
 /** 던질 자리. 가리킨 땅이다. 제자리로 되돌리면 던지지 않는다. */
 function target(w: World, g: Grip): { yaw: number; far: number; pour: boolean } | null {
   // 들기 단추로는 통째로 던지고, 상호작용 단추로는 담긴 것을 끼얹는다
-  const p = w.me, b = w.bodies[p.hold], max = g.lift ? throwFar(p.stats.str, b.mass) : SPLASH;
+  const p = w.me, b = w.bodies[p.hold], max = g.lift ? throwFar(p.stats.str * perk(p, "fling"), b.mass) : SPLASH;
   if (!g.lift && (b.fill?.kg ?? 0) <= 0.5) return null;
   const made = (yaw: number, far: number) => ({ yaw, far, pour: !g.lift });
   const q = ground(g.x + g.dx, g.y + g.dy, p.y), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 0;
@@ -394,8 +401,8 @@ function read(w: World): Input {
   const p = w.me;
   if (paused()) {
     // 함께할 때는 창을 열어도 세상이 멈추지 않는다. 그동안 나는 가만히 서 있는다
-    const t = bag.now, still: Input = { ...IDLE, item: t && !isTool(t) ? t : t === "can" || !t ? t ?? "bare" : null, trade: sale, craft: making, raise: raising };
-    (sale = null), (making = null), (raising = null);
+    const t = bag.now, still: Input = { ...IDLE, item: t && !isTool(t) ? t : t === "can" || !t ? t ?? "bare" : null, trade: sales.shift() ?? null, craft: making, raise: raising };
+    (making = null), (raising = null);
     return still;
   }
   const c = controls.read(), [mx, mz] = toWorld(c.x, c.y);
@@ -469,7 +476,7 @@ function read(w: World): Input {
   if (order) (out.deed = order.deed), (out.item = order.item), (out.mark = order.mark), (order = null);
   if (out.deed === "place") (out.turn = spin), (out.at = laid(w) ?? out.at);
   if (making) (out.craft = making), (making = null);
-  if (sale) (out.trade = sale), (sale = null);
+  if (sales.length) out.trade = sales.shift()!;
 
   const grip = controls.grip, held = p.hold >= 0;
   if (p.tow && grip?.lift) controls.cancel(), (out.grab = true);
@@ -559,7 +566,7 @@ function menu(w: World): void {
   if (!open || !o.length) return void (ring.hidden = true);
   const all = w.targets(p), n = o.length, b = o[0]?.target, [cx, cy] = ringAt(w), i = Math.max(0, all.findIndex((q) => q.key === ringMark));
   hover = chosen(w, o, g);
-  const what = b ? nameOf(b) : all[i]?.key === "pool" ? "샘" : all[i]?.place?.kind === "well" ? "우물" : "";
+  const what = b ? nameOf(b) : all[i]?.key === "pool" ? ((q) => (q?.pond ? "연못" : q?.liquid === "oil" ? "고인 기름" : "샘"))(w.pool(w.me)) : all[i]?.place?.kind === "well" ? "우물" : "";
   put(ring, `<div class="disc" style="background-image:${donut(n).replace(/"/g, "'")}"></div>${hover ? `<div class="disc on" style="background-image:${donut(n, o.indexOf(hover)).replace(/"/g, "'")}"></div>` : ""}` + o.map((q, k) => {
     const a = (Math.PI * 2 * k) / n, r = DONUT.mid * 2;
     return `<div class="opt${q.ok ? "" : " no"}" style="transform:translate(${Math.round(Math.sin(a) * r)}px,${Math.round(-Math.cos(a) * r)}px)">${icon(q.deed)}<span>${q.name}</span></div>`;
@@ -684,13 +691,13 @@ const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(
     }
     for (const n of scar.keys()) farm.fixed[n].stand.char(farm.fixed[n].i, 0, 0), farm.pose(n, 1);
     felling.clear();
-    scar.clear(), leafy.clear(), growing.clear(), works.clear(), clearFilms(), depths.clear();
+    scar.clear(), leafy.clear(), growing.clear(), works.clear(), clearFilms(), depths.clear(), afloat.clear(), (gusts = []), (darts = []);
     farm.wild.forEach((_, n) => farm.grow(n, 1));
     pools.clear(), above.clear(), fx.clear(), weather.clear(), wipe(), setDown(), endNight();
     (dressed = ""), (stripped = null);
     for (const o of lootA.values()) scene.remove(o), (lootOf[o.name] ??= []).push(o.userData.actor);
     lootA.clear();
-    (sooty.length = rolled.length = 0), (left = 0), (myself.pending = null), (stoke = false), (order = null), (making = null), (sale = null), (zone = ""), (fade = 0);
+    (sooty.length = rolled.length = 0), (left = 0), (myself.pending = null), (stoke = false), (order = null), (making = null), (sales = []), (zone = ""), (fade = 0);
     for (const g of gels) (g.id = -1), (g.actor.group.visible = false);
     for (const d of props) d.stand.rotation.set(0, 0, 0);
     for (const [id, d] of builds) scene.remove(d.stand), d.actor.dispose(), bowls.get(id)?.drop(), bowls.delete(id);
@@ -748,6 +755,7 @@ const host = {
   mates: () => [...net.mates.values()].map((m) => m.name || PRESETS[0].name),
   open: () => (net.on ? net.stop() : net.host(windows("room"), { name: host.name, look: copyLook(look0), stats: world.now!.me.stats, self: selfOf(world.now!.me) }, () => world.now!)),
   join: () => net.join(windows("room"), { name: host.name, look: copyLook(look0), stats: { ...host.stats }, self: { ...host.self } }),
+  quit: () => { if (net.role === "guest") net.stop(); },
   resume: () => controls.drop(),
   become: () => { const p = world.now?.me; if (p) settleSelf(p, host.self, p.stats, false); },
   studio: (on: boolean) => {
@@ -769,13 +777,16 @@ const host = {
 };
 /** 함께하기. 방장의 세상에서 놀고, 손님의 세상은 방장이 보내 준다. */
 const net = new Net();
-net.onWorld = (s, id) => {
-  const w = build();
+net.onWorld = (s, id, again) => {
+  // 어긋나 다시 받은 것이면 하던 창과 툴바의 차례를 그대로 둔다
+  const had = [...bag.slots], at = bag.at, w = build();
   w.restoreAll(s), (w.self = id), (myself.id = id);
   (playing = false), (host.slot = -1);
   // 방장의 세상에서 이미 없어진 나무와 붙박이는 처음부터 없는 모습이다
   settleScars(w);
-  front.go("", false), enterView(w), say("방에 들어왔다", 4);
+  if (again) (bag.slots = had), bag.pick(at);
+  else front.go("", false);
+  enterView(w), again || say("방에 들어왔다", 4);
 };
 net.onEnd = (why) => (say(why, 5), title(), front.tell(why));
 net.onChange = () => net.role === "host" && front.refresh();
@@ -856,7 +867,7 @@ function enter(i: number, q: Kept | null): void {
   if (q) {
     Object.assign(look0, copyLook(q.look)), (host.name = q.name);
     w.load(q.w);
-    bag.slots = Array.from({ length: bag.slots.length }, (_, k) => q.slots[k] ?? null);
+    bag.slots = Array.from({ length: Math.max(bag.slots.length, q.slots.length) }, (_, k) => q.slots[k] ?? null);
     for (const t of freshSlots()) if (t && !bag.slots.includes(t)) bag.slots[bag.slots.indexOf(null)] = t;
     settleScars(w);
     guide.start(q.guide ?? GUIDED, q.mail ?? 0);
@@ -880,7 +891,7 @@ $("#bagbtn").innerHTML = icon("bag", 2);
 $("#bagbtn").onclick = () => bag.show(bag.open ? "" : "bag");
 $("#close").onclick = () => bag.show("");
 bag.onPick = () => sound.lift();
-bag.onTrade = (t) => ((sale = t), sound.got(1), net.on || tick());
+bag.onTrade = (t) => (sales.push(t), sound.got(1), net.on || tick());
 /** 하던 것을 모두 내려놓는다: 연 창, 겨누던 것, 시키려던 일. 밤이 지나거나, 쓰러지거나, 다른 세상으로 갈 때. */
 function setDown(): void {
   lining = null;
@@ -889,17 +900,17 @@ function setDown(): void {
   if (station.at) station.show(null);
   if (shop.at) shop.show(null);
   controls.drop();
-  (order = null), (making = null), (sale = null), (raising = null);
+  (order = null), (making = null), (sales = []), (raising = null);
 }
 let wasDown = false;
 /** 밤이 지나는 동안의 까만 막과, 아침에 보는 셈. */
 let night = false;
-function nightfall(e: Extract<World["events"][number], { type: "dawn" }>): void {
+function nightfall(e: Extract<World["events"][number], { type: "dawn" }>, merged: Item[] = []): void {
   const why = { sleep: "잘 잤다", late: "길에서 잠들었다", fell: "쓰러져 집으로 옮겨졌다" }[e.why], sum = e.sold.reduce((a, q) => a + q[2], 0);
   night = true;
   setDown();
   const line = (k: Item, n: string, g: string) => `<div>${icon(k)}<span>${ITEM[k].name} ${n}</span><b>${g}</b></div>`;
-  $("#nightsum").innerHTML = `<h2>${dateName(e.day)}</h2><p>${why}</p>${e.sold.map(([k, n, g]) => line(k, `${n}개`, `${g}골드`)).join("")}${e.sold.length ? `<div class="sum"><span>모두</span><b>${sum}골드</b></div>` : ""}${e.lost ? `<div><span>잃은 돈</span><b>-${e.lost}골드</b></div>` : ""}${e.came.filter((q) => q[2] === world.now!.self).map(([k, n]) => line(k, "", `${n}개 도착`)).join("")}`;
+  $("#nightsum").innerHTML = `<h2>${dateName(e.day)}</h2><p>${why}</p>${e.sold.map(([k, n, g]) => line(k, `${n}개`, `${g}골드`)).join("")}${e.sold.length ? `<div class="sum"><span>모두</span><b>${sum}골드</b></div>` : ""}${e.lost ? `<div><span>잃은 돈</span><b>-${e.lost}골드</b></div>` : ""}${e.came.filter((q) => q[2] === world.now!.self).map(([k, n]) => line(k, "", `${n}개 도착`)).join("")}${merged.map((k) => line(k, "아홉 포기가 큰 작물로 뭉쳤다", "")).join("")}`;
   $("#night").hidden = false;
   if (host.slot >= 0 && net.role !== "guest") host.save(host.slot);
 }
@@ -979,6 +990,7 @@ function glide0(id: number, q: { x: number; y: number; z: number }): THREE.Vecto
 }
 /** 다른 사람의 일이라 내 화면의 말과 흔들림은 내지 않는다. */
 let muted = false;
+const loudness = (x: number, z: number): number => { const p = world.now!.me; return Math.max(0, Math.min(1, 1 - (Math.hypot(x - p.x, z - p.z) - 7) / 15)) ** 1.5; };
 const after = { shake: 0, pain: 0 };
 /** 한 순간 나아간다. 혼자면 바로, 함께면 모두의 입력이 모인 대로. */
 function tick(input?: Partial<Input>): void {
@@ -998,7 +1010,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
     settleGrass(w);
     rest(w), (view.x = p0.x), (view.z = p0.z), (fade = 0);
     me.group.rotation.y = p0.yaw;
-    return nightfall(morning);
+    return nightfall(morning, w.events.flatMap((q) => (q.type === "giant" ? [q.crop as Item] : [])));
   }
   const gelOf = (id: number) => gels.find((g) => g.id === id);
   // 화면의 실수 하나로 게임이 멈추지 않게, 사건마다 따로 처리하고 오류는 적어만 둔다
@@ -1010,8 +1022,8 @@ function advance(w: World, inputs: Map<number, Input>): void {
     (after.shake = was[0]), (after.pain = was[1]);
     if (muted && (e.type === "got" || e.type === "spent" || Math.hypot(p.x - p0.x, p.z - p0.z) > 15)) continue;
     // 어디서 난 일인가: 일곱 칸까지는 그대로 들리고, 멀어질수록 작아져 스물두 칸이면 들리지 않는다. 화면도 그만큼만 흔들린다
-    const spot = "x" in e ? e : ("target" in e && w.bodies[e.target]) || p;
-    sound.near = Math.max(0, Math.min(1, 1 - (Math.hypot(spot.x - p0.x, spot.z - p0.z) - 7) / 15)) ** 1.5;
+    const spot = e.type === "arc" ? { x: e.path[1][0], z: e.path[1][1] } : "x" in e ? e : e.type === "mend" ? w.players.find((q) => q.id === e.target) ?? p : ("target" in e && w.bodies[e.target]) || p;
+    sound.near = loudness(spot.x, spot.z);
 
     const fix = "target" in e && fixAt(e.target) >= 0 && fixAt(e.target) < farm.fixed.length ? fixAt(e.target) : -1;
     if (e.type === "felled") {
@@ -1134,7 +1146,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
       sound.lift(), muted || void dress();
     } else if (e.type === "pour") sound.splash();
     else if (e.type === "freeze") Math.hypot(e.x - p.x, e.z - p.z) < 9 && (sound.creak(false), fx.ice(e.x, e.y + 0.02, e.z));
-    else if (e.type === "feel") e.who === w.self && say(e.what === "cold" ? "몸이 얼었다. 불 곁에 서거나 구운 음식을 먹으면 녹는다" : "더워서 땀이 난다. 씻거나 물에 들어가면 시원해진다", 4);
+    else if (e.type === "feel") e.who === w.self && say(e.what === "cold" ? "몸이 차가워졌다. 불 곁에 서거나 구운 음식을 먹으면 풀린다" : "더워서 땀이 난다. 씻거나 물에 들어가면 시원해진다", 4);
     else if (e.type === "join") {
       // 많을수록 물결이 크다. 물뿌리개처럼 여러 갈래로 떨어지면 잔물결이 여럿 인다
       rippleAt(e.x, e.y, e.z, Math.min(3.2, 0.7 + e.kg * 0.55));
@@ -1166,7 +1178,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
           sound.swing(false, heavy);
           fx.hew(p.x, p.y, p.z, e.yaw, hew[0], hew[1]);
           (p.blade.hot > 0 || p.blade.burn > 0) && fx.sparks(p.x + sx * 1.2, p.y + 0.8, p.z + sz * 1.2, 4);
-          if (b.clip === "cleave") fx.slam(p.x + sx * 1.25, p.y, p.z + sz * 1.25, 0.5), sound.land(true), muted || ((shake = 0.05), (shakeX = 0.2), (shakeZ = 1));
+          if (b.clip === "cleave") fx.slam(p.x + sx * 1.25, p.y, p.z + sz * 1.25, 0.5), sound.land(true), p === p0 && ((shake = 0.05), (shakeX = 0.2), (shakeZ = 1));
         } };
       } else if (b.kind === "blunt") hero.pending = { t: b.from, go: () => sound.shove() };
       else if (!b.plunge) hero.pending = { t: b.from + (thrust ? 0.03 : 0.005), go: () => (thrust ? fx.thrust(p.x, p.y, p.z, e.yaw) : fx.slash(p.x, p.y, p.z, e.yaw, b.clip === "cut2"), sound.swing(thrust, heavy), (p.blade.hot > 0 || p.blade.burn > 0) && fx.sparks(p.x - Math.sin(e.yaw) * 1.2, p.y + 0.8, p.z - Math.cos(e.yaw) * 1.2, 4)) };
@@ -1183,7 +1195,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
       if (n >= 0 && n < farm.fixed.length) scarOf(n).hide = true;
       yard(w), propOf(e.body)?.stand.position.set(e.x, e.y, e.z);
       fx.dust(e.x, e.z, e.y), body(e.body).kind === "bush" || body(e.body).kind === "sign" || body(e.body).kind === "mailbox" ? (sound.tug(), fx.leaves(e.x, 0.15, e.z, 14, ["#7d5240", "#5e3a2e", "#a9744c"])) : sound.lift();
-    } else if (e.type === "tow") sound.tug(), fx.dust(body(e.target).x, body(e.target).z, body(e.target).y);
+    } else if (e.type === "tow") { const o = e.target < 0 ? w.players.find((q) => q.id === -e.target) : body(e.target); sound.tug(), o && fx.dust(o.x, o.z, o.y); }
     else if (e.type === "pound") sound.bump(e.power), fx.dust(e.x, e.z, e.y), e.who === w.self && (shake = Math.max(shake, 0.02 + e.power * 0.005));
     else if (e.type === "lift" || e.type === "put") {
       const d = propOf(e.target);
@@ -1244,7 +1256,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
       const at = e.what === "body" ? body(e.id) : p, y = at.y + (e.what === "blade" ? 0.6 : 0.2);
       if (e.change === "ignite" && e.what === "blade") (muted || (stoke = false)), sound.flare(), fx.sparks(p.x, p.y + 0.8, p.z, 16), say("날에 불이 붙었다");
       else if (e.change === "ignite") {
-        if (e.what === "player") say("몸에 불이 붙었다! 구르거나, 물을 붓거나, 샘에 들어가면 꺼진다");
+        if (e.what === "player") say("몸에 불이 붙었다! 구르거나, 물을 붓거나, 물에 들어가면 꺼진다");
         if (e.what !== "body" || body(e.id).kind !== "grass" || e.id % 4 === 0) Math.hypot(at.x - p.x, at.z - p.z) < 12 && sound.ignite();
       } else if (e.change === "freeze") {
         if (e.what === "player") say("몸이 얼어붙었다");
@@ -1266,7 +1278,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
   for (const h of [myself, ...others.values()]) {
     const p = w.players.find((q) => q.id === h.id);
     if (!p || p.act !== "blow") h.pending = null;
-    else if (h.pending && p.still <= 0 && (h.pending.t -= TICK) <= 0) h.pending.go(), (h.pending = null);
+    else if (h.pending && p.still <= 0 && (h.pending.t -= TICK) <= 0) { const v = h.me.group.position; (sound.near = h === myself ? 1 : loudness(v.x, v.z)), h.pending.go(), (h.pending = null), (sound.near = 1); }
   }
   hero = myself;
 }
@@ -1300,11 +1312,11 @@ function offer(w: World): void {
   const p = w.me, held = p.hold >= 0 ? w.bodies[p.hold] : null, hot = p.blade.hot, act = keyOf("act"), o = held ? null : options0(w), best = o && usual(o);
   let html = "";
   const full = (held?.fill?.kg ?? 0) > 0.5, lift = keyOf("grab"), able = !held && !p.tow && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") ? w.nearest(p) : null, how = able ? w.grasp(p, able) : "", grabs = how ? able : null, verb = able && isTile(able) ? "뽑아서 가방에" : how === "haul" ? "끌기" : how === "pull" ? "뽑아 들기" : "들기";
-  if (aiming && held) html = aiming.pour ? `${icon("pour")}떼면 붓는다` : `${icon("throw")}떼면 던진다 <b>${aiming.far.toFixed(1)}칸</b> (${throwFar(p.stats.str, held.mass).toFixed(0)}칸까지)`;
+  if (aiming && held) html = aiming.pour ? `${icon("pour")}떼면 붓는다` : `${icon("throw")}떼면 던진다 <b>${aiming.far.toFixed(1)}칸</b> (${throwFar(p.stats.str * perk(p, "fling"), held.mass).toFixed(0)}칸까지)`;
   else if (held && douse(w)) html = `<b>${act}</b>${icon("pour")}톡 눌러 몸의 불 끄기`;
   else if (held) html = `${w.canDraw(p) ? `<b>${act}</b>${icon("draw")}톡 눌러 뜨기` : w.packable(held) === "" ? `<b>${act}</b>${icon("stow")}톡 눌러 가방에 넣기` : ""}${full ? `<b>${act}</b>${icon("pour")}누른 채 끌어 붓기` : ""}<b>${lift}</b>${icon("put")}톡 눌러 놓기${icon("throw")}누른 채 끌어 던지기${held.mass > 1 && !full ? `<b>${keyName(options.bind.use[0])}</b>${icon("shove")}내려치기` : ""}`;
-  else if (p.tow) html = `<b>${lift}</b>${icon("put")}${p.tow.id < 0 ? "친구를 끌고 있다. 놓기" : "끌고 있다. 놓기"}`;
-  else if (p.job?.deed === "pump") html = `${icon("pump")}펌프질하는 중. 움직이면 그친다`;
+  else if (p.tow) html = `<b>${lift}</b>${icon("put")}${p.tow.id < 0 ? "동료를 끌고 있다. 놓기" : "끌고 있다. 놓기"}`;
+  else if (p.job?.deed === "pump") html = `${icon("pump")}펌프질하는 중. 움직이면 멈춘다`;
   else if (p.job?.deed === "craft") html = `${icon(p.job.item as Icon)}${ITEM[p.job.item!].name} 만드는 중${p.job.more ? `, ${p.job.more}번 더` : ""}`;
   else if (p.act === "heat") html = icon("heat") + (hot > 0 ? "날이 뜨겁게 달아올랐다" : `달구는 중 ${Math.min(99, Math.round((p.blade.heat / 1.5) * 100))}%`);
   put($("#offer"), html);
@@ -1333,7 +1345,7 @@ function offer(w: World): void {
   const apart = grabs && !(f && spotted?.target === grabs) ? grabs : null;
   $("#grabtag").hidden = !apart;
   if (apart) {
-    put($("#grabtag"), `<b>${lift}</b>${icon("lift")}${verb}<small>${kg(w.heft(apart))}${how === "haul" ? `, 근력 ${Math.ceil(w.heft(apart) / 4)}이면 든다` : ""}</small>`);
+    put($("#grabtag"), `<b>${lift}</b>${icon("lift")}${verb}<small>${kg(w.heft(apart))}${how === "haul" ? (w.heft(apart) > MOST_STAT * 4 ? ", 혼자서는 들 수 없다" : `, 근력 ${Math.ceil(w.heft(apart) / 4)}부터 들 수 있다`) : ""}</small>`);
     pin($("#grabtag"), apart.x, apart.y + Math.min(2.2, apart.h) + 0.3, apart.z, f ? $("#focus") : null);
     mark ??= { x: apart.x, y: apart.y, z: apart.z, r: apart.r + 0.12, kind: "good" };
   }
@@ -1798,6 +1810,8 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   const x = h.ox + (p.x - h.ox) * k, y = h.oy + (p.y - h.oy) * k, z = h.oz + (p.z - h.oz) * k, held = p.hold >= 0 ? w.bodies[p.hold] : null, gear = gearOf(p), big = (held?.mass ?? (gear ? KINDS[gear].mass : 0)) >= 3;
   seen.set(p.id, new THREE.Vector3(x, y, z));
   me.group.position.set(x, y - sinkAt(x, z, y), z);
+  // 다른 사람의 발소리와 일하는 소리는 떨어진 만큼 작게 들린다
+  sound.near = hero === myself ? 1 : loudness(x, z);
   me.group.rotation.y += (((p.yaw - me.group.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * (p.act === "none" ? 18 : 45));
   if (hero === myself) PUSHER.value.set(x, y, z, 0.8);
   // 덤불을 헤치면 잎이 떨어진다
@@ -1878,7 +1892,7 @@ function tags(w: World): void {
 /** 함께 있는 사람들의 모습을 맞춘다: 들어오면 세우고, 나가면 걷고, 차림이나 연장이 바뀌면 갈아입힌다. */
 function crowd(w: World): void {
   for (const [id, h] of others) if (!net.mates.has(id)) {
-    for (const a of [h.me, h.hammer, h.saw, h.can, ...h.prize.values()]) scene.remove(a.group);
+    for (const a of [h.me, h.hammer, h.saw, h.can, ...h.prize.values()]) scene.remove(a.group), a.dispose();
     h.tag?.remove(), others.delete(id);
   }
   for (const m of net.mates.values()) {
@@ -1898,6 +1912,7 @@ function draw(dt: number, k: number): void {
   menu(w);
   seen.clear();
   for (const h of [myself, ...others.values()]) pose(h, w, dt, k);
+  sound.near = 1;
   (hero = myself), (me = myself.me);
   tags(w);
   const burning: Fire[] = [];
@@ -1966,7 +1981,7 @@ function draw(dt: number, k: number): void {
         const cap = (a: number) => (Math.abs(a) > 0.5 ? a : Math.max(-top, Math.min(top, a)));
         d.stand.rotation.set((s.x = cap(s.x)) + jolt, 0, (s.z = cap(s.z)));
         // 물에 뜬 길쭉한 것은 서 있지 못하고 눕는다
-        const deep = depths.has(b.id) && !sinks(b) && slim(b) ? 1 : 0, lie = (afloat.get(b.id) ?? 0) + (deep - (afloat.get(b.id) ?? 0)) * Math.min(1, dt * 3);
+        const deep = !b.by && depths.has(b.id) && !sinks(b) && slim(b) ? 1 : 0, lie = (afloat.get(b.id) ?? 0) + (deep - (afloat.get(b.id) ?? 0)) * Math.min(1, dt * 3);
         lie > 0.01 ? afloat.set(b.id, lie) : afloat.delete(b.id);
         if (lie > 0.01) (d.stand.rotation.x += 1.42 * lie), (d.stand.position.y += b.r * 0.35 * lie);
         // 모서리로 서므로 기운 만큼 들린다
@@ -1981,7 +1996,7 @@ function draw(dt: number, k: number): void {
       if (b.by && b.mass >= 3 && moving.has(b.id)) {
         const s = d.stand.position, low = Math.max(0, Math.min(1, (at0.y + (LIFT - 0.02) * me.size - s.y) / 0.12)), dx = s.x - at0.x, dz = s.z - at0.z, l = Math.hypot(dx, dz), need = (0.4 + b.r) * low;
         if (l < need) l > 0.05 ? ((s.x = at0.x + (dx / l) * need), (s.z = at0.z + (dz / l) * need)) : ((s.x = at0.x - Math.sin(by.yaw) * need), (s.z = at0.z - Math.cos(by.yaw) * need));
-        const stand = Math.min(1, dt * 22);
+        const stand = Math.min(1, dt * 36);
         (d.stand.rotation.x -= Math.atan2(Math.sin(d.stand.rotation.x), Math.cos(d.stand.rotation.x)) * stand), (d.stand.rotation.z -= Math.atan2(Math.sin(d.stand.rotation.z), Math.cos(d.stand.rotation.z)) * stand);
       }
     }

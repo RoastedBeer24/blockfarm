@@ -385,6 +385,8 @@ export const yawOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 export const turnTo = (a: number, b: number): number => ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
 export const fold = (x: number, z: number) => Math.floor(z) * 1000 + Math.floor(x);
 
+export interface Falling { x: number; z: number; dx: number; dz: number; t: number; by: number; lying: boolean; wood?: Wood; /** 토막 넷 가운데 숯이 되는 수. */ coal: number }
+export interface Stream { who: number; x: number; z: number; x1: number; z1: number; fx: number; fz: number; kg: number; all: number; liquid: Liquid; t: number }
 /** 저장. fixed는 [없는가, 돌아올 날, 남은 튼튼함], plots는 [칸, 칸, 작물, 자란 정도, 젖었는가], props는 놓인 물건의 자리와 상태다. */
 export interface Save {
   /** 이 농장의 날씨를 정하는 수, 연못의 얼음과 쌓인 눈. */
@@ -398,13 +400,15 @@ export interface Save {
   clock?: number; who?: { x: number; y?: number; z: number; yaw: number; health: number }; shipped?: Partial<Bag>; ordered?: Partial<Bag>;
   props?: { gone: number; until: number; x: number; y: number; z: number; left: number; fuel?: number; burn: number; fill?: [Liquid, number]; lying?: boolean }[];
   /** 만들어 놓은 물건과, 챙긴 것 가운데 쓰던 것. */
-  made?: { kind: Kind; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State; wood?: Wood; form?: string; size?: number; store?: Partial<Bag>; worn?: Player["worn"] }[];
+  made?: { kind: Kind; gone?: number; x: number; y: number; z: number; left: number; fuel?: number; fill?: [Liquid, number]; lying?: boolean; turn?: number; state: State; wood?: Wood; form?: string; size?: number; store?: Partial<Bag>; worn?: Player["worn"] }[];
   worn?: Player["worn"];
   /** 칸에 맞춰 지은 것 [이름, 칸, 칸, 남은 튼튼함, 나무, 가로세로, 열렸는가, 담긴 양, 기름인가, 퇴비통에 든 것]과 깐 길. */
   tiles?: [string, number, number, number, (Wood | 0)?, number?, number?, number?, number?, [number, number][]?][]; floors?: Record<string, Floor>;
   /** 도감: 작물마다 거둔 수. */
   book?: Partial<Record<Crop, number>>;
   /** 몸과 연장마다의 상태(불, 물, 기름, 얼음), 물건과 붙박이와 밭의 상태 [무리, 차례, 상태, 다시 찰 때까지], 떨어진 것, 웅덩이. */
+  /** 넘어가는 나무, 쏟아지는 물, 얼음 구멍, 밭이 마른 날, 추위와 온기, 출하 상자에 든 쓰던 것. */
+  rest?: { falls: Falling[]; streams: Stream[]; holes: { x: number; z: number; r: number; k: number }[]; parched: number; cold: number; snug: number; shelved: Player["worn"] };
   body?: State; blades?: State[]; states?: ["r" | "p" | "l" | "t", number, State | null, number][];
   loot?: [Item, number, number, ([number, number] | null)?, number?][]; puddles?: Omit<Puddle, "id">[];
 }

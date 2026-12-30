@@ -87,6 +87,23 @@ await wait(500);
 await Promise.all([a.screenshot({ path: "records/play/together-a.png" }), c.screenshot({ path: "records/play/together-b.png" })]);
 // 아침에는 잠깐 다치지 않으며 깜박이므로, 보이는 순간이 있는지 본다
 ok("서로 보인다", (await until(a, () => window.__play.others.get(2).me.group.visible)) && (await until(c, () => window.__play.others.get(1).me.group.visible)));
+// 손님이 놀다가 꾸미기를 열면 들어갈 때의 화면이 아니라 보통의 꾸미기다
+await c.bringToFront(), await c.keyboard.press("Escape"), await c.click('#menu [data-act="go"][data-to="look"]'), await wait(400);
+ok("손님이 놀다가 꾸미기를 열면 다시 들어가기가 없다", await c.evaluate(() => { const t = document.querySelector("#menu").textContent; return t.includes("꾸미기") && !t.includes("들어간다") && !document.querySelector('#menu [data-act="begin"]'); }));
+await c.click('#menu [data-act="back"]'), await c.click('#menu [data-act="resume"]').catch(() => 0);
+// 한 묶음에 실린 것이 빠지지 않는다: 씨앗 다섯 개
+await a.evaluate(() => { window.__play.world.now.money += 5000; }), await wait(200);
+await until(c, () => window.__play.net.drift > 1);
+const had = await a.evaluate(() => Object.values(window.__play.world.now.ordered).reduce((q, v) => q + v, 0));
+await c.evaluate(() => { for (let i = 0; i < 5; i++) window.__play.bag.onTrade({ buy: "seedCarrot" }); });
+ok("손님이 씨앗 다섯 개를 한 번에 주문한다", await until(a, (n) => Object.values(window.__play.world.now.ordered).reduce((q, v) => q + v, 0) === n + 5, had));
+// 방장이 방을 닫으면 손님은 방장의 세상에서도 떠나고, 밤이 넘어간다
+await a.bringToFront(), await a.evaluate(() => window.__play.host.open()), await wait(500);
+ok("방을 닫으면 방장만 남고 잠들 수 있다", await a.evaluate(() => { const w = window.__play.world.now, d = w.day; w.rest(w.me); return w.players.length === 1 && w.day === d + 1; }));
+ok("손님은 까닭을 듣고 메인 화면으로 간다", await until(c, () => document.querySelector("#menu").textContent.includes("방장이 나갔다")));
+await a.evaluate(() => (window.__play.endNight(), window.__play.host.open())), await c.bringToFront();
+await c.click('#menu [data-act="join"]'), await c.click('#menu [data-act="begin"]');
+ok("다시 열면 다시 들어간다", await until(c, () => window.__play.world.now.players.length === 2 && window.__play.net.role === "guest"));
 await c.close();
 ok("손님이 나가면 방장의 창에서 사라진다", await until(a, () => window.__play.world.now.players.length === 1 && window.__play.others.size === 0));
 ok("오류 없음", !errs.length, [...new Set(errs)].slice(0, 5).join(" | "));

@@ -49,7 +49,14 @@ export class Controls {
 
   constructor(pad: HTMLElement, skills: HTMLElement[]) {
     addEventListener("keydown", (e) => {
-      if (e.repeat || (e.target as HTMLElement).tagName === "INPUT") return;
+      const field = e.target as HTMLInputElement;
+      if (e.repeat) return;
+      if (field.tagName === "INPUT") {
+        // 글을 적거나 막대를 움직이는 중이다. Esc는 거기서 빠져나오고, 막대였으면 그대로 창까지 닫는다
+        if (e.code !== "Escape") return;
+        field.blur();
+        if (field.type === "text") return e.preventDefault();
+      }
       this.onWake();
       if (e.code === "Escape" && this.lower()) return e.preventDefault();
       if (e.code === "Escape") return e.preventDefault(), this.cancel(), this.onMenu();
@@ -70,7 +77,7 @@ export class Controls {
       const d = e.deltaY * (e.deltaMode ? 33 : 1), t = e.timeStamp, to = Math.sign(d);
       // 집중(Ctrl)하는 동안 굴려도 화면이 확대되지 않게 한다
       if (e.ctrlKey && !this.idle()) e.preventDefault();
-      if (!d) return;
+      if (!d || (this.idle() && !this.hold)) return;
       if (t - lastRoll > 250 || rolled * d < 0) rolled = 0;
       (rolled += d), (lastRoll = t);
       const notch = Math.abs(d) >= 40;

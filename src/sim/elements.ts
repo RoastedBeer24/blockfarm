@@ -26,8 +26,8 @@ export function flameOf(b: Body): { x: number; z: number; low: number } {
 /** 물이 닿는 높이: 얕게 고인 것, 발목까지 차는 샘, 튀어 오른 물보라, 위에서 쏟아지는 것. */
 export const DEPTH = { film: 0.05, pool: 0.3, ring: 0.1, fall: 1.3 };
 /** 붙은 뒤 다 탈 때까지의 시간과, 불이 붙기까지 걸리는 배수. */
-export const lastOf = (b: Body): number => (BURN[nameOf(b)]?.last ?? b.fix?.fuel ?? NATURE[b.mat].burn ?? 1) * WOODS[b.wood ?? "oak"].last;
-export const toughOf = (b: Body): number => (BURN[nameOf(b)]?.tough ?? b.fix?.tough ?? 1) * WOODS[b.wood ?? "oak"].tough * (b.fill?.liquid === "water" && b.fill.kg > b.cap! * 0.3 ? 2 : 1) * (b.moist && b.gone <= 0 ? DAMP : 1);
+export const lastOf = (b: Body): number => (BURN[b.kind === "giant" || b.giant ? "giant" : nameOf(b)]?.last ?? b.fix?.fuel ?? NATURE[b.mat].burn ?? 1) * WOODS[b.wood ?? "oak"].last;
+export const toughOf = (b: Body): number => (BURN[b.kind === "giant" || b.giant ? "giant" : nameOf(b)]?.tough ?? b.fix?.tough ?? 1) * WOODS[b.wood ?? "oak"].tough * (b.fill?.liquid === "water" && b.fill.kg > b.cap! * 0.3 ? 2 : 1) * (b.moist && b.gone <= 0 ? DAMP : 1);
 export const elements = {
   /** 수정이 터진다. */
   burst(this: World, b: Body, by = 0): void {
@@ -62,6 +62,8 @@ export const elements = {
         const wet = p.state.wet > 0 || !!wetAt(p.x, p.z);
         if (wet || (first && p.id !== by)) this.jolt(p, queue, go(p, p.x, p.z), wet);
       }
+      // 지은 것도 놓인 나무 물건처럼 불똥에 데워진다. 기름이 묻어 있으면 붙는다
+      if (first) for (const b of this.around(a.x, a.z, 2)) if (b.fix && b.gone <= 0 && b.state.wet <= 0 && (b.mat === "wood" || b.mat === "straw") && Math.hypot(b.x - a.x, b.z - a.z) < 1.1 + b.r) this.feed(b, 0.8), (b.state.fed = 2);
       if (first) for (const b of this.around(a.x, a.z, 2)) if (b.gone <= 0 && b.state.wet <= 0 && (b.kind === "grass" || b.mat === "leaf") && Math.hypot(b.x - a.x, b.z - a.z) < 1.1 + b.r) this.kindle(b);
     }
     this.noise(x, z);
@@ -89,7 +91,7 @@ export const elements = {
       if (c !== "freeze" || b.foe) tell("body", b.id, c);
     }
     for (const q of this.puddles) if (!q.pond && level(q, this.walls.land(x, z)) && Math.hypot(q.x - x, q.z - z) < r + q.r * 0.6) q.liquid === "oil" ? (q.burn = 0) : ((q.ice = 12), (q.t = Math.max(q.t, 14)));
-    for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r && (p.id !== by || p.state.wet > 0 || p.state.burn > 0)) tell("player", p.id, chill(p.state, 2)), tell("blade", p.id, p.blade.hot > 0 ? chill(p.blade, 0) : null);
+    for (const p of this.players) if (Math.hypot(p.x - x, p.z - z) < r && (p.id !== by || p.state.wet > 0 || p.state.burn > 0)) tell("player", p.id, chill(p.state, 2)), tell("blade", p.id, p.blade.hot > 0 || p.blade.burn > 0 ? chill(p.blade, 0) : null);
     this.noise(x, z);
   },
   /** 언 것이 타격에 깨진다. */
@@ -163,7 +165,11 @@ export const elements = {
     if ((b.kind === "grass" || b.fix) && b.gone <= 0 && !b.state.burn && !b.state.wet && !b.state.heat && !b.state.oil && !b.state.ice) this.busy.delete(b);
   },
   feel(this: World, p: Player): void {
-    if (p.down) return;
+    if (p.down) {
+      // 쓰러진 몸의 불도 다 타면 꺼진다
+      if (pass(p.state, TICK) === "out") this.events.push({ type: "change", what: "player", id: p.id, change: "out" });
+      return;
+    }
     const was = p.state.burn > 0;
     for (const b of p.blades) pass(b, b === p.blade && p.act === "heat" ? 0 : TICK);
     if (pass(p.state, TICK) === "out") this.events.push({ type: "change", what: "player", id: p.id, change: "out" });

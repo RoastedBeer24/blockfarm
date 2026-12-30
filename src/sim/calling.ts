@@ -45,7 +45,7 @@ const DIE = { 6: -10, 8: 0, 10: 10, 12: 20 };
 
 /** 시작 재주. 여러 출신이 같은 재주를 줄 수 있다. */
 export const FEATS = {
-  faith: ["마법 입문: 신성", "저절로 회복하는 체력 +25%", { heal: 1.25 }], nature: ["마법 입문: 자연", "추위에 절반만 빠르게 언다", { chill: 0.5 }], arcane: ["마법 입문: 비전", "뜨거운 무기의 화염 피해 +20%", { fire: 1.2 }],
+  faith: ["마법 입문: 신성", "저절로 회복하는 체력 +25%", { heal: 1.25 }], nature: ["마법 입문: 자연", "추위에 몸이 어는 속도 절반", { chill: 0.5 }], arcane: ["마법 입문: 비전", "뜨거운 무기의 화염 피해 +20%", { fire: 1.2 }],
   crafter: ["제작자", "만드는 시간 -20%", { craft: 0.8 }], skilled: ["다재다능", "기술 경험치 +20%", { learn: 1.2 }], alert: ["경계", "몬스터가 1칸 더 가까이 와야 알아챈다", { hush: 1 }], musician: ["연주자", "스태미나 회복 +10%", { wind: 1.1 }],
   tough: ["강골", "최대 체력 +15", { tough: 15 }], healer: ["치료사", "음식으로 회복하는 체력 +25%", { feast: 1.25 }], lucky: ["행운", "추가 수확 확률 +5%", { luck: 0.05 }], brawler: ["선술집 싸움꾼", "던지고 밀치는 힘 +20%", { fling: 1.2 }], savage: ["맹렬한 공격", "무기 피해 +5%", { hurt: 1.05 }],
 } satisfies Record<string, [string, string, Perk]>;
@@ -55,7 +55,7 @@ export const giftsOf = (s: SpeciesId): [string, string, string][] => {
   const g = (SPECIES[s] as Kin).gift;
   if (g === "feat") return Object.entries(FEATS).map(([k, [n, t]]) => [k, n, t]);
   if (g === "skill") return SKILLS.map(([k, n]) => [k, n, `${n} 기술을 1레벨 더 높게 시작한다`]);
-  return g === "element" ? Object.entries(ELEMENTS).map(([k, [n]]) => [k, n, k === "ice" ? "추위에 절반만 얼고, 냉기를 뿜는다" : "불에 절반만 다치고, 불을 뿜는다"]) : [];
+  return g === "element" ? Object.entries(ELEMENTS).map(([k, [n]]) => [k, n, k === "ice" ? "추위에 몸이 절반 속도로 얼고, 냉기를 뿜는다" : "불에 절반만 다치고, 불을 뿜는다"]) : [];
 };
 export interface Origin { name: string; about: string; /** 올릴 수 있는 능력치 셋. */ up: [Stat, Stat, Stat]; feat: keyof typeof FEATS; /** 1레벨로 시작하는 기술. */ skill: Skill; /** 가지고 오는 것. */ kit: Partial<Record<Item, number>> }
 export const ORIGINS = {
