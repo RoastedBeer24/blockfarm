@@ -112,7 +112,23 @@ void main() {
 }`;
 export class Pools {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private field = new THREE.WebGLRenderTarget(GRID, GRID, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  private field = new THREE.WebGLRenderTarget(GRID, GRID, { depthBuffer: false, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  /** 앞 장의 무게 판을 이어받아 천천히 따라가게 한 것. 그래서 두 물이 만날 때 목이 툭 붙지 않고 스미듯 이어진다. */
+  private soft = [0, 1].map(() => new THREE.WebGLRenderTarget(GRID, GRID, { depthBuffer: false, type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }));
+  private flip = 0;
+  private from = new THREE.Vector2(NaN, NaN);
+  private linger = 0;
+  private melt = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, uniforms: { uNew: { value: null }, uOld: { value: null }, uMove: { value: new THREE.Vector2() }, uRate: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: `uniform sampler2D uNew, uOld; uniform vec2 uMove, uRate; varying vec2 vAt;
+      void main() {
+        vec2 at = vAt + uMove;
+        vec4 a = texture2D(uNew, vAt), b = at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0 ? a : texture2D(uOld, at);
+        gl_FragColor = b + (a - b) * mix(vec4(uRate.y), vec4(uRate.x), step(b, a));
+      }`,
+  }));
+  private lab = new THREE.Scene();
   private blobs: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private stage = new THREE.Scene();
   private eye = new THREE.OrthographicCamera(-SPAN / 2, SPAN / 2, SPAN / 2, -SPAN / 2, 0, 2);
@@ -143,6 +159,7 @@ export class Pools {
     }), MOST);
     this.blobs.frustumCulled = false;
     this.stage.add(this.blobs);
+    this.melt.frustumCulled = false, this.lab.add(this.melt);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(SPAN, SPAN), new THREE.ShaderMaterial({
       vertexShader: "varying vec2 vAt; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = vec2(w.x, -w.z); gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: SURFACE, transparent: true, depthWrite: false,
       uniforms: { uShore: { value: 1 }, uCount: { value: Math.min(8, pond.length) }, uRound: { value: Array.from({ length: 8 }, (_, i) => new THREE.Vector3(pond[i]?.x ?? 0, pond[i]?.z ?? 0, pond[i]?.r ?? 0)) }, uTime: { value: 0 }, uAt: { value: new THREE.Vector2() }, uField: { value: this.field.texture }, uHigh: { value: map }, uDamp: { value: this.damp }, uLand: { value: new THREE.Vector2(high?.w ?? 0, high?.h ?? 0) }, uSun: { value: SUN }, uTint: TINT, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } },
@@ -172,7 +189,7 @@ export class Pools {
     this.damp.needsUpdate = true;
   }
   clear(): void {
-    this.shown.clear(), this.iced.clear();
+    this.shown.clear(), this.iced.clear(), this.from.set(NaN, NaN);
     this.marks.fill(0);
     this.damp.needsUpdate = true;
     this.moist = false;
@@ -226,7 +243,9 @@ export class Pools {
       }
     }
     for (const id of this.shown.keys()) if (!live.has(id)) this.shown.delete(id), this.iced.delete(id);
-    this.mesh.visible = n > 0 || this.moist;
+    // 다 없어진 뒤에도 잠깐은 남은 물이 스러지는 것을 그린다
+    this.linger = n > 0 ? 0.8 : Math.max(0, this.linger - dt);
+    this.mesh.visible = this.linger > 0 || this.moist;
     if (!this.mesh.visible) return;
     this.blobs.count = n;
     this.blobs.instanceMatrix.needsUpdate = kind.needsUpdate = rush.needsUpdate = true;
@@ -238,6 +257,11 @@ export class Pools {
     renderer.setClearColor(0, 0);
     renderer.clear();
     renderer.render(this.stage, this.eye);
+    const old = this.soft[this.flip], next = this.soft[(this.flip = 1 - this.flip)], m = this.melt.material.uniforms, first = Number.isNaN(this.from.x);
+    (m.uNew.value = this.field.texture), (m.uOld.value = old.texture), m.uMove.value.set(first ? 9 : (cx - this.from.x) / SPAN, first ? 9 : -(cz - this.from.y) / SPAN), m.uRate.value.set(1 - Math.exp(-dt * 10), 1 - Math.exp(-dt * 6));
+    this.from.set(cx, cz);
+    renderer.setRenderTarget(next), renderer.render(this.lab, this.eye);
+    u.uField.value = next.texture;
     renderer.setRenderTarget(was);
     renderer.setClearColor(color, alpha);
     renderer.shadowMap.autoUpdate = shadow;

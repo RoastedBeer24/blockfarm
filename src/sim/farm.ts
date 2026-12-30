@@ -162,7 +162,7 @@ export const farm = {
     // 몸에 불이 붙었으면 제게도 뿌려 끈다
     this.drench(x, z, 0.35, "water", p.state.burn > 0 ? 0 : p.id, DEPTH.fall);
     if (plot) dry && this.gain(p, "farm", 1), (plot.moist = true);
-    else this.spill(x, z, 0.5, "water");
+    else this.spill(x, z, 0.5, "water", 0, 0, DEPTH.fall);
   },
   /** 물뿌리개를 채운다. 우물과 샘에서는 가득, 그릇에서는 담긴 만큼만 옮겨 담는다. */
   refill(this: World, p: Player, b: Body | null): void {
@@ -255,7 +255,7 @@ export const farm = {
     this.turn();
     this.merge();
     for (const q of this.zones) q.t = 1;
-    this.streams = [];
+    (this.streams = []), (this.films = []);
     this.puddles = this.puddles.filter((q) => q.spring);
     for (const q of this.puddles) (q.burn = q.ice = 0), (q.r = q.spring!);
     for (const f of this.falls) this.logs(f);
@@ -370,6 +370,8 @@ export const farm = {
       if (o.lying) (b.lying = true), (b.h = b.rolls ? 0.72 : b.r * 2);
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
     });
+    // 우편함은 없어지지 않는다. 예전에 부서진 저장이면 도로 세운다
+    if (!(q.made ?? []).some((o) => o.kind === "mailbox")) for (const b of this.rooted()) if (nameOf(b) === "mailbox" && b.gone > 0) this.restore(b);
     for (const o0 of q.made ?? []) {
       const o = back(o0);
       const b = this.build(o.kind, o.x, o.z, o.y, o.wood, { form: o.form, size: o.size });

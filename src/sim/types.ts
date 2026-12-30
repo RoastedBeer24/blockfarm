@@ -182,7 +182,7 @@ export const KINDS: Record<Kind, Make> = {
   rock: { r: 0.54, h: 0.66, mass: 66, mat: "stone", hp: 90 },
   bush: { r: 0.56, h: 0.8, mass: 12, mat: "leaf", hp: 1 },
   sign: { r: 0.4, h: 1.5, mass: 21, mat: "wood", hp: 34 },
-  mailbox: { r: 0.34, h: 1.27, mass: 19, mat: "wood", hp: 34 },
+  mailbox: { r: 0.34, h: 1.27, mass: 19, mat: "wood", hp: Infinity },
   bin: { r: 0.55, h: 0.66, mass: 30, mat: "wood", hp: 80 },
   giant: { r: 0.8, h: 1.2, mass: 56, mat: "leaf", hp: 40 },
   bit: { r: 0.14, h: 0.22, mass: 0.5, mat: "clay", hp: Infinity },
@@ -308,7 +308,9 @@ export type Happening =
   | { type: "pumped"; target: number; x: number; z: number }
   | { type: "laid"; who: number; item: Item; cells: [number, number][] }
   | { type: "swung"; target: number; open: boolean; x: number; z: number }
-  | { type: "cascade"; x: number; z: number; x1: number; z1: number; liquid: Liquid }
+  | { type: "sheet"; target: number; x: number; y: number; z: number; kg: number; liquid: Liquid }
+  /** 턱이나 물건의 윗면(y)에서 물이 흘러내린다. */
+  | { type: "cascade"; x: number; y: number; z: number; x1: number; z1: number; liquid: Liquid }
   | { type: "made"; who: number; item: Item; amount: number }
   | { type: "built"; target: number }
   | { type: "uproot"; target: number; body: number; x: number; y: number; z: number }

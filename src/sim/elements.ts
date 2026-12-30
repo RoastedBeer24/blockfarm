@@ -1,5 +1,6 @@
 // 속성: 불, 물, 기름, 번개, 얼음, 폭발. World에 붙는 함수들이다 (world.ts가 모은다).
 import { maxHealth, mod } from "./growth";
+import { KEPT } from "./hoist";
 import { calm, type Change, chill, NATURE, pass, smear, soak, warm } from "./matter";
 import { BREEZE, BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Item, isCrop } from "./items";
@@ -185,7 +186,7 @@ export const elements = {
     if (b.state.burn <= 0 && this.blazing() >= RULES.fires) return false;
     // 땔감이 다 된 것은 더 넣어야 붙는다
     if (b.fuel === 0) return false;
-    if (b.gem || b.burnt) return false;
+    if (b.gem || b.burnt || KEPT.has(nameOf(b))) return false;
     if (b.foe?.soak === "water") b.foe.full = Math.max(0, b.foe.full - t * 0.25);
     // 물이 든 통은 속이 식혀 주어 더디게 붙는다
     const c = warm(b.state, b.mat, t / toughOf(b));

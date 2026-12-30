@@ -257,12 +257,13 @@ export class Fx {
     }
   }
   /** 그릇에서 땅으로 쏟아지는 줄기. */
-  pour(x: number, y: number, z: number, x1: number, z1: number, oil: boolean, n = 46): void {
-    const t = (3 + Math.sqrt(9 + 30 * y)) / 15;
+  /** up은 처음에 솟는 빠르기. 0이면 가장자리에서 그대로 흘러내린다. */
+  pour(x: number, y: number, z: number, x1: number, z1: number, oil: boolean, n = 46, up = 3): void {
+    const t = Math.max(0.15, (up + Math.sqrt(up * up + 30 * y)) / 15);
     for (let i = 0; i < n; i++) {
       const k = 0.55 + this.rnd() * 0.6;
       if (this.wet.length >= BITS) this.wet.shift();
-      this.wet.push({ x, y: y + this.rnd() * 0.2, z, vx: ((x1 - x) / t) * k + (this.rnd() - 0.5) * 0.7, vy: 3 + (this.rnd() - 0.5) * 0.9, vz: ((z1 - z) / t) * k + (this.rnd() - 0.5) * 0.7, t: 0, life: 1.6, size: 0.05 + this.rnd() * 0.06, spin: 0, c: oil ? BLACK : BLUE2 });
+      this.wet.push({ x, y: y + this.rnd() * (up ? 0.2 : 0.05), z, vx: ((x1 - x) / t) * k + (this.rnd() - 0.5) * (up ? 0.7 : 0.2), vy: up + (this.rnd() - 0.5) * (up ? 0.9 : 0.3), vz: ((z1 - z) / t) * k + (this.rnd() - 0.5) * (up ? 0.7 : 0.2), t: 0, life: 1.6, size: 0.05 + this.rnd() * 0.06, spin: 0, c: oil ? BLACK : BLUE2 });
     }
   }
   /** 젤리가 튄다. */

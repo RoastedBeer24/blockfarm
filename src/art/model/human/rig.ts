@@ -699,6 +699,45 @@ const heat: AnimDef = {
     shinL: { rot: [[0, -30, 0, 0], [1.6, -30, 0, 0]] },
   },
 };
+/** 무거운 것을 잡고 뒤로 끈다: 무릎을 굽혀 몸을 낮추고, 두 팔을 뻗어 잡은 채 한 걸음마다 몸을 젖혀 당긴다. */
+const drag: AnimDef = {
+  name: "drag", length: 1, loop: "loop",
+  tracks: {
+    tumble: { pos: wave(1, [0, -1.9, 0.4], [0, 0.35, 0.5], 0.1, 2), rot: wave(1, [0, 0, 0], [0, 4, 0]) },
+    body: { rot: wave(1, [-9, 0, 0], [9, 3, 0], 0.1, 2) },
+    head: { rot: wave(1, [4, 0, 0], [-6, -4, 0], 0.1, 2) },
+    armR: { rot: wave(1, [62, 9, 0], [-8, 0, 0], 0.1, 2) }, armL: { rot: wave(1, [62, -9, 0], [-8, 0, 0], 0.1, 2) },
+    foreR: { rot: wave(1, [14, 0, 0], [9, 0, 0], 0.1, 2) }, foreL: { rot: wave(1, [14, 0, 0], [9, 0, 0], 0.1, 2) },
+    legR: { rot: wave(1, [22, 0, 4], [-24, 0, 0]) }, legL: { rot: wave(1, [22, 0, -4], [-24, 0, 0], 0.5) },
+    shinR: { rot: wave(1, [-42, 0, 0], [16, 0, 0], 0.3) }, shinL: { rot: wave(1, [-42, 0, 0], [16, 0, 0], 0.8) },
+    hairBack: { rot: wave(1, [2, 0, 0], [6, 2, 0], 0.3, 2) }, back: { rot: wave(1, [-4, 0, 0], [6, 0, 0], 0.3, 2) },
+  },
+};
+/** 무거운 것을 민다: 몸을 앞으로 기울여 무게를 싣고, 뒷다리로 땅을 밀어 낸다. */
+const push: AnimDef = {
+  name: "push", length: 0.9, loop: "loop",
+  tracks: {
+    tumble: { pos: wave(0.9, [0, -1.7, -0.6], [0, 0.4, 0.3], 0.1, 2), rot: wave(0.9, [0, 0, 0], [0, 5, 0]) },
+    body: { rot: wave(0.9, [-30, 0, 0], [4, 4, 0], 0.1, 2) },
+    head: { rot: wave(0.9, [20, 0, 0], [3, -4, 0], 0.1, 2) },
+    armR: { rot: wave(0.9, [88, 8, 0], [4, 0, 0], 0.1, 2) }, armL: { rot: wave(0.9, [88, -8, 0], [4, 0, 0], 0.1, 2) },
+    foreR: { rot: wave(0.9, [22, 0, 0], [8, 0, 0], 0.1, 2) }, foreL: { rot: wave(0.9, [22, 0, 0], [8, 0, 0], 0.1, 2) },
+    legR: { rot: wave(0.9, [-8, 0, 0], [34, 0, 0]) }, legL: { rot: wave(0.9, [-8, 0, 0], [34, 0, 0], 0.5) },
+    shinR: { rot: wave(0.9, [-30, 0, 0], [24, 0, 0], 0.75) }, shinL: { rot: wave(0.9, [-30, 0, 0], [24, 0, 0], 0.25) },
+    hairBack: { rot: wave(0.9, [12, 0, 0], [4, 2, 0], 0.3, 2) }, back: { rot: wave(0.9, [14, 0, 0], [4, 0, 0], 0.3, 2) },
+  },
+};
+/** 끌던 것을 잡은 채 멈춰 있다. */
+const grip: AnimDef = {
+  name: "grip", length: 2, loop: "loop",
+  tracks: {
+    tumble: { pos: wave(2, [0, -1.5, 0.2], [0, 0.15, 0]) }, body: { rot: wave(2, [-16, 0, 0], [1.5, 0, 0]) }, head: { rot: wave(2, [8, 0, 0], [-1.5, 0, 0]) },
+    armR: { rot: wave(2, [68, 9, 0], [-1.5, 0, 0]) }, armL: { rot: wave(2, [68, -9, 0], [-1.5, 0, 0]) },
+    foreR: { rot: [[0, 14, 0, 0], [2, 14, 0, 0]] }, foreL: { rot: [[0, 14, 0, 0], [2, 14, 0, 0]] },
+    legR: { rot: [[0, 30, 0, 5], [2, 30, 0, 5]] }, legL: { rot: [[0, 2, 0, -5], [2, 2, 0, -5]] },
+    shinR: { rot: [[0, -44, 0, 0], [2, -44, 0, 0]] }, shinL: { rot: [[0, -34, 0, 0], [2, -34, 0, 0]] },
+  },
+};
 /** 머리 위로 들고 있을 때의 팔. 서고 걷는 동작에 덮어쓴다. */
 const laden = (a: AnimDef, name: string): AnimDef => ({
   ...a, name,
@@ -760,4 +799,4 @@ const drop: AnimDef = {
     held: { rot: [[0, CARRY, 0, 0], [0.24, 24, 0, 0], [0.33, -50, 0, 0], [0.7, -44, 0, 0], [1, CARRY, 0, 0]] },
   },
 };
-export const anims: AnimDef[] = [idle, ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];
+export const anims: AnimDef[] = [idle, ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];

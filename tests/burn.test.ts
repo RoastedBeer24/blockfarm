@@ -4,7 +4,7 @@ import { NATURE } from "../src/sim/matter";
 import { type Body, IDLE, type Input, type Kind, KINDS, TICK, World, yawOf } from "../src/sim/world";
 
 const E = yawOf(1, 0);
-const BURNS = (Object.keys(KINDS) as Kind[]).filter((k) => !["fixture", "grass", "slime"].includes(k) && NATURE[KINDS[k].mat].ignite && !KINDS[k].fire);
+const BURNS = (Object.keys(KINDS) as Kind[]).filter((k) => !["fixture", "grass", "slime", "mailbox"].includes(k) && NATURE[KINDS[k].mat].ignite && !KINDS[k].fire);
 type Way = { limit: number; set: (w: World, b: Body) => (n: number) => Partial<Input> };
 const touch = (b: Body, r: number) => b.x + b.r + r + 0.05;
 const WAYS: Record<string, Way> = {

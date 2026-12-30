@@ -258,7 +258,7 @@ export const work = {
       else if (b.fix && b.mat === "stone") put(near(b.x, b.z, b.r, 1), b, [o("mine", b)]);
       else if (isBrush(name)) put(near(b.x, b.z, b.r, 0.8) + 0.2, b, [o("clear", b)]);
       else if (name === "bin") put(near(b.x, b.z, b.r, 1.1), b, [o("ship", b)]);
-      else if (name === "sign" || name === "mailbox") put(near(b.x, b.z, b.r, 1.1), b, [o("read", b), o("chop", b)]);
+      else if (name === "sign" || name === "mailbox") put(near(b.x, b.z, b.r, 1.1), b, [o("read", b), name === "sign" && o("chop", b)]);
       else if (b.fix && b.r < 1) put(near(b.x, b.z, b.r, 0.8) + 0.35, b, [o("chop", b)]);
       else if (b.gem || b.kind === "dummy") continue;
       else if (!b.fixed) {

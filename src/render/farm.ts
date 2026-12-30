@@ -32,7 +32,7 @@ export const FIXED: Record<string, { mat: Matter; hp: number; name: string; safe
   "tree-0": { mat: "tree", hp: 150, name: "나무", stump: 0.7, wide: 0.75 }, "tree-1": { mat: "tree", hp: 150, name: "나무", stump: 0.7, wide: 0.75 }, "tree-blossom": { mat: "tree", hp: 150, name: "꽃나무", stump: 0.7, wide: 0.75 },
   fence: { mat: "wood", hp: 30, name: "울타리" }, post: { mat: "wood", hp: 30, name: "말뚝" }, crate: { mat: "wood", hp: 34, name: "상자" }, sign: { mat: "wood", hp: 34, name: "팻말" },
   bin: { mat: "wood", hp: 80, name: "출하 상자" },
-  mailbox: { mat: "wood", hp: 34, name: "우편함" }, "stone-0": { mat: "stone", hp: 26, name: "돌" }, "stone-1": { mat: "stone", hp: 26, name: "돌" }, branch: { mat: "wood", hp: 12, name: "나뭇가지" },
+  mailbox: { mat: "wood", hp: Infinity, name: "우편함" }, "stone-0": { mat: "stone", hp: 26, name: "돌" }, "stone-1": { mat: "stone", hp: 26, name: "돌" }, branch: { mat: "wood", hp: 12, name: "나뭇가지" },
   reed: { mat: "leaf", hp: 1, name: "부들" }, lily: { mat: "leaf", hp: 1, name: "연잎" },
   "weed-0": { mat: "leaf", hp: 1, name: "잡초" }, "weed-1": { mat: "leaf", hp: 1, name: "잡초" },
   scarecrow: { mat: "straw", hp: 24, name: "밭 허수아비" }, bush: { mat: "leaf", hp: 1, name: "덤불" },

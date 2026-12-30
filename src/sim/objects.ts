@@ -1,7 +1,7 @@
 // 물건: 들고 던지기, 구르고 부딪히기, 부서지고 돌아오기. World에 붙는 함수들이다 (world.ts가 모은다).
 import { calm, canLift, flightTime, impact, NATURE, THROW, throwFar } from "./matter";
 import { pushOut } from "./shape";
-import { LASTING } from "./hoist";
+import { KEPT, LASTING } from "./hoist";
 import { LEAVE } from "./stuff";
 import { inWood, WOODS } from "./woods";
 import { type Crop, CROPS, type Item, ITEM, isCrop } from "./items";
@@ -9,6 +9,7 @@ import { isItem } from "./jobs";
 import type { Liquid } from "./stuff";
 import { type Body, dirOf, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
+import { heavyItem, sinks } from "./soak";
 import type { World } from "./world";
 export const objects = {
   /** 날거나 구르던 것이 붙박이에 부딪힌다. 막는 벽마다 그 주인을 찾아 상하게 한다. */
@@ -56,7 +57,7 @@ export const objects = {
   },
   /** 사라진다: 베이거나, 부서지거나, 다 탄다. 얼마 뒤 제자리에 돌아온다. */
   lose(this: World, b: Body, how: "cut" | "broke" | "ash" | "harvest"): void {
-    if (b.gone > 0) return;
+    if (b.gone > 0 || (how !== "harvest" && KEPT.has(nameOf(b)))) return;
     if (how === "ash" && b.mat === "tree" && b.fix && !b.burnt) return this.sear(b);
     // 들고 있던 것이 없어지면 손이 빈다
     const bearer = b.by ? this.players.find((q) => q.hold === b.id) : undefined;
@@ -326,10 +327,11 @@ export const objects = {
       return;
     }
     b.fly = Math.max(0, b.fly - TICK);
-    // 못에 빠진 것은 물가로 떠밀려 나온다
+    // 못에 빠진 것: 가벼우면 떠서 물가로 밀려 나오고, 무거우면 물의 저항에 느려지며 가라앉아 그 자리에 남는다
     if (this.pond && b.y < 0.05 && !b.foe && !this.bears(b.x, b.z, b.mass)) {
       const e = this.pond.edge(b.x, b.z);
-      if (e < 0) {
+      if (e < -0.2 && sinks(b)) (b.vx *= 0.93), (b.vz *= 0.93);
+      else if (e < 0) {
         const [ux, uz] = this.pond.out(b.x, b.z), k = e < -0.35 ? 0.9 : 0;
         // 물에 뜬 것은 땅에 끌리지 않으므로 끌림을 이기는 빠르기를 준다
         if (k) (b.vx += (ux * k - b.vx) * 0.5), (b.vz += (uz * k - b.vz) * 0.5);
@@ -504,7 +506,9 @@ export const objects = {
       // 못에 떨어진 것은 물가로 떠밀려 나온다
       if (this.pond && l.y < 0.05 && l.t < 1e8 && this.pond.edge(l.x, l.z) < -0.35 && !this.bears(l.x, l.z, 1)) {
         const [ux, uz] = this.pond.out(l.x, l.z);
-        (l.x += ux * TICK), (l.z += uz * TICK);
+        // 무거운 것은 바닥을 따라 천천히 밀려온다
+        const k = heavyItem(l.kind) ? 0.35 : 1;
+        (l.x += ux * TICK * k), (l.z += uz * TICK * k);
       }
       if (l.t < 0.6) continue;
       // 불타는 모닥불에 떨어진 땔감은 그대로 땔감이 된다

@@ -40,6 +40,8 @@ import { CalendarView } from "./calendar";
 import { Guide, GUIDED, LETTER } from "./guide";
 import { LANTERN, Works } from "./works";
 import { isPipe } from "../sim/channel";
+import { draft, heavyItem, sinks } from "../sim/soak";
+import { clearFilms, drawFilms } from "../render/film";
 import { RICH, spreads, stepOf } from "../sim/manure";
 import { HAND, isTile, laysOut, tileItem } from "../sim/tiles";
 import { Station } from "./station";
@@ -155,9 +157,9 @@ const PHOTOS: Record<string, Pose> = {
  * 사람 하나의 모습: 몸과 손에 드는 것들, 앞 순간의 자리. 그리는 함수들은 지금 그리는 사람(hero)의 것을 쓴다.
  * 손에 드는 것은 처음 들 때 만든다.
  */
-interface Hero { id: number; me: Actor; hammer: Actor; saw: Actor; can: Actor; prize: Map<Item, Actor>; ox: number; oy: number; oz: number; /** 앞 순간의 동작과 그 진행. */ ot: number; oact: string; stride: number; wade: number; rustle: number; beat: number; print: number; left: boolean; /** 들고 있거나 막 던진 것이 한 손에 드는 것인가. */ light: boolean; pending: { t: number; go: () => void } | null; tag: HTMLElement | null; wore: string }
+interface Hero { id: number; me: Actor; hammer: Actor; saw: Actor; can: Actor; prize: Map<Item, Actor>; ox: number; oy: number; oz: number; /** 앞 순간의 동작과 그 진행. */ ot: number; oact: string; stride: number; scrape: number; wade: number; rustle: number; beat: number; print: number; left: boolean; /** 들고 있거나 막 던진 것이 한 손에 드는 것인가. */ light: boolean; pending: { t: number; go: () => void } | null; tag: HTMLElement | null; wore: string }
 function makeHero(id: number, body: Actor): Hero {
-  const h: Hero = { id, me: body, hammer: new Actor(), saw: new Actor(), can: new Actor(), prize: new Map(), ox: START.x, oy: 0, oz: START.z, ot: 0, oact: "", stride: 0, wade: 0, rustle: 0, beat: 0, print: 0, left: false, light: false, pending: null, tag: null, wore: "" };
+  const h: Hero = { id, me: body, hammer: new Actor(), saw: new Actor(), can: new Actor(), prize: new Map(), ox: START.x, oy: 0, oz: START.z, ot: 0, oact: "", stride: 0, scrape: 0, wade: 0, rustle: 0, beat: 0, print: 0, left: false, light: false, pending: null, tag: null, wore: "" };
   body.hands = true;
   void h.hammer.wear(["hammer"]), void h.saw.wear(["handsaw"]), void h.can.wear(["can"]);
   for (const a of [h.hammer, h.saw, h.can]) (a.group.visible = false), scene.add(a.group);
@@ -676,7 +678,7 @@ const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(
     }
     for (const n of scar.keys()) farm.fixed[n].stand.char(farm.fixed[n].i, 0, 0), farm.pose(n, 1);
     felling.clear();
-    scar.clear(), leafy.clear(), growing.clear(), works.clear();
+    scar.clear(), leafy.clear(), growing.clear(), works.clear(), clearFilms(), depths.clear();
     farm.wild.forEach((_, n) => farm.grow(n, 1));
     pools.clear(), above.clear(), fx.clear(), weather.clear(), wipe(), setDown(), endNight();
     (dressed = ""), (stripped = null);
@@ -943,12 +945,21 @@ const tread = (id: number, q: { x: number; y: number; z: number }): void => {
   const v = trail.get(id);
   v ? ((v[0] = q.x), (v[1] = q.y), (v[2] = q.z)) : trail.set(id, [q.x, q.y, q.z]);
 };
-function glide(id: number, q: { x: number; y: number; z: number }): THREE.Vector3 {
-  const at = glide0(id, q);
-  // 못에 빠진 물건은 물에 잠긴 만큼 내려앉는다
-  at.y -= Math.min(0.3, sinkAt(at.x, at.z, at.y));
+/** 물에 든 것마다 지금 내려앉은 깊이와 그 빠르기. */
+const depths = new Map<number, [number, number]>();
+/** deep은 뜬 것이 잠기는 깊이 (칸). null이면 물보다 무거워 바닥까지 가라앉는다. */
+function glide(id: number, q: { x: number; y: number; z: number }, deep: number | null, dt = 1 / 60): THREE.Vector3 {
+  const at = glide0(id, q), bed = sinkAt(at.x, at.z, at.y), w = world.now, iced = !!w && w.ice > 0 && w.frozen(at.x, at.z) > 0.1;
+  if (bed <= SURFACE || iced || at.y > 0.1) return depths.delete(id), (at.y -= bed), at;
+  // 무거운 것은 물속을 천천히 가라앉고, 가벼운 것은 잠겼다 떠올라 물결에 흔들린다
+  const v = depths.get(id) ?? [SURFACE, deep === null ? 1.6 : 1.2], goal = deep === null ? bed : Math.min(bed, SURFACE + deep + Math.sin(performance.now() / 640 + id) * 0.018), h = Math.min(0.05, dt);
+  deep === null ? (v[1] += (1.15 - v[1]) * Math.min(1, h * 4)) : (v[1] += ((goal - v[0]) * 60 - v[1] * 6) * h);
+  v[0] = Math.min(bed, Math.max(0, v[0] + v[1] * h));
+  depths.set(id, v), (at.y -= v[0]);
   return at;
 }
+/** 못에 든 물건이 잠기는 깊이. 가라앉는 것은 null이다. */
+const wade = (b: Body): number | null => (sinks(b) ? null : draft(b) * b.h);
 function glide0(id: number, q: { x: number; y: number; z: number }): THREE.Vector3 {
   const v = trail.get(id);
   glided.set(q.x, q.y, q.z);
@@ -1070,7 +1081,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
     } else if (e.type === "logs") {
       sound.smash(false), fx.shards(e.x + e.dx * 1.4, 0.2, e.z + e.dz * 1.4, "wood");
       for (let k = 1; k < 4; k++) fx.leaves(e.x + e.dx * (k + 0.4), 0.3, e.z + e.dz * (k + 0.4), 10, e.coal ? SOOT : treeAt(e.x, e.z));
-    } else if (e.type === "cascade") fx.pour(e.x, RISE, e.z, e.x1, e.z1, e.liquid === "oil", 14), rippleAt(e.x1, 0, e.z1, 1.4), Math.hypot(e.x - p.x, e.z - p.z) < 9 && sound.drip();
+    } else if (e.type === "cascade") fx.pour(e.x, e.y, e.z, e.x1, e.z1, e.liquid === "oil", e.y > 1 ? 14 : 7, e.y > 1 ? 3 : 0), rippleAt(e.x1, 0, e.z1, 1.4), Math.hypot(e.x - p.x, e.z - p.z) < 9 && sound.drip();
     else if (e.type === "made") sound.got(1), number(p.x, p.z, `${ITEM[e.item].name} +${e.amount}`, "heal", p.y), fx.dust(p.x - Math.sin(p.yaw) * 0.6, p.z - Math.cos(p.yaw) * 0.6, p.y);
     else if (e.type === "built") (sooty[e.target] = 0), sound.bump(5), fx.dust(body(e.target).x, body(e.target).z, body(e.target).y);
     else if (e.type === "stowed") sound.got(0);
@@ -1579,7 +1590,7 @@ function jelly(dt: number, w: World, burning: Fire[], marks: Parameters<Fx["aim"
     b.state.ice ? g.actor.tint("ice", 1) : g.actor.tint(f.soak, f.full);
     g.size += (0.7 + 0.34 * (b.left / 40) - g.size) * Math.min(1, dt * 7);
     const wide = 1 / Math.sqrt(g.sy), jolt = b.still > 0 ? Math.sin(performance.now() / 9) * 0.04 : f.mood === "crouch" && !b.state.ice ? Math.sin(performance.now() / 24) * 0.018 : 0, o = g.actor.group;
-    o.position.copy(glide(b.id, b)), (o.position.x += jolt);
+    o.position.copy(glide(b.id, b, wade(b), dt)), (o.position.x += jolt);
     const to = f.yaw;
     o.rotation.y += Math.atan2(Math.sin(to - o.rotation.y), Math.cos(to - o.rotation.y)) * Math.min(1, dt * 9);
     o.scale.set(g.size * wide, g.size * g.sy, g.size * wide);
@@ -1616,11 +1627,25 @@ function loot(w: World): void {
   for (const [id, o] of lootA) {
     const l = w.loot.find((q) => q.id === id && q.t < 1e8);
     if (!l) scene.remove(o), trail.delete(-1 - id), lootA.delete(id), lootOf[o.name].push(o.userData.actor);
-    else o.visible = Math.hypot(l.x - view.x, l.z - view.z) < 17, o.position.copy(glide(-1 - id, l)), (o.position.y += 0.06 + (l.y < 0.02 ? Math.sin(l.t * 3) * 0.04 + 0.04 : 0)), o.rotation.set(0, l.t * 1.8, 0), o.scale.setScalar(ITEM[l.kind].place === "log" ? 0.55 : 1.25);
+    else o.visible = Math.hypot(l.x - view.x, l.z - view.z) < 17, o.position.copy(glide(-1 - id, l, heavyItem(l.kind) ? null : 0.05, drawn[1] - drawn[0])), (o.position.y += 0.06 + (l.y < 0.02 ? Math.sin(l.t * 3) * 0.04 + 0.04 : 0)), o.rotation.set(0, l.t * 1.8, 0), o.scale.setScalar(ITEM[l.kind].place === "log" ? 0.55 : 1.25);
   }
 }
 /** 지금 하늘의 모습. 비가 그친 뒤면 맑음이다. 밤낮은 시계의 그림이 따로 알려 준다. */
 const skyNow = (w: World) => { const k = w.today().kind; return w.force(k) > 0 || k === "wind" || k === "heat" ? k : "sun"; };
+/** 우편이 와 있으면 우편함 위에 말풍선을 띄운다. 날마다 아침에 내일 날씨가 오고, 첫날에는 편지도 있다. 읽으면 사라진다. */
+let popped = 0;
+function mailTag(w: World, dt: number): void {
+  const el = $("#mailtag"), b = w.seasons && guide.mail !== w.day && !front.open && !night && !paused() ? w.solid.find((q) => q.kind === "mailbox" && q.gone <= 0) ?? w.bodies.find((q) => q.fix?.name === "mailbox" && q.gone <= 0) : undefined, near = b ? Math.hypot(b.x - view.x, b.z - view.z) : 99;
+  if (!b || near > 16 || b.by === w.self) return (popped = 0), void (el.hidden = true);
+  popped = Math.min(1, popped + dt * 4);
+  at.set(b.x, b.y + (near < 2 && !$("#focus").hidden ? 2.3 : 1.62) + Math.max(0, Math.sin(performance.now() / 420)) * 0.07, b.z).project(camera);
+  if (at.z > 1 || Math.abs(at.x) > 1.05 || Math.abs(at.y) > 1.1) return void (el.hidden = true);
+  el.hidden = false;
+  put(el, `${icon("mail")}<span>${guide.mail ? "내일 날씨가 왔다" : "편지가 왔다"}</span>`);
+  el.classList.toggle("far", near > 6);
+  const k = popped, z = HUD.k * (1 + Math.sin(k * Math.PI) * 0.18) * (0.4 + 0.6 * k);
+  el.style.transform = `translate(${(((at.x + 1) / 2) * innerWidth).toFixed(1)}px, ${(((1 - at.y) / 2) * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${z.toFixed(3)})`;
+}
 /** 팻말이나 우편함을 읽는다. 우편함은 처음과, 곧바로 한 번 더 열 때 전 주인의 편지를 보인다. */
 let reread = 0;
 function peruse(w: World, b: Body | null): void {
@@ -1768,7 +1793,15 @@ function pose(h: Hero, w: World, dt: number, k: number): void {
   else if (p.act === "job") working(w, p, pt);
   else if (p.act === "throw") me.drive(hero.light ? "lob" : "throw", pt / RULES.throw.time);
   else if (p.act === "pound") me.drive(hero.light ? "lob" : "throw", pt / RULES.pound.time);
-  else if (p.tow && p.speed > 0.15) me.play("haul", -p.speed / RULES.walk * 1.2);
+  else if (p.tow) {
+    // 잡은 것에서 멀어지면 뒤로 버티며 당기고, 다가가면 몸을 실어 민다
+    const toward = -Math.sin(p.yaw) * p.gx - Math.cos(p.yaw) * p.gz;
+    if (p.speed < 0.12) me.play("grip");
+    else {
+      me.play(toward > p.speed * 0.35 ? "push" : "drag", 0.55 + p.speed / RULES.walk * 1.1, 0.18);
+      if ((hero.scrape += p.speed * dt) > 0.4) { hero.scrape = 0; const o = w.bodies[p.tow.id] ?? p; fx.dust(o.x, o.z, o.y), sound.step(false); }
+    }
+  }
   else if (p.act === "heat") me.play("heat");
   else if (p.air) me.drive("jump", 0.5 - p.vy / (RULES.jump.up * 2));
   else if (p.speed > 0.3 && big) me.play("haul", p.speed / RULES.walk * 1.2);
@@ -1874,7 +1907,7 @@ function draw(dt: number, k: number): void {
         d.stand.position.y = Math.max(d.stand.position.y + 0.2 * lie, at0.y + (b.kind === "torch" ? 0.12 : full ? 0.02 : b.r) * lie);
       } else b.kind === "torch" ? d.stand.rotation.set(-0.3, me.group.rotation.y, 0.1, "YXZ") : d.stand.rotation.set(0, 0, 0, "XYZ");
     } else {
-      b.by ? d.stand.position.set(at0.x, at0.y + LIFT * me.size, at0.z).add(hefting(by, b)) : d.stand.position.copy(glide(b.id, b));
+      b.by ? d.stand.position.set(at0.x, at0.y + LIFT * me.size, at0.z).add(hefting(by, b)) : d.stand.position.copy(glide(b.id, b, wade(b), dt));
       if (b.by && by.bed) d.stand.visible = false;
       // 날아가는 동안은 돈다
       const spin = !b.lying && !b.fixed && !b.by && b.y > 0.3 && Math.hypot(b.vx, b.vz) > 1;
@@ -2095,6 +2128,7 @@ function draw(dt: number, k: number): void {
     if (q.sweat && q.speed > 3 && beats(1.5)) fx.drip(q.x, q.y + 1.6, q.z, 2, 0.5);
   }
   pools.shore = w.ice <= 0.05;
+  drawFilms(w.films, frozen() ? 0 : dt, view.x, view.z);
   above.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
   pools.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
   for (const [n, v] of growing) {
@@ -2109,7 +2143,7 @@ function draw(dt: number, k: number): void {
   if (!paused()) (since += dt) > 60 && autosave();
   if (!paused() && !p.job) guide.walk(p.speed * dt);
   guide.draw(w, dt, paused() || !playing || !ring.hidden);
-  hud(dt, p.stamina, p.tired > 0, p.health);
+  hud(dt, p.stamina, p.tired > 0, p.health), mailTag(w, dt);
   offer(w);
   focus(w);
   $("#pain").style.opacity = String((pain = Math.max(0, pain - dt * 2.4)) * 0.8);

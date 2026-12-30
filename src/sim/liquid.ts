@@ -19,6 +19,8 @@ export const liquid = {
   /** 쏟는다. 무거울수록 세게 퍼져 나간다. fall은 떨어지기 시작한 높이다: 바로 맞은 자리는 그 높이까지 젖고, 둘레에는 낮은 물보라만 튄다. */
   spill(this: World, x: number, z: number, kg: number, liquid: Liquid, vx = 0, vz = 0, fall = 0.3): void {
     if (kg <= 0) return;
+    // 위에서 부은 것이 물건 위에 떨어지면 그 윗면을 적시고 흘러내린다
+    if (fall >= DEPTH.fall) { const on = this.perch(x, z, this.walls.land(x, z)); if (on) return this.pourOn(on, x, z, kg, liquid); }
     const area = spread(kg), y = this.walls.land(x, z);
     // 불타는 기름에 물을 부으면 기름이 물에 떠밀려 불이 퍼진다
     if (liquid === "water") for (const q of [...this.puddles]) if ((q.burn ?? 0) > 0 && level(q, y)) {
@@ -60,7 +62,7 @@ export const liquid = {
       s.t += TICK;
       const due = s.all * Math.min(1, Math.max(0, (s.t - LAG) / RUN)), ready = due - (s.all - s.kg);
       if (ready < 1.4 && due < s.all) continue;
-      const k = Math.min(1, due / s.all), side = (this.dice() - 0.5) * 0.24, kg = Math.min(s.kg, ready), [x, z] = this.walls.settle(s.x + (s.x1 - s.x) * k - s.fz * side, s.z + (s.z1 - s.z) * k + s.fx * side, 0.15, this.walls.land(s.x, s.z), 0.4);
+      const k = Math.min(1, due / s.all), side = (this.dice() - 0.5) * 0.24, kg = Math.min(s.kg, ready), rx = s.x + (s.x1 - s.x) * k - s.fz * side, rz = s.z + (s.z1 - s.z) * k + s.fx * side, on = this.perch(rx, rz, this.walls.land(rx, rz)), [x, z] = on ? [rx, rz] : this.walls.settle(rx, rz, 0.15, this.walls.land(s.x, s.z), 0.4);
       s.kg -= kg;
       // 줄기가 그릇 위에 떨어지면 담기고, 넘친 것만 흐른다
       const into = this.vesselAt(x, z, s.liquid);
@@ -188,10 +190,11 @@ export const liquid = {
       }
       const m = weigh(a.r) + 0.1, n = weigh(b.r) + 0.1, fa = n / (m + n), fb = m / (m + n);
       // 너무 가까우면 밀어내고, 떨어지려 하면 끌어당긴다. 물과 기름은 밀어내기만 한다
-      const rest = R * (same ? 0.62 : 0.92), f = d < rest ? (rest - d) * (same ? 46 : 26) : same ? -(d - rest) * 4.5 : 0;
+      const rest = R * (same ? 0.62 : 0.92), f = d < rest ? (rest - d) * (same ? 24 : 26) : same ? -(d - rest) * 4.5 : 0;
       push(a, -ux * f * fa * 2, -uz * f * fa * 2), push(b, ux * f * fb * 2, uz * f * fb * 2);
       if (!same) continue;
-      const v = Math.min(0.5, FLOW[kind(a)].thick * dt), wx = (b.vx ?? 0) - (a.vx ?? 0), wz = (b.vz ?? 0) - (a.vz ?? 0);
+      // 맞닿은 만큼 함께 움직인다. 그래서 부딪혀 튕기지 않고 한 몸으로 가라앉는다
+      const v = Math.min(0.5, FLOW[kind(a)].thick * (d < rest ? 2.6 : 1) * dt), wx = (b.vx ?? 0) - (a.vx ?? 0), wz = (b.vz ?? 0) - (a.vz ?? 0);
       (a.vx = (a.vx ?? 0) + wx * v * fa), (a.vz = (a.vz ?? 0) + wz * v * fa), (b.vx = (b.vx ?? 0) - wx * v * fb), (b.vz = (b.vz ?? 0) - wz * v * fb);
       // 두꺼운 쪽에서 얇은 쪽으로 옮아가고, 마르는 때도 같아진다
       const g = (weigh(a.r) - weigh(b.r)) * 0.5 * Math.min(1, dt * 1.6);
@@ -217,6 +220,8 @@ export const liquid = {
       if (q.spring) continue;
       if (q.ice! > 0) (q.vx = q.vz = 0);
       else if (q.cold) q.cold = Math.max(0, q.cold - dt * 0.12);
+      // 낮은 데로 흐른다. 조금 고인 것은 땅에 붙어 잘 움직이지 않는다
+      if (!(q.ice! > 0) && (q.y ?? 0) < 0.3) { const [gx, gz] = this.downhill(q.x, q.z), k = Math.min(1, weigh(q.r) / 1.6) * (kind(q) === "oil" ? 0.5 : 1), g = Math.hypot(gx, gz) * k; if (g > 0.12) push(q, gx * k * (1 - 0.12 / g), gz * k * (1 - 0.12 / g)); }
       // 턱 가까이에서는 낮은 쪽으로 끌려 넘친다
       const y = q.y ?? 0;
       if (y > 0 && !(q.ice! > 0)) for (const [ux, uz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.walls.land(q.x + ux * q.r * 0.9, q.z + uz * q.r * 0.9) < y) push(q, ux * 4, uz * 4);
@@ -248,7 +253,7 @@ export const liquid = {
       if (y > 0 && this.walls.land(x, z) < y) {
         // 턱을 넘은 물은 떨어져 아래에서 퍼진다
         const v2 = Math.hypot(vx, vz) || 1, ux = vx / v2, uz = vz / v2, [x1, z1] = this.walls.settle(x + ux * 0.3, z + uz * 0.3, Math.min(0.34, q.r * 0.6), 0, 0.3);
-        this.events.push({ type: "cascade", x, z, x1, z1, liquid: kind(q) });
+        this.events.push({ type: "cascade", x, y, z, x1, z1, liquid: kind(q) });
         Object.assign(q, { x: x1, z: z1, y: 0, vx: ux * 1.6, vz: uz * 1.6 });
         this.drench(x1, z1, q.r, kind(q));
       }

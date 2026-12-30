@@ -3,7 +3,8 @@ import { levelOf, might, mod } from "./growth";
 import { calm, HOT_EDGE, NATURE, shoveFar } from "./matter";
 import { FALL, FLAME_EDGE, LIQUIDS } from "./stuff";
 import { type Item, isCrop } from "./items";
-import { type Act, type Body, dirOf, type Input, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
+import { KEPT } from "./hoist";
+import { type Act, type Body, dirOf, type Input, nameOf, type Player, RULES, safe, TICK, turnTo, yawOf } from "./types";
 import { type Blow, CRIT, TOOLS } from "./weapons";
 import { type Wood, woodOf } from "./woods";
 import type { World } from "./world";
@@ -237,6 +238,7 @@ export const combat = {
     this.drop("stick", b.x - fx * 0.7, b.z - fz * 0.7, 1.4);
   },
   damage(this: World, b: Body, n: number): void {
+    if (KEPT.has(nameOf(b))) return;
     if ((b.left -= n) <= 0) b.foe ? this.slay(b) : b.state.burn <= 0 ? this.lose(b, "broke") : b.fill?.liquid === "oil" && b.fill.kg > 1 ? this.blast(b) : this.lose(b, "ash");
   },
   /** 사람이 다친다. 구르는 가운데와 막 다친 뒤에는 다치지 않는다. */

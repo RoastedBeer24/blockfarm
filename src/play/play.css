@@ -86,6 +86,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #offer { position: fixed; left: 50%; bottom: 172px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 0 8px; border: 10px solid transparent; border-image: var(--panel) 5 fill / 10px; pointer-events: none; white-space: nowrap; }
 #offer[hidden], #focus[hidden], #grabtag[hidden], #bagwin[hidden], #night[hidden], #ship[hidden], #own[hidden] { display: none; }
 #focus, #grabtag { position: fixed; left: 0; top: 0; display: flex; align-items: center; gap: 5px; border: 8px solid transparent; border-image: var(--panel) 5 fill / 8px; font-size: 13px; white-space: nowrap; pointer-events: none; }
+/* 말풍선: 흰 바탕에 아래로 난 꼬리 */
+#mailtag { position: fixed; left: 0; top: 0; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 7px; margin-top: -10px; background: #fffaf0; border: 3px solid #4a2c48; font-size: 13px; font-weight: 700; color: #4a2c48; white-space: nowrap; pointer-events: none; transform-origin: 50% 100%; }
+#mailtag::before, #mailtag::after { content: ""; position: absolute; left: 50%; border: solid transparent; }
+#mailtag::before { bottom: -13px; margin-left: -9px; border-width: 11px 9px 0; border-top-color: #4a2c48; }
+#mailtag::after { bottom: -7px; margin-left: -5px; border-width: 7px 5px 0; border-top-color: #fffaf0; }
+#mailtag.far span { display: none; }
+#mailtag.far { padding: 5px 7px; }
+#mailtag[hidden], .titled #mailtag, .studio #mailtag, .focusing #mailtag { display: none; }
 #focus b, #grabtag b { color: #b4475f; }
 #focus .also { margin-left: 6px; }
 #focus small, #grabtag small { font-size: 11px; opacity: 0.75; }

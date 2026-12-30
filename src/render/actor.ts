@@ -1,6 +1,7 @@
 // 부품을 모아 한 몸으로 세운다. 부품마다 따로 뽑은 모델을 공용 뼈대에 붙이고, 텍스처를 한 장으로 모아 염색한 뒤
 // 뼈대 있는 메시 하나로 합친다. 옷을 아무리 겹쳐 입어도 몸과 외곽선, 두 번만 그린다 (넷이 함께 하기 위해서다).
 
+import { filmed } from "./film";
 import { BREEZE, FALL } from "../sim/stuff";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -42,6 +43,7 @@ export const toon = (o: THREE.MeshLambertMaterialParameters, even = 0.45, selfle
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = dropEdgeOn(evenLight(sh.vertexShader, even));
     if (selfless) skipOwnShadow(sh, selfless);
+    filmed(sh);
   };
   m.customProgramCacheKey = () => `toon ${even} ${selfless}`;
   return m;

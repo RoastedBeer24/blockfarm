@@ -12,6 +12,7 @@ import { LONGSWORD, TOOLS } from "./weapons";
 import type { Wood } from "./woods";
 import { type Pond, WADE } from "./pond";
 import { type Hole, season, type Sort, SWIM, type Weather } from "./season";
+import { type Film, soaking } from "./soak";
 import { channel } from "./channel";
 import { manure } from "./manure";
 import { climate } from "./climate";
@@ -29,7 +30,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...slime, ...soaking, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -40,6 +41,8 @@ export class World {
   bodies: Body[] = [];
   puddles: Puddle[] = [];
   /** 쏟아지고 있는 줄기. */
+  /** 물건 위에 얹힌 물. */
+  films: Film[] = [];
   streams: { who: number; x: number; z: number; x1: number; z1: number; fx: number; fz: number; kg: number; all: number; liquid: Liquid; t: number }[] = [];
   events: Happening[] = [];
   loot: Loot[] = [];
@@ -180,6 +183,7 @@ export class World {
     for (const b of this.busy) this.age(b);
     for (const p of this.players) this.feel(p);
     this.stream();
+    this.runoff();
     this.flow();
     if (this.tiles.length) this.channels();
     // 물은 때가 되면 사라지는 것이 아니라 조금씩 줄어든다 (dry). 기름은 마르지 않고 오래 뒤에 스민다

@@ -14,6 +14,8 @@ export const LOOSE: Record<string, { kind: Kind; rooted?: boolean }> = {
 /** 놓으면 땅에 서서, 지나가는 몸에 밀리지 않는 것. */
 export const STANDS = new Set<Kind>(["sign", "mailbox", "bin", "bush"]);
 /** 잃으면 곤란한 것. 부서져도 다음 날 아침 마지막에 놓은 자리로 돌아온다. */
+/** 부서지지도 타지도 않는 것. 옮길 수는 있다. */
+export const KEPT = new Set<string>(["mailbox"]);
 export const LASTING = new Set<Kind>(["sign", "mailbox", "bin"]);
 /** 챙기면 되는 재료. */
 export const PICKED: Partial<Record<Kind, Item>> = { branch: "stick", stone: "stone" };
