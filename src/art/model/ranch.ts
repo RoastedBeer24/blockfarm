@@ -5,9 +5,10 @@ import { type Hand, C, make, rock } from "./things";
 import { block, door, flowers, pane, plaster, plaque, shell, T, tiles } from "./town";
 import { frame, legs, grown } from "./beasts";
 
-const barnred = from("#a8463e"), trim = from("#efe3cc"), hay = from("#dcb85c"), straw = mat(hay, { grain: 0.34 }), beam = wood(C.wood), pale = wood(C.pale), iron = mat(C.iron, { lift: 0.1 }), tin = from("#b9c0cc");
+export const hay = from("#dcb85c"), straw = mat(hay, { grain: 0.34 });
+const barnred = from("#a8463e"), trim = from("#efe3cc"), beam = wood(C.wood), pale = wood(C.pale), iron = mat(C.iron, { lift: 0.1 }), tin = from("#b9c0cc");
 /** 세로로 댄 판자. */
-const slats = (r: Ramp, w = 4): Paint => (t) => { const u = on(t).u, i = Math.floor(u / w), m = ((u % w) + w) % w; return pick(r, 0.5 + (hash(i, 3) - 0.5) * 0.24 - (m < 0.5 ? 0.3 : 0) + (hash(i, Math.floor(t.y / 6)) < 0.07 ? -0.15 : 0) + (t.ny > 0.5 ? 0.2 : 0)); };
+export const slats = (r: Ramp, w = 4): Paint => (t) => { const u = on(t).u, i = Math.floor(u / w), m = ((u % w) + w) % w; return pick(r, 0.5 + (hash(i, 3) - 0.5) * 0.24 - (m < 0.5 ? 0.3 : 0) + (hash(i, Math.floor(t.y / 6)) < 0.07 ? -0.15 : 0) + (t.ny > 0.5 ? 0.2 : 0)); };
 /** 건초: 가로결이 있고 끈 두 줄로 묶여 있다. */
 const bound = (x: number, w: number): Paint => (t) => (Math.abs(Math.abs(t.x - x) - w * 0.5) < 0.6 ? C.wood[1] : pick(hay, 0.5 + (hash(Math.floor(t.x / 2.4 + t.z / 3), Math.floor(t.y * 1.2)) - 0.5) * 0.5 + (t.ny > 0.5 ? 0.15 : -0.08)));
 const bale = (h: Hand, x: number, y: number, z: number, a = 0, w = 7): void => h.add("root", [x - w, y, z - 4.6], [x + w, y + 8, z + 4.6], bound(x, w), [0, a, 0], [x, y, z]);
@@ -192,19 +193,33 @@ const places: ModelDef[] = [
 ];
 
 // ---- 양: 둥글고 두꺼운 털, 털 없는 얼굴과 다리
-const sheep = (name: string, wool: Ramp, face: Ramp): ModelDef => {
+export const sheepBones = frame({ leg: 6.4, fore: -3.2, hind: 4.4, wide: 2.2, knee: 3, neck: [0, 9.6, -4.6], head: [0, 12, -7], jaw: [0, 10.6, -8.2], ear: [2, 13.2, -7.4], tail: [0, 10.4, 6.6] });
+/** 양의 몸. 숫양은 뿔이 감겨 있고, 털을 깎으면 몸이 홀쭉하다. */
+export const sheepBoxes = (wool: Ramp, face: Ramp, { ram = false, bald = false } = {}): ModelDef["boxes"] => {
   const b = sculpt(), curl: Paint = (t) => { const n = hash(Math.floor(t.x * 0.75 + t.nx * 7), Math.floor(t.y * 0.8), Math.floor(t.z * 0.75) + t.nz * 5); return pick(wool, cel(t, { low: 1 }) + (n < 0.26 ? -0.22 : n > 0.84 ? 0.2 : 0)); };
-  b.add("body", [-4.6, 5.4, -5], [4.6, 12.2, 6], curl), b.add("body", [-5.3, 6.6, -4], [5.3, 11.2, 5], curl), b.add("body", [-3.8, 4.8, -4], [3.8, 13.1, 5], curl), b.add("body", [-3.7, 6.4, -6], [3.7, 11.6, 6.9], curl);
-  b.add("tail", [-1.2, 8, 6.4], [1.2, 11, 8.2], curl, [-24, 0, 0], [0, 10.4, 6.6]);
-  b.add("neck", [-2.6, 8, -7.4], [2.6, 13.2, -4], curl, [12, 0, 0], [0, 10, -5]);
-  b.add("head", [-2, 10.6, -10.8], [2, 14.4, -6.4], mat(face)), b.add("head", [-1.5, 10.5, -12.2], [1.5, 13, -10.4], mat(face)), b.add("head", [-2.5, 13.4, -9], [2.5, 16, -5.6], curl), b.add("head", [-1.7, 13.9, -10.1], [1.7, 15.2, -8.6], curl);
+  // 깎은 자리에는 짧은 털과 가위가 지나간 줄이 남는다
+  const nap: Paint = (t) => pick(wool, cel(t, { low: 0.9 }) + 0.1 - ((((t.z * 0.8 + t.y * 0.3) % 2.4) + 2.4) % 2.4 < 0.7 ? 0.16 : 0));
+  if (bald) b.add("body", [-3, 6, -4.6], [3, 11, 5.6], nap), b.add("body", [-3.4, 6.8, -3.6], [3.4, 10.2, 4.8], nap), b.add("body", [-2.3, 5.5, -3.4], [2.3, 11.5, 4.6], nap), b.add("tail", [-0.8, 8, 5.4], [0.8, 10.8, 6.8], nap, [-24, 0, 0], [0, 10.4, 6]), b.add("neck", [-1.8, 8.4, -7], [1.8, 12.8, -4], nap, [12, 0, 0], [0, 10, -5]);
+  else {
+    b.add("body", [-4.6, 5.4, -5], [4.6, 12.2, 6], curl), b.add("body", [-5.3, 6.6, -4], [5.3, 11.2, 5], curl), b.add("body", [-3.8, 4.8, -4], [3.8, 13.1, 5], curl), b.add("body", [-3.7, 6.4, -6], [3.7, 11.6, 6.9], curl);
+    b.add("tail", [-1.2, 8, 6.4], [1.2, 11, 8.2], curl, [-24, 0, 0], [0, 10.4, 6.6]);
+    b.add("neck", [-2.6, 8, -7.4], [2.6, 13.2, -4], curl, [12, 0, 0], [0, 10, -5]);
+  }
+  b.add("head", [-2, 10.6, -10.8], [2, 14.4, -6.4], mat(face)), b.add("head", [-1.5, 10.5, -12.2], [1.5, 13, -10.4], mat(face));
+  bald ? b.add("head", [-1.7, 14, -8.8], [1.7, 15, -6], nap) : (b.add("head", [-2.5, 13.4, -9], [2.5, 16, -5.6], curl), b.add("head", [-1.7, 13.9, -10.1], [1.7, 15.2, -8.6], curl));
   b.add("head", [-0.9, 11.7, -12.5], [0.9, 12.4, -12], flat(face[0]));
   b.add("jaw", [-1.2, 9.8, -11.6], [1.2, 10.7, -7.6], mat(face, { lift: -0.08 }));
   b.pair("head", [1.95, 12.5, -9.7], [2.1, 13.3, -8.9], flat(hex("#241c2c")));
   b.pair("earR", [2, 12.6, -8], [5, 13.6, -6.7], mat(face), [0, 0, -18], [2, 13.2, -7.4]);
-  legs(b, curl, mat(face), mat(from("#4d3f47")), 2.2);
-  return grown(name, b.boxes, frame({ leg: 6.4, fore: -3.2, hind: 4.4, wide: 2.2, knee: 3, neck: [0, 9.6, -4.6], head: [0, 12, -7], jaw: [0, 10.6, -8.2], ear: [2, 13.2, -7.4], tail: [0, 10.4, 6.6] }));
+  if (ram) {
+    // 감긴 뿔: 위로 나와 뒤로 돌아 뺨 옆으로 내려온다
+    const horn = from("#c9b28c"), ring: Paint = (t) => pick(horn, cel(t) - (((Math.floor(t.y * 1.2) + Math.floor(t.z * 1.2)) % 2 + 2) % 2 ? 0.18 : 0));
+    b.pair("head", [1.2, 14.4, -8.6], [4.2, 16.6, -6.2], ring), b.pair("head", [2.8, 14.6, -6.8], [5, 16.4, -4.2], ring), b.pair("head", [3.3, 11.4, -5.4], [5.3, 15.2, -3.5], ring), b.pair("head", [3.6, 10.2, -7.6], [5.4, 12, -4.2], ring), b.pair("head", [3.8, 10.8, -9], [5.2, 12.6, -7.4], ring);
+  }
+  legs(b, bald ? nap : curl, mat(face), mat(from("#4d3f47")), bald ? 1.9 : 2.2);
+  return b.boxes;
 };
+const sheep = (name: string, wool: Ramp, face: Ramp): ModelDef => grown(name, sheepBoxes(wool, face), sheepBones);
 // ---- 닭: 두 다리, 볏과 턱볏, 부채꼴 꼬리
 const hen = (name: string, body: Ramp, wing: Ramp, tail: Ramp, kind: "hen" | "cock" | "chick" = "hen", hackle = body): ModelDef => {
   const b = sculpt(), red = mat(from("#d8433f")), yolk = mat(from("#e9a63a")), plume = (r: Ramp): Paint => (t) => pick(r, cel(t, { low: 0.6 }) + (Math.floor(t.y * 1.1 + Math.floor(t.z * 0.9 + t.x) * 0.5) % 2 ? -0.12 : 0.04));

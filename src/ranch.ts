@@ -16,8 +16,8 @@ export const RANCH_HOUSES: House[] = [
   { model: "ranch-house", spot: [10.6, 0, 26, 0], name: "목장 주인의 집", door: [9.6, 28.8] },
 ];
 export const RANCH_FOLKS: Folk[] = [
-  { id: "marta", name: "마르타", x: 25.7, z: 20.2, yaw: Math.PI, shop: "ranch", lines: ["어서 와. 동물이 보고 싶으면 울타리 안으로 들어가도 돼.", "닭장이나 외양간을 지으면 마음에 드는 아이를 데려가렴.", "건초를 손에 들고 있으면 양도 염소도 따라온단다."] },
-  { id: "finn", name: "핀", x: 34.6, z: 26.4, yaw: E, lines: ["닭들은 모이만 보면 정신없이 달려와.", "울타리 문은 놓으면 저절로 닫혀. 그래서 양이 나간 적이 없지.", "비가 와도 양은 끄떡없어. 털이 두껍거든."] },
+  { id: "marta", name: "마르타", x: 25.7, z: 20.2, yaw: Math.PI, shop: "ranch", lines: ["어서 와. 동물이 보고 싶으면 울타리 안으로 들어가도 돼.", "닭은 닭장에, 염소와 양은 외양간에 산단다. 집부터 지어 두렴.", "건초를 손에 들고 있으면 양도 염소도 따라온단다."] },
+  { id: "finn", name: "핀", x: 34.6, z: 26.4, yaw: E, lines: ["닭들은 모이만 보면 정신없이 달려와.", "울타리 문은 놓으면 저절로 닫혀. 그래서 양이 나간 적이 없지.", "비가 와도 양은 끄떡없어. 염소는 질색하지만."] },
 ];
 /** 울타리를 두른 곳: 이름, 넓이, 사는 동물과 수, 문이 난 자리 (남쪽이나 북쪽 울타리의 x). */
 interface Pen { name: string; x0: number; z0: number; x1: number; z1: number; foe: Zone["foe"]; max: number; gate: number; side: "n" | "s" }

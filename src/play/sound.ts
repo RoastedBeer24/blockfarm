@@ -222,7 +222,7 @@ export class Sound {
   }
   // ---- 야생동물
   /** 우는 소리. 까마귀는 쉰 소리로 두세 번, 고라니는 비명처럼 길게, 멧돼지는 콧김, 곰은 낮은 으르렁. */
-  cry(kind: "crow" | "gorani" | "boar" | "bear" | "cock" | "cluck" | "cackle" | "chick", near: number): void {
+  cry(kind: "crow" | "gorani" | "boar" | "bear" | "cock" | "cluck" | "cackle" | "chick" | "goat" | "sheep", near: number, size = 1): void {
     const was = this.near;
     this.near = near;
     const later = (s: number, f: () => void) => setTimeout(() => { const w = this.near; (this.near = near), f(), (this.near = w); }, s * 1000);
@@ -235,7 +235,11 @@ export class Sound {
       for (const [s, a, b2, len] of [[0, 520, 640, 0.13], [0.17, 640, 700, 0.12], [0.33, 760, 1020, 0.26], [0.62, 1000, 560, 0.62]]) later(s, () => (this.tone(len, a, b2, 0.14, "sawtooth"), this.tone(len, a * 2.01, b2 * 1.98, 0.05, "square"), this.air(len, a * 2.4, b2 * 2, 0.14, 2)));
     } else if (kind === "cluck") for (const s of [0, 0.16, 0.4]) later(s, () => (this.tone(0.07, 430, 300, 0.11, "triangle"), this.air(0.05, 1300, 800, 0.12, 2)));
     else if (kind === "cackle") for (const [s, k] of [[0, 1], [0.15, 1], [0.3, 1.05], [0.46, 1.7]]) later(s, () => (this.tone(k > 1.5 ? 0.26 : 0.09, 460 * k, (k > 1.5 ? 380 : 340) * k, 0.12, "sawtooth"), this.air(0.08, 1500, 900, 0.14, 2)));
-    else if (kind === "chick") for (const s of [0, 0.14, 0.34]) later(s, () => this.tone(0.07, 2300, 2900, 0.07, "triangle"));
+    else if (kind === "goat" || kind === "sheep") {
+      // 매애: 떨리는 소리가 길게 내려온다. 새끼일수록 높다
+      const k = (kind === "goat" ? 1.25 : 0.85) / Math.max(0.5, size), n = kind === "goat" ? 6 : 8;
+      for (let i = 0; i < n; i++) later(i * 0.085, () => (this.tone(0.075, (400 - i * 9) * k, (350 - i * 9) * k, 0.12 - i * 0.008, "sawtooth"), this.tone(0.075, (800 - i * 18) * k, (710 - i * 18) * k, 0.035, "square"), this.air(0.06, 1300 * k, 900 * k, 0.08, 2)));
+    } else if (kind === "chick") for (const s of [0, 0.14, 0.34]) later(s, () => this.tone(0.07, 2300, 2900, 0.07, "triangle"));
     else if (kind === "boar") for (const s of [0, 0.17, 0.42]) later(s, () => (this.tone(0.13, 104, 66, 0.3, "sawtooth"), this.air(0.14, 520, 240, 0.4, 1.4)));
     else {
       // 낮게 깔리다 크게 포효한다

@@ -26,7 +26,7 @@ export type Coat = "ground" | "grass" | "ever" | "leaf" | "blossom" | "brush" | 
 /** 잎이 지지 않는 나무와 덤불. */
 export const EVER = new Set<string>(["olive", "juniper", "holly", "orange", "lemon", "kumquat", "tea", "coffee", "cacao"]);
 const cropCoat = (id: string): Coat => (isCrop(id) && (CROPS[id].form === "tree" || CROPS[id].form === "shrub") && !EVER.has(id) ? "leaf" : "plain");
-export const coatOf = (name: string): Coat => name === "bed-coop" || name === "bed-egg" || name === "bed-coopfeed" || name.startsWith("bed-coopwall") || name === "bed-coopleaf" ? "inner" : name.startsWith("crop-") ? cropCoat(name.slice(5).replace(/-mid$/, "")) : name === "tree-0" ? "ever" : name === "tree-1" ? "leaf" : name === "tree-blossom" ? "blossom" : name === "tuft" || name === "reed" ? "grass" : name === "flower" || name === "lily" ? name : name === "bush" || name === "branch" || name.startsWith("weed") ? "brush" : "plain";
+export const coatOf = (name: string): Coat => name === "bed-egg" || /^bed-(coop|barn)(?!roof)/.test(name) ? "inner" : name.startsWith("crop-") ? cropCoat(name.slice(5).replace(/-mid$/, "")) : name === "tree-0" ? "ever" : name === "tree-1" ? "leaf" : name === "tree-blossom" ? "blossom" : name === "tuft" || name === "reed" ? "grass" : name === "flower" || name === "lily" ? name : name === "bush" || name === "branch" || name.startsWith("weed") ? "brush" : "plain";
 /** 겨울이면 잎이 지는 나무인가. */
 export const BARE = new Set(["tree-1", "tree-blossom"]);
 /** 철이 지나면 사라지는 것(꽃, 물 위의 잎)을 그림자와 테두리에서도 줄인다. */

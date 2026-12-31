@@ -3,6 +3,7 @@ import { become, type Creature, type CreatureDef, CREATURES } from "./creatures"
 import type { Item } from "./items";
 import { type Body, dirOf, type Life, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { NATURE } from "./matter";
+import { owned } from "./stock";
 import type { World } from "./world";
 
 /** 한 번에 달아나는 거리, 먹이를 든 사람에게 다가가 서는 거리, 따라가던 사람을 잊는 거리. */
@@ -68,12 +69,14 @@ export const beast = {
       }
     } else if (f.hen && f.mood === "idle") {
       if (f.t >= f.wait && this.thinks()) return this.henAct(b, f);
+    } else if (f.stock && f.mood === "idle") {
+      if (f.t >= f.wait && this.thinks()) return this.stockAct(b, f);
     } else if (f.mood === "idle" && f.t >= f.wait && this.thinks()) {
       const [x, z] = this.stroll(b, f), way = this.roams(f, x, z) || !this.roams(f, b.x, b.z) ? this.route(b, x, z, 1) : null;
       way ? go("walk", way) : become(f, "idle", 0.5);
     }
     if (f.mood !== "walk" && f.mood !== "run") return;
-    if (!f.path?.length || (lure && near < HEEL)) return become(f, "idle", f.mood === "run" ? 0.8 : f.hen ? (this.housed(b.x, b.z) || this.clock > 1100 ? 0.15 : 1.5 + this.dice() * 4) : 2 + this.dice() * 4);
+    if (!f.path?.length || (lure && near < HEEL)) return become(f, "idle", f.mood === "run" ? 0.8 : owned(f) ? (this.housed(b.x, b.z) || this.clock > 1100 ? 0.15 : 1.5 + this.dice() * 4) : 2 + this.dice() * 4);
     // 먹이를 든 사람이 멀면 서둘러 온다
     let rest = Math.hypot(f.path[0][0] - b.x, f.path[0][1] - b.z);
     for (let i = 1; lure && i < f.path.length; i++) rest += Math.hypot(f.path[i][0] - f.path[i - 1][0], f.path[i][1] - f.path[i - 1][1]);

@@ -6,6 +6,7 @@ import { calm } from "./matter";
 import { seasonOf } from "./season";
 import { isShed, outOf, SHEDS } from "./shed";
 import { type Body, KINDS, type Life, type Player, TICK, yawOf } from "./types";
+import { COST, isHerd, owned, RACK, ROOM } from "./stock";
 import type { World } from "./world";
 
 export interface Hen {
@@ -50,7 +51,7 @@ export const poultry = {
   flock(this: World): Body[] { return this.solid.filter((b) => b.life?.hen && b.gone <= 0); },
   /** 닭 한 마리가 더 들어갈 닭장. most까지 산다. 오기로 한 닭도 셈한다. */
   spare0(this: World, most: number, wait = true): Body | undefined {
-    const all = this.flock(), coming = wait ? this.comers.length : 0;
+    const all = this.flock(), coming = wait ? this.comers.filter((c) => !c.kind).length : 0;
     let left = coming;
     for (const s of this.sheds) {
       if (s.gone > 0 || !s.nests) continue;
@@ -60,18 +61,20 @@ export const poultry = {
     }
     return undefined;
   },
-  /** 목장의 닭을 데려올 수 없는 까닭. 빈 글이면 된다. */
+  /** 목장의 동물을 데려올 수 없는 까닭. 빈 글이면 된다. */
   adoptNote(this: World, b: Body): string {
+    if (isHerd(b.kind)) { const cost = COST[b.kind][b.life?.male ? 1 : 0]; return !this.sheds.some((s) => s.gone <= 0 && s.fix!.name === "barn") ? "농장에 외양간을 먼저 짓는다" : !this.stall(ROOM) ? `외양간에 자리가 없다. 한 채에 ${ROOM}마리까지 데려온다` : this.money < cost ? `${cost}골드가 필요하다` : ""; }
     const cost = b.life?.male ? PRICE.cock : PRICE.hen;
     return !this.sheds.some((s) => s.gone <= 0 && s.nests) ? "농장에 닭장을 먼저 짓는다" : !this.spare0(BUY) ? `닭장에 자리가 없다. 한 채에 ${BUY}마리까지 데려온다` : this.money < cost ? `${cost}골드가 필요하다` : "";
   },
-  /** 목장에서 고른 닭을 산다. 다음 날 아침 닭장에 와 있다. */
+  /** 목장에서 고른 동물을 산다. 다음 날 아침 닭장이나 외양간에 와 있다. */
   adopt(this: World, p: Player, b: Body): void {
-    if (!b.life?.kept || b.life.hen || b.gone > 0) return;
+    if (!b.life?.kept || owned(b.life) || b.gone > 0) return;
     const no = this.adoptNote(b);
     if (no) return void this.events.push({ type: "lack", who: p.id, need: no });
-    this.money -= b.life.male ? PRICE.cock : PRICE.hen;
-    this.comers.push({ coat: b.life.coat ?? 0, male: !!b.life.male }), (b.gone = 1e9);
+    const herd = isHerd(b.kind) ? b.kind : undefined;
+    this.money -= herd ? COST[herd][b.life.male ? 1 : 0] : b.life.male ? PRICE.cock : PRICE.hen;
+    this.comers.push({ coat: b.life.coat ?? 0, male: !!b.life.male, ...(herd && { kind: herd }) }), (b.gone = 1e9);
     // 빈자리는 다음 날 채워진다
     const z = this.zones[b.life.zone];
     if (z) z.t = 1e9;
@@ -216,8 +219,8 @@ export const poultry = {
         }
       });
     }
-    const came = this.comers;
-    this.comers = [];
+    const came = this.comers.filter((c) => !c.kind);
+    this.comers = this.comers.filter((c) => c.kind);
     for (const q of came) {
       const s = this.spare0(BUY);
       if (!s) { this.comers.push(q); continue; }
@@ -227,10 +230,10 @@ export const poultry = {
   },
   /** 쓰다듬는다. 하루에 한 번 친해진다. */
   petHen(this: World, p: Player, b: Body): void {
-    const h = b.life?.hen;
+    const h = b.life?.hen ?? b.life?.stock;
     if (!h) return;
     if (!h.pet) (h.pet = true), (h.love = Math.min(20, h.love + 1.5));
-    if (!h.seat) become(b.life!, "idle", 1.6), (b.life!.path = []);
+    if (!b.life!.hen?.seat) become(b.life!, "idle", 1.6), (b.life!.path = []);
     this.events.push({ type: "petted", who: p.id, target: b.id });
   },
   /** 둥지의 계란을 꺼낸다. */
@@ -240,10 +243,10 @@ export const poultry = {
     p.bag.egg += n.eggs.length, this.gain(p, "farm", n.eggs.length * 2), this.events.push({ type: "collected", who: p.id, n: n.eggs.length });
     (n.eggs = []), (n.hen = undefined), (n.since = undefined);
   },
-  /** 모이통을 채운다. */
+  /** 모이통이나 건초통을 채운다. */
   fillFeed(this: World, p: Player, x: number, z: number): void {
-    const s = this.housed(x, z), n = s?.nests ? Math.min(p.bag.feed, FEEDER - (s.feed ?? 0)) : 0;
+    const s = this.housed(x, z), n = s?.feed !== undefined ? Math.min(p.bag[s.nests ? "feed" : "hay"], (s.nests ? FEEDER : RACK) - s.feed) : 0;
     if (n <= 0) return;
-    (p.bag.feed -= n), (s!.feed = (s!.feed ?? 0) + n);
+    (p.bag[s!.nests ? "feed" : "hay"] -= n), (s!.feed = (s!.feed ?? 0) + n);
   },
 };

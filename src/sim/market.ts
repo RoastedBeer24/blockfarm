@@ -8,7 +8,7 @@ import type { World } from "./world";
 export const SHOPS: Record<ShopId, { name: string; /** 늘 파는 것과 값. */ stock: [Item, number][]; /** 제철 씨앗도 판다. */ seeds?: boolean; /** 치료해 준다. */ cure?: boolean }> = {
   store: { name: "잡화점", seeds: true, stock: [["compost", 15], ["straw", 5], ["rope", 15], ["torch", 15], ["flint", 20], ["arrow", 4], ["jar", 25], ["pail", 30]] },
   clinic: { name: "진료소", cure: true, stock: [["potion", 40], ["manaPotion", 40], ["warmPotion", 30]] },
-  ranch: { name: "목장 매대", stock: [["hay", 8], ["feed", 6], ["coopPlan", 120], ["rope", 15], ["pail", 30]] },
+  ranch: { name: "목장 매대", stock: [["hay", 8], ["feed", 6], ["shears", 60], ["coopPlan", 120], ["barnPlan", 250], ["rope", 15], ["pail", 30]] },
 };
 /** 의자의 높이. */
 const SEAT = 0.54;

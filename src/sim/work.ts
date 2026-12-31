@@ -7,6 +7,8 @@ import { warming } from "./items";
 import { fits, HOE, isItem, type Job, JOBS, supply } from "./jobs";
 import { isShed, outOf, SHEDS } from "./shed";
 import { FEEDER, HATCH } from "./poultry";
+import { owned, RACK, TANK } from "./stock";
+import { inWood, WOOD_KEYS } from "./woods";
 import { CAN, DASH, type Liquid, POOL, POUR } from "./stuff";
 import { type Body, type Deed, dirOf, type Found, type Input, isBrush, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
 import { TOOLS } from "./weapons";
@@ -14,6 +16,8 @@ import { BIN, ROTS } from "./manure";
 import { STROKES } from "./channel";
 import { HAND, isTile } from "./tiles";
 import type { World } from "./world";
+/** 젖을 받을 양동이. 무슨 나무든 된다. */
+const TAGS_PAIL = WOOD_KEYS.map((w) => inWood("pail", w));
 export const work = {
   equip(this: World, p: Player, i: number): void {
     if (p.tool === i) return;
@@ -236,20 +240,26 @@ export const work = {
     const wood = FUELS.filter((k) => p.bag[k] > 0), food = RAW.find((k) => p.bag[k] > 0), grip = p.grip, seed = isItem(grip) && (!!ITEM[grip].seed || !!ITEM[grip].bed) && p.bag[grip] > 0, can = grip === "can", reap = grip === null && TOOLS[p.tool].tool === "sickle";
     // 빈 그릇을 고르고 있으면 뜰 수 있는 곳에서 뜨기가 먼저다
     const cup = p.hold < 0 ? this.inBag(p) : null, dip = !!cup && !!this.canDraw(p), tub = cup && this.tub(p, cup);
-    for (const b of this.solid) if (b.life?.kept && b.kind === "chicken" && b.gone <= 0 && !b.by) {
-      const no = b.life.hen ? "" : this.adoptNote(b);
-      put(near(b.x, b.z, b.r, 0.95) + (b.life.hen?.pet ? 0.7 : 0.12), b, [b.life.hen ? o("pet", b) : o("adopt", b, !no, no)]);
+    for (const b of this.solid) if (b.life?.kept && b.gone <= 0 && !b.by) {
+      // 도구가 없으면 쓰다듬은 뒤에 까닭을 알려 준다
+      const mine = owned(b.life), no = mine ? "" : this.adoptNote(b), done = (b.life.hen ?? b.life.stock)?.pet, ripe = this.ripe(b), pail = TAGS_PAIL.some((k) => p.bag[k] > 0);
+      put(near(b.x, b.z, b.r, 0.95) + (done && !ripe ? 0.7 : 0.12), b, mine ? [ripe && (b.kind === "goat" ? o("milk", b, pail, "양동이가 있어야 한다") : o("shear", b, p.bag.shears > 0, "양털 가위가 있어야 한다. 목장에서 판다")), !(ripe && done && !(b.kind === "goat" ? pail : p.bag.shears > 0)) && o("pet", b)] : [o("adopt", b, !no, no)]);
     }
-    // 닭장 안의 둥지와 모이통
+    // 건물 안의 둥지, 먹이통, 물통, 헌 짚
     const den = this.sheds.length ? this.housed(p.x, p.z) : undefined, plan = den && SHEDS[den.fix!.name];
-    if (den?.nests && plan) {
-      den.nests.forEach((n, i) => {
+    if (den && plan) {
+      den.nests?.forEach((n, i) => {
         if (!n.eggs.length) return;
         const [x, z] = outOf(den, plan.nests![i][0], plan.nests![i][1]), sat = n.hen !== undefined && this.bodies[n.hen].life?.hen?.seat?.why === "brood", left = n.hen !== undefined ? Math.max(1, HATCH - (this.day - n.since!)) : 0;
         put(near(x, z, 0.3, 1), null, [o("collect", null, !sat, `품고 있다. ${left}일 뒤 아침에 깬다`)], { kind: "nest", x, z, r: 0.3, name: "둥지", id: String(i) });
       });
-      const [x, z] = outOf(den, ...plan.feeder!), full = (den.feed ?? 0) >= FEEDER;
-      put(near(x, z, 0.3, 0.8), null, [o("feed", null, !full && p.bag.feed > 0, full ? "가득하다" : "모이가 없다. 목장에서 판다")], { kind: "feeder", x, z, r: 0.3, name: "모이통" });
+      const [x, z] = outOf(den, ...plan.feeder!), food = den.nests ? "feed" as const : "hay" as const, full = (den.feed ?? 0) >= (den.nests ? FEEDER : RACK), wide = den.nests ? 0.3 : 0.9;
+      put(near(x, z, wide, 0.8), null, [o("feed", null, !full && p.bag[food] > 0, full ? "가득하다" : `${den.nests ? "모이가" : "건초가"} 없다. 목장에서 판다`)], { kind: "feeder", x, z, r: wide, name: den.nests ? "모이통" : "건초통" });
+      if (plan.tank) {
+        const [x, z] = outOf(den, ...plan.tank), full = den.water! >= TANK - 0.5;
+        put(near(x, z, 0.8, 0.8), null, [o("tank", null, !full && p.can > 0, full ? "가득하다" : "물뿌리개가 비었다")], { kind: "tank", x, z, r: 0.8, name: "물통" });
+        if (den.dung) { const [u, v] = outOf(den, 0, 0.5); put(near(u, v, 0.5, 1.2) + 0.6, null, [o("muck", null)], { kind: "muck", x: u, z: v, r: 0.5, name: "헌 짚" }); }
+      }
     }
     for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
       if (b.by || b.kind === "grass" || b.life || Math.abs(b.y - p.y) > 1.1 || this.asleep(b)) continue;

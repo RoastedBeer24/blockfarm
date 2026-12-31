@@ -48,6 +48,7 @@ export const RECIPES: Recipe[] = [
   { make: "scare", needs: { "#plank": 2, "#fiber": 5, rope: 1 }, at: "bench", time: 1.6 },
   { make: "lamp", needs: { "#plank": 2, torch: 1, stone: 1 }, at: "bench", time: 1.4 },
   { make: "composter", needs: { "#plank": 4, rope: 1 }, at: "bench", time: 1.4 },
+  { make: "barn", needs: { barnPlan: 1, "#plank": 40, "#trunk": 6, stone: 20, rope: 4 }, at: "bench", time: 2 },
   { make: "coop", needs: { coopPlan: 1, "#plank": 24, straw: 10, stone: 8 }, at: "bench", time: 2 },
   { make: "trough", n: 3, needs: { "#plank": 2 }, at: "bench", time: 1.1 },
   { make: "sluice", needs: { "#plank": 2, rope: 1 }, at: "bench", time: 1.2 },

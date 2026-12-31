@@ -18,10 +18,10 @@ export const frame = (f: Frame): BoneDef[] => [
     { name: `hind${s}`, parent: "body", pivot: [k, f.leg + 0.2, f.hind] }, { name: `hock${s}`, parent: `hind${s}`, pivot: [k, f.knee, f.hind + 0.2] },
   ] as BoneDef[]; }),
 ];
-const bones = frame({ leg: 6.4, fore: -3.2, hind: 4.4, wide: 2.1, knee: 3, neck: [0, 9.6, -4.6], head: [0, 13, -6.6], jaw: [0, 11.6, -7.4], ear: [2, 14, -6.4], tail: [0, 10.4, 6.4] });
+export const goatBones = frame({ leg: 6.4, fore: -3.2, hind: 4.4, wide: 2.1, knee: 3, neck: [0, 9.6, -4.6], head: [0, 13, -6.6], jaw: [0, 11.6, -7.4], ear: [2, 14, -6.4], tail: [0, 10.4, 6.4] });
 const horn = from("#8d7a68"), hoof = from("#4d3f47"), nose = from("#b08a80"), strap = from("#a8433f"), brass = from("#e6b34a");
-/** 염소의 몸. 털빛 둘을 받는다: 바탕과 얼룩. */
-const goatBoxes = (fleece: Ramp, brown: Ramp) => {
+/** 염소의 몸. 털빛 둘을 받는다: 바탕과 얼룩. 숫염소는 뿔이 크고 수염이 길다. */
+export const goatBoxes = (fleece: Ramp, brown: Ramp, billy = false) => {
 const b = sculpt();
 /** 털: 옆구리에 밝고 어두운 털 뭉치가 드문드문 섞이고, 등에는 갈색 얼룩이 있다. */
 const fur: Paint = (t) => {
@@ -43,13 +43,19 @@ b.add("head", [-2.1, 11.6, -9.4], [2.1, 15.6, -5], face);
 b.add("head", [-1.6, 11.8, -11.6], [1.6, 14, -9.2], face);
 b.add("head", [-1.2, 12.9, -11.9], [1.2, 13.7, -11.4], mat(nose));
 b.add("jaw", [-1.3, 10.9, -11], [1.3, 11.9, -7.4], mat(fleece));
-b.add("jaw", [-0.6, 8.9, -10], [0.6, 11, -8.8], mat(fleece));
+b.add("jaw", billy ? [-0.9, 6.6, -10.2] : [-0.6, 8.9, -10], [billy ? 0.9 : 0.6, 11, -8.6], mat(fleece));
 // 눈은 작고 옆에 붙어 있다
 b.pair("head", [2.05, 13.7, -8.4], [2.2, 14.6, -7.5], flat(hex("#3a2338")));
 b.pair("earR", [1.9, 13.6, -6.9], [4.9, 14.5, -5.7], (t) => pick(t.ny < -0.5 ? nose : brown, cel(t)), [0, 0, -16], [2, 14, -6.3]);
 // 뿔: 뒤로 휘어 넘어간다
-b.pair("head", [0.5, 15.3, -7.2], [1.7, 17.4, -6], mat(horn), [24, 0, 0], [1.1, 15.4, -6.6]);
-b.pair("head", [0.6, 17, -6.3], [1.6, 18.6, -5.3], mat(horn), [58, 0, 0], [1.1, 17, -5.8]);
+if (billy) {
+  b.pair("head", [0.3, 15.2, -7.8], [2.1, 19, -5.8], mat(horn), [18, 0, -8], [1.1, 15.4, -6.8]);
+  b.pair("head", [0.9, 18.4, -6.6], [2.5, 22, -4.9], mat(horn), [52, 0, -10], [1.6, 18.6, -5.8]);
+  b.pair("head", [1.6, 20.2, -3.3], [2.9, 23, -2], mat(horn, { lift: 0.1 }), [92, 0, -12], [2.2, 20.4, -2.8]);
+} else {
+  b.pair("head", [0.5, 15.3, -7.2], [1.7, 17.4, -6], mat(horn), [24, 0, 0], [1.1, 15.4, -6.6]);
+  b.pair("head", [0.6, 17, -6.3], [1.6, 18.6, -5.3], mat(horn), [58, 0, 0], [1.1, 17, -5.8]);
+}
 // ---- 다리
 for (const [top, low, z, z1] of [["foreR", "shinR", -3.2, -3.2], ["hindR", "hockR", 4.3, 4.6]] as const) {
   b.pair(top, [1, 2.8, z - (z > 0 ? 1.5 : 1.1)], [3.2, 7, z + (z > 0 ? 1.3 : 1.1)], fur);
@@ -73,10 +79,12 @@ const anims: AnimDef[] = [
   { name: "graze", length: 2.4, loop: "loop", tracks: { neck: { rot: [[0, -72, 0, 0], [0.6, -76, 5, 0], [1.2, -72, 0, 0], [1.8, -76, -5, 0], [2.4, -72, 0, 0]] }, head: { rot: [[0, 22, 0, 0], [0.3, 30, 0, 0], [0.6, 22, 0, 0], [1.2, 22, 0, 0], [1.5, 30, 0, 0], [1.8, 22, 0, 0], [2.4, 22, 0, 0]] }, jaw: { rot: [0, 0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.4].map((t, i) => [t, i % 2 ? -12 : 0, 0, 0] as Key) }, tail: { rot: [[0, 0, 0, 0], [1.1, 0, 0, 12], [1.3, 0, 0, -12], [1.5, 0, 0, 0], [2.4, 0, 0, 0]] } } },
   gait("walk", 0.9, 24, 34, 0.35, [0, 0.5, 0.75, 0.25], { neck: { rot: [[0, 0, 0, 0], [0.225, -4, 0, 0], [0.45, 0, 0, 0], [0.675, -4, 0, 0], [0.9, 0, 0, 0]] }, ...ears(0.9, 8) }),
   gait("run", 0.42, 46, 60, 1.3, [0, 0.12, 0.55, 0.45], { neck: { rot: [[0, -14, 0, 0], [0.21, -4, 0, 0], [0.42, -14, 0, 0]] }, tail: { rot: [[0, -40, 0, 0], [0.42, -40, 0, 0]] }, ...ears(0.42, 26) }),
+  // 통에 고개를 대고 먹거나 마신다
+  { name: "munch", length: 1.6, loop: "loop", tracks: { neck: { rot: [[0, -34, 0, 0], [0.8, -38, 0, 0], [1.6, -34, 0, 0]] }, head: { rot: [[0, 4, 0, 0], [0.4, 9, 0, 0], [0.8, 4, 0, 0], [1.2, 9, 0, 0], [1.6, 4, 0, 0]] }, jaw: { rot: [0, 0.2, 0.4, 0.6, 0.8, 1, 1.2, 1.4, 1.6].map((t, i) => [t, i % 2 ? -10 : 0, 0, 0] as Key) }, tail: { rot: [[0, 0, 0, 0], [0.5, 0, 0, 12], [0.8, 0, 0, -12], [1.1, 0, 0, 0], [1.6, 0, 0, 0]] } } },
   // 다리를 접고 엎드려 쉰다
   { name: "down", length: 3, loop: "loop", tracks: { body: { pos: [[0, 0, -4.2, 0], [3, 0, -4.2, 0]], scale: [[0, 1, 1, 1], [1.5, 1.03, 1.02, 1], [3, 1, 1, 1]] }, neck: { rot: [[0, -34, 14, 0], [1.5, -38, 14, 0], [3, -34, 14, 0]] }, ...Object.fromEntries(["R", "L"].flatMap((s) => [[`fore${s}`, { rot: [[0, 78, 0, 0], [3, 78, 0, 0]] }], [`shin${s}`, { rot: [[0, -150, 0, 0], [3, -150, 0, 0]] }], [`hind${s}`, { rot: [[0, 70, 0, 0], [3, 70, 0, 0]] }], [`hock${s}`, { rot: [[0, -146, 0, 0], [3, -146, 0, 0]] }]])) } },
 ];
-const goat: ModelDef = { name: "goat", bones, boxes: goatBoxes(from("#efe6d6"), from("#b98a5e")), anims, density: 2 }, goat1: ModelDef = { ...goat, name: "goat-1", boxes: goatBoxes(from("#8b6c5a"), from("#5a4540")) };
+const goat: ModelDef = { name: "goat", bones: goatBones, boxes: goatBoxes(from("#efe6d6"), from("#b98a5e")), anims, density: 2 }, goat1: ModelDef = { ...goat, name: "goat-1", boxes: goatBoxes(from("#8b6c5a"), from("#5a4540")) };
 /** 염소와 같은 동작을 하는 네발짐승. */
 export const grown = (name: string, boxes: ModelDef["boxes"], frame: BoneDef[]): ModelDef => ({ name, bones: frame, boxes, anims, density: 2 });
 /** 염소와 같은 길이의 네 다리. */

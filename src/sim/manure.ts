@@ -11,7 +11,7 @@ export const BIN = 30, SCOOP = 5, ROT = 3;
 /** 재가 더하는 추가 수확의 가능성. */
 export const ASHY = 0.35;
 /** 퇴비통에 넣을 수 있는 것. 흔한 것부터다. */
-export const ROTS: Item[] = ["fiber", "straw", ...(Object.keys(CROPS) as Crop[]).map((k) => CROPS[k].item as Item).sort((a, b) => ITEM[a].price - ITEM[b].price)];
+export const ROTS: Item[] = ["litter", "fiber", "straw", ...(Object.keys(CROPS) as Crop[]).map((k) => CROPS[k].item as Item).sort((a, b) => ITEM[a].price - ITEM[b].price)];
 /** 밭에 펴는 물건인가. 네모로 끌어 편다. */
 export const spreads = (k: Item): boolean => !!ITEM[k].rich || ITEM[k].tile === "mulch";
 /** 4분의 1 줄어든 날. 적어도 하루는 준다. */

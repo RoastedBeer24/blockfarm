@@ -1,4 +1,5 @@
 // 밭과 하루: 일구고, 심고, 거두고, 밤이 지나면 자란다. World에 붙는 함수들이다.
+import { type Herd, owned, petName } from "./stock";
 import { isPipe } from "./channel";
 import { maxMana } from "./spells";
 import { isGain, owns, TOOLS } from "./weapons";
@@ -296,8 +297,8 @@ export const farm = {
     this.merge();
     for (const q of this.zones) q.t = 1;
     const n0 = this.events.length;
-    this.henDawn();
-    const henNews = this.events.slice(n0), called = (t: string) => henNews.flatMap((e) => (e.type === t && "target" in e ? [this.bodies[e.target].life!.hen!.name] : [])), hens = { came: called("arrived"), hatched: henNews.reduce((a, e) => a + (e.type === "hatched" ? e.n : 0), 0), broods: called("broods") };
+    this.henDawn(), this.stockDawn();
+    const henNews = this.events.slice(n0), called = (t: string) => henNews.flatMap((e) => (e.type === t && "target" in e ? [petName(this.bodies[e.target])] : [])), hens = { came: called("arrived"), hatched: henNews.reduce((a, e) => a + (e.type === "hatched" ? e.n : 0), 0), broods: called("broods"), expects: called("expects"), births: henNews.flatMap((e) => (e.type === "birth" ? [[petName(this.bodies[e.target]), e.n] as [string, number]] : [])) };
     (this.streams = []), (this.films = []);
     this.puddles = this.puddles.filter((q) => q.spring);
     for (const q of this.puddles) (q.burn = q.ice = 0), (q.r = q.spring!);
@@ -324,7 +325,7 @@ export const farm = {
       }
     }
     this.orders = [];
-    this.events.push({ type: "dawn", day: this.day, why, fallen, sold, lost, came, guest, ...((hens.came.length || hens.hatched || hens.broods.length) && { hens }) });
+    this.events.push({ type: "dawn", day: this.day, why, fallen, sold, lost, came, guest, ...((hens.came.length || hens.hatched || hens.broods.length || hens.expects.length || hens.births.length) && { hens }) });
   },
   /** 저장할 것만 뽑는다. */
   save(this: World): Save {
@@ -355,6 +356,10 @@ export const farm = {
       flock: (() => {
         const all = this.flock(), at = (id?: number) => (id === undefined ? undefined : all.findIndex((b) => b.id === id)), coops = this.sheds.filter((s) => s.gone <= 0 && s.nests);
         return { hens: all.map((b) => ({ ...spot(b), y: undefined, coat: b.life!.coat ?? 0, male: !!b.life!.male, left: b.left, hen: { ...b.life!.hen!, seat: undefined, goal: undefined, mum: at(b.life!.hen!.mum), home: coops.findIndex((s) => s.id === b.life!.hen!.home) } })), coops: coops.map((s) => ({ x: s.x, z: s.z, feed: s.feed ?? 0, nests: s.nests!.map((n) => ({ eggs: n.eggs.map((e) => [...e] as [number, 0 | 1]), hen: at(n.hen), since: n.since })) })), comers: this.comers.map((c) => ({ ...c })) };
+      })(),
+      barns: (() => {
+        const all = this.herds(), at = (id?: number) => (id === undefined ? undefined : all.findIndex((b) => b.id === id)), l = this.sheds.filter((s) => s.gone <= 0 && s.water !== undefined);
+        return { herds: all.map((b) => ({ ...spot(b), y: undefined, kind: b.kind as Herd, coat: b.life!.coat ?? 0, male: !!b.life!.male, left: b.left, stock: { ...b.life!.stock!, goal: undefined, mum: at(b.life!.stock!.mum), home: l.findIndex((s) => s.id === b.life!.stock!.home) } })), sheds: l.map((s) => ({ x: s.x, z: s.z, feed: s.feed ?? 0, water: n3(s.water!), dung: s.dung ?? 0 })) };
       })(),
       decor: this.pieces.map((q) => [q.k, n3(q.x), n3(q.z), n3(q.turn)]),
       mended: [...this.mended],
@@ -463,13 +468,18 @@ export const farm = {
       for (const z of this.zones) if (z.kept) z.t = 0;
       for (const [kind, x, z, left, zone] of q.herd) if (isCreature(kind)) { const b = this.add(kind, x, z, this.walls.land(x, z)); (b.life = born(x, z, zone, 1, 0)), (b.left = Math.min(b.hp, left)); }
     }
-    for (const b of this.solid) if (b.life?.hen) b.gone = 1e9;
+    for (const b of this.solid) if (owned(b.life)) b.gone = 1e9;
     this.comers = (q.flock?.comers ?? []).map((c) => ({ ...c }));
     if (q.flock) {
       const coops = q.flock.coops.map((c) => { const s = this.housed(c.x, c.z); if (s?.nests) (s.feed = c.feed), (s.nests = c.nests.map((n) => ({ ...n, eggs: n.eggs.map((e) => [...e] as [number, 0 | 1]) }))); return s; });
       const hens = q.flock.hens.map((c) => { const b = this.hatch0(c.x, c.z, c.hen.day, -1, c.coat, c.male); (b.life!.hen = { ...c.hen, home: coops[c.hen.home]?.id ?? -1 }), (b.left = Math.min(b.hp, c.left)); return b; });
       hens.forEach((b, i) => { const m = q.flock!.hens[i].hen.mum; b.life!.hen!.mum = m === undefined || m < 0 ? undefined : hens[m]?.id; });
       for (const s of coops) for (const n of s?.nests ?? []) (n.hen = n.hen === undefined || n.hen === null || n.hen < 0 ? undefined : hens[n.hen]?.id), n.hen === undefined && (n.since = undefined);
+    }
+    if (q.barns) {
+      const l = q.barns.sheds.map((c) => { const s = this.housed(c.x, c.z); if (s?.water !== undefined) Object.assign(s, { feed: c.feed, water: c.water, dung: c.dung }); return s; });
+      const herds = q.barns.herds.map((c) => { const b = this.raise0(c.kind, c.x, c.z, c.stock.day, -1, c.coat, c.male); (b.life!.stock = { ...c.stock, home: l[c.stock.home]?.id ?? -1 }), (b.left = Math.min(b.hp, c.left)); return b; });
+      herds.forEach((b, i) => { const m = q.barns!.herds[i].stock.mum; b.life!.stock!.mum = m === undefined || m === null || m < 0 ? undefined : herds[m]?.id; });
     }
     // 높은 땅에서 저장했으면 높은 땅에서 깨어난다 (높이를 적지 않던 저장도)
     if (q.who) Object.assign(p, back(q.who)), (p.y = this.walls.floor(p.x, p.z, Math.max(q.who.y ?? 0, this.walls.land(p.x, p.z)))), this.clear(p);

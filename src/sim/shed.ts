@@ -18,9 +18,13 @@ export interface ShedDef {
   salvage: [Item, number][];
   /** 닭장: 둥지와 횃대의 자리와 높이, 모이통의 가운데. */
   nests?: [number, number, number][]; perch?: [number, number, number][]; feeder?: [number, number];
+  /** 외양간: 물통의 가운데와, 엎드려 자는 자리들. 문이 두 짝인가. */
+  tank?: [number, number]; beds?: [number, number][]; pair?: boolean;
 }
 export const SHEDS: Record<string, ShedDef> = {
   coop: { w: 5, d: 3, door: [-1, 0.56], tall: 1.95, roof: 2.05, inside: [[0.15, -1.28, 2.28, -0.74, 0.6], [-2.28, -1.28, -0.35, -0.46, 0.7], [1.86, -0.45, 2.28, 0.85, 0.42]], salvage: [["plank", 12], ["straw", 5], ["stone", 4]], nests: [[0.53, -0.93, 0.27], [1.21, -0.93, 0.27], [1.89, -0.93, 0.27]], perch: [...[-2, -1.6, -1.2, -0.8].map((x): [number, number, number] => [x, -0.56, 0.49]), ...[-1.8, -1.4, -1, -0.6].map((x): [number, number, number] => [x, -0.87, 0.725])], feeder: [2.07, 0.2] },
+  // 외양간: 뒷벽에 건초통과 물통, 양옆에 짚을 깐 잠자리
+  barn: { w: 7, d: 5, door: [0, 0.95], pair: true, tall: 2.3, roof: 2.4, inside: [[-2.95, -2.28, -0.05, -1.72, 0.85], [0.6, -2.28, 2.95, -1.72, 0.55]], salvage: [["plank", 20], ["trunk", 3], ["stone", 10], ["rope", 2]], feeder: [-1.5, -2], tank: [1.78, -2], beds: [[-2.6, 0], [2.6, 0], [-2.6, 1.45], [2.6, 1.45], [-1.45, 0.75], [1.45, 0.75], [-1.5, 1.85], [1.5, 1.85]] },
 };
 /** 벽의 바깥 끝과 두께. */
 const EDGE = 0.08, THICK = 0.14;
@@ -80,8 +84,8 @@ export const shed = {
   foldShed(this: World, p: Player, b: Body): void {
     if (b.gone > 0 || b.state.burn > 0) return;
     if (!this.vacant(b)) return void this.events.push({ type: "lack", who: p.id, need: "안에 있는 것을 먼저 내보낸다" });
-    // 둥지의 계란과 남은 모이는 가방으로 돌아온다
-    (p.bag.egg += b.nests?.reduce((a, n) => a + n.eggs.length, 0) ?? 0), (p.bag.feed += b.feed ?? 0);
+    // 둥지의 계란, 남은 모이와 건초, 헌 짚은 가방으로 돌아온다
+    (p.bag.egg += b.nests?.reduce((a, n) => a + n.eggs.length, 0) ?? 0), (p.bag[b.nests ? "feed" : "hay"] += b.feed ?? 0), (p.bag.litter += b.dung ?? 0);
     this.pullTile(p, b);
   },
   /** 무너진 자리에 재료의 절반이 남는다. */

@@ -6,6 +6,7 @@ import { canLift, dents, NATURE, soft } from "./matter";
 import { away, type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
 import { isShed } from "./shed";
+import { owned } from "./stock";
 import { sinks } from "./soak";
 import type { World } from "./world";
 
@@ -63,7 +64,7 @@ export const hoist = {
   /** 손댈 수 있는 것인가: 움직이는 물건이거나, 들 수 있는 붙박이거나, 큰 작물이다. */
   graspable(this: World, b: Body): boolean {
     if (b.gone > 0 || b.by) return false;
-    if (b.life?.kept && !b.life.hen) return false;
+    if (b.life?.kept && !owned(b.life)) return false;
     if (b.giant) return true;
     if (isShed(b)) return false;
     if (isTile(b)) return b.state.burn <= 0;

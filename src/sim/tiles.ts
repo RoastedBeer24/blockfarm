@@ -38,6 +38,7 @@ export const TILES: Record<string, TileDef> = {
   wheel: { joins: "pipe", shore: 1.25, mat: "wood", hp: 90, mass: 45, h: 1.15, post: 0.4, arm: 0 },
   composter: { rots: true, mat: "wood", hp: 50, mass: 14, h: 0.72, post: 0.36, arm: 0 },
   // 닭장: 다섯 칸에 세 칸. 짜임새는 shed.ts에 있다
+  barn: { mat: "wood", hp: 320, mass: 120, h: 3.4, post: 2.5, arm: 0 },
   coop: { mat: "wood", hp: 200, mass: 60, h: 2.6, post: 1.5, arm: 0 },
   // 밭에 깐 짚. 물건은 짚(straw) 그대로다
   mulch: { flat: true, mat: "straw", hp: 6, mass: 1, h: 0.08, post: 0, arm: 0 },
@@ -138,7 +139,7 @@ export const tiles = {
     b.left = b.hp;
     d.holds ? (b.fill = { liquid: "water", kg: 0, leak: 0 }) : delete b.fill;
     d.rots ? (b.brew = []) : delete b.brew;
-    home && SHEDS[name].nests ? ((b.nests = SHEDS[name].nests!.map(() => ({ eggs: [] }))), (b.feed = 0)) : (delete b.nests, delete b.feed);
+    if (home) (b.feed = 0), SHEDS[name].nests && (b.nests = SHEDS[name].nests!.map(() => ({ eggs: [] }))), SHEDS[name].tank && ((b.water = 0), (b.dung = 0));
     wood ? (b.wood = wood) : delete b.wood;
     this.link(cx, cz);
     return b;

@@ -1,4 +1,5 @@
 // 하기: 가리킨 것과 고르는 판, 살피기, 누른 것을 입력으로 옮기기(read).
+import { ADULT, COST, type Herd, isHerd, petName, RIPE, WEAN } from "../sim/stock";
 import { GROWN, HATCH, PRICE, YOUNG } from "../sim/poultry";
 import { isShed, SHEDS } from "../sim/shed";
 import { fair, familyOf, speciesOf } from "../sim/creatures";
@@ -66,7 +67,7 @@ function nameOf(b: Body): string {
 export function options0(w: World): Option[] {
   const { list, target, place: q } = w.offers(w.me, undefined, ringMark);
   return list.map((o) => {
-    const b = o.target, name = o.deed === "adopt" ? `${b!.life!.male ? "수탉" : "암탉"} 데려오기 (${b!.life!.male ? PRICE.cock : PRICE.hen}골드)` : o.deed === "pet" ? `${b!.life!.hen!.name} 쓰다듬기` : o.deed === "travel" ? (q!.way === "in" ? (q!.name === "집" ? "집에 들어가기" : `${q!.name}에 들어가기`) : q!.way === "out" ? "밖으로 나가기" : `${withRo(q!.name!)} 가기`) : o.deed === "shop" ? `${SHOPS[q!.shop!].name} 물건 보기` : o.deed === "talk" ? `${withWa(q!.name!)} 이야기하기` : o.deed === "look" ? `${q?.name} 살펴보기` : o.deed === "unset" ? `${q?.name} 옮기기` : o.deed === "swing" ? (b?.fix?.name === "sluice" ? (b.open ? "마개 닫기" : "마개 열기") : b?.open ? "문 닫기" : "문 열기") : o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "그루터기 제거" : o.deed === "light" && b && b.state.burn > 0 ? "횃불에 불 옮기기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
+    const b = o.target, name = o.deed === "adopt" ? `${sexed(b!)} 데려오기 (${isHerd(b!.kind) ? COST[b!.kind][b!.life!.male ? 1 : 0] : b!.life!.male ? PRICE.cock : PRICE.hen}골드)` : o.deed === "pet" ? `${petName(b!)} 쓰다듬기` : o.deed === "travel" ? (q!.way === "in" ? (q!.name === "집" ? "집에 들어가기" : `${q!.name}에 들어가기`) : q!.way === "out" ? "밖으로 나가기" : `${withRo(q!.name!)} 가기`) : o.deed === "shop" ? `${SHOPS[q!.shop!].name} 물건 보기` : o.deed === "talk" ? `${withWa(q!.name!)} 이야기하기` : o.deed === "look" ? `${q?.name} 살펴보기` : o.deed === "unset" ? `${q?.name} 옮기기` : o.deed === "swing" ? (b?.fix?.name === "sluice" ? (b.open ? "마개 닫기" : "마개 열기") : b?.open ? "문 닫기" : "문 열기") : o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "그루터기 제거" : o.deed === "light" && b && b.state.burn > 0 ? "횃불에 불 옮기기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
     return { deed: o.deed, name, note: o.ok ? "" : o.note, ok: o.ok, target: b ?? target };
   });
 }
@@ -80,6 +81,16 @@ function daysLeft(b: Body): number {
 /** 철이 아니라 쉬는 과일나무. */
 const w0 = (): World => world.now!;
 const resting = (b: Body): string => { const d = ripeOn(w0(), b); return d ? `지금은 철이 아니다. 물을 주면 ${d - w0().day}일 뒤에 열린다` : "지금은 철이 아니다"; };
+/** 암수를 붙인 이름. */
+const sexed = (b: Body): string => { const m = b.life!.male; return b.kind === "goat" ? (m ? "숫염소" : "암염소") : b.kind === "sheep" ? (m ? "숫양" : "암양") : m ? "수탉" : "암탉"; };
+/** 기르는 염소와 양: 이름, 나이, 오늘의 형편, 젖과 털. */
+function stockNote(b: Body): string[] {
+  const w = w0(), h = b.life!.stock!, age = w.oldOf(b), kind = b.kind as Herd, mum = h.mum === undefined ? undefined : w.bodies[h.mum].life?.stock, left = RIPE[kind] - h.grown, gives = age >= ADULT && (kind === "sheep" || !b.life!.male), what = kind === "goat" ? "젖" : "털";
+  return [h.name, `${sexed(b)}. ${age < WEAN ? `젖먹이. ${WEAN - age}일 뒤 젖을 뗀다` : age < ADULT ? `${ADULT - age}일 뒤 다 자란다` : "다 자랐다"}`,
+    ...(mum ? [`${mum.name}의 새끼`] : []), ...(h.due !== undefined ? [`새끼를 배고 있다. ${Math.max(1, h.due - w.day)}일 뒤에 낳는다`] : []),
+    `${h.fed || h.out > 90 ? "배가 부르고" : "배가 고프고"} ${h.drunk ? "물도 마셨다" : "아직 물을 마시지 않았다"}`,
+    ...(gives ? [left <= 0 ? `${what}이 다 찼다` : `잘 먹고 마시면 ${left}일 뒤 ${what}이 찬다`] : []), ...(w.barnOf(h) ? [] : ["돌아갈 외양간이 없다"]), h.love >= 8 ? "사람을 아주 잘 따른다" : h.love >= 3 ? "사람을 알아본다" : "아직 낯을 가린다"];
+}
 /** 기르는 닭: 이름, 암수와 나이, 오늘의 형편. */
 function henNote(b: Body): string[] {
   const w = w0(), h = b.life!.hen!, age = w.ageOf(b), i = w.broodAt(b), s = w.coopOf(h), mum = h.mum === undefined ? undefined : w.bodies[h.mum].life?.hen;
@@ -92,6 +103,7 @@ function describe(b: Body): string[] {
   const s = b.state, out = [`${nameOf(b)}${b.fixed ? "" : ` ${kg(b.mass)}`}`];
   if (b.life?.soak && b.life.full > 0.15) out.push(LIQUIDS[b.life.soak].into.about);
   else if (b.life?.hen) out.splice(0, 9, ...henNote(b));
+  else if (b.life?.stock) out.splice(0, 9, ...stockNote(b));
   else if (b.life) out.push(speciesOf(b).about, `${familyOf(b).name}. ${familyOf(b).about}`), b.life.mood === "down" && out.push("쓰러져 쉬고 있다. 조금 있으면 일어난다");
   else out.push(ABOUT[b.mat]);
   if (b.gem) out[1] = b.gem === "spark" ? "치면 번개가 튄다. 물을 타고 번지니 젖은 몸으로 가까이 서면 위험하다" : "치면 냉기가 퍼져 불을 끄고 물을 얼린다";
