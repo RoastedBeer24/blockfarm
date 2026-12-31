@@ -31,6 +31,7 @@ import { creatures } from "./creatures";
 import { route } from "./route";
 import { aloft, fowl } from "./fowl";
 import { brawl } from "./brawl";
+import { market } from "./market";
 import { mason } from "./mason";
 import { raid } from "./raid";
 import { type Gap, type Guest, type Track, visits } from "./visits";
@@ -43,7 +44,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...market, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -94,6 +95,8 @@ export class World {
   places: Place[] = [];
   bed: { x: number; z: number } | null = null;
   seed = 7;
+  /** 모든 지역을 합친 땅의 끝. wide와 deep은 농장만의 넓이다. */
+  span: [number, number] = [0, 0];
   drops = 0;
   walls: Walls;
   thick = new Map<number, Thicket[]>();
@@ -127,9 +130,9 @@ export class World {
   /** 시간이 흐르면 달라지는 풀 (타거나, 젖었거나, 다시 자라는). */
   busy = new Set<Body>();
 
-  constructor(map: { gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; liquid: Liquid }[] }) {
+  constructor(map: { /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {
     this.tillable = map.tillable ?? (() => true);
-    (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null), (this.seasons = !!map.seasons), (this.wide = map.w), (this.deep = map.h);
+    (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null), (this.seasons = !!map.seasons), (this.wide = map.w), (this.deep = map.h), (this.span = map.span ?? [map.w, map.h]);
     this.places = map.places ?? [];
     this.springs = [...(map.wells ?? []), ...this.places.filter((q) => q.kind === "well")];
     const door = this.places.find((q) => q.kind === "door");
@@ -137,7 +140,7 @@ export class World {
     for (const q of map.springs ?? []) this.puddles.push({ id: ++this.wells, ...q, t: 1e9, spring: q.r });
     for (const q of this.pond?.rounds ?? []) this.puddles.push({ id: ++this.wells, x: q.x, z: q.z, r: q.r, liquid: "water", t: 1e9, spring: q.r, pond: true });
     this.zones = (map.zones ?? []).map((q) => ({ ...q, t: 0.5 }));
-    this.walls = new Walls(map.blocks, map.w, map.h, map.high, !!map.edge);
+    this.walls = new Walls(map.blocks, ...this.span, map.high, !!map.edge);
     (this.gaps = map.gaps ?? []), (this.edge = map.edge ?? null), (this.moved = map.moved ?? []);
     for (const t of map.thickets ?? []) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       const k = (Math.floor(t.z) + j) * 1000 + Math.floor(t.x) + i;
@@ -246,6 +249,7 @@ export class World {
   // ------------------------------------------------------------------ 사람
   step(p: Player, i: Input): void {
     if (p.down) {
+      if (p.sit) ([p.x, p.z] = p.sit.back), (p.sit = null);
       p.speed = 0;
       // 뛰다가 쓰러졌으면 땅까지 떨어진다
       const floor = this.under(p.x, p.z, p.y);
@@ -255,6 +259,7 @@ export class World {
     }
     // 자리에서 일어난다
     if (p.bed && (Math.hypot(i.mx, i.mz) > 0.3 || i.use || i.roll || i.jump || i.grab || i.shove || i.skill >= 0 || i.power || (i.deed && i.deed !== "sleep"))) p.bed = false;
+    if (p.sit && this.seated(p, i)) return;
     // 누른 것은 멈춘 동안에도 기억한다
     p.grip = i.item;
     if (i.grab) p.mark = i.mark;

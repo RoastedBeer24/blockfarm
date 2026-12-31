@@ -9,16 +9,16 @@ import { SKILLS } from "../sim/growth";
 import { ARTS } from "../sim/arts";
 import { JOBS } from "../sim/jobs";
 import { CAN } from "../sim/stuff";
-import { herd, NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, rills, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now, withEul } from "./core";
+import { controls, fountain, herd, NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, rills, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now, withEul } from "./core";
 import { read } from "./acts";
 import { dress } from "./room";
 import { number, say, peruse } from "./panel";
-import { net, settleGrass, nightfall, guide } from "./flow";
+import { autosave, net, settleGrass, nightfall, guide } from "./flow";
 import { moving } from "./folk";
 import { rest, fixAt, scarOf, bareNow, LEAVES, SOOT, treeAt, sooty, RIME, gust, FAERIE, HOLY, SPELLS, HUE, rays, growing, wild, sprig, peeked } from "./field";
 
 /** 그 높이의 웅덩이에 물결을 일으킨다. */
-export const ripple = (x: number, y: number, z: number, power: number) => (y > RISE / 2 ? above : pools).ripple(x, z, power), rippleAt = (x: number, y: number, z: number, power: number) => (POND?.wet(x, z) ? pondView!.ripple(x, z, power) : ripple(x, y, z, power));
+export const ripple = (x: number, y: number, z: number, power: number) => (fountain?.ripple(x, y, z, power) ? void 0 : (y > RISE / 2 ? above : pools).ripple(x, z, power)), rippleAt = (x: number, y: number, z: number, power: number) => (POND?.wet(x, z) ? pondView!.ripple(x, z, power) : ripple(x, y, z, power));
 
 /** 연못에 손이나 그릇을 담근 자리의 물결. */
 const dabble = (x: number, z: number): void => { if (POND && POND.edge(x, z) < 0.2) for (let i = 0; i < 3; i++) rippleAt(x + Math.cos(i * 2.1) * 0.2 * i, 0, z + Math.sin(i * 2.1) * 0.2 * i, 1.6 - i * 0.3); };
@@ -176,7 +176,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "frost") fx.frost(e.x, e.z, e.r), sound.frost();
     else if (e.type === "boom") fx.boom(e.x, e.z), sound.boom(), (now.shake = 0.22), (now.shakeX = 0.6), (now.shakeZ = 1);
     else if (e.type === "shatter") fx.ice(body(e.target).x, 0.6, body(e.target).z), sound.smash(true);
-    else if (e.type === "ate") sound.eat(), number(p.x, p.z, `+${e.amount}`, "heal", p.y);
+    else if (e.type === "ate") sound.eat(), (e.amount || ITEM[e.item].mana) && number(p.x, p.z, `+${e.amount || ITEM[e.item].mana}`, "heal", p.y);
     else if (e.type === "lack") say(e.need === "씨앗" ? "심을 씨앗이 없다" : e.need);
     else if (e.type === "swap") {
       sound.lift(), muted || void dress();
@@ -287,6 +287,15 @@ function advance(w: World, inputs: Map<number, Input>): void {
       const hint = { charge: "멧돼지가 땅을 긁는다. 달려오면 옆으로 피한다", gore: "", maul: "곰이 일어섰다. 뒤로 물러난다", swipe: "곰이 앞발을 든다. 두 번 휘두른다", roar: "곰이 성났다", pounce: "곰이 몸을 낮춘다. 달려와 덮친다" }[e.act];
       if (hint && Math.hypot(b.x - p.x, b.z - p.z) < 8) once(e.target, e.act) && say(hint, 3);
     }
+    else if (e.type === "sat") { const who = w.players.find((q) => q.id === e.who); if (who) sound.lift(); if (e.who === p.id) say("움직이면 일어난다", 2.5); }
+    else if (e.type === "travel") {
+      // 먼 데로 옮겨 갔으니 그 사이를 이어 그리지 않는다
+      const who = w.players.find((q) => q.id === e.who), h = e.who === p.id ? myself : others.get(e.who);
+      if (who && h) (h.ox = who.x), (h.oy = who.y), (h.oz = who.z);
+      if (e.who === p.id) (now.veil = 1), view.set(p.x, 0.7, p.z), controls.drop(), sound.creak(true), say(e.name, 3), autosave();
+    }
+    else if (e.type === "bought") { if (e.who === p.id) sound.got(2), say(`${ITEM[e.item].name} ${e.n}개를 샀다. ${e.gold}골드`, 2.5); }
+    else if (e.type === "cured") { if (e.who === p.id) sound.got(2), fx.motes(p.x, p.y + 0.6, p.z, 10, ["#9fe08a", "#d8f5b0"]), say(`말끔히 나았다. ${e.gold}골드`, 3); }
     else if (e.type === "rebuilt") { sound.work(), sound.bump(8); for (let k = -2; k <= 2; k++) fx.dust(e.x + k * 0.3, e.z + k * 0.1, 0); if (Math.hypot(e.x - p.x, e.z - p.z) < 8) say(!e.whole ? "상한 돌담을 손봤다" : e.all ? "무너진 돌담을 모두 막았다. 이제 멧돼지와 곰만 들이받으러 온다" : "무너진 돌담을 고쳤다. 이쪽으로는 들어오지 못한다", 5); }
     else if (e.type === "batter") { sound.cry(e.kind, Math.max(0.3, loudness(e.x, e.z))), sound.bump(16); for (let k = -2; k <= 2; k++) fx.dust(e.x + k * 0.3, e.z + k * 0.1, 0); say(`${NAMES[e.kind]}${e.kind === "bear" ? "이" : "가"} 고친 돌담을 ${e.fell ? "들이받아 무너뜨렸다" : "들이받다가 돌아갔다. 돌담이 상했다"}`, 6); }
     else if (e.type === "reel") { const b = body(e.target); fx.motes(b.x, b.y + b.h, b.z, 12, ["#ffe08a", "#fff4cf"]), fx.dust(b.x, b.z, b.y), sound.dull(); if (Math.hypot(b.x - p.x, b.z - p.z) < 9 && once(e.target, "reel")) say(`${NAMES[b.kind]}${b.kind === "bear" ? "이" : "가"} 비틀거린다. 지금이 칠 때다`, 3); }

@@ -113,7 +113,7 @@ export const archery = {
     for (let n = 0; n < 3; n++) {
       const x = a.x + (a.vx * TICK) / 3, y = a.y + (a.vy * TICK) / 3, z = a.z + (a.vz * TICK) / 3;
       if (!a.burn && this.pouring <= 0.25 && y < 1.7 && this.flames.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + 0.12)) a.burn = true;
-      const floor = this.walls.land(x, z), wall = x < 0.05 || z < 0.05 || x > this.wide - 0.05 || z > this.deep - 0.05 || (y > floor && this.walls.solid(x, z, y));
+      const floor = this.walls.land(x, z), wall = x < 0.05 || z < 0.05 || x > this.span[0] - 0.05 || z > this.span[1] - 0.05 || (y > floor && this.walls.solid(x, z, y));
       if (wall || (floor > a.y && y < floor)) return this.lodge(a, true);
       (a.x = x), (a.y = y), (a.z = z);
       // 불화살은 지나는 덤불과 풀에 불을 옮긴다

@@ -2,6 +2,7 @@
 // 새 일은 여기에 한 줄 더하고, 언제 할 수 있는지는 work.ts의 offers에 적는다. 한 번에 한 일만 하며, 끝나거나 끊기면 남는 것이 없다.
 import { perk } from "./calling";
 import { maxHealth } from "./growth";
+import { maxMana } from "./spells";
 import { soak } from "./matter";
 import { RECIPES } from "./craft";
 import { cooked, CROPS, type Crop, type Item, ITEM, RAW, FUELS, warming } from "./items";
@@ -72,7 +73,8 @@ export const JOBS: Record<Deed, JobDef> = {
   eat: { name: "먹기", clip: "eat", time: 0.85, at: 0.5, run: (w, p, _b, j) => {
     if (!(p.bag[j.item!] > 0)) return;
     p.bag[j.item!]--;
-    const got = Math.round(ITEM[j.item!].food! * perk(p, "feast"));
+    const d = ITEM[j.item!], got = Math.round((d.food ?? 0) * (d.drink ? 1 : perk(p, "feast")));
+    if (d.mana) p.mana = Math.min(maxMana(p), (p.mana ?? 0) + d.mana);
     p.health = Math.min(maxHealth(p), p.health + got);
     // 갓 구운 것은 몸을 데운다
     if (warming(j.item!)) (p.snug = 150), (p.cold = Math.max(0, p.cold - 0.5));
@@ -81,6 +83,9 @@ export const JOBS: Record<Deed, JobDef> = {
   ship: { name: "출하하기", clip: "open", time: 0.4, at: 0.22, near: 0.8 },
   open: { name: "열기", clip: "open", time: 0.4, at: 0.22, near: 0.85 },
   read: { name: "읽기", clip: "open", time: 0.4, at: 0.1, near: 0.8 },
+  travel: { name: "나가기", clip: "open", time: 0.62, at: 0.52, near: 0.9, run: (w, p, _b, j) => w.travel(p, j.x, j.z) },
+  sit: { name: "앉기", clip: "open", time: 0.24, at: 0.16, near: 0.6, run: (w, p, _b, j) => w.sitDown(p, j.x, j.z) },
+  shop: { name: "물건 보기" }, talk: { name: "말 걸기" }, look: { name: "살펴보기" },
   sleep: { name: "잠자기", clip: "open", time: 0.7, at: 0.45, near: 0.8, run: (w, p) => w.rest(p) },
 };
 /** 그 일의 동작과 시간. 거두기는 작물마다 다르다. */

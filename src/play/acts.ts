@@ -1,6 +1,6 @@
 // 하기: 가리킨 것과 고르는 판, 살피기, 누른 것을 입력으로 옮기기(read).
 import { fair, familyOf, speciesOf } from "../sim/creatures";
-import { type Deed, type Body, type Input, World, isBrush, level, yawOf, IDLE, RULES } from "../sim/world";
+import { type Deed, type Place, type Body, type Input, World, isBrush, level, yawOf, IDLE, RULES } from "../sim/world";
 import type { Grip } from "./input";
 import { type Fit, artAt } from "../sim/arts";
 import { type Stat, maxHealth } from "../sim/growth";
@@ -24,10 +24,11 @@ import { isTool, WIELD } from "./bag";
 import { aloft } from "../sim/fowl";
 import { TOOLS } from "../sim/weapons";
 import { kinOf } from "../sim/species";
-import { MAP } from "../maps";
-import { controls, world, sound, NAMES, kg, keyOf, withEul, ray, $, camera, view, plainText, ground, put, at, bag, toWorld, POND, now } from "./core";
+import { SHOPS } from "../sim/market";
+import { FOLKS, HOUSES, NOTES } from "../village";
+import { controls, world, sound, NAMES, kg, keyOf, withEul, withRo, withWa, ray, $, camera, view, plainText, ground, put, at, bag, toWorld, POND, now } from "./core";
 import { say, peruse } from "./panel";
-import { paused, host, station, shop } from "./flow";
+import { paused, host, station, shop, store } from "./flow";
 
 controls.onTurn = (by) => {
   // 겹쳐 있을 때 휠로 대상을 바꾼다
@@ -58,9 +59,9 @@ function nameOf(b: Body): string {
 }
 /** 지금 고른 대상으로 할 수 있는 일. 맨 위에서 시계 방향으로 놓인다. */
 export function options0(w: World): Option[] {
-  const { list, target } = w.offers(w.me, undefined, ringMark);
+  const { list, target, place: q } = w.offers(w.me, undefined, ringMark);
   return list.map((o) => {
-    const b = o.target, name = o.deed === "swing" ? (b?.fix?.name === "sluice" ? (b.open ? "마개 닫기" : "마개 열기") : b?.open ? "문 닫기" : "문 열기") : o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "그루터기 제거" : o.deed === "light" && b && b.state.burn > 0 ? "횃불에 불 옮기기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
+    const b = o.target, name = o.deed === "travel" ? `${withRo(q!.name!)} 가기` : o.deed === "shop" ? `${SHOPS[q!.shop!].name} 물건 보기` : o.deed === "talk" ? `${withWa(q!.name!)} 이야기하기` : o.deed === "look" ? `${q?.name} ${q?.kind === "house" ? "문 두드리기" : "읽기"}` : o.deed === "swing" ? (b?.fix?.name === "sluice" ? (b.open ? "마개 닫기" : "마개 열기") : b?.open ? "문 닫기" : "문 열기") : o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "그루터기 제거" : o.deed === "light" && b && b.state.burn > 0 ? "횃불에 불 옮기기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
     return { deed: o.deed, name, note: o.ok ? "" : o.note, ok: o.ok, target: b ?? target };
   });
 }
@@ -132,8 +133,9 @@ export function focus(w: World): void {
     see(b.x, b.z, b.y, plot && b.gone > 0 ? 0.05 : tree ? 3.4 : b.h * (plot ? 0.4 + 0.6 * (b.grown ?? 1) : 1), plot ? 0.45 : tree ? 0.8 : b.r + 0.1, b, () => (plot && b.gone > 0 ? [EMPTY[b.bed ?? "soil"], ...(fed(b.bed) ? ["물을 주지 않아도 된다"] : [b.moist ? "젖어 있다" : "말라 있다"]), ...(b.rich ? [RICH[b.rich]] : []), "씨앗을 들고 가리키면 심는다"] : describe(b)));
   }
   for (const l of w.loot) if (l.t < 1e8 && !far(l.x, l.z)) see(l.x, l.z, l.y, 0.4, 0.35, null, () => [ITEM[l.kind].name, ITEM[l.kind].about, "가까이 가면 줍는다"]);
+  for (const q of w.places) if (q.name && q.kind !== "well" && q.kind !== "seat" && !far(q.x, q.z)) see(q.x, q.z, 0, q.kind === "folk" ? 1.6 : 1.8, q.kind === "folk" ? 0.4 : 0.8, null, () => (q.kind === "folk" ? [q.name!, q.shop ? `${SHOPS[q.shop].name} 주인` : "마을 사람"] : q.kind === "road" ? [`${withRo(q.name!)} 가는 길`, "문을 열고 나간다"] : [q.name!, HOUSES.find((k) => k.model === q.id)?.about ?? "읽을 것이 있다"]));
   w.gaps.forEach((g, k) => see(g.x + g.dx * 1.3, g.z + g.dz * 1.3, 0, 1, 1, null, () => { const n = w.mendCost(k); return ["농장의 돌담", w.wallLeft(k) <= 0 ? `무너져 있어 야생동물이 넘어온다. 돌 ${n}개로 고친다` : n ? `들이받혀 상했다. 돌 ${n}개로 손본다` : "고쳐서 튼튼하다. 멧돼지와 곰이 들이받으면 상한다"]; }));
-  for (const q of w.places) if (q.kind === "well") see(q.x, q.z, 0, 1.6, q.r + 0.1, null, () => ["우물", "물뿌리개를 채우고, 그릇으로 뜨고, 씻을 수 있다"]);
+  for (const q of w.places) if (q.kind === "well") see(q.x, q.z, 0, 1.6, q.r + 0.1, null, () => [q.name ?? "우물", "물뿌리개를 채우고, 그릇으로 뜨고, 씻을 수 있다"]);
   see(p.x, p.z, p.y, 1.7, 0.4, null, () => [plainText(host.name) || "나", `체력 ${Math.ceil(p.health)}/${maxHealth(p)}`, ...(p.hold >= 0 ? [`${withEul(nameOf(w.bodies[p.hold]))} 들고 있다`] : []), ...(p.state.wet > 0 ? ["젖어 있다"] : []), ...(w.seasons ? [`서 있는 곳은 ${Math.round(p.feels)}도${p.cold >= 0.5 ? ". 몸이 얼어 스태미나가 느리게 찬다" : p.sweat ? ". 더워서 스태미나가 느리게 찬다" : p.snug > 0 ? ". 몸이 따뜻하다" : ""}`] : []), ...((p.state.oil ?? 0) > 0 ? ["기름이 묻었다"] : [])]);
   if (!best) {
     // 아무것도 없으면 바닥의 액체를 본다
@@ -266,6 +268,7 @@ export function read(w: World): Input {
         if (dip && pointAt && Math.hypot(pointAt[0] - dip.x, pointAt[1] - dip.z) < dip.r + 0.35) fresh && (out.deed = "draw");
         else if (deed === "place" || deed === "light") fresh && (out.deed = deed);
         else if (ok) out.deed = deed;
+        else if (fresh && def?.drink) out.eat = thing as Item;
         else if (fresh && def?.food) p.health < maxHealth(p) ? (out.eat = thing as Item) : say("체력이 이미 가득하다");
         else if (fresh && deed) say(deed === "water" ? (p.can > 0 ? "물을 줄 대상 앞에서 쓴다" : w.ice > 0 && POND ? "물뿌리개가 비었다. 곡괭이로 연못의 얼음을 깨고 채운다" : `물뿌리개가 비었다. ${POND ? "연못" : "우물이나 샘"}에서 채운다`) : deed === "till" ? "여기는 밭으로 만들 수 없다" : deed === "plant" ? cell?.note || "심을 자리를 가리킨다" : "모닥불 근처에서 쓴다");
         else if (fresh && thing === "straw") !(pointAt && w.plotAt(...pointAt)) && say("밭에 깔거나 모닥불에 넣는다");
@@ -319,6 +322,7 @@ export function read(w: World): Input {
     else if (pick && JOBS[pick.deed].uses) station.show({ target: b!, name: nameOf(b!), tab: pick.deed, tabs: uses, first: isItem(out.item) ? out.item : null });
     else if (pick?.deed === "craft") shop.show(b!.kind === "campfire" ? "fire" : (b!.kind as "bench" | "saw"));
     else if (pick?.deed === "heat") now.stoke = true;
+    else if (pick && (pick.deed === "shop" || pick.deed === "talk" || pick.deed === "look")) meet(w.offers(p, pick.deed, ringMark).place, pick.deed);
     else if (pick?.deed === "read") peruse(w, pick.target);
     else if (pick) out.deed = pick.deed;
   }
@@ -327,12 +331,20 @@ export function read(w: World): Input {
   out.heat = now.stoke;
   return out;
 }
-/** 마을로 가는 문 앞에 처음 서면 까닭을 말한다. 물러났다 오면 다시 말한다. */
-let atGate = false;
-export function gateway(w: World): void {
-  const q = MAP.rim?.set.gate?.[0], near = !!q && Math.hypot(w.me.x - q[0], w.me.z - q[2] - 1.25) < 1.5;
-  if (near && !atGate) say("마을로 가는 문이다. 아직 닫혀 있다", 4);
-  if (near || !q || Math.hypot(w.me.x - q[0], w.me.z - q[2] - 1.25) > 4) atGate = near;
+const spoken = new Map<string, number>();
+/** 마을 사람과 이야기하거나, 가게를 열거나, 문패와 게시판을 읽는다. */
+function meet(q: Place | null, deed: Deed): void {
+  if (!q) return;
+  if (deed === "shop") return store.show({ id: q.shop!, keeper: q.name! });
+  if (deed === "look") {
+    const text = NOTES[q.id!];
+    if (q.id !== "board") return say(text ? text.join(". ") : `${q.name}. ${HOUSES.find((k) => k.model === q.id)?.about ?? ""}`, 5);
+    controls.drop(), ($("#letter .win").innerHTML = `${text.map((t, i) => (i ? `<p>${t}</p>` : `<h2>${t}</h2>`)).join("")}<button>닫기</button>`), ($("#letter").hidden = false);
+    return;
+  }
+  // 말할 때마다 다음 말을 한다
+  const f = FOLKS.find((k) => k.id === q.id)!, n = spoken.get(f.id) ?? 0;
+  spoken.set(f.id, n + 1), sound.lift(), say(`${f.name}: ${f.lines[n % f.lines.length]}`, 5);
 }
 /** 손에 고른 것을 꺼내 쥘 수 있는가: 놓는 물건은 힘이 닿아야 하고, 작은 물건은 언제나 된다. 연장은 아니다. */
 export const palm = (w: World): Item | null => { const t = bag.now; return t && !isTool(t) && w.me.bag[t] > 0 && (!ITEM[t].place || w.handy(w.me, t)) ? t : null; };
@@ -373,7 +385,7 @@ export function menu(w: World): void {
   if (!open || !o.length) return void (ring.hidden = true);
   const all = w.targets(p), n = o.length, b = o[0]?.target, [cx, cy] = ringAt(w), i = Math.max(0, all.findIndex((q) => q.key === ringMark));
   hover = chosen(w, o, g);
-  const what = b ? nameOf(b) : all[i]?.key === "pool" ? ((q) => (q?.pond ? "연못" : q?.liquid === "oil" ? "고인 기름" : "샘"))(w.pool(w.me)) : all[i]?.place?.kind === "well" ? "우물" : all[i]?.place?.kind === "gap" ? "무너진 돌담" : "";
+  const what = b ? nameOf(b) : all[i]?.key === "pool" ? ((q) => (q?.pond ? "연못" : q?.liquid === "oil" ? "고인 기름" : "샘"))(w.pool(w.me)) : all[i]?.place?.kind === "well" ? all[i].place!.name ?? "우물" : all[i]?.place?.kind === "gap" ? "무너진 돌담" : all[i]?.place?.name ?? "";
   put(ring, `<div class="disc" style="background-image:${donut(n).replace(/"/g, "'")}"></div>${hover ? `<div class="disc on" style="background-image:${donut(n, o.indexOf(hover)).replace(/"/g, "'")}"></div>` : ""}` + o.map((q, k) => {
     const a = (Math.PI * 2 * k) / n, r = DONUT.mid * 2;
     return `<div class="opt${q.ok ? "" : " no"}" style="transform:translate(${Math.round(Math.sin(a) * r)}px,${Math.round(-Math.cos(a) * r)}px)">${icon(q.deed)}<span>${q.name}</span></div>`;

@@ -3,7 +3,7 @@ import { at, noise2, ramp } from "pixelfx";
 import { paint, type Pix } from "./pix";
 
 export const TILE = 32;
-export interface Land { w: number; h: number; path: [number, number][][]; field: [number, number][]; wet: (x: number, y: number) => boolean; /** 물가까지의 거리 (칸). 못 안쪽이면 음수다. */ shore?: (x: number, y: number) => number }
+export interface Land { w: number; h: number; path: [number, number][][]; field: [number, number][]; wet: (x: number, y: number) => boolean; /** 물가까지의 거리 (칸). 못 안쪽이면 음수다. */ shore?: (x: number, y: number) => number; /** 돌을 깐 칸인가. */ paved?: (x: number, z: number) => boolean }
 
 const GRASS = ramp(["#5d9a58", "#6daa5c", "#7eb962", "#90c56a", "#a5d177"]);
 const SAND = ramp(["#b98d62", "#cfa676", "#e0bd8c", "#ecd0a2", "#f6e2ba"]);
@@ -65,7 +65,7 @@ export const paintPlot = (cx: number, cy: number, has: (x: number, y: number) =>
 const SLAB = ramp(["#6f7183", "#888a9c", "#a2a3b2", "#b9bac6", "#d0d1da"]);
 const GRIT = ramp(["#8d8073", "#a09283", "#b0a292", "#bfb1a0", "#cdc1b1"]);
 /** 깐 길의 한 픽셀. 돌길은 모양이 다른 판돌이 맞물리고, 자갈길은 잔돌이 흩어져 있다. 이웃한 길끼리는 이어진다. */
-function floorPixel(x: number, y: number, kind: "pave" | "gravel", at: (cx: number, cy: number) => string | undefined): number {
+function floorPixel(x: number, y: number, kind: "pave" | "gravel", at: (cx: number, cy: number) => string | undefined, gap = SOIL[1]): number {
   const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), me = at(cx, cy) === kind;
   let d = 20;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -90,7 +90,7 @@ function floorPixel(x: number, y: number, kind: "pave" | "gravel", at: (cx: numb
     if (q < a) (b = a), (a = q), (id = rnd(gx + i, gy + j, 77));
     else if (q < b) b = q;
   }
-  if (b - a < 1.5) return e < 3 ? 0 : SOIL[1];
+  if (b - a < 1.5) return e < 3 ? 0 : gap;
   return step(SLAB, 1.7 + id * 1.7 + (b - a < 2.8 ? -0.8 : 0) + noise2(x / 5, y / 5, 78) * 0.5);
 }
 /** 길 한 칸의 그림. */
@@ -99,13 +99,16 @@ export const paintFloor = (cx: number, cy: number, kind: "pave" | "gravel", at: 
   return paint(n, n, 0, 0, (p) => p.shade(0, 0, n, n, (sx, sy) => floorPixel(cx * TILE - BRIM + Math.floor(sx), cy * TILE - BRIM + Math.floor(sy), kind, at)));
 };
 
-export function paintGround(land: Land): Pix {
+/** from부터 to까지의 줄(칸)만 칠할 수도 있다. 큰 땅을 여러 번에 나눠 칠할 때 쓴다. */
+export function paintGround(land: Land, from = 0, to = land.h): Pix {
+  // 돌을 깐 칸을 한 번만 셈해 둔다
+  const stone = land.paved ? Uint8Array.from({ length: land.w * land.h }, (_, i) => +land.paved!((i % land.w) + 0.5, Math.floor(i / land.w) + 0.5)) : null, laid = (a: number, b: number) => (stone && a >= 0 && b >= 0 && a < land.w && b < land.h && stone[b * land.w + a] ? "pave" : undefined);
   const tilled = new Set(land.field.map(([x, y]) => x + "," + y)), has = (x: number, y: number) => tilled.has(x + "," + y);
   // 길과 못은 가까운 칸에서만 픽셀마다 잰다
   const close = Array.from({ length: land.w * land.h }, (_, i) => land.path.some((l) => toLine((i % land.w) + 0.5, Math.floor(i / land.w) + 0.5, l) < 2.6)), wetland = Array.from({ length: land.w * land.h }, (_, i) => !!land.shore && land.shore((i % land.w) + 0.5, Math.floor(i / land.w) + 0.5) < 1.4);
-  return paint(land.w * TILE, land.h * TILE, 0, 0, (p) =>
-    p.shade(0, 0, land.w * TILE, land.h * TILE, (sx, sy) => {
-      const x = Math.floor(sx), y = Math.floor(sy);
+  return paint(land.w * TILE, (to - from) * TILE, 0, 0, (p) =>
+    p.shade(0, 0, land.w * TILE, (to - from) * TILE, (sx, sy) => {
+      const x = Math.floor(sx), y = Math.floor(sy) + from * TILE;
       // 풀: 넓게 번지는 밝기에, 잎이 난 자국을 드문드문
       const wide = noise2(x / 110, y / 110, 3) * 0.9 + noise2(x / 34, y / 34, 5) * 0.55;
       let g = 2 + wide + (rnd(x, y) - 0.5) * 0.35;
@@ -127,6 +130,7 @@ export function paintGround(land: Land): Pix {
       }
       const dirt = soilAt(x, y, has, land.wet);
       if (dirt) return dirt;
+      if (stone && stone[cell]) { const q = floorPixel(x, y, "pave", laid, SLAB[0]); if (q) return q; }
 
       // 흙길: 가장자리는 풀이 들쭉날쭉 파고든다
       if (!close[cell]) return grass;

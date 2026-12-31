@@ -1,6 +1,7 @@
 // 사람 그리기: 자세와 동작, 손에 든 것, 이름표, 함께 있는 사람.
 import { cooked, type Item, CROPS, ITEM, type Crop } from "../sim/items";
 import { Actor, PUSHER } from "../render/actor";
+import { FROM } from "../render/region";
 import * as THREE from "three";
 import { type Player, World, type Kind, KINDS, type Body, RULES } from "../sim/world";
 import { type Thing, WIELD, isTool } from "./bag";
@@ -199,7 +200,7 @@ export function pose(h: Hero, w: World, dt: number, k: number): void {
   // 다른 사람의 발소리와 일하는 소리는 떨어진 만큼 작게 들린다
   sound.near = hero === myself ? 1 : loudness(x, z);
   me.group.rotation.y += (((p.yaw - me.group.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * (p.act === "none" ? 18 : 45));
-  if (hero === myself) PUSHER.value.set(x, y, z, 0.8);
+  if (hero === myself) PUSHER.value.set(x - FROM.value.x, y, z - FROM.value.y, 0.8);
   // 덤불을 헤치면 잎이 떨어진다
   if (p.brush < 0.65 && p.speed > 0.4 && (hero.rustle += p.speed * dt) > 0.45) (hero.rustle = 0), sound.cut(), fx.cut(x, y + 0.2, z, 0, 0);
   // 동작도 앞 순간과 지금 사이를 잇는다. 막 시작했거나 되감았으면 지금 것을 쓴다
@@ -209,7 +210,7 @@ export function pose(h: Hero, w: World, dt: number, k: number): void {
   // 던진 것은 곧 손을 떠나므로, 들고 있을 때 가벼운 것이었는지 적어 둔다
   if (held) hero.light = held.mass < 3;
   const digging = p.job?.deed === "harvest" && !!CROPS[w.bodies[p.job.target].fix!.name as Crop]?.hoe;
-  me.sheathed = big || !!p.tow || (!p.chore && !p.job && WIELD[carried(p) as Thing] === undefined) || (reaping && p.job!.done && pt / timing(w, p.job!).time > 0.56) || (digging && p.job!.done) || (!!p.job && !reaping && !digging && p.job.deed !== "coat" && p.job.deed !== "till" && p.job.deed !== "raze") || (p.act === "throw" && !hero.light && pt < 0.3);
+  me.sheathed = !!p.sit || big || !!p.tow || (!p.chore && !p.job && WIELD[carried(p) as Thing] === undefined) || (reaping && p.job!.done && pt / timing(w, p.job!).time > 0.56) || (digging && p.job!.done) || (!!p.job && !reaping && !digging && p.job.deed !== "coat" && p.job.deed !== "till" && p.job.deed !== "raze") || (p.act === "throw" && !hero.light && pt < 0.3);
   me.hot += (Math.max(p.blade.burn > 0 ? 0.9 : 0, p.blade.hot > 0 ? 0.35 + Math.min(0.65, p.blade.hot / 12) : 0, p.act === "heat" ? p.blade.heat / 1.5 : 0) - me.hot) * Math.min(1, dt * 8);
   // 두 손으로 드는 무기를 쥐고 있으면 서고 걷는 자세가 다르다
   const bare = me.sheathed, bowing = !!p.weapon.blows[0].shot, two = !bare && p.weapon.breed && BREEDS[p.weapon.breed].stance ? `-${BREEDS[p.weapon.breed].stance}` : "";
@@ -218,6 +219,7 @@ export function pose(h: Hero, w: World, dt: number, k: number): void {
   const art = p.act === "blow" && p.move!.shot && p.move!.art ? p.move! : null, tight = art ? (pt < art.from ? Math.min(1, pt / (art.from * 0.75)) : 0) : p.act === "draw" ? Math.min(1, pt / BOW.full) : 0;
   (me.pull = tight * tight * (3 - 2 * tight)), (me.nocked = p.act === "draw" || (!!art && pt < art.from));
   if (p.down) me.drive("cook", 0.5);
+  else if (p.sit) me.play("sit", 1, 0.2);
   else if (p.act === "blow") me.drive(p.move!.clip, pt / p.move!.time);
   else if (p.act === "roll") me.drive("roll", pt / RULES.roll.time);
   else if (p.act === "shove") me.drive("shove", pt / RULES.shove.time);

@@ -41,6 +41,8 @@ export interface MapDef {
   /** 팻말에 적힌 글. */
   sign: string;
   view: { x: number; z: number };
+  /** 돌을 깐 칸인가 (마을). */
+  paved?: (x: number, z: number) => boolean;
   /** 울타리 안의 넓이 (농장). */
   inside: { x0: number; z0: number; x1: number; z1: number };
   /** 야생동물이 넘어오는 무너진 담의 틈. */

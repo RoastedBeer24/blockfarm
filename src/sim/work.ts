@@ -1,5 +1,6 @@
 // 일: 앞의 것을 알아보고, 도구로 일하고, 거두고 심고, 먹고 판다. World에 붙는 함수들이다 (world.ts가 모은다).
 import { levelOf, maxHealth } from "./growth";
+import { maxMana } from "./spells";
 import { type Bag, CROPS, FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./items";
 import { fed } from "./crops";
 import { warming } from "./items";
@@ -20,10 +21,10 @@ export const work = {
   },
   eat(this: World, p: Player, what: Item | true): boolean {
     // 추울 때는 배가 불러도 따뜻한 것을 먹어 몸을 데울 수 있다
-    const full = p.health >= maxHealth(p), chilly = p.cold > 0.02 && p.snug <= 0, may = (q: Item) => p.bag[q] > 0 && (!full || (chilly && warming(q)));
-    const k = what === true ? MEALS.find(may) ?? MEALS.find((q) => p.bag[q] > 0) : ITEM[what].food && p.bag[what] > 0 ? what : undefined;
+    const full = p.health >= maxHealth(p), chilly = p.cold > 0.02 && p.snug <= 0, may = (q: Item) => p.bag[q] > 0 && ((!!ITEM[q].food && !full) || (chilly && warming(q)) || (!!ITEM[q].mana && (p.mana ?? 0) < maxMana(p) - 0.5));
+    const k = what === true ? MEALS.find(may) ?? MEALS.find((q) => p.bag[q] > 0) : (ITEM[what].food || ITEM[what].mana) && p.bag[what] > 0 ? what : undefined;
     if (!k || !may(k)) {
-      this.events.push({ type: "lack", who: p.id, need: k ? "체력이 이미 가득하다" : "먹을 것이 없다" });
+      this.events.push({ type: "lack", who: p.id, need: k ? (ITEM[k].mana ? "마나가 이미 가득하다" : "체력이 이미 가득하다") : "먹을 것이 없다" });
       return false;
     }
     return this.start(p, { deed: "eat", target: -1, x: p.x, z: p.z, done: false, item: k });
@@ -150,6 +151,7 @@ export const work = {
   /** 출하 상자에 넣거나 씨앗을 주문한다. 값은 다음 날 아침에 셈한다. */
   trade(this: World, p: Player, t: NonNullable<Input["trade"]>): void {
     if (t.box !== undefined) return this.chestTrade(p, t);
+    if (t.shop) return this.shopTrade(p, t);
     const move = (from: Partial<Bag>, to: Partial<Bag>, k: Item) => {
       const n = t.all ? from[k] ?? 0 : Math.min(1, from[k] ?? 0);
       (from[k] = (from[k] ?? 0) - n), (to[k] = (to[k] ?? 0) + n);
@@ -226,6 +228,7 @@ export const work = {
    * 일의 첫째가 톡 눌렀을 때 하는 일이다.
    */
   targets(this: World, p: Player): Found[] {
+    if (p.sit) return [];
     const [fx, fz] = dirOf(p.yaw), found: Found[] = [];
     const near = (x: number, z: number, r: number, reach: number): number => {
       const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz), d = l - r;
@@ -288,7 +291,15 @@ export const work = {
     }
     for (const q of this.places) {
       const v = near(q.x, q.z, q.r, q.kind === "door" ? 0.8 : 1);
-      if (q.kind === "well") put(v, null, [dip && o("draw", null), p.can < CAN && o("fill", null), o("wash", null)], q);
+      if (q.kind === "well") {
+        // 마을의 분수는 추우면 언다
+        const hard = !!q.name && this.ice > 0.3, no = "얼어 있다";
+        put(v, null, [dip && o("draw", null, !hard, no), p.can < CAN && o("fill", null, !hard, no), o("wash", null, !hard, no)], q);
+      }
+      else if (q.kind === "road") put(v, null, [o("travel", null)], q);
+      else if (q.kind === "seat") put(v + 0.2, null, [!this.players.some((o) => o.sit && Math.hypot(o.sit.x - q.x, o.sit.z - q.z) < 0.1) && o("sit", null)], q);
+      else if (q.kind === "folk") put(v, null, [q.shop && o("shop", null), o("talk", null)], q);
+      else if (q.kind === "house" || q.kind === "board") put(v, null, [o("look", null)], q);
       else {
         const house = this.big.find((b) => nameOf(b) === "house"), gone = !!house && house.gone > 0;
         put(v, house ?? null, [o("sleep", null, !gone, gone ? "집이 타 버렸다" : "")], q);

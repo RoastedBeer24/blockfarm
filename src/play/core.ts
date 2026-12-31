@@ -10,6 +10,11 @@ import { Works } from "./works";
 import { Felling } from "../render/felling";
 import { Pools } from "./pools";
 import { MAP } from "../maps";
+import { AT, inTown, VILLAGE } from "../village";
+import { FROM } from "../render/region";
+import { Fountain } from "./fountain";
+import { Streetlamps } from "./streetlamps";
+import { wipe } from "../render/season";
 import { RISE, type Block } from "../sim/shape";
 import { Fx } from "./fx";
 import { Weather } from "./weather";
@@ -93,11 +98,22 @@ export const now = {
   since: 0,
   /** 카메라의 거리. */
   dist: 17,
+  /** 다른 지역으로 나설 때의 어둠 (0..1). */
+  veil: 0,
 };
 export const $ = (s: string) => document.querySelector(s) as HTMLElement;
 export const { renderer, scene, camera, follow, sun, hemi } = makeStage($("#view") as HTMLCanvasElement);
 export const farm = new Farm(true), plants = new Plants(MAX_PLOTS), works = new Works(), felling = new Felling(), pools = new Pools(0, undefined, MAP.pond?.rounds), above = new Pools(RISE, { w: W, h: H, at: (x, z) => high(x, z) > 0 }), fx = new Fx(), rills = new Rills(), weather = new Weather(), sound = new Sound();
 scene.add(farm.group, plants.group, works.group, felling.group, pools.mesh, above.mesh, fx.group, rills.group, weather.group);
+/** 마을. 농장과 같은 세상의 먼 자리에 있다 (village.ts). 시험장에는 없다. */
+export const town = MAP.id === "farm" ? new Farm(true, VILLAGE, true) : null;
+if (town) town.group.position.set(AT[0], 0, AT[1]), (town.group.visible = false), scene.add(town.group);
+/** 지금 마을을 보고 있는가. 지역이 바뀌면 그릴 것과 젖은 자국의 자리를 바꾼다. */
+export function region(x: number): boolean {
+  const on = !!town && inTown(x);
+  if (town && on !== town.group.visible) town.soil(), (town.group.visible = on), (farm.group.visible = plants.group.visible = works.group.visible = felling.group.visible = !on), FROM.value.set(on ? AT[0] : 0, on ? AT[1] : 0), pools.clear(), above.clear(), wipe();
+  return on;
+}
 export const sky = new Sky(scene, sun, hemi), bag = new BagView();
 TINT.value = sky.tint.value;
 
@@ -188,6 +204,10 @@ export function makeHero(id: number, body: Actor): Hero {
   return h;
 }
 export const myself = makeHero(1, me), others = new Map<number, Hero>();
+export const fountain = town ? new Fountain() : null;
+if (fountain) scene.add(fountain.group);
+export const streetlamps = town ? new Streetlamps() : null;
+if (streetlamps) scene.add(streetlamps.group);
 export let hero = myself;
 /** 지금 다루는 사람을 바꾼다. acting은 몸은 그대로 두고 사람만 바꾼다. */
 export const enact = (h: Hero): void => void ((hero = h), (me = h.me)), acting = (h: Hero): void => void (hero = h);
@@ -281,6 +301,9 @@ export function ground(px: number, py: number, up: number): THREE.Vector3 | null
 /** 손으로 적은 이름을 글로만 보이게 한다. */
 export const plainText = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 export const kg = (n: number) => `${Math.round(n * 10) / 10}kg`;
+/** 받침에 맞춰 로나 으로, 와나 과를 붙인다. */
+const tailOf = (t: string): number => (t.charCodeAt(t.length - 1) - 0xac00) % 28;
+export const withRo = (t: string): string => t + (tailOf(t) % 28 === 0 || tailOf(t) === 8 ? "로" : "으로"), withWa = (t: string): string => t + (tailOf(t) ? "과" : "와");
 /** 받침에 맞춰 을이나 를을 붙인다. */
 export const withEul = (t: string): string => t + ((t.charCodeAt(t.length - 1) - 0xac00) % 28 ? "을" : "를");
 export const at = new THREE.Vector3();

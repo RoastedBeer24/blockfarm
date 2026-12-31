@@ -266,7 +266,7 @@ export const objects = {
     const [fx, fz] = dirOf(p.yaw), small = b.mass < 3;
     b.x = p.x + (small ? fx * 0.35 + fz * 0.3 : 0);
     b.z = p.z + (small ? fz * 0.35 - fx * 0.3 : 0);
-    (b.x = Math.max(0.05, Math.min(this.wide - 0.05, b.x))), (b.z = Math.max(0.05, Math.min(this.deep - 0.05, b.z)));
+    (b.x = Math.max(0.05, Math.min(this.span[0] - 0.05, b.x))), (b.z = Math.max(0.05, Math.min(this.span[1] - 0.05, b.z)));
     b.y = p.y + (small ? 0.6 : 1.92);
     // 달리면 넘쳐흐른다. 기름이면 불길이 따라올 자국이 남는다
     const f = b.fill;

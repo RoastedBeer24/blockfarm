@@ -135,7 +135,7 @@ export const spells = {
     let d = 0.4;
     while (d < far && !this.walls.between(p.x, p.z, p.x + fx * (d + 0.2), p.z + fz * (d + 0.2), p.y + 0.9)) d += 0.2;
     d = Math.min(d, far);
-    return [Math.max(0.1, Math.min(this.wide - 0.1, p.x + fx * d)), Math.max(0.1, Math.min(this.deep - 0.1, p.z + fz * d))];
+    return [Math.max(0.1, Math.min(this.span[0] - 0.1, p.x + fx * d)), Math.max(0.1, Math.min(this.span[1] - 0.1, p.z + fz * d))];
   },
   /** 주문이 몬스터를 다치게 한다. */
   smite(this: World, p: Player | null, b: Body, power: number): void {
@@ -166,7 +166,7 @@ export const spells = {
       const v = Math.hypot(o.vx, o.vz), floor = this.walls.land(o.x, o.z);
       for (let n = 0; n < 4 && o.left > 0; n++) {
         const x = o.x + (o.vx * TICK) / 4, z = o.z + (o.vz * TICK) / 4;
-        if (x < 0.1 || z < 0.1 || x > this.wide - 0.1 || z > this.deep - 0.1 || this.walls.solid(x, z, o.y) || this.walls.land(x, z) > o.y) { this.strikeAt(o, null, true), (o.left = -1); break; }
+        if (x < 0.1 || z < 0.1 || x > this.span[0] - 0.1 || z > this.span[1] - 0.1 || this.walls.solid(x, z, o.y) || this.walls.land(x, z) > o.y) { this.strikeAt(o, null, true), (o.left = -1); break; }
         (o.x = x), (o.z = z), (o.left -= (v * TICK) / 4);
         if (o.vy) o.y += (o.vy * TICK) / 4;
         // 언덕에서 아래를 겨눴으면 턱을 지나 내려가고, 서리는 지나는 물을 얼린다

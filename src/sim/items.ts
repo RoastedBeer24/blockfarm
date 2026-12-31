@@ -13,6 +13,8 @@ export interface ItemDef {
   about: string;
   /** 먹으면 되찾는 체력. raw면 구울 수 있다. */
   food?: number; raw?: boolean;
+  /** 마시는 약. 되찾는 마나와, 몸을 데우는가. 배고플 때 저절로 먹는 것에는 들지 않는다. */
+  drink?: boolean; mana?: number; warm?: boolean;
   /** 땔감으로 더 타는 시간 (초). */
   fuel?: number;
   /** 땅에 놓으면 되는 물건의 종류. */
@@ -35,6 +37,9 @@ const GOODS = item({
   kebabMush: { name: "버섯 꼬치구이", price: 95, food: 75, about: "버섯 셋을 꿰어 구웠다. 향이 짙다" },
   kebabFruit: { name: "과일 꼬치구이", price: 90, food: 65, about: "과일 셋을 꿰어 구웠다. 달고 따뜻하다" },
   meat: { name: "생고기", price: 18, raw: true, about: "야생동물에게서 얻은 고기. 모닥불에 굽는다" },
+  potion: { name: "회복 물약", price: 20, food: 60, drink: true, about: "약초를 달인 붉은 물약. 마시면 상처가 아문다" },
+  manaPotion: { name: "마나 물약", price: 20, mana: 50, drink: true, about: "푸른 별꽃을 우린 물약. 마시면 마나가 찬다" },
+  warmPotion: { name: "온기 물약", price: 15, food: 10, warm: true, drink: true, about: "생강과 꿀을 넣은 물약. 마시면 몸이 한동안 따뜻하다" },
   steak: { name: "고기 구이", price: 60, food: 65, about: "모닥불에 구운 두툼한 고기" },
   feather: { name: "검은 깃털", price: 4, about: "까마귀의 깃털. 가볍고 윤이 난다" },
   hide: { name: "가죽", price: 24, about: "고라니나 멧돼지의 털가죽" },
@@ -114,8 +119,8 @@ export const RAW = ALL.filter((k) => ITEM[k].raw);
 export const FUELS = ALL.filter((k) => ITEM[k].fuel).sort((a, b) => ITEM[a].fuel! - ITEM[b].fuel!);
 /** 알아서 먹을 때의 차례: 많이 채우는 것부터. */
 /** 먹으면 몸이 데워지는 것: 갓 구운 음식. */
-export const warming = (k: Item): boolean => k === "roast" || k === "steak" || k.startsWith("kebab");
-export const MEALS = ALL.filter((k) => ITEM[k].food).sort((a, b) => ITEM[b].food! - ITEM[a].food!);
+export const warming = (k: Item): boolean => k === "roast" || k === "steak" || !!ITEM[k].warm || k.startsWith("kebab");
+export const MEALS = ALL.filter((k) => ITEM[k].food && !ITEM[k].drink).sort((a, b) => ITEM[b].food! - ITEM[a].food!);
 /** 태그에 드는 물건. */
 const veg = new Set(["root", "leaf", "fruit", "bean"]);
 export const TAGS: Record<Tag, Item[]> = {

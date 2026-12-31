@@ -83,6 +83,8 @@ export interface Input {
   /** trash는 쓰레기통에 버리고(all이면 모두), restore는 마지막에 버린 것을 도로 꺼낸다. */
   trade: { toss?: Item; trash?: Item; restore?: boolean; sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean;
     /** 보관 상자(box는 몸의 번호): 넣기, 꺼내기, 같은 것 모두 넣기, 모두 꺼내기. */
+    /** 마을 가게에서 바로 사기(n개)와, 진료소에서 치료받기. */
+    shop?: ShopId; n?: number; cure?: boolean;
     box?: number; put?: Item; take?: Item; same?: boolean; empty?: boolean } | null;
   /** 연장을 바꾼다: 다음(1)이나 앞(-1). */
   swap: number;
@@ -105,7 +107,7 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "rebuild" | "stow" | "uproot" | "lay" | "swing" | "pump" | "rot" | "dig" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
+export type Deed = "sit" | "travel" | "shop" | "talk" | "look" | "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "rebuild" | "stow" | "uproot" | "lay" | "swing" | "pump" | "rot" | "dig" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
 /** 만드는 자리: 맨손, 톱질대, 작업대, 불가. */
 export type Bench = "hand" | "saw" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
@@ -182,6 +184,8 @@ export interface Player {
   /** 오늘 쓴 종족의 힘과, 쓰러질 일을 버텼는가. */
   used?: number; gritted?: boolean;
   tow?: { id: number; dx: number; dz: number } | null;
+  /** 앉아 있는 자리와, 일어설 때 설 자리. */
+  sit?: { x: number; z: number; back: [number, number] } | null;
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
   ox?: number; oz?: number;
 }
@@ -390,6 +394,10 @@ export type Happening =
   | { type: "knock"; target: number; x: number; y: number; z: number }
   | { type: "faint" | "rise" | "vault" | "flap" | "reel"; target: number }
   | { type: "charge"; target: number; act: Attack }
+  | { type: "sat"; who: number }
+  | { type: "travel"; who: number; name: string }
+  | { type: "bought"; who: number; item: Item; n: number; gold: number }
+  | { type: "cured"; who: number; gold: number }
   | { type: "rebuilt"; x: number; z: number; whole: boolean; all: boolean }
   | { type: "batter"; kind: Guest; x: number; z: number; fell: boolean }
   | { type: "warn"; target: number; kind: Guest; act: Attack }
@@ -491,7 +499,9 @@ export type Happening =
 
 /** 하루가 끝난 까닭: 잠, 새벽 2시, 쓰러짐. */
 export type Night = "sleep" | "late" | "fell";
-export interface Place { kind: "well" | "door" | "soil" | "pool" | "gap"; x: number; z: number; r: number }
+/** 할 일이 있는 자리. road는 다른 지역으로 가는 길(to: 나설 자리와 방향), folk는 마을 사람, house는 닫힌 집, board는 읽을 것이다. */
+export interface Place { kind: "well" | "door" | "soil" | "pool" | "gap" | "road" | "folk" | "house" | "board" | "seat"; x: number; z: number; r: number; name?: string; id?: string; shop?: ShopId; to?: [number, number, number] }
+export type ShopId = "store" | "clinic";
 /** 그 높이(발이나 바닥)에서 닿는 웅덩이인가. */
 export const level = (q: Puddle, y: number): boolean => Math.abs((q.y ?? 0) - y) < 0.5;
 /** 방향과 각도: 모델은 -Z를 보므로 yaw가 0이면 -Z를 본다. */

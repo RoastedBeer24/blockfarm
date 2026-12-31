@@ -434,6 +434,19 @@ const squat = (down: number, hold: number, up: number): AnimDef["tracks"] => ({
   shinR: { rot: [[0, 0, 0, 0], [down, -96, 0, 0], [hold, -96, 0, 0], [up, 0, 0, 0], [1, 0, 0, 0]] },
   shinL: { rot: [[0, 0, 0, 0], [down, -92, 0, 0], [hold, -92, 0, 0], [up, 0, 0, 0], [1, 0, 0, 0]] },
 });
+/** 긴 의자에 앉아 있기: 허벅지를 눕히고 종아리를 내린다. 손은 무릎에 얹고 천천히 숨 쉰다. */
+const sit: AnimDef = {
+  name: "sit", length: 3, loop: "loop",
+  tracks: {
+    legR: { rot: [[0, 86, 0, 4], [3, 86, 0, 4]] }, legL: { rot: [[0, 86, 0, -4], [3, 86, 0, -4]] },
+    shinR: { rot: [[0, -82, 0, 0], [1.5, -76, 0, 0], [3, -82, 0, 0]] }, shinL: { rot: [[0, -82, 0, 0], [1.5, -86, 0, 0], [3, -82, 0, 0]] },
+    tumble: { pos: [[0, 0, -(HIP - 1.7), 0.6], [3, 0, -(HIP - 1.7), 0.6]] },
+    body: { rot: [[0, 3, 0, 0], [1.5, 0, 0, 0], [3, 3, 0, 0]] }, head: { rot: [[0, -4, 0, 0], [1.5, 0, 0, 0], [3, -4, 0, 0]] },
+    armR: { rot: [[0, 34, 4, 4], [1.5, 32, 4, 5], [3, 34, 4, 4]] }, armL: { rot: [[0, 34, -4, -4], [1.5, 32, -4, -5], [3, 34, -4, -4]] },
+    foreR: { rot: [[0, 26, 0, 0], [3, 26, 0, 0]] }, foreL: { rot: [[0, 26, 0, 0], [3, 26, 0, 0]] },
+    skirtF: { rot: [[0, 66, 0, 0], [3, 66, 0, 0]] }, skirtB: { rot: [[0, -10, 0, 0], [3, -10, 0, 0]] },
+  },
+};
 /** 당근: 두 손으로 잎을 잡고 두 번 당기다가, 몸을 젖히며 쑥 뽑아 든다. */
 const pull: AnimDef = {
   name: "pull", length: 1, loop: "once",
@@ -1069,4 +1082,4 @@ const roar: AnimDef = { name: "roar", length: 1, loop: "once", tracks: {
 } };
 /** 왼손으로 작은 단검을 던진다. */
 const toss1: AnimDef = retime(cast, "toss1", [[0, 0], [0.22, 0.17], [0.42, 0.34], [0.72, 0.6], [1, 1]]);
-export const anims: AnimDef[] = [idle, wave2, lift2, raiseUp, strum, roar, toss1, jab2, fang, behind, lunge("lunge1", 88, -10), lunge("lunge2", 100, -4), retreat, pole1, pole2, pole3, pole4, trip, quake, bash, shot("loose", 0.06), shot("longshot", 0.55), shot("fireshot", 0.55), shot("fan", 0.55), bearing(idle, "idle-fence", FENCE, 1), bearing(go("walk", 0.72, 0.8), "walk-fence", FENCE, 3), bearing(go("run", 0.5, 1.2), "run-fence", { ...FENCE, armR: [30, 0, 8] }, 6), bearing(idle, "idle-bow", ARCHER, 1), bearing(go("walk", 0.72, 0.8), "walk-bow", ARCHER, 6), bearing(go("run", 0.5, 1.2), "run-bow", ARCHER, 10), ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cast, breathe, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, great1, great2, great3, mace1, mace3, twohand(idle, "idle-two", 1), twohand(go("walk", 0.72, 0.8), "walk-two", 5), twohand(go("run", 0.5, 1.1), "run-two", 4), sweep, rise, leap, crush, hook, parry, flurry, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];
+export const anims: AnimDef[] = [idle, sit, wave2, lift2, raiseUp, strum, roar, toss1, jab2, fang, behind, lunge("lunge1", 88, -10), lunge("lunge2", 100, -4), retreat, pole1, pole2, pole3, pole4, trip, quake, bash, shot("loose", 0.06), shot("longshot", 0.55), shot("fireshot", 0.55), shot("fan", 0.55), bearing(idle, "idle-fence", FENCE, 1), bearing(go("walk", 0.72, 0.8), "walk-fence", FENCE, 3), bearing(go("run", 0.5, 1.2), "run-fence", { ...FENCE, armR: [30, 0, 8] }, 6), bearing(idle, "idle-bow", ARCHER, 1), bearing(go("walk", 0.72, 0.8), "walk-bow", ARCHER, 6), bearing(go("run", 0.5, 1.2), "run-bow", ARCHER, 10), ...stands, go("walk", 0.72, 0.8), go("run", 0.5, 1.35), swing, cast, breathe, hew1, hew2, cleave, drop, cut("cut1", 1), cut("cut2", -1), stab, roll, jump, air, plunge, shove, dash, spin, pommel, great1, great2, great3, mace1, mace3, twohand(idle, "idle-two", 1), twohand(go("walk", 0.72, 0.8), "walk-two", 5), twohand(go("run", 0.5, 1.1), "run-two", 4), sweep, rise, leap, crush, hook, parry, flurry, hurt, pull, reap, pick, snip, gather, sawing, fish, hug, dig, sprinkle, scoop, dip, wash, craft, cook, toss, coat, eat, open, drag, push, grip, hoe, sow, hurl, lob, heat, laden(idle, "hold"), laden(go("walk", 0.72, 0.7), "haul")];

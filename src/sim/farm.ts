@@ -302,7 +302,7 @@ export const farm = {
       refreshed(p);
       this.endChore(p);
       this.end(p);
-      Object.assign(p, { cold: 0, numb: false, sweat: false, snug: 0, health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), mana: maxMana(p), ward: 0, blaze: 0, tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
+      Object.assign(p, { sit: null, cold: 0, numb: false, sweat: false, snug: 0, health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), mana: maxMana(p), ward: 0, blaze: 0, tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
       if (this.bed) (p.x = this.bed.x + (this.players.indexOf(p) % 2) * 0.95), (p.z = this.bed.z + Math.floor(this.players.indexOf(p) / 2) * 0.95), this.clear(p);
     }
     // 주문한 것은 주문한 사람에게. 그 사람이 나갔으면 농장 주인이 받는다
@@ -379,8 +379,8 @@ export const farm = {
       (fixed = []), q.fixed.forEach((f, i) => this.moved[i] >= 0 && (fixed[this.moved[i]] = f));
       states = states.filter((s) => s[0] !== "r" || this.moved[s[1]] >= 0).map((s) => (s[0] === "r" ? [s[0], this.moved[s[1]], s[2], s[3]] : s));
     }
-    // 이제는 갈 수 없는 바깥에 두고 온 것은 집 앞으로 옮긴다
-    const home = <T extends { x: number; z: number }>(o: T, n = 0): T => (this.beyond(o.x, o.z) && this.bed ? { ...o, y: 0, x: this.bed.x - 1.5 + (n % 5) * 1.05, z: this.bed.z + 2 + (Math.floor(n / 5) % 4) * 1.05 } : o);
+    // 이제는 갈 수 없는 바깥에 두고 온 것은 집 앞으로 옮긴다. 다른 지역(마을)에 둔 것은 그대로 둔다
+    const home = <T extends { x: number; z: number }>(o: T, n = 0): T => ((o.x > this.wide + 9 ? this.walls.land(o.x, o.z) > 0 : this.beyond(o.x, o.z)) && this.bed ? { ...o, y: 0, x: this.bed.x - 1.5 + (n % 5) * 1.05, z: this.bed.z + 2 + (Math.floor(n / 5) % 4) * 1.05 } : o);
     let strays = 0;
     const back = <T extends { x: number; z: number }>(o: T): T => { const at = home(o, strays); return at !== o && strays++, at; };
     this.rooted().forEach((b, i) => {
@@ -460,7 +460,11 @@ export const farm = {
       if (cool) b.cool = this.n * TICK + cool;
       if (b.fix) this.busy.add(b);
     }
-    if (q.puddles) this.puddles = q.puddles.map((o) => ({ ...o, id: ++this.wells }));
+    if (q.puddles) {
+      // 나중에 생긴 지역의 못(마을의 분수)은 예전 저장에 없으므로 남긴다
+      const born = this.puddles.filter((o) => o.spring && !q.puddles!.some((k) => k.spring && Math.hypot(k.x - o.x, k.z - o.z) < 0.5));
+      this.puddles = [...q.puddles, ...born].map((o) => ({ ...o, id: ++this.wells }));
+    }
     this.loot = (q.loot ?? []).filter(([k]) => k in ITEM).map(([kind, x, z, old, n, high]) => ({ ...(old && { old }), ...(n! > 1 && { n }), id: ++this.drops, kind, ...(({ x, z }) => ({ x, z, y: Math.max(high ?? 0, this.walls.land(x, z)) }))(back({ x, z })), vx: 0, vy: 0, vz: 0, t: 1 }));
     this.events = [];
   },

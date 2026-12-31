@@ -2,19 +2,19 @@
 import { type Ramp, cel, cloth, flat, from, hash, hex, mat, on, type Paint, pick, sculpt, wood } from "./kit";
 import type { ModelDef, V3 } from "./types";
 
-type Hand = ReturnType<typeof sculpt>;
-const make = (name: string, fn: (h: Hand) => void): ModelDef => {
+export type Hand = ReturnType<typeof sculpt>;
+export const make = (name: string, fn: (h: Hand) => void): ModelDef => {
   const h = sculpt();
   fn(h);
   const bones = [{ name: "root", pivot: [0, 0, 0] as V3 }, ...(h.boxes.some((b) => b.bone === "bough") ? [{ name: "bough", parent: "root", pivot: [0, 0, 0] as V3 }] : [])];
   return { name, bones, boxes: h.boxes, anims: [], density: 2 };
 };
-const C = {
+export const C = {
   wood: from("#a9744c"), pale: from("#d9ab74"), plaster: from("#f6e8cf"), roof: from("#d9665a"), stone: from("#a7a6b8"), leaf: from("#63b257"), leaf2: from("#8cc653"),
   blossom: from("#f7b3c8"), carrot: from("#f28a3c"), red: from("#e2504d"), cabbage: from("#9fd76c"), straw: from("#ecc874"), denim: from("#5d7fc0"), glass: from("#8fd3ea"), gold: from("#f4c24a"), soil: from("#7d5240"), iron: from("#5b5f74"), moss: from("#7fae54"), crystal: from("#6fd6e8"),
 };
 const leafy = (r = C.leaf): Paint => (t) => pick(r, cel(t, { low: Math.min(3, on(t).h * 0.3) }) - (hash(Math.floor(t.x / 1.5), Math.floor(t.y / 1.5), Math.floor(t.z / 1.5)) < 0.13 ? 0.25 : 0));
-const rock: Paint = (t) => pick(C.stone, cel(t, { low: on(t).h * 0.3 }) - (hash(Math.floor(t.x / 2), Math.floor(t.y / 2), Math.floor(t.z / 2)) < 0.12 ? 0.25 : 0));
+export const rock: Paint = (t) => pick(C.stone, cel(t, { low: on(t).h * 0.3 }) - (hash(Math.floor(t.x / 2), Math.floor(t.y / 2), Math.floor(t.z / 2)) < 0.12 ? 0.25 : 0));
 
 const tree = (name: string, r: typeof C.leaf, seed: number, k: string) =>
   make(name, (h) => {

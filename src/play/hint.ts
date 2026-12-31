@@ -31,6 +31,7 @@ export function tagsOf(t: Thing): string[] {
   if (d.seed) out.push(["tree", "shrub"].includes(CROPS[d.seed].form) ? "묘목" : "씨앗", SORT_NAME[CROPS[d.seed].sort]);
   else if (isCrop(t)) out.push("작물", SORT_NAME[CROPS[t].sort]);
   else if (SORTED[t]) out.push(SORTED[t]!);
+  else if (d.drink) out.push("물약");
   else if (d.food) out.push("음식");
   else if (d.rich || k === "straw") out.push(d.rich ? "거름" : "재료");
   else if (d.bed) out.push("심는 자리");
@@ -39,7 +40,7 @@ export function tagsOf(t: Thing): string[] {
   else if (k === "chest" || k === "pail" || t === "jar" || t === "tub") out.push(k === "chest" ? "보관함" : "그릇");
   else if (d.tile || (d.place && k !== "trunk")) out.push("설치물");
   else out.push("재료");
-  if (d.food && !d.raw && !out.includes("음식")) out.push("먹을 수 있음");
+  if (d.food && !d.raw && !d.drink && !out.includes("음식")) out.push("먹을 수 있음");
   if (d.raw) out.push("구울 수 있음");
   if (d.fuel) out.push("땔감");
   if (used && !d.seed && !isCrop(t) && !out.includes("재료")) out.push("재료");
@@ -66,7 +67,9 @@ export function tell(t: Thing, w: World): { name: string; tags: string[]; about:
   }
   const heals = (n: number) => Math.round(n * perk(p, "feast")), d = ITEM[t], used = [...new Set(RECIPES.filter((r) => Object.keys(r.needs).some((k) => k === t || (isTag(k) && TAGS[k].includes(t)))).map((r) => ITEM[r.make].name))];
   facts.push(["가진 것", `${p.bag[t]}개`]);
-  if (d.food) facts.push(["먹으면", `체력 +${heals(d.food)}`]);
+  if (d.food) facts.push([d.drink ? "마시면" : "먹으면", `체력 +${d.drink ? d.food : heals(d.food)}`]);
+  if (d.mana) facts.push(["마시면", `마나 +${d.mana}`]);
+  if (d.warm) facts.push(["몸", "한동안 따뜻하다"]);
   if (d.raw) facts.push(["구우면", `${ITEM[cooked(t as Item)].name}, 체력 +${heals(ITEM[cooked(t as Item)].food!)}`]);
   if (d.fuel) facts.push(["땔감", span(d.fuel)]);
   if (d.seed) {

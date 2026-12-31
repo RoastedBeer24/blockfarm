@@ -6,6 +6,7 @@ import type { Matter } from "./matter";
 type Stuff = [kg: number, mat: Matter];
 /** 재료와 만든 것. 여기에 없는 것은 아래의 substance가 갈래로 정한다. */
 const STUFF: Partial<Record<string, Stuff>> = {
+  potion: [0.4, "clay"], manaPotion: [0.4, "clay"], warmPotion: [0.4, "clay"],
   meat: [0.9, "pulp"], steak: [0.6, "pulp"], feather: [0.01, "straw"], hide: [1.6, "pulp"], pelt: [5, "pulp"], fang: [0.03, "clay"], tusk: [0.25, "clay"], claw: [0.05, "clay"],
   gel: [0.4, "gel"], core: [0.3, "stone"], coal: [0.3, "wood"], stick: [0.35, "wood"], firewood: [1.4, "wood"], skewer: [0.05, "wood"], straw: [0.15, "straw"], fiber: [0.08, "straw"], rope: [0.4, "straw"],
   compost: [0.8, "pulp"], ash: [0.2, "pulp"], stone: [1.6, "stone"], shard: [0.25, "clay"], flint: [0.3, "stone"], arrow: [0.05, "wood"], dike: [6, "stone"], pave: [4, "stone"], gravel: [3, "stone"], lamp: [7, "iron"], pump: [8, "iron"], pot: [2, "clay"], paddy: [2, "pulp"],

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { SUN } from "../render/models";
 import { MAP } from "../maps";
+import { FROM } from "../render/region";
 import type { Puddle } from "../sim/world";
 import { NOISE, TINT } from "./water";
 
@@ -15,7 +16,7 @@ uniform vec2 uAt;
 uniform vec4 uRip[${RIPPLES}];
 uniform vec3 uSun, uTint;
 uniform sampler2D uField, uHigh, uDamp;
-uniform vec2 uLand;
+uniform vec2 uLand, uFrom;
 uniform vec3 uRound[8];
 uniform int uCount;
 uniform float uShore;
@@ -30,7 +31,7 @@ float edge(vec2 p) {
 }
 // 물이 지나가거나 마른 자리의 젖은 흙. 가장자리는 점점이 옅어진다
 vec4 damp(vec2 p) {
-  vec2 d = texture2D(uDamp, vec2(p.x, -p.y) / vec2(${LAND[0]}.0, ${LAND[1]}.0)).rg;
+  vec2 d = texture2D(uDamp, (vec2(p.x, -p.y) - uFrom) / vec2(${LAND[0]}.0, ${LAND[1]}.0)).rg;
   float n = noise(p * 9.0) * 0.5 + noise(p * 21.0) * 0.5, w = step(0.12 + n * 0.45, d.r) * (0.12 + 0.2 * d.r), o = step(0.12 + n * 0.45, d.g) * (0.16 + 0.26 * d.g);
   return o > w ? vec4(0.10, 0.07, 0.05, o) : vec4(0.08, 0.10, 0.07, w);
 }
@@ -162,7 +163,7 @@ export class Pools {
     this.melt.frustumCulled = false, this.lab.add(this.melt);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(SPAN, SPAN), new THREE.ShaderMaterial({
       vertexShader: "varying vec2 vAt; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = vec2(w.x, -w.z); gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: SURFACE, transparent: true, depthWrite: false,
-      uniforms: { uShore: { value: 1 }, uCount: { value: Math.min(8, pond.length) }, uRound: { value: Array.from({ length: 8 }, (_, i) => new THREE.Vector3(pond[i]?.x ?? 0, pond[i]?.z ?? 0, pond[i]?.r ?? 0)) }, uTime: { value: 0 }, uAt: { value: new THREE.Vector2() }, uField: { value: this.field.texture }, uHigh: { value: map }, uDamp: { value: this.damp }, uLand: { value: new THREE.Vector2(high?.w ?? 0, high?.h ?? 0) }, uSun: { value: SUN }, uTint: TINT, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } },
+      uniforms: { uFrom: FROM, uShore: { value: 1 }, uCount: { value: Math.min(8, pond.length) }, uRound: { value: Array.from({ length: 8 }, (_, i) => new THREE.Vector3(pond[i]?.x ?? 0, pond[i]?.z ?? 0, pond[i]?.r ?? 0)) }, uTime: { value: 0 }, uAt: { value: new THREE.Vector2() }, uField: { value: this.field.texture }, uHigh: { value: map }, uDamp: { value: this.damp }, uLand: { value: new THREE.Vector2(high?.w ?? 0, high?.h ?? 0) }, uSun: { value: SUN }, uTint: TINT, uRip: { value: Array.from({ length: RIPPLES }, () => new THREE.Vector4(0, 0, 99, 0)) } },
     }));
     this.mesh.rotation.x = -Math.PI / 2;
     this.mesh.renderOrder = 4;
@@ -180,8 +181,8 @@ export class Pools {
       if (m[i] && fade) (m[i] -= 1), (left = true);
       if (slow && m[i + 1]) (m[i + 1] -= 1), (left = true);
     }
-    for (const q of here) {
-      const r = (this.shown.get(q.id) ?? q.r) * 0.95, k = q.liquid === "oil" ? 1 : 0;
+    for (const o of here) {
+      const q = { x: o.x - FROM.value.x, z: o.z - FROM.value.y, r: o.r, id: o.id, liquid: o.liquid }, r = (this.shown.get(q.id) ?? q.r) * 0.95, k = q.liquid === "oil" ? 1 : 0;
       for (let z = Math.max(0, Math.floor((q.z - r) * DOTS)); z <= Math.min(h - 1, (q.z + r) * DOTS); z++) for (let x = Math.max(0, Math.floor((q.x - r) * DOTS)); x <= Math.min(w - 1, (q.x + r) * DOTS); x++)
         if (Math.hypot((x + 0.5) / DOTS - q.x, (z + 0.5) / DOTS - q.z) < r) m[(z * w + x) * 2 + k] = 200;
     }
@@ -190,6 +191,7 @@ export class Pools {
   }
   /** 방울이 떨어진 자리를 적신다. */
   dab(x: number, z: number, r: number, oil: boolean): void {
+    (x -= FROM.value.x), (z -= FROM.value.y);
     const w = LAND[0] * DOTS, h = LAND[1] * DOTS;
     for (let j = Math.floor((z - r) * DOTS); j <= (z + r) * DOTS; j++) for (let i = Math.floor((x - r) * DOTS); i <= (x + r) * DOTS; i++) if (i >= 0 && j >= 0 && i < w && j < h) { const k = (j * w + i) * 2 + (oil ? 1 : 0); this.marks[k] = Math.max(this.marks[k], 150); }
     this.moist = true;

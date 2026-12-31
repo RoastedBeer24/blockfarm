@@ -19,6 +19,9 @@ import type { Near, Shot } from "./booth";
 import { Menu } from "./menu";
 import { Station } from "./station";
 import { Workshop } from "./workshop";
+import { Store } from "./store";
+import { AT, FOLKS, FOUNTAIN, placesOf, VILLAGE } from "../village";
+import { post } from "../render/place";
 import { Hint } from "./hint";
 import { BookView } from "./book";
 import { CalendarView } from "./calendar";
@@ -28,20 +31,22 @@ import { options } from "./options";
 import { maxMana } from "../sim/spells";
 import { type Item, ITEM } from "../sim/items";
 import { dateName } from "../sim/season";
-import { controls, homeView, $, bag, START, YARD, SPRINGS, farm, plants, felling, props, gels, herd, renderer, world, ZONES, POND, PLACES, stage, works, pools, above, fx, rills, weather, lootA, scene, lootOf, myself, builds, bowls, filled, flames, bowl, look, look0, sound, view, me, now } from "./core";
+import { controls, homeView, town, $, bag, START, YARD, SPRINGS, farm, plants, felling, props, gels, herd, renderer, world, ZONES, POND, PLACES, stage, works, pools, above, fx, rills, weather, lootA, scene, lootOf, myself, builds, bowls, filled, flames, bowl, look, look0, sound, view, me, now } from "./core";
 import { dress, apply, dressDoll, booth, eye } from "./room";
 import { PHOTOS, say } from "./panel";
 import { rippleAt, tick } from "./happen";
 import { scar, leafy, growing, depths, afloat, sooty, rolled, trail, scarOf, rest } from "./field";
 
+/** 세계의 끝인 담과 문. 위로도 넘지 못한다. */
+const ENDS = /^(wall-|pillar|gate)/;
 controls.idle = () => paused();
-controls.onMenu = () => (!$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : bag.open ? bag.show("") : night ? endNight() : front.open ? front.back() : (controls.drop(), front.go("pause", false)));
+controls.onMenu = () => (store.at ? store.show(null) : !$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : bag.open ? bag.show("") : night ? endNight() : front.open ? front.back() : (controls.drop(), front.go("pause", false)));
 // 불가와 샘에는 풀이 나지 않게 자리를 넓게 잡는다
 const clear = [{ name: "사람", ...START, r: 0.6, h: 1.8 }, ...[...YARD.campfire, ...YARD.torch].map(([x, z], i) => ({ name: "모닥불", x, z, r: i < YARD.campfire.length ? 1.25 : 0.8, h: 0.9 })), ...SPRINGS.map((q) => ({ name: "샘", x: q.x, z: q.z, r: q.r, h: 0.9 }))];
 // 기름통은 물통과 같은 모델이다
 const { oil: tar, ...YARD2 } = YARD;
 const extra = Object.fromEntries(Object.entries({ ...YARD2, water: [...YARD.water, ...tar] }).map(([k, v]) => [k, v.map(([x, z, r]) => [x, 0, z, r] as [number, number, number, number])]));
-export const ready = Promise.all([farm.fill(clear, extra), plants.load(), felling.load(["tree-0", "tree-1", "tree-blossom", "tree-0!", "tree-1!", "tree-blossom!", "tree-1~", "tree-blossom~"]), dress(), ...props.map((d) => d.actor.wear([d.kind === "oil" ? "water" : d.kind])), ...gels.map((g) => g.actor.wear(["slime", "gel-slime"]))]).then(() => {
+export const ready = Promise.all([farm.fill(clear, extra), town?.fill(FOLKS.map((q) => ({ name: q.name, x: q.x, z: q.z, r: 0.5, h: 1.8 }))), plants.load(), felling.load(["tree-0", "tree-1", "tree-blossom", "tree-0!", "tree-1!", "tree-blossom!", "tree-1~", "tree-blossom~"]), dress(), ...props.map((d) => d.actor.wear([d.kind === "oil" ? "water" : d.kind])), ...gels.map((g) => g.actor.wear(["slime", "gel-slime"]))]).then(() => {
   adopt();
   // 물건과 연장의 그림은 모델에서 찍는다. 한꺼번에 준비하고, 못 찍으면 그려 둔 그림을 쓴다
   void shoot(renderer, PHOTOS).then((l) => (usePhotos(l), bag.refresh()), (err) => console.warn("아이콘", err));
@@ -50,12 +55,17 @@ export const ready = Promise.all([farm.fill(clear, extra), plants.load(), fellin
   // 나무의 잎은 높아서 밑으로 지나다니고, 뛰어 닿아도 막지 않는다
   const solid = new Map(farm.things.filter((t) => !moving.has(t.name)).map((t) => [t, (t.name.startsWith("tree") ? t.solids.filter((q) => q.lo - t.spot[1] < 1) : t.name in (MAP.rim?.set ?? {}) ? t.solids.map((q) => ({ ...q, lo: 0, hi: 99 })) : t.solids) as Block[]]));
   const soft = new Map(farm.things.filter((t) => t.name in SOFT).map((t) => [t, { x: t.x, z: t.z, r: SOFT[t.name].r * (t.spot[4] ?? 1), slow: SOFT[t.name].slow, h: Math.max(...t.solids.map((q) => q.hi)) }]));
-  const blocks = [...solid.values()].flat();
+  // 마을의 것은 부서지지 않는 벽으로만 넣는다. 자리는 세계의 좌표로 옮긴다
+  const shift = (q: Block): Block => ({ ...q, p: q.p.map(([x, z]) => [x + AT[0], z + AT[1]] as [number, number]) }), pass = new Set(["tuft", "flower"]);
+  const streets = town ? [...town.things.filter((t) => !pass.has(t.name) && !(t.name in SOFT)).flatMap((t) => ((t.name.startsWith("tree") ? t.solids.filter((q) => q.lo - t.spot[1] < 1) : ENDS.test(t.name) ? t.solids.map((q) => ({ ...q, lo: 0, hi: 99 })) : t.solids) as Block[]).map(shift)), ...FOLKS.map((q) => shift(post(q.name, q.x, 0, q.z, 0.28, 1.8).solids[0] as Block))] : [];
+  if (town) for (const t of town.things) if (t.name in SOFT) soft.set(t, { x: t.x + AT[0], z: t.z + AT[1], r: SOFT[t.name].r * (t.spot[4] ?? 1), slow: SOFT[t.name].slow, h: Math.max(...t.solids.map((q) => q.hi)) });
+  const gate = MAP.rim?.set.gate?.[0], places = town && gate ? [...PLACES, ...placesOf({ x: gate[0], z: gate[2] + 1.25 })] : PLACES;
+  const blocks = [...[...solid.values()].flat(), ...streets];
   /** 새 세상을 만든다. 화면에 남아 있던 앞 세상의 자국도 걷어 낸다. */
   build = () => {
     for (const b of blocks) b.off = false;
     for (const t of soft.values() as Iterable<{ off?: boolean }>) t.off = false;
-    const w = (world.now = new World({ w: W, h: H, high: (x, z) => high(x, z) > 0, blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, gaps: MAP.gaps, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places: PLACES, springs: SPRINGS }));
+    const w = (world.now = new World({ w: W, h: H, ...(town && { span: [AT[0] + VILLAGE.w, Math.max(H, VILLAGE.h)] as [number, number] }), high: (x, z) => (town && x > W + 20 ? VILLAGE.high(x - AT[0], z - AT[1]) : high(x, z) > 0), blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, gaps: MAP.gaps, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places, springs: town ? [...SPRINGS, { x: AT[0] + FOUNTAIN.x, z: AT[1] + FOUNTAIN.z, r: FOUNTAIN.r - 0.15, y: FOUNTAIN.y - 0.05, liquid: "water" as const }] : SPRINGS }));
     stage.blocks = blocks;
     w.join(1, START.x, START.z);
     for (const k of Object.keys(YARD) as (keyof typeof YARD)[]) for (const [x, z] of YARD[k]) w.add(k, x, z);
@@ -105,6 +115,9 @@ export const ready = Promise.all([farm.fill(clear, extra), plants.load(), fellin
   title();
   apply();
   $("#wait").remove();
+  // 마을의 땅은 메인 화면이 뜬 뒤에 그린다
+  const more = (): void => { if (!town!.paintSome(1)) setTimeout(more, 40); else town!.soil(); };
+  if (town) setTimeout(more, 600);
 });
 export let build: () => World;
 
@@ -166,7 +179,7 @@ export function autosave(): void {
 }
 addEventListener("pagehide", () => (autosave(), net.on && net.stop()));
 document.addEventListener("visibilitychange", () => document.hidden && autosave());
-export const front = new Menu(host), station = new Station(), shop = new Workshop(), hint = new Hint(), book = new BookView(), calendar = new CalendarView(), guide = new Guide();
+export const front = new Menu(host), station = new Station(), shop = new Workshop(), store = new Store(), hint = new Hint(), book = new BookView(), calendar = new CalendarView(), guide = new Guide();
 calendar.mail = () => guide.mail;
 /** 가방 창의 탭: 가방, 손으로 만드는 것, 도감, 인물. */
 function page(tab: "bag" | "craft" | "book" | "cal" | "gear" | "who"): void {
@@ -192,7 +205,7 @@ bag.onShow = (what) => {
   $("#about").hidden = $("#grid").hidden = false, ($("#bagwho").hidden = true), book.show(false, null), calendar.show(false, null), gear.show(false, null), $("#togear").classList.remove("on"), $("#tocal").classList.remove("on"), $("#towho").classList.remove("on"), $("#tobook").classList.remove("on");
   $("#bagname").classList.add("on"), $("#tocraft").classList.remove("on");
 };
-controls.onCraft = () => (front.open || world.now?.me.down || !$("#letter").hidden || night || station.at || (shop.at && shop.at !== "hand") ? 0 : shop.at ? bag.show("") : (controls.drop(), page("craft")));
+controls.onCraft = () => (store.at || front.open || world.now?.me.down || !$("#letter").hidden || night || station.at || (shop.at && shop.at !== "hand") ? 0 : shop.at ? bag.show("") : (controls.drop(), page("craft")));
 $("#tocraft").onclick = () => page("craft");
 $("#towho").onclick = () => page("who");
 $("#togear").onclick = () => page("gear");
@@ -242,7 +255,7 @@ export function enterView(w: World): void {
   void dress();
   controls.drop();
 }
-controls.onBag = () => (front.open || (world.now?.me.down && !night && !bag.open) ? 0 : !$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : night ? endNight() : (controls.drop(), bag.show(bag.open ? "" : "bag")));
+controls.onBag = () => (store.at ? store.show(null) : front.open || (world.now?.me.down && !night && !bag.open) ? 0 : !$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : night ? endNight() : (controls.drop(), bag.show(bag.open ? "" : "bag")));
 /** 하던 것을 모두 내려놓는다: 연 창, 겨누던 것, 시키려던 일. 밤이 지나거나, 쓰러지거나, 다른 세상으로 갈 때. */
 export function setDown(): void {
   now.lining = null;
@@ -250,6 +263,7 @@ export function setDown(): void {
   if (bag.open) bag.show("");
   if (station.at) station.show(null);
   if (shop.at) shop.show(null);
+  if (store.at) store.show(null);
   controls.drop();
   (now.order = null), (now.making = null), (now.sales = []), (now.raising = null);
 }
@@ -279,4 +293,4 @@ $("#night").onclick = endNight;
 /** 멈춘 때: 가방을 열었거나 밤이 지나는 중. */
 /** 세상이 멈추는가. 함께할 때는 멈추지 않는다. */
 export const frozen = () => paused() && !net.on;
-export const paused = () => !!bag.open || !$("#letter").hidden || night || front.open || !!station.at || !!shop.at;
+export const paused = () => !!bag.open || !$("#letter").hidden || night || front.open || !!station.at || !!shop.at || !!store.at;

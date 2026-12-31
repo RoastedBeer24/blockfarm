@@ -1,6 +1,6 @@
 // 농장의 바깥: 돌담 너머와 절벽 위를 메우는 숲. 보기만 하는 그림이라 불도 도구도 닿지 않는다. 멀어질수록 어두워진다.
 import * as THREE from "three";
-import { MAP } from "../maps";
+import type { MapDef } from "../maps";
 import { paintGround } from "../art/ground";
 import { scatter, type Stand } from "./actor";
 import { pixelTexture } from "./models";
@@ -12,7 +12,7 @@ export const BEYOND = 20;
 const CHUNK = 12, RISE = 1.5;
 const roll = (i: number, s: number): number => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
 /** 농장에서 얼마나 떨어진 바깥인가 (칸). 안이면 0 이하. */
-export function away(x: number, z: number): number {
+export function away(MAP: MapDef, x: number, z: number): number {
   const { x1, z1 } = MAP.inside, low = Math.max(x - x1, z - z1);
   if (!MAP.high(x, z)) return low;
   // 절벽 위: 가장 가까운 낮은 땅까지
@@ -25,7 +25,7 @@ export function away(x: number, z: number): number {
 const shade = (d: number): number => 1 - 0.5 * Math.max(0, Math.min(1, (d - 5) / 10));
 
 /** 지도 바깥의 땅. 높낮이는 지도의 규칙이 그대로 이어진다. */
-export function outland(cliff: THREE.Material): THREE.Group {
+export function outland(MAP: MapDef, cliff: THREE.Material): THREE.Group {
   const pos: number[] = [], uv: number[] = [], col: number[] = [], side: number[] = [], suv: number[] = [], g = new THREE.Group(), W = MAP.w, H = MAP.h, high = (x: number, z: number) => MAP.high(x + 0.5, z + 0.5);
   const quad = (out: number[], o2: number[], p: number[][], t: number[][]) => { for (const i of [0, 1, 2, 0, 2, 3]) out.push(...p[i]), o2.push(...t[i]); };
   for (let z = -BEYOND; z < H + BEYOND; z++) for (let x = -BEYOND; x < W + BEYOND; x++) {
@@ -57,12 +57,12 @@ export function outland(cliff: THREE.Material): THREE.Group {
 }
 
 /** 한 벌로 만든 것을 구역마다 나눈다. 화면에 들어온 구역만 그린다. */
-function split(stand: Stand, spots: Spot[]): THREE.InstancedMesh[] {
+function split(MAP: MapDef, stand: Stand, spots: Spot[]): THREE.InstancedMesh[] {
   const parts = new Map<string, number[]>(), out: THREE.InstancedMesh[] = [], m = new THREE.Matrix4(), c = new THREE.Color();
   spots.forEach((q, i) => { const k = `${Math.floor(q[0] / CHUNK)},${Math.floor(q[2] / CHUNK)}`; parts.set(k, [...(parts.get(k) ?? []), i]); });
   for (const list of parts.values()) stand.meshes.forEach((from, layer) => {
     const mesh = new THREE.InstancedMesh(from.geometry, from.material, list.length);
-    list.forEach((i, n) => { from.getMatrixAt(i, m), mesh.setMatrixAt(n, m); if (!layer) mesh.setColorAt(n, c.setScalar(shade(away(spots[i][0], spots[i][2])))); });
+    list.forEach((i, n) => { from.getMatrixAt(i, m), mesh.setMatrixAt(n, m); if (!layer) mesh.setColorAt(n, c.setScalar(shade(away(MAP, spots[i][0], spots[i][2])))); });
     (mesh.renderOrder = from.renderOrder), (mesh.castShadow = from.castShadow), (mesh.receiveShadow = from.receiveShadow);
     if (from.customDepthMaterial) mesh.customDepthMaterial = from.customDepthMaterial;
     mesh.computeBoundingSphere();
@@ -80,9 +80,10 @@ export class Rim {
   /** 자리: 이름마다. 점검 도구가 겹침을 볼 때도 쓴다. */
   spots: Record<string, Spot[]> = {};
   things: Thing[] = [];
+  constructor(private map: MapDef) {}
   /** keep은 이미 자리를 차지한 것(돌담과 문), first는 먼저 놓을 자리다. */
   async fill(keep: Thing[], first: [string, Spot][]): Promise<void> {
-    const cells = new Map<string, Thing[]>(), cell = (x: number, z: number) => `${Math.floor(x / 3)},${Math.floor(z / 3)}`;
+    const MAP = this.map, cells = new Map<string, Thing[]>(), cell = (x: number, z: number) => `${Math.floor(x / 3)},${Math.floor(z / 3)}`;
     const add = (t: Thing) => { const k = cell(t.x, t.z); cells.set(k, [...(cells.get(k) ?? []), t]); };
     const near = (t: Thing) => { const l: Thing[] = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) l.push(...(cells.get(cell(t.x + i * 3, t.z + j * 3)) ?? [])); return l; };
     keep.forEach(add);
@@ -100,7 +101,7 @@ export class Rim {
     for (const [n, s] of first) if (!road(s[0], s[2], 1.9)) await put(n, s, 0);
     const M = BEYOND - 3, sweep = async (step: number, seed: number, pick: (d: number, up: boolean, r: number, x: number, z: number) => [string, number, number] | null) => {
       for (let j = Math.floor(-M / step); j * step < MAP.h + M; j++) for (let i = Math.floor(-M / step); i * step < MAP.w + M; i++) {
-        const n = (j + 90) * 211 + i + 90, x = (i + 0.15 + roll(n, seed) * 0.7) * step, z = (j + 0.15 + roll(n, seed + 1) * 0.7) * step, d = away(x, z);
+        const n = (j + 90) * 211 + i + 90, x = (i + 0.15 + roll(n, seed) * 0.7) * step, z = (j + 0.15 + roll(n, seed + 1) * 0.7) * step, d = away(this.map, x, z);
         if (d <= 0.05) continue;
         const up = MAP.high(x, z), q = pick(d, up, roll(n, seed + 2), x, z);
         if (!q) continue;
@@ -117,13 +118,13 @@ export class Rim {
     await sweep(0.8, 21, (d, _up, r, x, z) => (road(x, z, 1.15) || d > 9 || r > 0.55 ? null : [r < 0.4 ? "tuft" : r < 0.48 ? "flower" : r < 0.52 ? "weed-1" : "stone-0", 0.85 + ((r * 31) % 1) * 0.45, 0.02]));
     for (const [n, l] of Object.entries(this.spots)) {
       const small = n === "tuft" || n === "flower";
-      if (!BARE.has(n)) this.group.add(...split(await scatter(n, l, !small, true), l));
+      if (!BARE.has(n)) this.group.add(...split(this.map, await scatter(n, l, !small, true), l));
       else {
-        this.leafy.add(...split(await scatter(n, l), l));
+        this.leafy.add(...split(this.map, await scatter(n, l), l));
         // 겨울의 빈 가지는 타서 잎이 사라진 모습과 같은 재질을 쓴다
         const b = await scatter(n, l, true, false, { stump: 0.7 });
         l.forEach((_, i) => b.char(i, 0, 1)), b.settle();
-        this.bare.add(...split(b, l));
+        this.bare.add(...split(this.map, b, l));
       }
     }
     this.bare.visible = false;

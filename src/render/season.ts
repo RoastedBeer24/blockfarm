@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { MAP } from "../maps";
 import { CROPS, isCrop } from "../sim/crops";
+import { FROM } from "./region";
 
 /** 걸은 자리, 불에 녹은 자리. 칸마다 여덟 점. */
 const DOTS = 8, TW = MAP.w * DOTS, TH = MAP.h * DOTS, marks = new Uint8Array(TW * TH);
@@ -17,7 +18,7 @@ const HUES = [
   { k: 1, grass: pair("#79775f", "#b5b092"), ever: pair("#22564a", "#548f72"), leaf: [pair("#7d6a55", "#b49c7c"), pair("#7d6a55", "#b49c7c"), pair("#7d6a55", "#b49c7c")], brush: pair("#7a7058", "#b0a37c"), bloom: 0 },
 ];
 const U = {
-  uHue: { value: 0 }, uSnow: { value: 0 }, uFrost: { value: 0 }, uBloom: { value: 1 }, uPad: { value: 1 }, uTrack: { value: track }, uLand: { value: new THREE.Vector2(MAP.w, MAP.h) },
+  uHue: { value: 0 }, uSnow: { value: 0 }, uFrost: { value: 0 }, uBloom: { value: 1 }, uPad: { value: 1 }, uTrack: { value: track }, uLand: { value: new THREE.Vector2(MAP.w, MAP.h) }, uFrom: FROM,
   uGrass: { value: [new THREE.Color(), new THREE.Color()] }, uEver: { value: [new THREE.Color(), new THREE.Color()] }, uBrush: { value: [new THREE.Color(), new THREE.Color()] }, uLeaf: { value: Array.from({ length: 6 }, () => new THREE.Color()) },
 };
 /** 무엇을 어떻게 바꾸는가: 땅, 풀, 늘 푸른 나무, 잎이 지는 나무, 덤불, 꽃, 눈만 쌓이는 것. */
@@ -66,7 +67,7 @@ export function seasonal<T extends THREE.Material>(mat: T, coat: Coat, inst = tr
     const pick = coat === "leaf" || coat === "blossom" ? "vec3 loS = vOwnS < 0.34 ? uLeaf[0] : vOwnS < 0.7 ? uLeaf[2] : uLeaf[4], hiS = vOwnS < 0.34 ? uLeaf[1] : vOwnS < 0.7 ? uLeaf[3] : uLeaf[5];" : tint ? `vec3 loS = ${tint}[0], hiS = ${tint}[1];` : "";
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
       varying vec3 vAtS; varying float vUpS; varying float vOwnS;
-      uniform float uHue, uSnow, uFrost; uniform sampler2D uTrack; uniform vec2 uLand; uniform vec3 uGrass[2], uEver[2], uBrush[2], uLeaf[6];
+      uniform float uHue, uSnow, uFrost; uniform sampler2D uTrack; uniform vec2 uLand, uFrom; uniform vec3 uGrass[2], uEver[2], uBrush[2], uLeaf[6];
       float grainS(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
       float softS(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(grainS(i), grainS(i + vec2(1, 0)), f.x), mix(grainS(i + vec2(0, 1)), grainS(i + vec2(1, 1)), f.x), f.y); }`)
       .replace("#include <map_fragment>", `#include <map_fragment>
@@ -85,7 +86,7 @@ export function seasonal<T extends THREE.Material>(mat: T, coat: Coat, inst = tr
         }` : ""}
         if (uSnow > 0.0 && vUpS > ${coat === "ground" ? "0.8" : "0.55"} && vAtS.y > ${coat === "ground" ? "-0.06" : "0.1"}) {
           vec2 cellS = floor(vAtS.xz * 16.0) / 16.0;
-          float nS = softS(cellS * 0.9) * 0.55 + softS(cellS * 3.1) * 0.25 + grainS(cellS * 16.0) * 0.2, trodS = ${coat === "ground" ? "texture2D(uTrack, vAtS.xz / uLand).r" : "0.0"};
+          float nS = softS(cellS * 0.9) * 0.55 + softS(cellS * 3.1) * 0.25 + grainS(cellS * 16.0) * 0.2, trodS = ${coat === "ground" ? "texture2D(uTrack, (vAtS.xz - uFrom) / uLand).r" : "0.0"};
           // 흙길 위는 눈이 얇아 길이 어렴풋이 보인다
           float deepS = uSnow * 1.45 - nS - trodS * 1.1${coat === "ground" ? " - 0.3 * step(diffuseColor.g * 1.12, diffuseColor.r)" : ""}, heapS = floor(clamp(softS(cellS * 0.55) * 0.9 + softS(cellS * 2.3) * 0.35 - 0.15 + grainS(cellS * 16.0) * 0.12, 0.0, 1.0) * 5.0) / 5.0;
           if (deepS > 0.0) diffuseColor.rgb = mix(vec3(0.36, 0.48, 0.70), mix(vec3(0.50, 0.60, 0.78), vec3(0.62, 0.70, 0.84), heapS), clamp(deepS * 3.2 + grainS(cellS * 16.0) * 0.2, 0.0, 1.0)) * (1.0 - vec3(0.42, 0.34, 0.2) * step(0.2, trodS));
@@ -98,7 +99,7 @@ export function seasonal<T extends THREE.Material>(mat: T, coat: Coat, inst = tr
 }
 /** 눈을 밟는다. */
 export function tread(x: number, z: number, r = 0.13, k = 0.62): void {
-  const n = Math.ceil(r * DOTS), cx = x * DOTS, cz = z * DOTS;
+  const n = Math.ceil(r * DOTS), cx = (x - FROM.value.x) * DOTS, cz = (z - FROM.value.y) * DOTS;
   for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
     const a = Math.floor(cx) + i, b = Math.floor(cz) + j, d = Math.hypot(a + 0.5 - cx, b + 0.5 - cz) / DOTS;
     if (a < 0 || b < 0 || a >= TW || b >= TH || d > r + 0.06) continue;

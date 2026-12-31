@@ -22,9 +22,9 @@ import { HOT, skyOf, rangeOf } from "../sim/climate";
 import { LETTER } from "./guide";
 import { MAP } from "../maps";
 import { OWN, renderer, modelOf, $, world, bag, at, camera, me, keyOf, put, controls, ZONES, kg, weather, scene, view, now } from "./core";
-import { options0, usual, ring, aiming, douse, ringMark, setting, pointAt, palm, gateway } from "./acts";
+import { options0, usual, ring, aiming, douse, ringMark, setting, pointAt, palm } from "./acts";
 import { booth } from "./room";
-import { book, calendar, setDown, station, shop, hint, gear, guide, front, night, paused } from "./flow";
+import { book, calendar, setDown, station, shop, store, hint, gear, guide, front, night, paused } from "./flow";
 import { muted } from "./happen";
 
 /** 작물과 씨앗의 그림은 수백 가지라, 처음 보일 때 찍는다. */
@@ -157,7 +157,7 @@ export function offer(w: World): void {
   if (out) { mark = null; for (const q of ["#offer", "#focus", "#grabtag"]) $(q).hidden = true; }
   if (!!w.me.down !== now.wasDown && (now.wasDown = !!w.me.down)) setDown();
   station.draw(w);
-  gateway(w);
+  store.draw(w);
   shop.draw(w);
   hint.draw(w);
   if (!$("#bagwho").hidden) put($("#bagwho"), sheet(w));

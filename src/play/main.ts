@@ -27,9 +27,11 @@ import { pushOut } from "../sim/shape";
 import { type Pose, shoot } from "../render/icons";
 import { tell } from "./hint";
 import { SLOTS, PRESETS } from "../looks";
-import { bag, myself, controls, $, sound, world, others, enact, yard, type Prop, props, builds, scaleOf, me, hand, fx, rills, beats, bowls, VESSEL, filled, gaze, camera, at, farm, felling, works, ghosts, modelOf, scene, wellWater, sky, weather, porch, flames, lamps, FIRELIGHT, POND, pondView, view, pools, above, renderer, look, plants, stage, now } from "./core";
-import { net, build, host, settleScars, front, enterView, title, station, paused, shop, frozen, autosave, guide, ready, endNight } from "./flow";
+import { fountain, streetlamps, region, town, bag, myself, controls, $, sound, world, others, enact, yard, type Prop, props, builds, scaleOf, me, hand, fx, rills, beats, bowls, VESSEL, filled, gaze, camera, at, farm, felling, works, ghosts, modelOf, scene, wellWater, sky, weather, porch, flames, lamps, FIRELIGHT, POND, pondView, view, pools, above, renderer, look, plants, stage, now } from "./core";
+import { net, build, host, settleScars, front, enterView, title, station, paused, shop, store, frozen, autosave, guide, ready, endNight } from "./flow";
 import { setting, rotate, menu, aiming, pointAt, aimFar, aimFoe, aimYaw, ring, laid, spin, razed, ringMark, hover, shoveYaw, foreseen, focused, focus } from "./acts";
+import { townsfolk } from "./townsfolk";
+import { AT, VILLAGE } from "../village";
 import { drawRoom, shieldOn, dress, dressDoll } from "./room";
 import { say, mark, armed, hud, mailTag, offer } from "./panel";
 import { tick, rippleAt } from "./happen";
@@ -51,6 +53,7 @@ net.onWorld = (s, id, again) => {
   enterView(w), again || say("방에 들어왔다", 4);
 };
 net.onEnd = (why) => (say(why, 5), title(), front.tell(why));
+store.onTrade = (t) => (now.sales.push(t), net.on || tick());
 station.onPick = (deed, item, b) => (now.order = { deed, item, mark: `b${b.id}` });
 controls.onTwist = () => (!!setting() || (!!bag.now && !isTool(bag.now) && !!ITEM[bag.now].tile)) && !paused() && (rotate(), true);
 shop.onMake = (make, count) => (bag.open && bag.show(""), (now.making = { make, count }));
@@ -324,7 +327,16 @@ function draw(dt: number, k: number): void {
   if (!frozen()) refill(dt, w.force("snow", "blizzard"));
   sky.set(w.clock, w.seasons ? [0, 1, 0, -2][seasonOf(w.day)] : 0, weather.cloud, weather.flash, weather.white, perk(p, "night") / 2);
   sound.weather(paused() && !net.on ? 0 : w.force("rain", "storm"), paused() && !net.on ? 0 : Math.max(w.force("wind"), w.force("blizzard")));
-  porch.intensity = sky.night * 9;
+  const visiting = region(x);
+  townsfolk(w, frozen() ? 0 : dt, visiting);
+  if (fountain && (fountain.group.visible = visiting)) fountain.draw(frozen() ? 0 : dt, Math.min(1, Math.max(w.ice * 2.5, (w.puddles.find((q) => q.spring && q.y)?.ice ?? 0) / 3)), (a, b, c) => fx.drip(a, b, c, 2, 0.55, 0.6));
+  porch.intensity = visiting ? 0 : sky.night * 9;
+  // 마을의 가로등. 가까운 둘은 사람과 건물도 비춘다
+  streetlamps?.draw(visiting, sky.night);
+  if (visiting && sky.night > 0.15) for (const q of VILLAGE.set["town-lamp"]) burning.push({ x: AT[0] + q[0], y: 1.1, z: AT[1] + q[2], s: 0, key: `t${q[0]},${q[2]}`, lamp: true });
+  // 문을 여는 동안 어두워졌다가, 나선 뒤에 밝아진다
+  now.veil = p.job?.deed === "travel" ? Math.min(1, now.veil + dt * 2.6) : Math.max(0, now.veil - dt * 1.9);
+  $("#veil").style.opacity = String(now.veil);
   crops(dt, w, burning);
   // 숨결의 불길과 날아가는 불씨
   now.gusts = now.gusts.filter((g) => (g.t += frozen() ? 0 : dt) < 0.42);
@@ -353,7 +365,7 @@ function draw(dt: number, k: number): void {
   // 물건이 물을 밀고 지나가면 물결이 인다
   if (beats(7)) for (const b of w.solid) if (b.gone <= 0 && !b.by && Math.hypot(b.vx, b.vz) > 0.6 && w.puddles.some((q) => Math.abs((q.y ?? 0) - b.y) < 0.2 && Math.hypot(b.x - q.x, b.z - q.z) < q.r)) rippleAt(b.x, b.y, b.z, 1);
   // 연못은 저만의 그림이 있다
-  const loose = POND ? w.puddles.filter((q) => !q.pond) : w.puddles;
+  const loose = w.puddles.filter((q) => !q.pond && !(q.spring && q.y));
   pondView?.draw(frozen() ? 0 : dt, w.ice, w.holes, w.force("rain", "storm"));
   weather.draw(w, frozen() ? 0 : dt, view.x, view.z, fx.land);
   WIND.value.y = 1 + Math.max(w.force("wind") * 1.5, w.force("blizzard") * 1.8, w.force("storm") * 0.8);
@@ -388,7 +400,7 @@ function draw(dt: number, k: number): void {
   $("#pain").style.opacity = String((now.pain = Math.max(0, now.pain - dt * 2.4)) * 0.8);
   $("#say").style.opacity = String(Math.min(1, (now.fade = Math.max(0, now.fade - dt)) * 2));
   renderer.render(scene, camera);
-  if (!warmed) (warmed = true), farm.settle(), plants.settle();
+  if (!warmed) (warmed = true), farm.settle(), town?.settle(), plants.settle();
 }
 let warmed = false;
 
@@ -444,4 +456,4 @@ function sunk(): [number, string] {
   for (const b of w.bodies) if (b.kind !== "grass" && b.kind !== "dummy" && /* 옮겨 심은 덤불은 헤치고 지나간다 */ b.kind !== "bush" && !b.fix && b.gone <= 0 && !b.by && b.fly <= 0 && b.y + b.h > p.y + 0.27 && b.y < p.y + 1.8) note(RULES.radius + b.r - Math.hypot(b.x - p.x, b.z - p.z), b.kind);
   return [worst, who];
 }
-Object.assign(window, { __play: { weather, shoot: (list: Record<string, Pose>, out: number) => shoot(renderer, list, out), CROPS, fx, sunk, ready, world, stage, controls, gaze, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (now.turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (now.playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { now.dist = v; }, clashes: () => farm.clashes() } });
+Object.assign(window, { __play: { weather, shoot: (list: Record<string, Pose>, out: number) => shoot(renderer, list, out), CROPS, fx, sunk, ready, world, stage, controls, gaze, town, store, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (now.turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (now.playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { now.dist = v; }, clashes: () => farm.clashes() } });
