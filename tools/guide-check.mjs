@@ -1,5 +1,6 @@
 // 처음 안내와 달력을 진짜 키보드와 마우스로 끝까지 해 본다 (먼저 빌드한다). 30초쯤 걸린다.
 //   node tools/guide-check.mjs [사진을 둘 폴더]
+import { light } from "./light.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -26,6 +27,7 @@ const fresh = async (skip) => {
   await p.evaluate(() => { window.__play.world.now.forced = "sun"; });
 };
 await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+await light(p);
 await fresh(false);
 ok("1. 걷기부터 알려 준다", (await until("안내 1/4")) && (await note()).includes("WASD"), await note());
 await shot("1");

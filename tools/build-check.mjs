@@ -1,5 +1,6 @@
 // 짓기를 진짜 마우스와 키보드로 해 본다 (먼저 빌드한다). 40초쯤 걸린다: 끌어서 놓기, 막힘, 문, 뽑기, 길, 저장, 깜빡임.
 //   node tools/build-check.mjs
+import { light } from "./light.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -11,6 +12,7 @@ let bad = 0;
 const errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, on ? "" : JSON.stringify(more)), on || bad++), T = (ms) => p.waitForTimeout(ms);
 p.on("pageerror", (e) => errs.push(e.message)), p.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 160)));
 await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+await light(p);
 await p.evaluate(() => {
   const g = window.__play;
   g.begin();
@@ -76,6 +78,7 @@ ok("고른 것이 퇴비통에 들어간다", s === 5, s);
 const same = await p.evaluate(() => { const g = window.__play, look = () => JSON.stringify([g.world.now.save().tiles, g.world.now.save().floors]), a = look(); g.host.save(0), g.host.load(0); return a === look(); });
 ok("저장하고 불러와도 그대로다", same);
 // 겹친 면: 가까운 데서 모든 조각과 나무를 붙여 놓고 잰다
+await light(p, false);
 const flick = await p.evaluate(async () => {
   const g = window.__play, w = g.world.now, m = w.me, out = [], gl = g.renderer.getContext(), c = gl.canvas, near = g.camera.near;
   g.hold(true), Object.assign(m, { x: 22.5, z: 25.4 }), (g.dist = 8);
