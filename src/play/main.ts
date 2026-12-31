@@ -306,12 +306,14 @@ function draw(dt: number, k: number): void {
   }
   // 가리킨 자리에 내리는 주문은 그 자리를 보인다
   const plan = !paused() && controls.ready >= 0 && controls.ready < 3 && p.hold < 0 ? artAt(p, controls.ready) : null, wide = plan?.spell ? { roots: 1.5, rainfall: 2, fireball: 1.7 }[plan.art as string] : undefined;
-  if (plan && wide && pointAt) { const d = Math.max(0.6, Math.min(plan.reach, Math.hypot(pointAt[0] - p.x, pointAt[1] - p.z))), a = aimYaw ?? p.yaw; marks.push({ x: p.x - Math.sin(a) * d, y: p.y, z: p.z - Math.cos(a) * d, r: wide, kind: plan.art === "rainfall" ? "good" : "danger" }); }
+  if (plan && wide && pointAt) { const [ax, az] = w.aimed(p, plan.reach, aimYaw ?? p.yaw, Math.hypot(pointAt[0] - p.x, pointAt[1] - p.z)); marks.push({ x: ax, y: p.y, z: az, r: wide, kind: plan.art === "rainfall" ? "good" : "danger" }); }
   if (focused) marks.push({ x: focused.x, y: focused.y, z: focused.z, r: focused.r, kind: "good" });
   fx.aim(marks, path, every);
   const aim = !paused() && controls.ready >= 0 && p.hold < 0 && !p.air && armed(p)[controls.ready] ? artAt(p, controls.ready) : null;
   const might = !paused() && controls.ready === 3 ? kinOf(p)?.power : undefined, force = might && POWERS[might];
-  fx.zone(force ? { x, y, z, yaw: aimYaw ?? p.yaw, step: 0, reach: force.reach, arc: force.arc } : !paused() && controls.shoving && !controls.guarding && p.hold < 0 ? { x, y, z, yaw: shoveYaw(w), step: 0, reach: RULES.shove.reach, arc: RULES.shove.arc } : aim ? { x, y, z, yaw: aimYaw ?? p.yaw, step: aim.step, reach: aim.reach, arc: aim.arc } : null);
+  // 멀리 닿는 것은 벽 앞까지만 보인다
+  const cut = (reach: number, arc: number) => { if (reach < 3 || arc > 2) return reach; const [ax, az] = w.aimed(p, reach, aimYaw ?? p.yaw, reach); return Math.hypot(ax - p.x, az - p.z); };
+  fx.zone(force ? { x, y, z, yaw: aimYaw ?? p.yaw, step: 0, reach: cut(force.reach, force.arc), arc: force.arc } : !paused() && controls.shoving && !controls.guarding && p.hold < 0 ? { x, y, z, yaw: shoveYaw(w), step: 0, reach: RULES.shove.reach, arc: RULES.shove.arc } : aim ? { x, y, z, yaw: aimYaw ?? p.yaw, step: aim.step, reach: cut(aim.reach, aim.arc), arc: aim.arc } : null);
   if (!frozen()) WIND.value.x += dt;
   wellWater.update(dt);
   for (const q of w.puddles) if ((q.burn ?? 0) > 0) for (let k = 0, n = Math.min(18, 2 + Math.round(q.r * 9)); k < n; k++) burning.push({ x: q.x + Math.cos(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), y: (q.y ?? 0) + 0.03, z: q.z + Math.sin(k * 2.4) * q.r * 0.8 * Math.sqrt((k + 0.5) / n), s: 0.5 + 0.55 * waver(k + 0.5, 3) * (1 - (0.45 * k) / n), wide: 0.95, key: `q${q.id},${k}` });
@@ -333,7 +335,7 @@ function draw(dt: number, k: number): void {
   // 창밖의 빛깔은 바깥의 하늘을 따르고, 방 안은 제 빛으로 비춘다
   const area = region(x), visiting = area === -2, home = area === -1, room = area >= 0;
   if (room) inside!.furnish(w), inside!.draw(dt, gaze.yaw, sky.night, sky.out, weather.cloud), sky.indoors();
-  if (inside && room) for (const [key, fx1, fy1, fz1, s] of inside.fires(sky.night)) burning.push({ x: fx1, y: fy1, z: fz1, s, key });
+  if (inside && room) for (const [key, fx1, fy1, fz1, s] of inside.fires(sky.night)) burning.push({ x: fx1, y: fy1, z: fz1, s, key, calm: true });
   weather.group.visible = !room;
   townsfolk(w, frozen() ? 0 : dt, area);
   if (fountain && (fountain.group.visible = visiting)) fountain.draw(frozen() ? 0 : dt, Math.min(1, Math.max(w.ice * 2.5, (w.puddles.find((q) => q.spring && q.y)?.ice ?? 0) / 3)), (a, b, c) => fx.drip(a, b, c, 2, 0.55, 0.6));
@@ -343,6 +345,8 @@ function draw(dt: number, k: number): void {
   if (visiting && sky.night > 0.15) for (const q of VILLAGE.set["town-lamp"]) burning.push({ x: AT[0] + q[0], y: 1.1, z: AT[1] + q[2], s: 0, key: `t${q[0]},${q[2]}`, lamp: true });
   // 문을 여는 동안 어두워졌다가, 나선 뒤에 밝아진다
   now.veil = p.job?.deed === "travel" ? Math.min(1, now.veil + dt * 2.6) : Math.max(0, now.veil - dt * 1.9);
+  // 방의 가구가 다 준비될 때까지는 어둡게 둔다
+  if (room && inside!.busy) now.veil = 1;
   $("#veil").style.opacity = String(now.veil);
   crops(dt, w, burning);
   // 숨결의 불길과 날아가는 불씨
@@ -365,7 +369,7 @@ function draw(dt: number, k: number): void {
   });
   // 큰불에서는 연기가 오른다
   if ((now.puff -= dt) < 0) {
-    const big = burning.filter((f) => f.s > 0.55 && f.s !== 0.95), f = big[Math.floor(performance.now() * 0.37) % (big.length || 1)];
+    const big = burning.filter((f) => f.s > 0.55 && f.s !== 0.95 && !f.calm), f = big[Math.floor(performance.now() * 0.37) % (big.length || 1)];
     now.puff = 0.32;
     if (f) fx.smoke(f.x, f.y + f.s * 1.1, f.z, 0.34);
   }

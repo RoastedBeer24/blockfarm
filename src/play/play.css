@@ -184,7 +184,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #ship { display: block; }
 #ship .line, #ship > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 46px; }
 #ship #sum { flex: 1; }
-#inbox { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+#inbox { display: inline-flex; flex-wrap: wrap; gap: 4px; max-height: 104px; overflow-y: auto; }
 @media (max-width: 820px) {
   #bagbtn { left: 12px; bottom: 96px; }
   #menubtn { left: 12px; bottom: 148px; }

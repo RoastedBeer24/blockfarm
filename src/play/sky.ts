@@ -40,7 +40,7 @@ export class Sky {
     SUN.set(0.34, 0.86, 0.38).normalize();
     mix(this.sun.color, "#fff1da", "#ffbe7c"), mix(this.hemi.color, "#fff6ea", "#ffd3a0"), mix(this.hemi.groundColor, "#b7a7b4", "#7f6484");
     (this.sun.intensity = 1.75 - 1.15 * n), (this.hemi.intensity = 2.05 - 0.75 * n);
-    (this.scene.background as THREE.Color).set("#1c1722"), (this.scene.fog as THREE.Fog).color.set("#1c1722");
+    (this.scene.background as THREE.Color).set("#1c1722"), Object.assign(this.scene.fog as THREE.Fog, { near: 48, far: 78 }), (this.scene.fog as THREE.Fog).color.set("#1c1722");
     this.tint.value.copy(this.sun.color).multiplyScalar(this.sun.intensity).add(A.copy(this.hemi.color).multiplyScalar(this.hemi.intensity)).multiplyScalar(1 / 4.3);
   }
   /** minutes는 자정부터 잰 분. 새벽 1시는 1500이다. */

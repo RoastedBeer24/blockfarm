@@ -90,7 +90,7 @@ export const furnish = {
     this.wares = this.pieces.flatMap((q) => (ITEM[q.k].furn!.kind === "stand" ? put(this.form(q.k), q.x, q.z, q.turn).map((b): Block => ({ ...b, off: false })) : []));
     for (const b of this.wares) this.walls.add(b);
     const at = (q: Piece): Place => {
-      const d = ITEM[q.k].furn!, s = Math.sin(q.turn), c = Math.cos(q.turn), f = this.form(q.k).flatMap((b) => b.p), r = Math.max(0.2, Math.min(Math.max(...f.map((v) => Math.abs(v[0]))), Math.max(...f.map((v) => Math.abs(v[1]))))), name = ITEM[q.k].name, base = { x: q.x, z: q.z, name, piece: true };
+      const d = ITEM[q.k].furn!, s = Math.sin(q.turn), c = Math.cos(q.turn), f = this.form(q.k).flatMap((b) => b.p), r = Math.max(0.2, Math.min(Math.max(...f.map((v) => Math.abs(v[0]))), Math.max(...f.map((v) => Math.abs(v[1]))))), name = ITEM[q.k].name, base = { x: q.x, z: q.z, name, piece: true, tall: Math.min(2, Math.max(...this.form(q.k).map((b) => b.hi))) + (d.kind === "wall" ? HANG : 0) };
       if (d.bed) return { ...base, kind: "door", r: r + 0.1 };
       if (d.seat) return { ...base, kind: "seat", r: 0.28, to: [q.x + s * 0.72, q.z + c * 0.72, Math.atan2(-s, -c)] };
       return { ...base, kind: "furn", r: d.kind === "wall" ? 0.5 : r };

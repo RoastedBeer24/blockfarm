@@ -130,8 +130,8 @@ export const spells = {
     return this.foesBy(p, r).filter((b) => Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) < 0.9).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z) || a.id - b.id)[0] ?? null;
   },
   /** 가리킨 자리. 벽 너머로는 가지 않는다. */
-  aimed(this: World, p: Player, r: number): [number, number] {
-    const [fx, fz] = dirOf(p.yaw), far = Math.max(0.6, Math.min(r, p.far));
+  aimed(this: World, p: Player, r: number, yaw = p.yaw, want = p.far): [number, number] {
+    const [fx, fz] = dirOf(yaw), far = Math.max(0.6, Math.min(r, want));
     let d = 0.4;
     while (d < far && !this.walls.between(p.x, p.z, p.x + fx * (d + 0.2), p.z + fz * (d + 0.2), p.y + 0.9)) d += 0.2;
     d = Math.min(d, far);

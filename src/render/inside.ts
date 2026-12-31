@@ -69,7 +69,7 @@ const SIDES: Record<Side, { out: [number, number]; turn: number; at: (r: Room, u
 };
 /** 등잔의 불이 있는 자리. */
 const WICK: [number, number] = [2.6 * U, 4.4 * U];
-interface Built { group: THREE.Group; sides: { side: Side; full: THREE.Group; k: number }[]; lamps: [number, number, number][] }
+interface Built { group: THREE.Group; sides: { side: Side; full: THREE.Group; k: number }[]; lamps: [number, number, number, Side][] }
 
 export class Inside {
   readonly group = new THREE.Group();
@@ -95,6 +95,7 @@ export class Inside {
   furnish(w: World): void {
     const b = this.rooms[0];
     if (this.now !== 0 || !b || this.laid === w.piecesN) return;
+    const first = !this.wares.size;
     this.laid = w.piecesN;
     const [ox, oz] = originOf(0), r = ROOMS[0], keep = new Set<string>(), n = new Map<string, number>();
     for (const q of w.pieces) {
@@ -102,7 +103,9 @@ export class Inside {
       n.set(base, i + 1), keep.add(key);
       if (this.wares.has(key)) continue;
       const actor = new Actor();
-      void actor.wear([d.model]).then(() => d.kind === "rug" && actor.group.traverse((o) => (o.castShadow = false)));
+      const ready = actor.wear([d.model]).then(() => d.kind === "rug" && actor.group.traverse((o) => (o.castShadow = false)));
+      // 처음 들어설 때만 기다린다. 옮길 때 화면이 어두워지면 안 된다
+      first ? this.wait(ready) : void ready;
       if (d.kind === "wall") {
         const side = wallOf(q.turn), flat = side === "n" || side === "s";
         actor.group.position.set((flat ? q.x - ox - r.w / 2 : q.z - oz - r.d / 2) * (side === "s" || side === "w" ? -1 : 1), HANG, 0.012), b.sides.find((s) => s.side === side)!.full.add(actor.group);
@@ -145,7 +148,7 @@ export class Inside {
       const hung = r.hung.filter((h) => h[1] === side), kinds = [...new Set(hung.map((h) => h[0]))], along = (u: number) => (flat ? u - r.w / 2 : u - r.d / 2) * (side === "s" || side === "w" ? -1 : 1);
       for (const n of kinds) {
         const list = hung.filter((h) => h[0] === n).map((h): Spot => [along(h[2]), h[3], 0.012, 0]);
-        void scatter(n, list).then((s) => full.add(s));
+        this.wait(scatter(n, list).then((s) => full.add(s)));
         if (n.startsWith("in-window")) for (const [x, y] of list) {
           const tall = n.endsWith("tall"), pane = new THREE.Mesh(new THREE.PlaneGeometry((tall ? 9.6 : 14.8) * U, (tall ? 23.6 : 14.8) * U), this.glass);
           pane.position.set(x, y, 0.074), full.add(pane);
@@ -156,10 +159,10 @@ export class Inside {
         }
       }
       // 등잔의 자리를 방의 좌표로 옮긴다
-      for (const h of hung) if (h[0] === "in-lamp") { const [x, z] = q.at(r, h[2]); lamps.push([x - q.out[0] * (WICK[1] + 0.012), h[3] + WICK[0], z - q.out[1] * (WICK[1] + 0.012)]); }
+      for (const h of hung) if (h[0] === "in-lamp") { const [x, z] = q.at(r, h[2]); lamps.push([x - q.out[0] * (WICK[1] + 0.012), h[3] + WICK[0], z - q.out[1] * (WICK[1] + 0.012), side]); }
       sides.push({ side, full, k: 1 }), g.add(stand);
     }
-    for (const [n, l] of Object.entries(r.set)) void scatter(n, l, !/^in-(rug|doormat)/.test(n)).then((s) => { if (/^in-(rug|doormat)/.test(n)) for (const m of s.meshes) m.castShadow = false; g.add(s); });
+    for (const [n, l] of Object.entries(r.set)) this.wait(scatter(n, l, !/^in-(rug|doormat)/.test(n)).then((s) => { if (/^in-(rug|doormat)/.test(n)) for (const m of s.meshes) m.castShadow = false; g.add(s); }));
     return { group: g, sides, lamps };
   }
   /** 그 방을 보인다. -1이면 모두 감춘다. */
@@ -185,12 +188,18 @@ export class Inside {
     this.glass.color.copy(sky).lerp(new THREE.Color("#ffffff"), 0.35 * (1 - night));
     this.shaft.opacity = 0.16 * (1 - night) * (1 - cloud * 0.8);
   }
+  /** 그 벽이 서 있는가. 내려간 벽의 등잔은 보이지 않으니 불도 켜지 않는다. */
+  private up(side: Side): boolean { return (this.rooms[this.now]?.sides.find((s) => s.side === side)?.k ?? 0) > 0.9; }
+  /** 처음 만든 방의 가구가 아직 준비되는 중인가. */
+  get busy(): boolean { return this.loading > 0; }
+  private loading = 0;
+  private wait(q: Promise<unknown>): void { this.loading++, void q.catch((e) => console.error("방", e)).finally(() => this.loading--); }
   /** 타고 있는 불: [열쇠, x, y, z, 크기]. 등잔은 어두울 때만 켠다. */
   fires(night: number): [string, number, number, number, number][] {
     if (this.now < 0) return [];
     const [x, z] = originOf(this.now), q = this.rooms[this.now];
-    const own: [string, number, number, number, number][] = this.now ? [] : [...this.wares].flatMap(([key, { q: v }]) => { const d = ITEM[v.k].furn!, s = Math.sin(v.turn), c = Math.cos(v.turn), far = d.fire ? 0.2 : WICK[1] + 0.012; return d.fire ? [[key, v.x + s * far, 0.24, v.z + c * far, 0.72]] : d.lamp && night > 0.1 ? [[key, v.x + s * far, HANG + WICK[0], v.z + c * far, 0.15]] : []; });
-    return [...own, ...ROOMS[this.now].fires.map(([a, y, c, s], i): [string, number, number, number, number] => [`in${this.now}-${i}`, x + a, y, z + c, s]), ...(night > 0.1 && q ? q.lamps.map(([a, y, c], i): [string, number, number, number, number] => [`lamp${this.now}-${i}`, x + a, y, z + c, 0.15]) : [])];
+    const own: [string, number, number, number, number][] = this.now ? [] : [...this.wares].flatMap(([key, { q: v }]) => { const d = ITEM[v.k].furn!, s = Math.sin(v.turn), c = Math.cos(v.turn), far = d.fire ? 0.2 : WICK[1] + 0.012; return d.fire ? [[key, v.x + s * far, 0.24, v.z + c * far, 0.72]] : d.lamp && night > 0.1 && this.up(wallOf(v.turn)) ? [[key, v.x + s * far, HANG + WICK[0], v.z + c * far, 0.15]] : []; });
+    return [...own, ...ROOMS[this.now].fires.map(([a, y, c, s], i): [string, number, number, number, number] => [`in${this.now}-${i}`, x + a, y, z + c, s]), ...(night > 0.1 && q ? q.lamps.filter((l) => this.up(l[3])).map(([a, y, c], i): [string, number, number, number, number] => [`lamp${this.now}-${i}`, x + a, y, z + c, 0.15]) : [])];
   }
   get room(): Room | null { return ROOMS[this.now] ?? null; }
 }

@@ -8,7 +8,7 @@ import { pixelTexture } from "../render/models";
 import { BREEZE } from "../sim/stuff";
 
 /** 타는 자리 하나. key가 같으면 옮겨 가도 같은 불이다. 적지 않으면 자리로 가린다 (움직이지 않는 것). */
-export interface Fire { /** 등불. 타닥거리지 않는다. */ lamp?: boolean; x: number; y: number; z: number; s: number;
+export interface Fire { /** 집 안에 있는 불. 연기가 오르지 않고 바닥에 빛무늬가 번지지 않는다. */ calm?: boolean; /** 등불. 타닥거리지 않는다. */ lamp?: boolean; x: number; y: number; z: number; s: number;
   key?: string;
   /** 퍼진 정도: 1보다 크면 낮고 넓게, 작으면 가늘고 높게 탄다. */
   wide?: number }
@@ -143,7 +143,7 @@ export class Flames {
       o.updateMatrix();
       for (const m of this.layers) m.setMatrixAt(n, o.matrix);
       this.look.setXYZW(n++, q.seed, s, q.bend, (f.wide ?? 1) * (0.9 + 0.2 * waver(this.t * 0.8, q.seed + 9)));
-      if (f.y < 1 && low < 70) {
+      if (f.y < 1 && low < 70 && !f.calm) {
         o.position.set(f.x, 0.03 + (low % 7) * 0.002, f.z);
         o.rotation.set(-Math.PI / 2, 0, q.seed);
         o.scale.setScalar(s * (1.35 + 0.3 * waver(this.t * 5, q.seed + 1)));
