@@ -39,12 +39,13 @@ import { chest } from "./chest";
 import { craft, RECIPES } from "./craft";
 import { hoist, STANDS } from "./hoist";
 import { sync } from "./sync";
+import { furnish, type Home, type Piece } from "./furnish";
 import { BRISK, type Floor, tiles } from "./tiles";
 import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...market, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...furnish, ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...market, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -130,25 +131,28 @@ export class World {
   /** 시간이 흐르면 달라지는 풀 (타거나, 젖었거나, 다시 자라는). */
   busy = new Set<Body>();
 
+  /** 집 안의 가구와, 바뀐 횟수, 막는 모양, 가구가 아닌 할 일의 자리 (furnish.ts). */
+  home: Home | null = null; pieces: Piece[] = []; piecesN = 0; wares: Block[] = []; fixed0: Place[] = [];
   /** 지붕 밑인가 (집과 가게 안). 비와 바람과 추위가 들지 않는다. */
   roofed: (x: number) => boolean = () => false;
   /** 집 앞마당. 갈 수 없는 데 있던 것을 옮겨 둔다. */
   yard: { x: number; z: number } | null = null;
-  constructor(map: { roofed?: (x: number) => boolean; /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {
+  constructor(map: { home?: Home; roofed?: (x: number) => boolean; /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {
     this.tillable = map.tillable ?? (() => true);
     (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null), (this.seasons = !!map.seasons), (this.wide = map.w), (this.deep = map.h), (this.span = map.span ?? [map.w, map.h]);
-    this.places = map.places ?? [];
+    this.places = this.fixed0 = map.places ?? [];
     this.springs = [...(map.wells ?? []), ...this.places.filter((q) => q.kind === "well")];
     const door = this.places.find((q) => q.kind === "door");
     if (door) this.bed = { x: door.x, z: door.z + 0.7 };
     if (map.roofed) this.roofed = map.roofed;
     // 침대가 집 안에 있으면 앞마당은 집의 문 앞이다
-    const out = door && this.roofed(door.x) && this.places.find((q) => q.way === "out" && Math.abs(q.x - door.x) < 12)?.to;
+    const out = map.home && this.places.find((q) => q.way === "out" && Math.abs(q.x - map.home!.door) < 1)?.to;
     this.yard = out ? { x: out[0], z: out[1] } : this.bed;
     for (const q of map.springs ?? []) this.puddles.push({ id: ++this.wells, ...q, t: 1e9, spring: q.r });
     for (const q of this.pond?.rounds ?? []) this.puddles.push({ id: ++this.wells, x: q.x, z: q.z, r: q.r, liquid: "water", t: 1e9, spring: q.r, pond: true });
     this.zones = (map.zones ?? []).map((q) => ({ ...q, t: 0.5 }));
     this.walls = new Walls(map.blocks, ...this.span, map.high, !!map.edge);
+    if (map.home) (this.home = map.home), (this.pieces = map.home.start.map((q) => ({ ...q }))), this.refurnish();
     (this.gaps = map.gaps ?? []), (this.edge = map.edge ?? null), (this.moved = map.moved ?? []);
     for (const t of map.thickets ?? []) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       const k = (Math.floor(t.z) + j) * 1000 + Math.floor(t.x) + i;

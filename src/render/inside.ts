@@ -3,8 +3,11 @@
 import { ramp } from "pixelfx";
 import * as THREE from "three";
 import { paint, type Pix } from "../art/pix";
-import { originOf, type Room, ROOMS, type Side } from "../rooms";
-import { scatter } from "./actor";
+import { originOf, type Room, ROOMS, type Side, WARES } from "../rooms";
+import { type Form, HANG, type Piece, wallOf } from "../sim/furnish";
+import { ITEM } from "../sim/items";
+import type { World } from "../sim/world";
+import { Actor, scatter } from "./actor";
 import { pixelTexture } from "./models";
 import { clash, type Spot, thing, type Thing } from "./place";
 
@@ -78,11 +81,38 @@ export class Inside {
   private now = -1;
   /** 가구의 모양을 잰다. 그림은 들어갈 때 만든다. */
   async measure(): Promise<void> {
+    await Promise.all(WARES.map(async (m) => { this.forms[m] = (await thing(m, [0, 0, 0, 0, 1])).solids.map((q) => ({ p: q.p, lo: q.lo, hi: q.hi })); }));
     this.things = await Promise.all(ROOMS.map(async (r, i) => {
       const [x, z] = originOf(i);
       return (await Promise.all(Object.entries(r.set).map(([n, l]) => Promise.all(l.map((s) => thing(n, [s[0] + x, s[1], s[2] + z, s[3], s[4] ?? 1])))))).flat();
     }));
   }
+  /** 옮기는 가구의 모양 (가운데에서 잰 것). */
+  forms: Record<string, Form> = {};
+  private wares = new Map<string, { actor: Actor; q: Piece }>();
+  private laid = -1;
+  /** 집의 가구를 계산과 같게 놓는다. 달라졌을 때만 한다. */
+  furnish(w: World): void {
+    const b = this.rooms[0];
+    if (this.now !== 0 || !b || this.laid === w.piecesN) return;
+    this.laid = w.piecesN;
+    const [ox, oz] = originOf(0), r = ROOMS[0], keep = new Set<string>(), n = new Map<string, number>();
+    for (const q of w.pieces) {
+      const base = `${q.k} ${q.x} ${q.z} ${q.turn}`, i = n.get(base) ?? 0, key = `${base} ${i}`, d = ITEM[q.k].furn!;
+      n.set(base, i + 1), keep.add(key);
+      if (this.wares.has(key)) continue;
+      const actor = new Actor();
+      void actor.wear([d.model]).then(() => d.kind === "rug" && actor.group.traverse((o) => (o.castShadow = false)));
+      if (d.kind === "wall") {
+        const side = wallOf(q.turn), flat = side === "n" || side === "s";
+        actor.group.position.set((flat ? q.x - ox - r.w / 2 : q.z - oz - r.d / 2) * (side === "s" || side === "w" ? -1 : 1), HANG, 0.012), b.sides.find((s) => s.side === side)!.full.add(actor.group);
+      } else actor.group.position.set(q.x - ox, 0, q.z - oz), (actor.group.rotation.y = q.turn), b.group.add(actor.group);
+      this.wares.set(key, { actor, q });
+    }
+    for (const [key, v] of this.wares) if (!keep.has(key)) v.actor.group.removeFromParent(), v.actor.dispose(), this.wares.delete(key);
+  }
+  /** 그려 둔 가구의 수. */
+  count(): number { return this.wares.size; }
   /** 겹치거나 벽을 뚫은 가구. 비어 있어야 한다 (tools/room-check.mjs). 깔개 위에는 무엇이든 놓는다. */
   clashes(): string[] {
     return this.things.flatMap((l, i) => {
@@ -159,7 +189,8 @@ export class Inside {
   fires(night: number): [string, number, number, number, number][] {
     if (this.now < 0) return [];
     const [x, z] = originOf(this.now), q = this.rooms[this.now];
-    return [...ROOMS[this.now].fires.map(([a, y, c, s], i): [string, number, number, number, number] => [`in${this.now}-${i}`, x + a, y, z + c, s]), ...(night > 0.1 && q ? q.lamps.map(([a, y, c], i): [string, number, number, number, number] => [`lamp${this.now}-${i}`, x + a, y, z + c, 0.15]) : [])];
+    const own: [string, number, number, number, number][] = this.now ? [] : [...this.wares].flatMap(([key, { q: v }]) => { const d = ITEM[v.k].furn!, s = Math.sin(v.turn), c = Math.cos(v.turn), far = d.fire ? 0.2 : WICK[1] + 0.012; return d.fire ? [[key, v.x + s * far, 0.24, v.z + c * far, 0.72]] : d.lamp && night > 0.1 ? [[key, v.x + s * far, HANG + WICK[0], v.z + c * far, 0.15]] : []; });
+    return [...own, ...ROOMS[this.now].fires.map(([a, y, c, s], i): [string, number, number, number, number] => [`in${this.now}-${i}`, x + a, y, z + c, s]), ...(night > 0.1 && q ? q.lamps.map(([a, y, c], i): [string, number, number, number, number] => [`lamp${this.now}-${i}`, x + a, y, z + c, 0.15]) : [])];
   }
   get room(): Room | null { return ROOMS[this.now] ?? null; }
 }

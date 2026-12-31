@@ -21,7 +21,7 @@ import { Station } from "./station";
 import { Workshop } from "./workshop";
 import { Store } from "./store";
 import { AT, FOLKS, FOUNTAIN, placesOf, VILLAGE } from "../village";
-import { LAST, outsideRoom, ROOMS, roofed, roomPlaces, wallsOf, originOf } from "../rooms";
+import { homeOf, LAST, outsideRoom, ROOMS, roofed, roomPlaces, wallsOf, originOf } from "../rooms";
 import { post } from "../render/place";
 import { Hint } from "./hint";
 import { BookView } from "./book";
@@ -69,7 +69,7 @@ export const ready = Promise.all([farm.fill(clear, extra), town?.fill(FOLKS.map(
   build = () => {
     for (const b of blocks) b.off = false;
     for (const t of soft.values() as Iterable<{ off?: boolean }>) t.off = false;
-    const w = (world.now = new World({ w: W, h: H, ...(town && { span: [LAST, Math.max(H, VILLAGE.h)] as [number, number], roofed }), high: (x, z) => (town && roofed(x) ? outsideRoom(x, z) : town && x > W + 20 ? VILLAGE.high(x - AT[0], z - AT[1]) : high(x, z) > 0), blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, gaps: MAP.gaps, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places, springs: town ? [...SPRINGS, { x: AT[0] + FOUNTAIN.x, z: AT[1] + FOUNTAIN.z, r: FOUNTAIN.r - 0.15, y: FOUNTAIN.y - 0.05, liquid: "water" as const }] : SPRINGS }));
+    const w = (world.now = new World({ w: W, h: H, ...(town && { span: [LAST, Math.max(H, VILLAGE.h)] as [number, number], roofed, home: homeOf(inside!.forms) }), high: (x, z) => (town && roofed(x) ? outsideRoom(x, z) : town && x > W + 20 ? VILLAGE.high(x - AT[0], z - AT[1]) : high(x, z) > 0), blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, gaps: MAP.gaps, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places, springs: town ? [...SPRINGS, { x: AT[0] + FOUNTAIN.x, z: AT[1] + FOUNTAIN.z, r: FOUNTAIN.r - 0.15, y: FOUNTAIN.y - 0.05, liquid: "water" as const }] : SPRINGS }));
     stage.blocks = blocks;
     w.join(1, START.x, START.z);
     for (const k of Object.keys(YARD) as (keyof typeof YARD)[]) for (const [x, z] of YARD[k]) w.add(k, x, z);

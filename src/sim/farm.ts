@@ -95,6 +95,10 @@ export const farm = {
   beyond(this: World, x: number, z: number): boolean {
     return !!this.edge && (x > this.edge.x1 - 0.2 || z > this.edge.z1 - 0.2 || this.walls.land(x, z) > 0);
   },
+  /** 둘레가 있는 농장의 담 밖인가 (다른 지역은 빼고). */
+  beyond2(this: World, x: number, z: number): boolean {
+    return x <= this.wide + 9 && this.beyond(x, z);
+  },
   /** 부들이나 연잎이 차지한 물가인가. 치우면 심을 수 있다. */
   weedy(this: World, x: number, z: number): boolean {
     for (const b of this.around(x, z, 2)) if (b.gone <= 0 && (nameOf(b) === "reed" || nameOf(b) === "lily") && Math.hypot(b.x - x, b.z - z) < 0.75) return true;
@@ -296,6 +300,7 @@ export const farm = {
     for (const q of this.puddles) (q.burn = q.ice = 0), (q.r = q.spring!);
     for (const f of this.falls) this.logs(f);
     (this.falls = []), (this.bolts = []), (this.fields = []);
+    const beds = this.home ? this.wakes(this.players.length) : null;
     for (const p of this.players) {
       this.setdown(p);
       p.tow = null;
@@ -303,7 +308,8 @@ export const farm = {
       this.endChore(p);
       this.end(p);
       Object.assign(p, { sit: null, cold: 0, numb: false, sweat: false, snug: 0, health: why === "sleep" && !p.down ? maxHealth(p) : Math.round(maxHealth(p) * 0.6), down: false, bed: false, stamina: maxStamina(p), mana: maxMana(p), ward: 0, blaze: 0, tired: 0, mercy: 2, y: 0, vy: 0, air: false, gx: 0, gz: 0, yaw: Math.PI, state: calm() });
-      if (this.bed) (p.x = this.bed.x + (this.players.indexOf(p) % 2) * 0.95), (p.z = this.bed.z + Math.floor(this.players.indexOf(p) / 2) * 0.95), this.clear(p);
+      if (beds) ([p.x, p.z] = beds[this.players.indexOf(p)]), this.clear(p);
+      else if (this.bed) (p.x = this.bed.x + (this.players.indexOf(p) % 2) * 0.95), (p.z = this.bed.z + Math.floor(this.players.indexOf(p) / 2) * 0.95), this.clear(p);
     }
     // 주문한 것은 주문한 사람에게. 그 사람이 나갔으면 농장 주인이 받는다
     const came: [Item, number, number][] = [];
@@ -321,6 +327,8 @@ export const farm = {
   save(this: World): Save {
     const p = this.players[0], n3 = (v: number) => Math.round(v * 1000) / 1000;
     const now = this.n * TICK, still = (s: Body["state"]) => !Object.values(s).some((v) => v > 0);
+    // 들고 있던 것은 든 사람의 발밑에 내려놓은 셈으로 적는다. 든 것의 자리는 벽을 조금 넘을 수 있다
+    const spot = (b: Body) => { const h = b.by ? this.players.find((q) => q.id === b.by) ?? b : b; return { x: n3(h.x), y: n3(b.by ? this.walls.land(h.x, h.z) : b.y), z: n3(h.z) }; };
     const states: Save["states"] = [];
     for (const [key, list] of [["r", this.rooted()], ["p", this.plots], ["l", this.loose()], ["t", this.tiles.filter((b) => b.gone <= 0)]] as const) list.forEach((b, i) => {
       const cool = Math.max(0, (b.cool ?? 0) - now);
@@ -338,9 +346,10 @@ export const farm = {
       v: 3, lay: 1, map: this.map, day: this.day, money: this.money, can: p.can, bag: Object.fromEntries(Object.entries(p.bag).filter(([, n]) => n > 0)) as Bag, clock: n3(this.clock), who: { x: n3(p.x), y: n3(p.y), z: n3(p.z), yaw: n3(p.yaw), health: Math.max(1, Math.round(p.health)) }, shipped: { ...this.shipped }, ordered: { ...this.ordered },
       fixed: this.rooted().map((b) => [b.gone > 1e8 ? 1 : 0, b.until ?? 0, b.left, (b.burnt && b.gone <= 0 ? 1 : 0) + (b.stump && b.gone <= 0 ? 2 : 0) + 4]),
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, Math.round((b.grown ?? 0) * 1e6) / 1e6, (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0) + (b.kept ? 8 : 0), b.bed, b.rich]),
-      made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, ...(b.gone > 0 ? { gone: b.until, x: n3(b.homeX), y: n3(b.homeY), z: n3(b.homeZ), left: 0 } : { x: n3(b.x), y: n3(b.by ? this.walls.land(b.x, b.z) : b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left }), fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }), turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }), ...(b.kind === "bit" && b.worn && { worn: agedOf(b.worn) }) })),
+      made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, ...(b.gone > 0 ? { gone: b.until, x: n3(b.homeX), y: n3(b.homeY), z: n3(b.homeZ), left: 0 } : { ...spot(b), left: b.hp > 1e6 ? 0 : b.left }), fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }), turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }), ...(b.kind === "bit" && b.worn && { worn: agedOf(b.worn) }) })),
       tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0, b.brew?.map((q) => [...q])]), floors: { ...this.floors },
       herd: this.solid.filter((b) => b.life && !wild(b) && !b.life.raid && b.gone <= 0).map((b) => [b.kind, n3(b.x), n3(b.z), Math.max(1, Math.round(b.left)), b.life!.zone]),
+      decor: this.pieces.map((q) => [q.k, n3(q.x), n3(q.z), n3(q.turn)]),
       mended: [...this.mended],
       // 아직 있는 손님의 화살도 지금 나간 셈으로 적는다
       quiver: { ...this.quiver, ...Object.fromEntries(this.players.map((q) => [q.tag, this.quivered(q)]).filter(([, n]) => n !== null)) }, 
@@ -348,7 +357,7 @@ export const farm = {
       called: this.visit || this.solid.some((b) => b.life?.raid && b.gone <= 0 && !b.life.raid.leave) ? this.day - 1 : this.called, spoiled: this.spoiled, tracks: this.tracks.map((q) => ({ ...q })),
       worn: agedOf(p.worn), book: { ...this.book },
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
-      props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: n3(b.by ? this.walls.land(b.x, b.z) : b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }) })),
+      props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, ...spot(b), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }) })),
     };
   },
   rooted(this: World): Body[] {
@@ -379,6 +388,7 @@ export const farm = {
       (fixed = []), q.fixed.forEach((f, i) => this.moved[i] >= 0 && (fixed[this.moved[i]] = f));
       states = states.filter((s) => s[0] !== "r" || this.moved[s[1]] >= 0).map((s) => (s[0] === "r" ? [s[0], this.moved[s[1]], s[2], s[3]] : s));
     }
+    if (this.home) (this.pieces = (q.decor ?? this.home.start.map((o) => [o.k, o.x, o.z, o.turn])).filter(([k]) => ITEM[k as Item]?.furn).map(([k, x, z, turn]) => ({ k: k as Item, x, z, turn }))), this.refurnish();
     // 이제는 갈 수 없는 바깥에 두고 온 것은 집 앞으로 옮긴다. 다른 지역(마을)에 둔 것은 그대로 둔다
     const home = <T extends { x: number; z: number }>(o: T, n = 0): T => ((o.x > this.wide + 9 ? this.walls.land(o.x, o.z) > 0 : this.beyond(o.x, o.z)) && this.yard ? { ...o, y: 0, x: this.yard.x - 1.5 + (n % 5) * 1.05, z: this.yard.z + 2 + (Math.floor(n / 5) % 4) * 1.05 } : o);
     let strays = 0;

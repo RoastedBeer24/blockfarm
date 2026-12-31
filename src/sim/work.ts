@@ -61,10 +61,10 @@ export const work = {
       return this.start(p, { deed, target: -1, x: q?.x ?? x, z: q?.z ?? z, done: false, still: true });
     }
     if (deed === "place") {
-      if (!isItem(item) || !ITEM[item].place || !(p.bag[item] > 0)) return false;
-      const q = this.footing(p, item, at);
+      if (!isItem(item) || !(ITEM[item].place || ITEM[item].furn) || !(p.bag[item] > 0)) return false;
+      const q = this.footing(p, item, at, p.later.turn);
       if (!q.ok) return this.events.push({ type: "lack", who: p.id, need: q.note }), false;
-      return this.start(p, { deed, target: -1, x: q.x, z: q.z, done: false, still: true, item, turn: p.later.turn });
+      return this.start(p, { deed, target: -1, x: q.x, z: q.z, done: false, still: true, item, turn: q.turn ?? p.later.turn });
     }
     if (deed === "lay") {
       const k = this.layable(p);
@@ -289,12 +289,14 @@ export const work = {
         put(v, null, [dip && o("draw", null, !hard, no), p.can < CAN && o("fill", null, !hard, no), o("wash", null, !hard, no)], q);
       }
       else if (q.kind === "road") put(v, null, [o("travel", null)], q);
-      else if (q.kind === "seat") put(v + 0.2, null, [!this.players.some((o) => o.sit && Math.hypot(o.sit.x - q.x, o.sit.z - q.z) < 0.1) && o("sit", null)], q);
+      else if (q.kind === "seat") put(v + 0.2, null, [!this.players.some((o) => o.sit && Math.hypot(o.sit.x - q.x, o.sit.z - q.z) < 0.1) && o("sit", null), !!q.piece && o("unset", null)], q);
       else if (q.kind === "folk") put(v, null, [q.shop && o("shop", null), o("talk", null)], q);
+      // 깔개는 위에 선 다른 가구보다 뒤로 물린다
+      else if (q.kind === "furn") put(v + 0.25 + (ITEM[this.pieces[this.pieceAt(q.x, q.z)].k].furn!.kind === "rug" ? 0.8 : 0), null, [o("unset", null)], q);
       else if (q.kind === "house" || q.kind === "board") put(v, null, [o("look", null)], q);
       else {
         const house = this.big.find((b) => nameOf(b) === "house"), gone = !!house && house.gone > 0;
-        put(v, house ?? null, [o("sleep", null, !gone, gone ? "집이 타 버렸다" : "")], q);
+        put(v, house ?? null, [o("sleep", null, !gone, gone ? "집이 타 버렸다" : ""), !!q.piece && o("unset", null)], q);
       }
     }
     // 농장을 두른 돌담이 무너진 데: 돌을 쌓아 고친다

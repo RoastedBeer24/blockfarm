@@ -322,7 +322,7 @@ export function loot(w: World): void {
   for (const [id, o] of lootA) {
     const l = w.loot.find((q) => q.id === id && q.t < 1e8);
     if (!l) scene.remove(o), trail.delete(-1 - id), lootA.delete(id), lootOf[o.name].push(o.userData.actor);
-    else o.visible = Math.hypot(l.x - view.x, l.z - view.z) < 17, o.position.copy(glide(-1 - id, l, heavyItem(l.kind) ? null : 0.05, now.drawn[1] - now.drawn[0])), (o.position.y += 0.06 + (l.y < 0.02 ? Math.sin(l.t * 3) * 0.04 + 0.04 : 0)), o.rotation.set(0, l.t * 1.8, 0), o.scale.setScalar(ITEM[l.kind].place === "log" ? 0.55 : 1.25);
+    else o.visible = Math.hypot(l.x - view.x, l.z - view.z) < 17, o.position.copy(glide(-1 - id, l, heavyItem(l.kind) ? null : 0.05, now.drawn[1] - now.drawn[0])), (o.position.y += 0.06 + (l.y < 0.02 ? Math.sin(l.t * 3) * 0.04 + 0.04 : 0)), o.rotation.set(0, l.t * 1.8, 0), o.scale.setScalar(ITEM[l.kind].place === "log" ? 0.55 : ITEM[l.kind].furn ? 0.32 : 1.25);
   }
 }
 /** 계절의 옷을 땅과 나무에 입힌다. 달라졌을 때만 한다. */

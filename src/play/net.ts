@@ -34,11 +34,22 @@ export function pull(list: Input[]): Input[] {
   const one = (i: Input) => i.trade || i.fit || i.raise || i.craft, first = list.findIndex(one), next = first < 0 ? -1 : list.findIndex((i, n) => n > first && one(i));
   return list.splice(0, next < 0 ? list.length : next);
 }
+/** 들어온 사람이 설 자리: 방장 곁의, 벽에 막히지 않은 데. 없으면 방장의 자리다. */
+export function beside(w: World, id: number): [number, number] {
+  const h = w.players[0];
+  for (let k = 0; k < 16; k++) {
+    const a = id * 2.1 + (k * Math.PI) / 8, x = h.x + Math.cos(a) * 1.3, z = h.z + Math.sin(a) * 1.3, q = w.walls.settle(x, z, 0.45, h.y, 1.8);
+    if (Math.hypot(q[0] - x, q[1] - z) < 0.3 && w.walls.land(q[0], q[1]) <= h.y + 0.1 && !w.walls.between(h.x, h.z, q[0], q[1], h.y + 0.9) && !w.beyond2(q[0], q[1])) return q;
+  }
+  return [h.x, h.z];
+}
 /** 순간을 놓치지 않게 모은다: 누른 것은 하나라도 있으면 남기고, 이어지는 것은 마지막 것을 쓴다. */
 export function merge(list: Input[]): Input {
-  const last = { ...list.at(-1)! };
+  const end = list.at(-1)!, last = { ...end };
   for (const i of list) {
     for (const k of ["use", "roll", "jump", "shove", "grab", "power"] as const) if (i[k]) last[k] = true;
+    // 누른 것을 앞에서 가져오면 그때 겨눈 데도 함께 가져온다
+    for (const k of ["use", "shove", "power"] as const) if (i[k] && !end[k]) Object.assign(last, { aim: i.aim, far: i.far, foe: i.foe });
     if (i.skill >= 0 && last.skill < 0) (last.skill = i.skill), (last.aim ??= i.aim);
     if (i.deed && !last.deed) Object.assign(last, { deed: i.deed, item: i.item, mark: i.mark, at: i.at, to: i.to, turn: i.turn });
     if (i.grab && !last.mark) last.mark = i.mark;
@@ -169,7 +180,7 @@ export class Net {
           this.send({ t: "full", key: q.key });
           continue;
         }
-        const h = w.players[0], a = id * 2.1, [x, z] = w.walls.settle(h.x + Math.cos(a) * 1.3, h.z + Math.sin(a) * 1.3, 0.45, h.y, 1.8), mate: Mate = { id, name: q.name, look: q.look, stats: q.stats, self: q.self, card: q.card };
+        const [x, z] = beside(w, id), mate: Mate = { id, name: q.name, look: q.look, stats: q.stats, self: q.self, card: q.card };
         this.mates.set(id, mate), this.heard.set(id, performance.now()), this.news.push({ join: mate, x, z }), greet.push({ key: q.key, id });
       }
       const change = this.news.splice(0), n = w.n, print = n % 120 === 0 ? w.print() : undefined;

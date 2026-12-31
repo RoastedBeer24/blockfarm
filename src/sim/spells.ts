@@ -37,7 +37,7 @@ export const critical = (w: World, p: Player | null, b: Body): number => (CRIT +
 /** 쓸 대상이 없으면 마나를 돌려준다. */
 const vain = (w: World, p: Player, m: Blow, need: string): void => void ((p.mana = (p.mana ?? 0) + (m.mana ?? 0)), w.events.push({ type: "lack", who: p.id, need }));
 /** 주문마다 하는 일. n은 여러 번 나오는 주문의 차례다. */
-const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => void>> = {
+export const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => void>> = {
   frostbolt: (w, p, m) => w.hurl(p, "frost", m),
   lightning: (w, p, m) => w.hurl(p, "volt", m),
   firebolt: (w, p, m) => w.hurl(p, "fire", m),
@@ -86,7 +86,7 @@ const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => v
       if (!b.fixed && b.gone <= 0) w.kick(b, fx, fz, Math.min(2.4, 40 / b.mass), p.id);
     }
   },
-  lullaby: (w, p, m) => { w.events.push({ type: "wave", who: p.id, r: m.reach, arc: 7 }); for (const b of w.foesBy(p, m.reach)) (b.life!.nap = w.n * TICK + 7), Object.assign(b.life!, { mood: "stun", t: 0, wait: 7, alert: 0, prey: 0 }); },
+  lullaby: (w, p, m) => { w.events.push({ type: "wave", who: p.id, r: m.reach, arc: 7 }); for (const b of w.foesBy(p, m.reach)) (b.life!.nap = w.n * TICK + 7), aloft(b) || Object.assign(b.life!, { mood: "stun", t: 0, wait: 7, alert: 0, prey: 0 }); },
   curse: (w, p, m) => { const b = w.chosen(p, m.reach); if (b) (b.life!.hex = w.n * TICK + 12), w.events.push({ type: "hexed", target: b.id }); else vain(w, p, m, "저주할 몬스터가 앞에 없다"); },
   drain: (w, p, m) => {
     const b = w.chosen(p, m.reach);

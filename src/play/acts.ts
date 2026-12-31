@@ -62,7 +62,7 @@ function nameOf(b: Body): string {
 export function options0(w: World): Option[] {
   const { list, target, place: q } = w.offers(w.me, undefined, ringMark);
   return list.map((o) => {
-    const b = o.target, name = o.deed === "travel" ? (q!.way === "in" ? (q!.name === "집" ? "집에 들어가기" : `${q!.name}에 들어가기`) : q!.way === "out" ? "밖으로 나가기" : `${withRo(q!.name!)} 가기`) : o.deed === "shop" ? `${SHOPS[q!.shop!].name} 물건 보기` : o.deed === "talk" ? `${withWa(q!.name!)} 이야기하기` : o.deed === "look" ? `${q?.name} 살펴보기` : o.deed === "swing" ? (b?.fix?.name === "sluice" ? (b.open ? "마개 닫기" : "마개 열기") : b?.open ? "문 닫기" : "문 열기") : o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "그루터기 제거" : o.deed === "light" && b && b.state.burn > 0 ? "횃불에 불 옮기기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
+    const b = o.target, name = o.deed === "travel" ? (q!.way === "in" ? (q!.name === "집" ? "집에 들어가기" : `${q!.name}에 들어가기`) : q!.way === "out" ? "밖으로 나가기" : `${withRo(q!.name!)} 가기`) : o.deed === "shop" ? `${SHOPS[q!.shop!].name} 물건 보기` : o.deed === "talk" ? `${withWa(q!.name!)} 이야기하기` : o.deed === "look" ? `${q?.name} 살펴보기` : o.deed === "unset" ? `${q?.name} 옮기기` : o.deed === "swing" ? (b?.fix?.name === "sluice" ? (b.open ? "마개 닫기" : "마개 열기") : b?.open ? "문 닫기" : "문 열기") : o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "그루터기 제거" : o.deed === "light" && b && b.state.burn > 0 ? "횃불에 불 옮기기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
     return { deed: o.deed, name, note: o.ok ? "" : o.note, ok: o.ok, target: b ?? target };
   });
 }
@@ -257,7 +257,7 @@ export function read(w: World): Input {
       out.use = false;
       out.skill = -1;
       // 손에 든 물건이 하는 일은 표에서 온다
-      const def = thing && !isTool(thing) ? ITEM[thing] : null, deed = thing === "can" ? "water" : thing === "hoe" ? "till" : def?.seed || def?.bed ? "plant" : def?.place ? "place" : thing === "flint" ? "light" : def?.fuel && (!def.tile || thing === "straw") && w.offers(p, "stoke").list.some((q) => q.deed === "stoke") ? "stoke" : null;
+      const def = thing && !isTool(thing) ? ITEM[thing] : null, deed = thing === "can" ? "water" : thing === "hoe" ? "till" : def?.seed || def?.bed ? "plant" : def?.place || def?.furn ? "place" : thing === "flint" ? "light" : def?.fuel && (!def.tile || thing === "straw") && w.offers(p, "stoke").list.some((q) => q.deed === "stoke") ? "stoke" : null;
       if (c.use && p.act === "none") {
         out.at = pointAt;
         const cell = deed === "plant" && pointAt ? w.canSet(thing as Item, ...w.ahead(p, pointAt)) : null, o = deed && w.offers(p, deed, null, pointAt).list.find((q) => q.deed === deed);
@@ -295,7 +295,9 @@ export function read(w: World): Input {
     // 들기는 누르는 순간 한다. 이어서 누르고 있어도 바로 던지려 들지 않는다
     controls.cancel();
     const slick = w.solid.find((b) => b.slips && b.gone <= 0 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 1);
-    (w.nearest(p) || palm(w) || w.players.some((q) => q !== p && q.down && Math.hypot(q.x - p.x, q.z - p.z) < 1.3)) ? (out.grab = true) : say(slick ? "미끄러워서 잡히지 않는다" : [...w.solid, ...w.around(p.x, p.z, 1)].some((b) => b.gone <= 0 && b.state.burn > 0 && (b.kind === "campfire" || b.fix) && b.kind !== "grass" && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.8) ? "타고 있어서 들 수 없다" : "들 만한 것이 앞에 없다");
+    const ware = w.nearest(p) ? null : w.targets(p).find((q) => q.place?.piece);
+    if (ware) (out.deed = "unset"), (out.mark = ware.key);
+    else (w.nearest(p) || palm(w) || w.players.some((q) => q !== p && q.down && Math.hypot(q.x - p.x, q.z - p.z) < 1.3)) ? (out.grab = true) : say(slick ? "미끄러워서 잡히지 않는다" : [...w.solid, ...w.around(p.x, p.z, 1)].some((b) => b.gone <= 0 && b.state.burn > 0 && (b.kind === "campfire" || b.fix) && b.kind !== "grass" && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.8) ? "타고 있어서 들 수 없다" : "들 만한 것이 앞에 없다");
   }
   aiming = held && grip && (grip.held > TAP || Math.hypot(grip.dx, grip.dy) > 14) ? target(w, grip) : null;
   if (aiming) out.face = aiming.yaw;
@@ -395,7 +397,8 @@ export function menu(w: World): void {
 }
 /** 놓을 물건을 돌려 둔 각도. */
 export let spin = 0;
-export const setting = (): Item | null => { const t = bag.now; return t && !isTool(t) && ITEM[t].place ? t : null; };
+export const setting = (): Item | null => { const t = bag.now; return t && !isTool(t) && (ITEM[t].place || ITEM[t].furn) ? t : null; };
+export const spinTo = (v: number): void => void (spin = v);
 /** 놓을 물건을 들고 있으면 R(세 번째 스킬 키)로 한 번에 45도씩 돌린다. */
 export const rotate = () => ((spin = (spin + Math.PI / 4) % (Math.PI * 2)), sound.lift());
 /** 밀려날 길. 셈이 가볍지 않으므로 서 있는 자리가 그대로면 다시 쓴다. */

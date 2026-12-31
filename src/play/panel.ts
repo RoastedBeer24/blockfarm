@@ -131,7 +131,7 @@ export function offer(w: World): void {
   mark = null;
   if (f && spotted) {
     const b = spotted.target, q = spotted.place, fx0 = q?.x ?? b?.x ?? p.x, fz0 = q?.z ?? b?.z ?? p.z, high = q ? (q.kind === "gap" ? 1.1 : 2) : b ? Math.min(2.2, b.gone > 0 ? 0.3 : b.h * (b.grown && b.grown < 1 ? b.grown : 1)) : 0.4;
-    put($("#focus"), `<b>${keyOf("act")}</b>${icon(f.deed)}${f.name}${f.note ? `<small>${f.note}</small>` : ""}${b && b === grabs ? `<b class="also">${lift}</b>${icon("lift")}${verb}` : ""}`);
+    put($("#focus"), `<b>${keyOf("act")}</b>${icon(f.deed)}${f.name}${f.note ? `<small>${f.note}</small>` : ""}${b && b === grabs ? `<b class="also">${lift}</b>${icon("lift")}${verb}` : q?.piece && f.deed !== "unset" ? `<b class="also">${lift}</b>${icon("unset")}옮기기` : ""}`);
     $("#focus").classList.toggle("no", !f.ok);
     pin($("#focus"), fx0, (q ? 0 : b?.y ?? 0) + high + 0.35, fz0);
     if (b && b.r < 1) mark = { x: b.x, y: b.y, z: b.z, r: Math.max(0.34, b.r + 0.12), kind: "good" };
@@ -151,7 +151,7 @@ export function offer(w: World): void {
   if (laying && !html && p.act === "none") put($("#offer"), `<b>${keyName(options.bind.use[0])}</b>${icon("lay")}누른 채 끌면 ${ITEM[laying].floor || spreads(laying) ? "넓게" : "한 줄로"} 놓인다 <small>${p.bag[laying]}개 남음</small>${ITEM[laying].tile === "gate" ? `<b>${keyOf("skill3")}</b>돌리기` : ""}`), ($("#offer").hidden = !ring.hidden);
   const small = !held && !put1 && !able && !laying ? palm(w) : null;
   if (small && !html && p.act === "none" && !ITEM[small].seed) put($("#offer"), `<b>${lift}</b>${icon("lift")}${ITEM[small].name} 쥐기`), ($("#offer").hidden = !ring.hidden);
-  if (put1 && !html && p.act === "none") put($("#offer"), `${able || !w.handy(p, put1) ? "" : `<b>${lift}</b>${icon("lift")}꺼내 들기`}<b>${keyOf("skill3")}</b>돌리기`), ($("#offer").hidden = !ring.hidden);
+  if (put1 && !html && p.act === "none") put($("#offer"), `${able || !w.handy(p, put1) ? "" : `<b>${lift}</b>${icon("lift")}꺼내 들기`}${ITEM[put1].furn ? `<b>${keyName(options.bind.use[0])}</b>${icon("place")}놓기` : ""}${ITEM[put1].furn?.kind === "wall" ? "" : `<b>${keyOf("skill3")}</b>돌리기`}`), ($("#offer").hidden = !ring.hidden);
   bag.draw(w), book.draw(w), calendar.draw(w), develop();
   // 쓰러졌거나 누워 있으면 할 수 있는 일이 없다. 시계와 창은 그대로 흐른다
   if (out) { mark = null; for (const q of ["#offer", "#focus", "#grabtag"]) $(q).hidden = true; }

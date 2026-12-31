@@ -268,11 +268,11 @@ function draw(dt: number, k: number): void {
     const seed = !!bag.now && !isTool(bag.now) && (!!ITEM[bag.now].seed || !!ITEM[bag.now].bed), set = setting();
     if (set) {
       // 놓을 자리에 비친 모습을 세운다
-      const q = w.footing(p, set, laid(w));
+      const q = w.footing(p, set, laid(w), spin);
       let g = ghosts.get(set);
       if (!g) ghosts.set(set, (g = new Actor())), void g.wear([modelOf(set)]), scene.add(g.group);
       g.group.visible = true;
-      g.group.position.set(q.x, q.y, q.z), (g.group.rotation.y = spin), g.phantom(q.ok);
+      g.group.position.set(q.x, q.y, q.z), (g.group.rotation.y = q.turn ?? spin), g.phantom(q.ok);
       marks.push({ x: q.x, y: q.y, z: q.z, r: q.r + 0.1, kind: q.ok ? "good" : "halt" });
     }
     const dig = bag.now === "pick" ? razed(w) : null;
@@ -332,7 +332,7 @@ function draw(dt: number, k: number): void {
   sound.weather(paused() && !net.on ? 0 : hush * w.force("rain", "storm"), paused() && !net.on ? 0 : hush * Math.max(w.force("wind"), w.force("blizzard")));
   // 창밖의 빛깔은 바깥의 하늘을 따르고, 방 안은 제 빛으로 비춘다
   const area = region(x), visiting = area === -2, home = area === -1, room = area >= 0;
-  if (room) inside!.draw(dt, gaze.yaw, sky.night, sky.out, weather.cloud), sky.indoors();
+  if (room) inside!.furnish(w), inside!.draw(dt, gaze.yaw, sky.night, sky.out, weather.cloud), sky.indoors();
   if (inside && room) for (const [key, fx1, fy1, fz1, s] of inside.fires(sky.night)) burning.push({ x: fx1, y: fy1, z: fz1, s, key });
   weather.group.visible = !room;
   townsfolk(w, frozen() ? 0 : dt, area);

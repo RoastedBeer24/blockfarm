@@ -1,5 +1,6 @@
 // 물건과 작물의 표. 새 물건은 ITEMS에 한 줄, 새 작물은 crops.ts에 한 줄을 더하면 가방, 출하, 먹기, 땔감, 저장에 저절로 들어간다.
 import { type Bed, type Crop, type CropDef, CROPS, fed, isCrop, type Seed, worthOf } from "./crops";
+import type { Furn } from "./furnish";
 import type { Kind } from "./types";
 import { inWood, WOOD_KEYS, type Wood, type Wooden, WOODS } from "./woods";
 import type { Floor } from "./tiles";
@@ -23,6 +24,8 @@ export interface ItemDef {
   bed?: Bed;
   /** 칸에 맞춰 놓는 것의 이름(tiles.ts의 TILES)과, 바닥에 까는 길. */
   tile?: string; floor?: Floor;
+  /** 집 안에 놓는 가구. */
+  furn?: Furn;
   /** 밭에 섞는 거름. */
   rich?: Rich;
   /** 무슨 나무인가와, 나무를 뺀 물건의 이름. */
@@ -79,6 +82,23 @@ const GOODS = item({
   jar: { name: "항아리", price: 10, place: "jar", about: "담아서 던지면 깨지며 쏟아진다" },
   paddy: { name: "논둑", price: 4, bed: "paddy", about: "갈아 둔 빈 밭에 놓으면 물이 고여 논이 된다. 물을 주지 않아도 된다" },
   log: { name: "버섯 재배목", price: 12, bed: "log", about: "빈 땅에 놓고 버섯을 심는다. 물을 주지 않아도 된다" },
+  bed: { name: "침대", price: 40, furn: { model: "in-bed", kind: "stand", bed: true }, about: "누우면 다음 날 아침이 된다" },
+  bedRed: { name: "붉은 이불 침대", price: 44, furn: { model: "in-bed-red", kind: "stand", bed: true }, about: "누우면 다음 날 아침이 된다" },
+  table: { name: "식탁", price: 24, furn: { model: "in-table-plain", kind: "stand" }, about: "넷이 둘러앉을 만한 나무 식탁" },
+  chair: { name: "의자", price: 12, furn: { model: "in-chair", kind: "stand", seat: true }, about: "앉으면 스태미나가 빨리 찬다" },
+  stool: { name: "걸상", price: 8, furn: { model: "in-stool", kind: "stand", seat: true }, about: "등받이가 없는 작은 의자" },
+  dresser: { name: "서랍장", price: 28, furn: { model: "in-drawers", kind: "stand" }, about: "서랍 셋에 꽃병을 올려 두었다" },
+  wardrobe: { name: "옷장", price: 40, furn: { model: "in-wardrobe", kind: "stand" }, about: "키보다 높은 두 짝 문의 옷장" },
+  bookcase: { name: "책장", price: 36, furn: { model: "in-books", kind: "stand" }, about: "네 칸에 책이 가득하다" },
+  counter: { name: "조리대", price: 38, furn: { model: "in-kitchen", kind: "stand" }, about: "돌 상판에 냄비와 도마가 놓여 있다" },
+  hearth: { name: "벽난로", price: 60, furn: { model: "in-hearth", kind: "stand", fire: true }, about: "늘 불이 타며 방을 밝힌다" },
+  houseplant: { name: "화초", price: 14, furn: { model: "in-plant", kind: "stand" }, about: "잎이 길게 뻗은 화초. 물을 주지 않아도 된다" },
+  rug: { name: "붉은 깔개", price: 26, furn: { model: "in-rug", kind: "rug" }, about: "바닥에 깐다. 위에 가구를 놓아도 된다" },
+  rugBlue: { name: "푸른 깔개", price: 26, furn: { model: "in-rug-blue", kind: "rug" }, about: "바닥에 깐다. 위에 가구를 놓아도 된다" },
+  rugGreen: { name: "초록 깔개", price: 26, furn: { model: "in-rug-green", kind: "rug" }, about: "바닥에 깐다. 위에 가구를 놓아도 된다" },
+  picture: { name: "들판 그림", price: 18, furn: { model: "in-picture-0", kind: "wall" }, about: "벽에 거는 그림" },
+  pictureSea: { name: "바다 그림", price: 18, furn: { model: "in-picture-1", kind: "wall" }, about: "벽에 거는 그림" },
+  sconce: { name: "벽 등잔", price: 12, furn: { model: "in-lamp", kind: "wall", lamp: true }, about: "벽에 걸면 밤마다 저절로 켜진다" },
   pot: { name: "화분", price: 8, bed: "pot", about: "빈 땅에 놓고 추위에 약한 작물을 심는다. 어느 계절에나 자란다" },
 });
 /** 나무마다 따로 있는 것: 이름, 값, 쓰임. */

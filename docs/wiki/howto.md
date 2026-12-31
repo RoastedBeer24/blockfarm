@@ -26,7 +26,7 @@ node tools/play-shot.mjs open      # 정해진 입력으로 돌리며 찍는다 
 ```
 npm run model -- hair   # 이름에 hair가 들어간 모델을 Blockbench로 뽑는다 (빼면 전부, 30초쯤)
 npm run shot -- hero    # 장면을 찍는다 (records/shots). SHOT_SCALE=2면 선명하게
-node tools/room-check.mjs     # 집과 가게 안: 겹침, 닿는 자리, 드나들기, 지붕, 깜빡임. 뒤에 배치, 드나들기, 깜빡임(과 방 번호 둘)을 주면 그것만
+node tools/room-check.mjs     # 집과 가게 안: 겹침, 닿는 자리, 드나들기, 지붕, 깜빡임. 뒤에 배치, 드나들기, 가구, 깜빡임(과 방 번호 둘)을 주면 그것만
 node tools/damp-check.mjs     # 물자국이 꺼졌다 켜지지 않는가 (40초쯤)
 node tools/truth-check.mjs    # 보이는 것이 계산과 같은가, 144Hz에서도 고르게 움직이는가 (20초쯤). 뒤에 숫자를 주면 다른 순서
 node tools/far-check.mjs        # 멀리서 난 소리, 소리의 한계, 안내 상자가 얼굴을 덮는가 (40초쯤)

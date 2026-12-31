@@ -51,6 +51,13 @@ export const RECIPES: Recipe[] = [
   { make: "sluice", needs: { "#plank": 2, rope: 1 }, at: "bench", time: 1.2 },
   { make: "pump", needs: { "#plank": 4, stone: 4, rope: 1 }, at: "bench", time: 1.8 },
   { make: "wheel", needs: { "#trunk": 3, "#plank": 10, rope: 3 }, at: "bench", time: 2.4 },
+  // 집 안의 가구
+  { make: "bed", needs: { "#plank": 8, "#fiber": 8 }, at: "bench", time: 2 }, { make: "bedRed", needs: { "#plank": 8, "#fiber": 8, "#fruit": 1 }, at: "bench", time: 2 },
+  { make: "table", needs: { "#plank": 5 }, at: "bench", time: 1.4 }, { make: "chair", needs: { "#plank": 3 }, at: "bench", time: 1.1 }, { make: "stool", needs: { "#plank": 2 }, at: "bench", time: 1 },
+  { make: "dresser", needs: { "#plank": 7 }, at: "bench", time: 1.6 }, { make: "wardrobe", needs: { "#plank": 10 }, at: "bench", time: 1.8 }, { make: "bookcase", needs: { "#plank": 9, "#fiber": 4 }, at: "bench", time: 1.8 },
+  { make: "counter", needs: { "#plank": 5, stone: 5 }, at: "bench", time: 1.8 }, { make: "hearth", needs: { stone: 16, coal: 1 }, at: "hand", time: 2.2 }, { make: "houseplant", needs: { stone: 2, "#fiber": 3 }, at: "hand", time: 1 },
+  { make: "rug", needs: { "#fiber": 10, "#fruit": 1 }, at: "hand", time: 1.6 }, { make: "rugBlue", needs: { "#fiber": 10, rope: 1 }, at: "hand", time: 1.6 }, { make: "rugGreen", needs: { "#fiber": 12 }, at: "hand", time: 1.6 },
+  { make: "picture", needs: { "#plank": 1, "#fiber": 3 }, at: "bench", time: 1.2 }, { make: "pictureSea", needs: { "#plank": 1, "#fiber": 3, stone: 1 }, at: "bench", time: 1.2 }, { make: "sconce", needs: { "#plank": 1, torch: 1 }, at: "bench", time: 1 },
   // 물이 새지 않게 단단한 참나무만 쓴다
   { make: "tub", needs: { plank: 6, rope: 2 }, at: "bench", time: 1.6 },
   { make: "kebab", needs: { skewer: 1, "#veg": 3 }, at: "fire", time: 1.8 },
@@ -117,10 +124,13 @@ export const craft = {
     return b.gone <= 0 && !b.by && !b.lying && (["crate", "bench", "barrel", "rock", "stone", "bin", "log"].includes(b.kind));
   },
   /** 놓을 자리. ok가 아니면 note에 까닭이 있다. */
-  footing(this: World, p: Player, item: Item, at: [number, number] | null): { x: number; y: number; z: number; r: number; ok: boolean; note: string } {
+  footing(this: World, p: Player, item: Item, at: [number, number] | null, spin = 0): { turn?: number; x: number; y: number; z: number; r: number; ok: boolean; note: string } {
+    if (ITEM[item].furn) return this.furnSpot(p, item, at, spin);
     const q = this.spotFor(p, KINDS[ITEM[item].place!], at);
-    // 마을과 집 안에는 새로 짓지 않는다
-    return q.x > this.wide + 9 ? { ...q, ok: false, note: "농장 안에만 놓는다" } : q;
+    // 마을과 남의 집에는 새로 짓지 않는다. 우리 집에는 불만 빼고 놓는다
+    const h = this.home, own = !!h && q.x > h.x0 && q.x < h.x1 && q.z > h.z0 && q.z < h.z1;
+    if (own && KINDS[ITEM[item].place!].fire) return { ...q, ok: false, note: "집 안에서는 불을 피우지 않는다" };
+    return q.x > this.wide + 9 && !own ? { ...q, ok: false, note: "농장 안에만 놓는다" } : q;
   },
   /** 그만한 것을 내려놓을 자리. */
   spotFor(this: World, p: Player, q: { r: number; h: number; long?: number }, at: [number, number] | null): { x: number; y: number; z: number; r: number; ok: boolean; note: string } {
@@ -166,6 +176,7 @@ export const craft = {
     return b;
   },
   place(this: World, p: Player, j: Job): void {
+    if (ITEM[j.item!].furn) return this.setPiece(p, j.item!, [j.x, j.z], j.turn ?? 0);
     const item = j.item!, kind = ITEM[item].place!, q = this.footing(p, item, [j.x, j.z]);
     j.turn ??= 0;
     if (!(p.bag[item] > 0)) return;

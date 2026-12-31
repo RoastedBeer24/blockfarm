@@ -84,6 +84,7 @@ export const JOBS: Record<Deed, JobDef> = {
   open: { name: "열기", clip: "open", time: 0.4, at: 0.22, near: 0.85 },
   read: { name: "읽기", clip: "open", time: 0.4, at: 0.1, near: 0.8 },
   travel: { name: "나가기", clip: "open", time: 0.62, at: 0.52, near: 0.9, run: (w, p, _b, j) => w.travel(p, j.x, j.z) },
+  unset: { name: "옮기기", clip: "sow", time: 0.5, at: 0.28, near: 0.9, run: (w, p, _b, j) => w.takePiece(p, j.x, j.z) },
   sit: { name: "앉기", clip: "open", time: 0.24, at: 0.16, near: 0.6, run: (w, p, _b, j) => w.sitDown(p, j.x, j.z) },
   shop: { name: "물건 보기" }, talk: { name: "말 걸기" }, look: { name: "살펴보기" },
   sleep: { name: "잠자기", clip: "open", time: 0.7, at: 0.45, near: 0.8, run: (w, p) => w.rest(p) },

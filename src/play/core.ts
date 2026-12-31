@@ -188,7 +188,7 @@ export const scaleOf = (b: Body, actor: Actor): number => {
   return g.x ? Math.min((b.r * 1.05) / Math.max(g.x, g.z), b.h / (g.y * 2)) : 1;
 };
 const standOf = (k: Kind, wood?: Wood): string => (MODEL[k] ?? k) + (wood && wood !== "oak" && GRAINED.has(k) ? `-${wood}` : "");
-export const modelOf = (k: Item): string => { const q = ITEM[k].place; return q ? standOf(q, ITEM[k].wood) : ITEM[k].base ? `loot-${ITEM[k].base}${ITEM[k].wood === "oak" ? "" : `-${ITEM[k].wood}`}` : ITEM[k].seed && !OWN.has(k) ? "loot-seed" : `loot-${k}`; };
+export const modelOf = (k: Item): string => { const q = ITEM[k].place, f = ITEM[k].furn; return f ? f.model : q ? standOf(q, ITEM[k].wood) : ITEM[k].base ? `loot-${ITEM[k].base}${ITEM[k].wood === "oak" ? "" : `-${ITEM[k].wood}`}` : ITEM[k].seed && !OWN.has(k) ? "loot-seed" : `loot-${k}`; };
 /** 놓을 자리를 비쳐 보이는 것. */
 export const ghosts = new Map<Item, Actor>();
 /** 슬라임 한 마리의 몸. 번갈아 쓴다. */

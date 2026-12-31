@@ -107,7 +107,7 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "sit" | "travel" | "shop" | "talk" | "look" | "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "rebuild" | "stow" | "uproot" | "lay" | "swing" | "pump" | "rot" | "dig" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
+export type Deed = "unset" | "sit" | "travel" | "shop" | "talk" | "look" | "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "rebuild" | "stow" | "uproot" | "lay" | "swing" | "pump" | "rot" | "dig" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
 /** 만드는 자리: 맨손, 톱질대, 작업대, 불가. */
 export type Bench = "hand" | "saw" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
@@ -492,6 +492,7 @@ export type Happening =
   | { type: "change"; what: "body" | "player" | "blade"; id: number; change: Exclude<Change, null> }
   | { type: "splash"; x: number; z: number; puddle: number }
   | { type: "lightning"; x: number; z: number; target: number; strong: boolean }
+  | { type: "furnished"; who: number; item: Item; x: number; z: number; turn: number; put: boolean }
   | { type: "gust" | "parched" }
   | { type: "crack"; x: number; z: number; who: number; deep: boolean }
   | { type: "creak"; x: number; z: number; who: number }
@@ -500,7 +501,7 @@ export type Happening =
 /** 하루가 끝난 까닭: 잠, 새벽 2시, 쓰러짐. */
 export type Night = "sleep" | "late" | "fell";
 /** 할 일이 있는 자리. road는 다른 지역으로 가는 길(to: 나설 자리와 방향), folk는 마을 사람, house는 닫힌 집, board는 읽을 것이다. */
-export interface Place { kind: "well" | "door" | "soil" | "pool" | "gap" | "road" | "folk" | "house" | "board" | "seat"; x: number; z: number; r: number; name?: string; id?: string; shop?: ShopId; /** 건물로 드나드는 문인가. */ way?: "in" | "out"; to?: [number, number, number] }
+export interface Place { kind: "well" | "door" | "soil" | "pool" | "gap" | "road" | "folk" | "house" | "board" | "seat" | "furn"; /** 옮길 수 있는 가구인가. */ piece?: boolean; x: number; z: number; r: number; name?: string; id?: string; shop?: ShopId; /** 건물로 드나드는 문인가. */ way?: "in" | "out"; to?: [number, number, number] }
 export type ShopId = "store" | "clinic";
 /** 그 높이(발이나 바닥)에서 닿는 웅덩이인가. */
 export const level = (q: Puddle, y: number): boolean => Math.abs((q.y ?? 0) - y) < 0.5;
@@ -517,6 +518,8 @@ export interface Save {
   /** 온순한 생물: 종, 자리, 남은 체력, 지역. */
   herd?: [string, number, number, number, number][];
   /** 야생동물이 온 날과 피해를 입은 날, 남은 흔적. */
+  /** 집 안의 가구: [물건, 자리, 자리, 각도]. */
+  decor?: [string, number, number, number][];
   mended?: number[]; quiver?: Record<string, number>;
   called?: number; spoiled?: number; tracks?: Track[];
   /** 이 농장의 날씨를 정하는 수, 연못의 얼음과 쌓인 눈. */

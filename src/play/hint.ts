@@ -34,6 +34,7 @@ export function tagsOf(t: Thing): string[] {
   else if (d.drink) out.push("물약");
   else if (d.food) out.push("음식");
   else if (d.rich || k === "straw") out.push(d.rich ? "거름" : "재료");
+  else if (d.furn) out.push("가구", d.furn.kind === "wall" ? "벽걸이" : d.furn.kind === "rug" ? "깔개" : "바닥");
   else if (d.bed) out.push("심는 자리");
   else if (d.floor) out.push("길");
   else if (k === "bench") out.push("제작대");
@@ -83,6 +84,7 @@ export function tell(t: Thing, w: World): { name: string; tags: string[]; about:
     facts.push(["참나무와 비교하면", `무게 ${pct(q.mass)}, 튼튼함 ${pct(q.hard)}`]);
   }
   if (d.wood) facts.push([WOODS[d.wood].name, WOODS[d.wood].about]);
+  if (d.furn) facts.push(["쓰기", `${d.furn.kind === "wall" ? "집 안의 벽을" : "집 안의 바닥을"} 가리켜 놓는다. 언제든 다시 옮긴다`]);
   if (d.place) facts.push(["쓰기", "땅을 가리켜 놓는다"]);
   if (p.worn[t]?.length) facts.push(["사용하던 것", `${p.worn[t]!.length}개`]);
   if (used.length) facts.push(["재료", used.join(", ")]);

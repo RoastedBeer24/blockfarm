@@ -139,6 +139,6 @@ export const climate = {
   fate(this: World, q: { x: number; z: number; r: number; y?: number; ice?: number }): string {
     const t = this.warmth(q.x, q.z, q.y ?? 0);
     if (q.ice! > 0) return t < COLD ? "미끄럽다. 추워서 녹지 않는다" : "미끄럽다. 천천히 녹고 있다";
-    return t < COLD ? "가장자리부터 얼고 있다" : this.drying(t, q.x) <= 0 ? (this.rainAt(q.x) > 0.1 ? "비가 와서 마르지 않는다" : "추워서 마르지 않는다") : this.drying(t) > 1.5 ? "더워서 빨리 마른다" : this.drying(t) < 0.7 ? "서늘해서 천천히 마른다" : "조금씩 마른다";
+    return t < COLD ? "가장자리부터 얼고 있다" : this.drying(t, q.x) <= 0 ? (this.rainAt(q.x) > 0.1 ? "비가 와서 마르지 않는다" : "추워서 마르지 않는다") : this.drying(t, q.x) > 1.5 ? "더워서 빨리 마른다" : this.drying(t, q.x) < 0.7 ? "서늘해서 천천히 마른다" : "조금씩 마른다";
   },
 };

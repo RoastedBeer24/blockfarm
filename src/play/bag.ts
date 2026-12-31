@@ -186,6 +186,14 @@ export class BagView {
     this.last = "";
     this.onPick();
   }
+  /** 그 물건을 툴바로 옮겨 손에 잡는다. 툴바가 가득 차 있으면 지금 고른 칸과 바꾼다. */
+  hold(k: Item, p: Player): void {
+    this.sync(p);
+    const i = this.slots.indexOf(k), spare = this.slots.slice(0, ROW).indexOf(null), to = i < ROW ? i : spare >= 0 ? spare : this.at;
+    if (i < 0) return;
+    if (to !== i) [this.slots[to], this.slots[i]] = [this.slots[i], this.slots[to]];
+    this.pick(to);
+  }
   get now(): Thing | null {
     return this.slots[this.at];
   }

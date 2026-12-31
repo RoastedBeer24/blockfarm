@@ -35,6 +35,10 @@ export class Walls {
   constructor(blocks: Block[], private w: number, private h: number, private high: (x: number, z: number) => boolean, /** 높은 땅이 세계의 끝이다: 위로도 넘지 못한다. */ private rim = false) {
     for (const b of blocks) this.add(b);
   }
+  /** 벽을 걷는다 (옮긴 가구). */
+  drop(b: Block): void {
+    for (const [k, l] of this.cells) if (l.includes(b)) this.cells.set(k, l.filter((q) => q !== b));
+  }
   /** 나중에 생긴 벽(심은 나무의 줄기)을 더한다. */
   add(b: Block): void {
     {

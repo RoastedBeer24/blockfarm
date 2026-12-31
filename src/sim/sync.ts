@@ -10,7 +10,7 @@ import { type Blow, TOOLS } from "./weapons";
 import { ART_LIST, blowOf } from "./arts";
 import type { World } from "./world";
 
-const FLAT = ["day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "orders", "book", "luck", "forced", "ice", "holes", "floors", "floorsN", "snow", "pouring", "damp", "sky", "quiver", "thunder", "gust", "parched", "loot", "arrows", "bolts", "fields", "puddles", "streams", "films", "zones", "falls", "flames", "shelved", "visit", "called", "spoiled", "tracks", "mended"] as const;
+const FLAT = ["pieces", "day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "orders", "book", "luck", "forced", "ice", "holes", "floors", "floorsN", "snow", "pouring", "damp", "sky", "quiver", "thunder", "gust", "parched", "loot", "arrows", "bolts", "fields", "puddles", "streams", "films", "zones", "falls", "flames", "shelved", "visit", "called", "spoiled", "tracks", "mended"] as const;
 type Edge = Pick<Block, "off" | "hi" | "full">;
 /** 세상을 옮겨 적은 것. 그대로 보내거나(structuredClone) 다른 세상에 덮어쓸 수 있다. */
 export interface Snapshot { flat: Record<string, unknown>; players: Player[]; bodies: (Omit<Body, "fix" | "shape"> & { fix?: { name: string; edges: Edge[]; soft?: { r: number; h: number; slow: number; off?: boolean } }; shape?: Edge[] })[]; plots: number[]; busy: number[] }
@@ -102,11 +102,12 @@ export const sync = {
     Object.assign(this, q.flat);
     this.plots = q.plots.map((i) => this.bodies[i]);
     this.tiles = this.bodies.filter(isTile);
+    this.refurnish();
     this.busy = new Set(q.busy.map((i) => this.bodies[i]));
     this.players = q.players;
     for (const p of this.players) {
       p.weapon = TOOLS[p.tool];
-      p.move = p.move && (MOVES.find(([t, m]) => t === p.tool && m.clip === p.move!.clip && m.name === p.move!.name && m.cost === p.move!.cost)?.[1] ?? p.move);
+      p.move = p.move && (MOVES.find(([t, m]) => t === p.tool && m.clip === p.move!.clip && m.name === p.move!.name && m.cost === p.move!.cost && m.step === p.move!.step && m.from === p.move!.from)?.[1] ?? p.move);
     }
     this.events = [];
   },
@@ -120,6 +121,7 @@ export const sync = {
     [this.n, this.seed, this.clock, this.money, this.puddles.length, this.loot.length, this.arrows.length, this.bolts.length, this.fields.length, Object.keys(this.floors).length, ...this.mended].forEach(put);
     for (const p of this.players) [p.id, p.x, p.y, p.z, p.health, p.hold, p.stamina, p.mana ?? 0, p.board ?? 0].forEach(put);
     for (const b of this.bodies) if (b.kind !== "grass" || b.gone > 0 || b.state.burn > 0) [b.id, b.x, b.y, b.z, b.left === Infinity ? 0 : b.left, b.gone > 1e8 ? 1 : b.gone, b.state.burn].forEach(put), b.store && Object.values(b.store).forEach(put);
+    for (const q of this.pieces) [q.x, q.z, q.turn].forEach(put);
     for (const q of this.puddles) [q.x, q.z, q.r].forEach(put);
     return (h >>> 0).toString(36);
   },

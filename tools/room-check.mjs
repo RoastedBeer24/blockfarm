@@ -1,5 +1,5 @@
 // 집과 가게 안: 가구가 겹치지 않는가, 자리마다 걸어서 닿는가, 문으로 드나드는가, 비와 추위를 막는가, 잠, 깜빡임 (먼저 빌드한다. 1분쯤).
-// 이름을 주면 그 일만 한다: 배치, 드나들기, 깜빡임. 깜빡임 뒤에 방의 번호 둘을 주면 그 사이만 (깜빡임 0 6).
+// 이름을 주면 그 일만 한다: 배치, 드나들기, 가구, 깜빡임. 깜빡임 뒤에 방의 번호 둘을 주면 그 사이만 (깜빡임 0 6).
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -75,6 +75,40 @@ if (!only || only === "드나들기") {
   });
   ok("모든 문으로 드나든다", !r.no.length, r.no.join(" / "));
   for (const [k, v] of Object.entries(r.out)) ok(k, v);
+}
+if (!only || only === "가구") {
+  // 진짜 키와 마우스로 의자를 집어 돌려서 옮긴다
+  await p.setViewportSize({ width: 900, height: 560 });
+  await p.evaluate(() => { const g = window.__play, w = g.world.now, m = w.me, c = w.pieces.find((q) => q.k === "chair"); Object.assign(m, { x: c.x - 0.9, z: c.z, y: 0, yaw: -Math.PI / 2 }), S(2, 12); });
+  const tag = await p.evaluate(() => document.querySelector("#focus").innerText);
+  ok("의자 곁에서 앉기와 옮기기가 보인다", /앉기/.test(tag) && /옮기기/.test(tag), tag);
+  await p.keyboard.down("KeyG"), await p.evaluate(() => S(3)), await p.keyboard.up("KeyG"), await p.evaluate(() => S(50, 4));
+  const held = await p.evaluate(() => { const g = window.__play, w = g.world.now; return { now: g.bag.now, bag: w.me.bag.chair, left: w.pieces.some((q) => q.k === "chair") }; });
+  ok("G로 집으면 바로 손에 잡힌다", held.now === "chair" && held.bag === 1 && !held.left, JSON.stringify(held));
+  const at = await p.evaluate(() => { const g = window.__play, m = g.world.now.me, v = g.camera.position.clone().set(m.x - 1.6, 0, m.z + 1).project(g.camera); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight, m.x - 1.6, m.z + 1]; });
+  await p.mouse.move(at[0], at[1]), await p.evaluate(() => S(2, 2)), await p.keyboard.press("KeyR"), await p.evaluate(() => S(2, 2));
+  if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/ware-ghost.png` });
+  await p.mouse.down(), await p.evaluate(() => S(3)), await p.mouse.up(), await p.evaluate(() => S(60, 4));
+  const set = await p.evaluate(() => { const w = window.__play.world.now, q = w.pieces.find((k) => k.k === "chair"); return q && { x: q.x, z: q.z, turn: q.turn, bag: w.me.bag.chair }; });
+  ok("돌려서 가리킨 데에 놓는다", set && Math.hypot(set.x - at[2], set.z - at[3]) < 0.25 && Math.abs(set.turn - Math.PI / 4) < 0.01 && set.bag === 0, JSON.stringify([set, at]));
+  // 온갖 가구를 아무 데나 놓아 본다: 서로 파고들지 않고, 문까지 걸어 나갈 수 있고, 사람이 끼지 않는다
+  const mess = await p.evaluate(() => {
+    const g = window.__play, w = g.world.now, m = w.me, h = w.home, kinds = ["bed", "bedRed", "table", "chair", "stool", "dresser", "wardrobe", "bookcase", "counter", "hearth", "houseplant", "rug", "rugBlue", "rugGreen", "picture", "pictureSea", "sconce"];
+    let r = 7; const R = () => (r = (r * 48271) % 2147483647) / 2147483647, out = [];
+    let laid = 0;
+    for (let i = 0; i < 160; i++) {
+      const k = kinds[Math.floor(R() * kinds.length)]; Object.assign(m, { x: h.door, z: h.z1 - 1.4 }), (m.bag[k] = 1);
+      const n = w.pieces.length; w.setPiece(m, k, [h.x0 + R() * 9, h.z0 + R() * 7], Math.floor(R() * 8) * Math.PI / 4), (laid += w.pieces.length - n), (m.bag[k] = 0);
+      if (R() < 0.12) { const q = w.pieces[Math.floor(R() * w.pieces.length)]; w.takePiece(m, q.x, q.z); }
+    }
+    S(4, 3); const [d, who] = g.sunk(); if (d > 0.03) out.push(`사람이 파고든다 ${who} ${d}`);
+    if (g.inside.count() !== w.pieces.length) out.push(`그린 수 ${g.inside.count()} 가구 ${w.pieces.length}`);
+    for (const q of w.wakes(4)) { const [a, c] = w.walls.settle(...q, 0.26, 0, 1.8, 0.4); if (Math.hypot(a - q[0], c - q[1]) > 0.05) out.push("깨는 자리가 막혔다"); }
+    return [laid, out];
+  });
+  ok(`아무렇게나 놓아도 (${mess[0]}번) 파고들거나 갇히지 않는다`, mess[0] > 12 && !mess[1].length, JSON.stringify(mess));
+  await new Promise((r) => setTimeout(r, 900)), await p.evaluate(() => S(2, 6));
+  if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/ware-mess.png` });
 }
 if (!only || only === "깜빡임") {
   const l = await p.evaluate(async ([from, to]) => {

@@ -10,7 +10,7 @@ import { ARTS } from "../sim/arts";
 import { JOBS } from "../sim/jobs";
 import { CAN } from "../sim/stuff";
 import { area, controls, fountain, herd, NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, rills, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now, withEul } from "./core";
-import { read } from "./acts";
+import { read, spinTo } from "./acts";
 import { dress } from "./room";
 import { number, say, peruse } from "./panel";
 import { autosave, net, settleGrass, nightfall, guide, paused } from "./flow";
@@ -286,6 +286,11 @@ function advance(w: World, inputs: Map<number, Input>): void {
       e.act === "roar" ? 0 : e.act === "maul" || e.kind === "boar" ? sound.cry(e.kind, near) : sound.growl(near);
       const hint = { charge: "멧돼지가 땅을 긁는다. 달려오면 옆으로 피한다", gore: "", maul: "곰이 일어섰다. 뒤로 물러난다", swipe: "곰이 앞발을 든다. 두 번 휘두른다", roar: "곰이 성났다", pounce: "곰이 몸을 낮춘다. 달려와 덮친다" }[e.act];
       if (hint && Math.hypot(b.x - p.x, b.z - p.z) < 8) once(e.target, e.act) && say(hint, 3);
+    }
+    else if (e.type === "furnished") {
+      sound.work(), sound.bump(e.put ? 6 : 3), fx.dust(e.x, e.z, 0);
+      // 집어 든 가구는 바로 손에 잡혀, 가리키는 데에 놓인다. 놓여 있던 방향을 이어 간다
+      if (e.who === w.self && !e.put) spinTo(e.turn), bag.hold(e.item, w.me);
     }
     else if (e.type === "sat") { const who = w.players.find((q) => q.id === e.who); if (who) sound.lift(); if (e.who === w.self) say("움직이면 일어난다", 2.5); }
     else if (e.type === "travel") {
