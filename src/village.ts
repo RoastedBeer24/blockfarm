@@ -10,7 +10,7 @@ export const inTown = (x: number): boolean => x > AT[0] - 40;
 const W = 60, H = 52, EAST = 55, SOUTH = 47, E = Math.PI / 2;
 /** 서쪽 들머리: 절벽 사이로 난 길. */
 const PASS: [number, number] = [21, 26];
-const digits = (s: string) => [...s].map(Number), NORTH = digits("555554443333444333344555544433334444333344455544433334445555"), WEST = digits("5555554443334445554443332222223334445554443334445555");
+const digits = (s: string) => [...s].map(Number), NORTH = digits("555554443333444333344555544433334444333344455544433334445555"), WEST = digits("5555554443334445678888888888765334445554443334445555");
 const high = (x: number, z: number): boolean => {
   if (z >= PASS[0] && z < PASS[1] && x < 8) return false;
   if (x < 0 || z < 0) return true;
@@ -68,7 +68,7 @@ export const NOTES: Record<string, string[]> = {
 };
 
 const rail = (from: number, to: number, at: (k: number) => Spot, gap: [number, number]): Spot[] => Array.from({ length: to - from }, (_, i) => from + i).filter((k) => k < gap[0] || k >= gap[1]).map(at);
-const walls = [...rail(3, SOUTH, (z) => [EAST, 0, z, -E], [24, 27]), ...rail(4, EAST, (x) => [x, 0, SOUTH, 0], [28, 31])];
+const walls: Spot[] = [[6.4, 0, 21, -E], [6.4, 0, 25.02, -E, 0.94], ...rail(3, SOUTH, (z) => [EAST, 0, z, -E], [24, 27]), ...rail(4, EAST, (x) => [x, 0, SOUTH, 0], [28, 31])];
 const around = (r: number, n: number, turn = 0): [number, number][] => Array.from({ length: n }, (_, i) => [SQUARE.x + Math.cos(turn + (i / n) * 2 * Math.PI) * r, SQUARE.z + Math.sin(turn + (i / n) * 2 * Math.PI) * r]);
 export const VILLAGE: MapDef = {
   id: "village", w: W, h: H, high,
@@ -87,9 +87,9 @@ export const VILLAGE: MapDef = {
     barrel: [[25.1, 0, 12.4, 0.4], [12.6, 0, 36.2, 0.2], [51.2, 0, 21.8, 1]],
     crate: [[25.2, 0, 13.7, 0.2], [45.2, 0, 31.6, 0.5]],
     "tree-0": [[14.2, 0, 9.6, 0.4], [15.8, 0, 46 - 9.6, 1.2, 0.95], [52, 0, 30.8, 2, 0.95], [33.6, 0, 44.4, 0.7, 0.9]],
-    "tree-1": [[36, 0, 9, 0.2], [27, 0, 34.4, 1.4, 0.9], [44, 0, 43.6, 0.9], [7.6, 0, 26.9 + 1, 0.3, 0.8]],
+    "tree-1": [[36, 0, 9, 0.2], [27, 0, 34.4, 1.4, 0.9], [44, 0, 43.6, 0.9], [13.2, 0, 30, 0.3, 0.85]],
     "tree-blossom": [[25.4, 0, 9.4, 0.9, 0.9], [36.4, 0, 21.4 - 1.6, 0.5, 0.85], [22.8, 0, 32.2 - 0.6, 2, 0.85], [52, 0, 42.4, 1.5]],
-    bush: [[13, 0, 13.4, 0.3], [35.2, 0, 11.8, 1.1], [45.4, 0, 8.6, 2], [42.6, 0, 37, 0.8], [53, 0, 34, 0.2], [16.8, 0, 44.8, 2.2], [26, 0, 45.4, 0.7], [6.6, 0, 20.4, 1.4]],
+    bush: [[13, 0, 13.4, 0.3], [35.2, 0, 11.8, 1.1], [45.4, 0, 8.6, 2], [42.6, 0, 37, 0.8], [53, 0, 34, 0.2], [16.8, 0, 44.8, 2.2], [26, 0, 45.4, 0.7], [9.8, 0, 19.2, 1.4]],
   },
   strewn: [], grass: 1500,
   start: { x: 10.2, z: 23.5 }, loose: {} as MapDef["loose"], zones: [], springs: [], places: [], pond: null, seasons: true, once: [],
@@ -97,7 +97,7 @@ export const VILLAGE: MapDef = {
   rim: {
     road: [[[54, 25.6], [58, 25.6], [64, 27]], [[29.6, 46], [29.6, 50], [31, 58]], [[-14, 25.4], [0, 23.5]]],
     set: {
-      ...Object.fromEntries([0, 1, 2].map((k) => [`wall-${k}`, walls.filter((q) => (q[0] * 7 + q[2] * 5) % 3 === k)])),
+      ...Object.fromEntries([0, 1, 2].map((k) => [`wall-${k}`, walls.filter((q) => (Math.floor(q[0]) * 7 + Math.floor(q[2]) * 5) % 3 === k)])),
       pillar: [[EAST, 0, 24, 0], [EAST, 0, 27, 0], [EAST, 0, SOUTH, 0], [28, 0, SOUTH, 0], [31, 0, SOUTH, 0], [6.4, 0, 22, 0], [6.4, 0, 25, 0]],
       gate: [[EAST, 0, 24.25, -E], [28.25, 0, SOUTH, 0], [6.4, 0, 22.25, -E]],
     },
