@@ -35,7 +35,7 @@ function pull(list: Input[]): Input[] {
   return list.splice(0, next < 0 ? list.length : next);
 }
 /** 순간을 놓치지 않게 모은다: 누른 것은 하나라도 있으면 남기고, 이어지는 것은 마지막 것을 쓴다. */
-function merge(list: Input[]): Input {
+export function merge(list: Input[]): Input {
   const last = { ...list.at(-1)! };
   for (const i of list) {
     for (const k of ["use", "roll", "jump", "shove", "grab", "power"] as const) if (i[k]) last[k] = true;
@@ -51,6 +51,8 @@ function merge(list: Input[]): Input {
     if (i.craft && !last.craft) last.craft = i.craft;
     if (i.use && i.pour) last.pour = true;
     if (i.swap && !last.swap) last.swap = i.swap;
+    // 거둔 것을 빠뜨리면 손을 뗀 것으로 읽혀 화살이 나간다
+    if (i.halt) last.halt = true;
   }
   return last;
 }

@@ -124,7 +124,9 @@ export const spells = {
   },
   /** 겨눈 쪽에서 가리킨 자리에 가장 가까운 몬스터. */
   chosen(this: World, p: Player, r: number): Body | null {
-    const [x, z] = this.aimed(p, r);
+    // 가리킨 것이 닿는 데 있으면 그것이 먼저다. 가축도 직접 가리키면 고른다
+    const up = this.sighted(p, p.yaw, p.foe), [x, z] = this.aimed(p, r);
+    if (up && Math.abs(up.y - p.y) < 1.5 && away(up, p.x, p.z) < r + up.r && !this.walls.between(p.x, p.z, up.x, up.z, p.y + 0.9, 0, up.r)) return up;
     return this.foesBy(p, r).filter((b) => Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) < 0.9).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z) || a.id - b.id)[0] ?? null;
   },
   /** 가리킨 자리. 벽 너머로는 가지 않는다. */
@@ -155,7 +157,7 @@ export const spells = {
     if (foe && aloft(foe)) p.yaw = yawOf(foe.x - p.x, foe.z - p.z);
     const [fx, fz] = dirOf(p.yaw), v = SPEED[kind], far = near ? Math.max(1.2, Math.min(m.reach, p.far)) : m.reach, high = 0.72;
     // 가리킨 생물이 있으면 그 몸을 향해 난다. 하늘의 까마귀도 맞힌다
-    const q = foe && Math.hypot(foe.x - p.x, foe.z - p.z) <= m.reach + 0.5 && Math.abs(foe.y + foe.h * 0.55 - p.y - high) > 0.5 ? this.ahead0(p, foe, v, 0.3) : null, aim = q && { vx: (q.x - p.x - fx * 0.3) / q.t, vz: (q.z - p.z - fz * 0.3) / q.t, vy: (q.y - p.y - high) / q.t };
+    const q = foe && Math.hypot(foe.x - p.x, foe.z - p.z) <= m.reach + 0.5 && Math.abs(foe.y + foe.h * 0.55 - p.y - high) > 0.25 ? this.ahead0(p, foe, v, 0.3) : null, aim = q && { vx: (q.x - p.x - fx * 0.3) / q.t, vz: (q.z - p.z - fz * 0.3) / q.t, vy: (q.y - p.y - high) / q.t };
     const d = Math.min(m.reach, p.far), dip = this.walls.land(p.x + fx * d, p.z + fz * d) < p.y - 0.3;
     this.bolts.push({ ...(dip && !aim && { dip }), id: ++this.drops, who: p.id, kind, x: p.x + fx * 0.3, y: p.y + 0.72, z: p.z + fz * 0.3, vx: fx * v, vz: fz * v, ...aim, left: aim ? Math.min(m.reach + 1, Math.hypot(aim.vx, aim.vz) * q!.t + 0.6) : far, power: m.power * (kind === "knife" ? 1 + 0.06 * mod(p.stats.dex) : magic(p) * (kind === "fire" || kind === "ball" ? perk(p, "fire") : 1)) });
   },

@@ -87,7 +87,7 @@ export const creatures = {
       // 자리부터 본다. 먼저 세우면 자리가 없을 때 마음 없는 몸만 남는다
       if (this.crowd(old ?? ({ ...make } as Body), x, z, 0)) continue;
       const b = old ?? this.add(q.foe, x, z);
-      Object.assign(b, { gone: 0, hp: make.hp, left: make.hp, x, y: 0, z, vx: 0, vy: 0, vz: 0, state: calm() });
+      Object.assign(b, { gone: 0, hp: make.hp, left: make.hp, x, y: 0, z, vx: 0, vy: 0, vz: 0, by: 0, still: 0, hurled: false, state: calm() });
       b.life = born(x, z, n, 0.6 + this.dice(), this.dice() * 6.28, CREATURES[q.foe].wild ? 1.5 : 0);
       this.events.push({ type: "spawn", target: b.id });
       q.t = 0.3;
@@ -128,9 +128,10 @@ export const creatures = {
     const kin = familyOf(b), c = speciesOf(b);
     if (kin.soaks) this.steep(b, f);
     f.alert = Math.max(0, f.alert - TICK);
-    if (b.state.ice) return;
+    // 언 동안은 하던 공격이 끊긴다. 뛰어넘던 것은 넘고 나서 언다
+    if (b.state.ice && f.mood !== "vault") return void (["warn", "charge", "crouch", "leap", "ram"].includes(f.mood) && ((f.act = undefined), become(f, "stun", 0.4)));
     // 잠든 동안은 꼼짝하지 않는다
-    if (napping(this, b) && f.mood !== "leap") return become(f, "stun", 0.4), void (f.prey = 0);
+    if (napping(this, b) && f.mood !== "leap" && f.mood !== "vault") return become(f, "stun", 0.4), void (f.prey = 0);
     if (kin.core) this.wobble(b, f);
     f.jolt = Math.max(0, f.jolt - TICK * 3);
     if (b.still > 0) return;

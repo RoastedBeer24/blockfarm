@@ -1,6 +1,7 @@
 // 함께하기의 계산 쪽: 들어오고 나가기, 세상을 통째로 옮겨 적기, 서로 같은지 견주기. World에 붙는 함수들이다.
 // 모두가 같은 입력으로 같은 계산을 돌린다. 그래서 오가는 것은 입력뿐이고, 처음 들어올 때와 어긋났을 때만 세상을 통째로 보낸다.
 import { CLASSES } from "./calling";
+import type { Arrow } from "./archery";
 import type { Block } from "./shape";
 import { isCrop, type Item } from "./items";
 import type { Body, Player } from "./types";
@@ -33,8 +34,12 @@ export const sync = {
     const rest = this.quivered(p);
     if (rest !== null) this.quiver[p.tag!] = rest;
     this.players = this.players.filter((q) => q !== p);
-    // 제 화살을 받고 들어왔으므로 쏜 것도 가지고 나간다
-    if (p.outfitted) this.arrows = this.arrows.filter((a) => a.who !== id);
+    // 제 화살을 받고 들어왔으므로 모자란 만큼은 쏜 것에서 가지고 나간다. 농장에서 얻은 몫은 땅에 남는다
+    const own = new Set(this.takes(p));
+    (this.arrows = this.arrows.filter((a) => !own.has(a))), this.arrows.forEach((a) => a.who === id && (a.who = 0));
+    // 주문한 것은 농장 주인이 받는다. 그 번호로 새로 들어온 사람의 것이 되지 않게 한다
+    const host = this.players[0];
+    if (host) this.orders = this.orders.map((q) => (q[0] === id ? [host.id, q[1]] : q));
     // 남은 사람이 모두 누워 있으면 다음 순간에 날이 넘어간다. 여기서 넘기면 화면이 모른다
     this.parted = true;
   },
@@ -42,6 +47,10 @@ export const sync = {
   quivered(this: World, p: Player): number | null {
     if (!p.guest || !p.tag || !p.outfitted || !p.calling || !(CLASSES[p.calling].gear as string[]).includes("bow")) return null;
     return Math.min(20, p.bag.arrow + this.arrows.filter((a) => a.who === p.id).length);
+  },
+  /** 손님이 나갈 때 가지고 갈, 쏘아 둔 화살. */
+  takes(this: World, p: Player): Arrow[] {
+    return this.quivered(p) === null ? [] : this.arrows.filter((a) => a.who === p.id).slice(0, Math.max(0, 20 - p.bag.arrow));
   },
   /** 그 사람의 가방에서 들어올 때 받은 것을 뺀 나머지. */
   spares(this: World, p: Player): [Item, number][] {

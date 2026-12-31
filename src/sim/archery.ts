@@ -66,12 +66,12 @@ export const archery = {
     return { x, y, z, t };
   },
   /** 그쪽으로 쏠 때의 처음 빠르기. 가리킨 거리에 떨어지게 띄우고, 가리킨 것이 생물이면 그 몸을 겨눈다. off는 부채꼴로 벌리는 각도다. */
-  launch(this: World, p: Player, yaw: number, far: number, pull: number, id: number | null | undefined = p.foe, off = 0): { x: number; y: number; z: number; vx: number; vy: number; vz: number } {
+  launch(this: World, p: Player, yaw: number, far: number, pull: number, id: number | null | undefined = p.foe, off = 0, sink = 1): { x: number; y: number; z: number; vx: number; vy: number; vz: number } {
     const foe = this.sighted(p, yaw, id), [fx, fz] = dirOf(yaw + off), v = mix(BOW.speed, pull), reach = foe ? Math.hypot(foe.x - p.x, foe.z - p.z) : far;
     if (foe && reach <= mix(BOW.far, pull)) {
-      const q = this.ahead0(p, foe, v, 0.35), sx = p.x + fx * 0.35, sz = p.z + fz * 0.35, sy = p.y + BOW.high;
+      const q = this.ahead0(p, foe, v, 0.35), sx = p.x + fx * 0.35, sz = p.z + fz * 0.35, sy = p.y + (sink < 1 ? 0.62 : BOW.high);
       const vx = (q.x - sx) / q.t, vz = (q.z - sz) / q.t, c = Math.cos(off), n = Math.sin(off);
-      return { x: sx, y: sy, z: sz, vx: vx * c + vz * n, vz: vz * c - vx * n, vy: (q.y - sy) / q.t + (BOW.gravity * q.t) / 2 };
+      return { x: sx, y: sy, z: sz, vx: vx * c + vz * n, vz: vz * c - vx * n, vy: (q.y - sy) / q.t + (BOW.gravity * sink * q.t) / 2 };
     }
     const d = Math.max(0.8, Math.min(mix(BOW.far, pull), reach)), t = d / v;
     const to = this.walls.land(p.x + fx * d, p.z + fz * d) - p.y;
@@ -91,9 +91,11 @@ export const archery = {
     p.bag.arrow -= n;
     // 활에 붙인 불은 화살촉의 불이라 한 번 쏘면 없다
     if (p.blade.burn > 0) p.blade.burn = 0;
+    // 꿰뚫는 화살은 곧게 난다. 높이가 다른 것을 가리켰을 때만 그 몸으로 기울인다
+    const foe = q.pass ? this.sighted(p, yaw, p.foe) : null, tilt = !!foe && Math.hypot(foe.x - p.x, foe.z - p.z) <= mix(BOW.far, pull) && Math.abs(foe.y + foe.h * 0.55 - p.y - 0.62) > 0.25;
     for (let k = 0; k < n; k++) {
-      const go = this.launch(p, yaw, far, pull, p.foe, (k - (n - 1) / 2) * 0.26);
-      this.arrows.push({ id: ++this.drops, who: p.id, ...go, ...(q.pass && { y: p.y + 0.62, vy: 0, sink: 0.12 }), t: 0, power: Math.round(m.power * (0.35 + 0.65 * pull) * might(p)), push: m.push, pass: q.pass ?? 0, hit: [], ...(lit && { burn: true }) });
+      const go = this.launch(p, yaw, far, pull, p.foe, (k - (n - 1) / 2) * 0.26, q.pass ? 0.12 : 1);
+      this.arrows.push({ id: ++this.drops, who: p.id, ...go, ...(q.pass && { y: p.y + 0.62, sink: 0.12, ...(!tilt && { vy: 0 }) }), t: 0, power: Math.round(m.power * (0.35 + 0.65 * pull) * might(p)), push: m.push, pass: q.pass ?? 0, hit: [], ...(lit && { burn: true }) });
     }
     this.events.push({ type: "shot", who: p.id, pull, x: p.x, y: p.y + BOW.high, z: p.z });
   },
@@ -231,7 +233,7 @@ export const archery = {
   },
   /** 뒤로 돌아갈 몬스터를 고른다. 도는 쪽은 겨눈 데서 가까운 쪽이다. */
   pickRound(this: World, p: Player, reach: number): void {
-    const near = this.solid.filter((b) => fair(b) && (!tame(b) || b.id === p.foe) && b.gone <= 0 && !b.by && Math.abs(b.y - p.y) < 1 && away(b, p.x, p.z) < reach + b.r && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) < 1.1).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    const near = this.solid.filter((b) => fair(b) && (!tame(b) || b.id === p.foe) && b.gone <= 0 && !b.by && Math.abs(b.y - p.y) < 1 && away(b, p.x, p.z) < reach + b.r && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) < 1.1).sort((a, b) => +(b.id === p.foe) - +(a.id === p.foe) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     if (!near) return void (p.round = undefined);
     const side = turnTo(p.yaw, yawOf(near.x - p.x, near.z - p.z)) > 0 ? 1 : -1;
     p.round = { id: near.id, a: Math.atan2(p.z - near.z, p.x - near.x) + side * 2.9 };

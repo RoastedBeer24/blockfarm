@@ -14,7 +14,7 @@ export const GUESTS: Guest[] = ["crow", "gorani", "boar", "bear"];
 /** 담의 틈: 안쪽에 내려서는 자리와, 바깥을 보는 방향. */
 export interface Gap { x: number; z: number; dx: number; dz: number }
 /** 농장에 온 동물의 마음. t는 머무는 시간, full은 더 먹을 수, scares는 놀란 수. */
-export interface Raid { t: number; full: number; scares: number; gap: number; leave?: boolean; /** 먹을 것을 못 찾아 둘러보았는가. */ looked?: boolean; /** 배가 찼는가. */ sated?: boolean; goal?: Goal; phase?: "circle" | "land" | "away"; hx?: number; hz?: number; angry?: number }
+export interface Raid { t: number; full: number; scares: number; gap: number; leave?: boolean; /** 뛰어넘을 자리가 없어 물러선 수. */ balks?: number; /** 먹을 것을 못 찾아 둘러보았는가. */ looked?: boolean; /** 배가 찼는가. */ sated?: boolean; goal?: Goal; phase?: "circle" | "land" | "away"; hx?: number; hz?: number; angry?: number }
 /** 노리는 것: 심은 것, 떨어진 먹이, 상자. rest는 까마귀가 쉬려고 고른 자리다. */
 export type Goal = { what: "plot" | "loot" | "chest" | "rest"; id: number; x: number; z: number };
 /** 남은 흔적. */
@@ -195,11 +195,13 @@ export const visits = {
   },
   /** 자는 동안 다녀간 것. 볼 때와 같은 규칙으로 길과 지키는 것을 보고, 많아야 세 포기를 잃는다. 날이 바뀌기 전에 부른다. */
   nightly(this: World): Report | null {
-    if (!this.seasons || this.called === this.day) return null;
-    const g = guestOf(this.luck, this.day);
+    // 소리가 난 뒤 나타나기 전에 잠들었으면 그 동물이 자는 동안 온다
+    const due = this.visit;
+    if (!this.seasons || (this.called === this.day && !due)) return null;
+    const g = due ?? guestOf(this.luck, this.day);
     // 까마귀는 낮에만 온다. 일찍 잠들었으면 저녁에 올 것도 자는 동안 온다
     if (!g || g.kind === "crow" || !this.tempting(g.kind)) return null;
-    const { kind } = g, out: Report = { kind, lost: [], food: 0, broke: 0 }, lost = new Map<Crop, number>(), first = Math.floor(this.dice() * this.gaps.length);
+    const { kind } = g, out: Report = { kind, lost: [], food: 0, broke: 0 }, lost = new Map<Crop, number>(), first = due?.gap ?? Math.floor(this.dice() * this.gaps.length);
     this.called = this.day;
     // 틈이 모두 막혔으면 하나를 들이받는다
     if (!this.openGaps().length) {

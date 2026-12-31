@@ -27,7 +27,7 @@ export const combat = {
     p.blow = n;
     p.yaw = i.aim ?? this.lean(p, face, move.reach + (move.step > 2 ? 2 : 0), false, !!move.precise);
     [p.dx, p.dz] = dirOf(p.yaw);
-    if (move.shot || move.spell) (p.far = i.far ?? Infinity), (p.foe = i.foe ?? null);
+    if (move.shot || move.spell || move.behind) (p.far = i.far ?? Infinity), (p.foe = i.foe ?? null);
     if (move.behind) this.pickRound(p, move.reach + 0.6);
     this.events.push({ type: "swing", who: p.id, move, yaw: p.yaw });
   },
@@ -201,7 +201,7 @@ export const combat = {
     // 타면서 넘어간 나무는 누운 자리에 불을 옮긴다
     if (f.coal === 2) for (const b of this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)) if (b.gone <= 0 && (b.kind === "grass" || b.mat === "leaf") && hit(b.x, b.z, b.r)) this.kindle(b);
     this.noise(f.x, f.z);
-    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.kind !== "log" && b.r < 1 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? b.state.burn <= 0 && this.lose(b, "cut") : (this.damage(b, 40), b.gone <= 0 && !b.fixed && !b.life && Math.abs(b.y - land) < 1 && this.kick(b, (b.x - f.x) * f.dz - (b.z - f.z) * f.dx > 0 ? f.dz : -f.dz, (b.x - f.x) * f.dz - (b.z - f.z) * f.dx > 0 ? -f.dx : f.dx, Math.min(3, 60 / b.mass), 0));
+    for (const b of [...this.solid, ...this.around(f.x + f.dx * 2, f.z + f.dz * 2, 3)]) if (b.gone <= 0 && !b.by && b.hp < 1e6 && b.mat !== "stone" && b.mat !== "tree" && b.kind !== "log" && b.r < 1 && b.y < land + 2 && hit(b.x, b.z, b.r)) b.kind === "grass" || b.mat === "leaf" ? b.state.burn <= 0 && this.lose(b, "cut") : (this.damage(b, 40), b.gone <= 0 && !b.fixed && !b.life && Math.abs(b.y - land) < 1 && this.kick(b, (b.x - f.x) * f.dz - (b.z - f.z) * f.dx > 0 ? f.dz : -f.dz, (b.x - f.x) * f.dz - (b.z - f.z) * f.dx > 0 ? -f.dx : f.dx, Math.min(3, 60 / b.mass), 0));
     for (const p of this.players) if (Math.abs(p.y - land) < 1.2 && hit(p.x, p.z, 0.2)) this.wound(p, 25, f.x, f.z);
   },
   /** 날 끝이 지나는 곧은 길에 코어가 있는가. 퍼져 있을 때는 코어가 커져 맞히기 쉽다. */
@@ -226,7 +226,7 @@ export const combat = {
     if (b.fixed) return [];
     const none = () => {}, twin = (o: Body): Body => ({ ...o, state: { ...o.state }, fill: o.fill && { ...o.fill } }), me = twin(b), w = Object.create(this) as World;
     Object.assign(w, { events: [], players: [], solid: this.solid.filter((o) => o !== b && !o.by && Math.hypot(o.x - b.x, o.z - b.z) < 6).map(twin).concat(me) });
-    for (const k of ["slamInto", "trample", "crash", "damage", "burst", "spill", "feed", "noise", "age", "shatter", "stagger"] as const) (w as unknown as Record<string, unknown>)[k] = none;
+    for (const k of ["slamInto", "trample", "crash", "damage", "burst", "spill", "feed", "noise", "age", "shatter", "stagger", "sinkHole", "plop"] as const) (w as unknown as Record<string, unknown>)[k] = none;
     const [fx, fz] = dirOf(yaw), path: [number, number, number][] = [[b.x, b.y, b.z]];
     w.kick(me, fx, fz, Math.sqrt(2 * RULES.drag * shoveFar(p.stats.str * perk(p, "fling"), b.mass + this.topload(b))), p.id);
     for (let n = 0; n < 240 && (n < 2 || Math.hypot(me.vx, me.vz) > 0.05 || me.vy); n++) w.drift(me), n % 4 === 3 && path.push([me.x, me.y, me.z]);

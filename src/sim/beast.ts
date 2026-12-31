@@ -27,7 +27,7 @@ export const beast = {
   walking(this: World, b: Body, f: Life, c: CreatureDef): void {
     const burning = b.state.burn > 0;
     // 물에는 들어가지 않는다. 밀려 들어갔으면 나온다
-    if (this.pond && b.y < 0.05 && f.mood !== "vault" && this.pond.edge(b.x, b.z) < 0 && !this.bears(b.x, b.z, b.mass)) { const [ux, uz] = this.pond.out(b.x, b.z); (b.vx += ux * 24 * TICK), (b.vz += uz * 24 * TICK); }
+    if (this.pond && b.y < 0.05 && f.mood !== "vault" && this.pond.edge(b.x, b.z) < 0 && !this.bears(b.x, b.z, b.mass)) { const [ux, uz] = this.pond.out(b.x, b.z); if (b.vx * ux + b.vz * uz < 2.6) (b.vx += ux * 24 * TICK), (b.vz += uz * 24 * TICK); }
     if (f.raid) return this.raiding(b, f, c);
     if (f.mood === "down") return void (f.t >= f.wait && this.rouse(b, f));
     // 다친 데는 천천히 낫는다

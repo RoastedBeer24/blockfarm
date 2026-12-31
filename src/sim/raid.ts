@@ -130,10 +130,11 @@ export const raid = {
     }
     if (!gap) return void (b.gone = 1e9);
     if (Math.hypot(b.x - gap.x, b.z - gap.z) < 1.3) return kind !== "gorani" && this.wallLeft(r.gap) > 0 && this.batter(kind, r.gap, true), this.vault(b, f, gap.x + gap.dx * 3.4, gap.z + gap.dz * 3.4, 0.9);
-    const way = this.trespass(kind, () => this.route(b, gap.x, gap.z, 0.9, 5000, 70));
+    // 한참 지나도록 나가지 못했으면 아무도 안 볼 때 사라진다
+    if (r.t < -40 && !this.players.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < 16)) return void (b.gone = 1e9);
+    // 뛰어넘을 자리가 없어 거듭 물러섰으면 울타리를 돌아가는 길부터 찾는다
+    const way = ((r.balks ?? 0) > 1 && this.route(b, gap.x, gap.z, 0.9, 5000, 70)) || this.trespass(kind, () => this.route(b, gap.x, gap.z, 0.9, 5000, 70));
     if (way) return go(way);
-    // 갇혔으면 한참 뒤 아무도 안 볼 때 사라진다
-    if (r.t < -40 && !this.players.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < 16)) b.gone = 1e9;
     become(f, "idle", 1);
   },
   /** 놀라 달아난다. 거듭 놀라면 아주 돌아간다. */
@@ -178,6 +179,8 @@ export const raid = {
       while (f.path!.length > 1 && Math.hypot(f.path![0][0] - b.x, f.path![0][1] - b.z) < d) f.path!.shift();
       return this.vault(b, f, x, z, kind === "bear" ? 1.1 : 0.55);
     }
-    (f.path = []), become(f, "idle", 0.6);
+    // 내려설 자리가 없다. 곰은 돌담도 들이받아 무너뜨린다
+    if (kind === "bear") return (f.block = t.id), (f.yaw = yawOf(t.x - b.x, t.z - b.z)), (b.vx = b.vz = 0), become(f, "ram", 0.6);
+    (f.raid!.balks = (f.raid!.balks ?? 0) + 1), (f.path = []), become(f, "idle", 0.6);
   },
 };
