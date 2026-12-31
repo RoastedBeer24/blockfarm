@@ -19,7 +19,7 @@ await E(() => {
   window.S = (n) => { for (let i = 0; i < n; i++) { g.tick(); if (i % 6 === 5) g.draw(0.1, 1); } g.draw(0.1, 1); };
   window.put = (x, z, yaw = 0) => { Object.assign(m, { x, z, y: 0, yaw, gx: 0, gz: 0, sit: null }), S(12); };
 });
-const key = async (k, n = 60) => { await p.keyboard.down(k); await E(() => S(3)); await p.keyboard.up(k); await E((n) => S(n), n); };
+const key = async (k, n = 60) => { await E((k) => { const go = (t) => window.dispatchEvent(new KeyboardEvent(t, { code: k, bubbles: true })); go("keydown"), __play.tick(), go("keyup"); }, k); await E((n) => S(n), n); };
 const st = () => E(() => { const g = __play, w = g.world.now, m = w.me, t = document.querySelector("#focus"); return { x: m.x, z: m.z, y: m.y, money: w.money, hp: m.health, bag: { ...m.bag }, sit: !!m.sit, store: !!g.store.at, focus: t.hidden ? "" : t.innerText.replace(/\n/g, " "), letter: !document.querySelector("#letter").hidden, say: document.querySelector("#say").innerText, town: g.town.group.visible }; });
 await E(() => put(52.4, 20.5, -Math.PI / 2)); let s = await st(); ok("농장의 문 앞에서 마을로 갈 수 있다", s.focus.includes("마을로 가기"), s);
 await key("KeyF"); s = await st(); ok("문을 열면 마을이다", s.x > 200 && s.town, s);
