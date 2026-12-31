@@ -167,7 +167,7 @@ export class Controls {
     if (!this.keys.delete(code)) return;
     if (options.bind.run.includes(code) && t - this.shift < 220) this.once.add("roll");
     if (this.spun?.by === code) {
-      if (t - this.spun.t < 250 && this.spun.far <= 5) this.onHome();
+      if (t - this.spun.t < 400 && this.spun.far <= 5) this.onHome();
       this.spun = null;
     }
     if (this.hold?.by === code) this.release(t);
