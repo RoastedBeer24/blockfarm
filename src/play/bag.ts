@@ -94,13 +94,14 @@ export class BagView {
     this.fit = () => { while (grid.children.length < this.slots.length) grid.append(cell(grid.children.length)); while (grid.children.length > this.slots.length) grid.lastChild!.remove(); };
     this.fit();
     bar.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
       const i = this.index(e);
       e.stopPropagation();
       if (i >= 0) this.pick(i);
     });
     grid.addEventListener("pointerdown", (e) => {
       const i = this.index(e);
-      if (i < 0 || this.drag) return;
+      if (i < 0 || this.drag || e.button) return;
       e.preventDefault();
       const t = this.slots[i];
       (this.seen = i), (this.last = "");

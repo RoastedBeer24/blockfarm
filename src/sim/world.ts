@@ -58,6 +58,8 @@ export class World {
   streams: Stream[] = [];
   events: Happening[] = [];
   loot: Loot[] = [];
+  /** 손님마다 나갈 때 남아 있던 시작 화살. */
+  quiver: Record<string, number> = {};
   /** 날아가거나 박혀 있는 화살. */
   arrows: Arrow[] = [];
   /** 날아가는 주문과, 자리에 남은 주문. */
@@ -83,7 +85,7 @@ export class World {
   seasons = false; luck = 1; forced: Sort | null = null;
   sky: { day: number; luck: number; w: Weather } | null = null;
   /** 연못의 얼음(0..1)과 구멍, 쌓인 눈(0..1), 지금 내리는 비(0..1). */
-  ice = 0; holes: Hole[] = []; snow = 0; pouring = 0;
+  ice = 0; holes: Hole[] = []; snow = 0; pouring = 0; /** 비가 그친 뒤 땅에 박힌 것들이 마를 때까지 (초). */ damp = 0;
   thunder = 8; gust = 4; parched = 0;
   wide: number; deep: number;
   /** 시간이 흐르는가 (시험할 때 멈춘다). */
@@ -155,9 +157,10 @@ export class World {
     return this.kit ?? { seedCarrot: 5, seedTomato: 1, seedCabbage: 2, flint: 1 };
   }
   /** 들어온 사람에게 직업과 출신, 능력치를 준다. 남의 농장에 들어올 때는 짐을 받지 않는다. */
-  welcome(p: Player, self: Self, stats: Stats): void {
+  welcome(p: Player, self: Self, stats: Stats, name = ""): void {
     (p.guest = true), Object.assign(p.bag, emptyBag());
     settleSelf(p, self, stats, false), this.outfit(p, false);
+    if (name) (p.tag = `${name}/${p.calling}`), p.tag in this.quiver && (p.bag.arrow = Math.min(p.bag.arrow, this.quiver[p.tag]));
     (p.mana = maxMana(p)), (p.health = maxHealth(p)), (p.stamina = maxStamina(p));
   }
   add(kind: Kind, x: number, z: number, y = 0): Body {
@@ -248,7 +251,7 @@ export class World {
       return;
     }
     // 자리에서 일어난다
-    if (p.bed && (Math.hypot(i.mx, i.mz) > 0.3 || i.use || i.roll || i.jump)) p.bed = false;
+    if (p.bed && (Math.hypot(i.mx, i.mz) > 0.3 || i.use || i.roll || i.jump || i.grab)) p.bed = false;
     // 누른 것은 멈춘 동안에도 기억한다
     p.grip = i.item;
     if (i.grab) p.mark = i.mark;

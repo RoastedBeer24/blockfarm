@@ -136,6 +136,8 @@ export interface Player {
   unarmed?: boolean; outfitted?: boolean;
   /** 남의 농장에 들어온 사람인가. 빈 가방으로 들어온다. */
   guest?: boolean;
+  /** 손님의 이름과 직업. 다시 들어왔을 때 시작 화살을 또 주지 않으려고 적는다. */
+  tag?: string;
   /** 막 누른 만들기. 하던 동작이 끝날 때까지 잠깐 기억한다. */
   plan?: { make: Item; count: number; t: number } | null;
   /** 앞 순간에 쓰기를 누르고 있었는가. */
@@ -208,6 +210,8 @@ export const spine = (b: Body, x: number, z: number): [number, number] => {
   const [dx, dz] = dirOf(b.life.yaw), k = Math.max(-b.long, Math.min(b.long, (x - b.x) * dx + (z - b.z) * dz));
   return [b.x + dx * k, b.z + dz * k];
 };
+/** 그 점에서 몸의 가운데 줄까지의 거리. 긴 몸은 머리와 엉덩이까지 잰다. */
+export const away = (b: Body, x: number, z: number): number => { const [sx, sz] = spine(b, x, z); return Math.hypot(sx - x, sz - z); };
 /** 두 몸의 가장 가까운 두 점. 긴 몸끼리도 머리와 엉덩이까지 본다. */
 export const facingPoints = (a: Body, b: Body): [ax: number, az: number, bx: number, bz: number] => {
   const [ax, az] = spine(a, ...spine(b, a.x, a.z)), [bx, bz] = spine(b, ax, az);
@@ -392,7 +396,7 @@ export type Happening =
   | { type: "crouch" | "leap" | "splat" | "hop" | "slain" | "spawn"; target: number }
   | { type: "got"; who: number; loot: Loot["kind"]; n?: number }
   | { type: "first"; who: number; crop: Crop }
-  | { type: "dawn"; day: number; why: Night; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][]; /** 밤사이 다녀간 야생동물. */ guest?: Report | null }
+  | { type: "dawn"; day: number; why: Night; /** 쓰러진 채 아침을 맞은 사람들. */ fallen?: number[]; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][]; /** 밤사이 다녀간 야생동물. */ guest?: Report | null }
   | { type: "late" }
   /** 종족의 힘: 쓰기 시작했다, 빛이 붙었다, 회복시켰다, 불을 뿜었다, 불씨가 날아갔다, 버텼다. */
   | { type: "power"; who: number; power: Power; ice: boolean }
@@ -494,6 +498,7 @@ export interface Save {
   /** 온순한 생물: 종, 자리, 남은 체력, 지역. */
   herd?: [string, number, number, number, number][];
   /** 야생동물이 온 날과 피해를 입은 날, 남은 흔적. */
+  quiver?: Record<string, number>;
   called?: number; spoiled?: number; tracks?: Track[];
   /** 이 농장의 날씨를 정하는 수, 연못의 얼음과 쌓인 눈. */
   luck?: number; ice?: number; snow?: number;

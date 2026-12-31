@@ -103,12 +103,14 @@ function pin(el: HTMLElement, x: number, y: number, z: number, other: HTMLElemen
   el.style.transform = `translate(${cx}px, ${by}px) translate(-50%, -100%) scale(${HUD.k})`;
 }
 export function offer(w: World): void {
+  // 쓰러졌거나 누워 있으면 할 수 있는 일이 없다
+  if (w.me.down || w.me.bed) { mark = null; for (const q of ["#offer", "#focus", "#grabtag"]) $(q).hidden = true; return; }
   const p = w.me, held = p.hold >= 0 ? w.bodies[p.hold] : null, hot = p.blade.hot, act = keyOf("act"), o = held ? null : options0(w), best = o && usual(o);
   let html = "";
   const full = (held?.fill?.kg ?? 0) > 0.5, lift = keyOf("grab"), able = !held && !p.tow && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") ? w.nearest(p) : null, how = able ? w.grasp(p, able) : "", grabs = how ? able : null, verb = able && isTile(able) ? "뽑아서 가방에" : how === "haul" ? "끌기" : how === "pull" ? "뽑아 들기" : "들기";
   if (aiming && held) html = aiming.pour ? `${icon("pour")}떼면 붓는다` : `${icon("throw")}떼면 던진다 <b>${aiming.far.toFixed(1)}칸</b> (${w.castFar(p, held).toFixed(0)}칸까지)`;
   else if (held && douse(w)) html = `<b>${act}</b>${icon("pour")}톡 눌러 몸의 불 끄기`;
-  else if (held) html = `${w.canDraw(p) ? `<b>${act}</b>${icon("draw")}톡 눌러 뜨기` : w.packable(held) === "" ? `<b>${act}</b>${icon("stow")}톡 눌러 가방에 넣기` : ""}${full ? `<b>${act}</b>${icon("pour")}누른 채 끌어 붓기` : ""}<b>${lift}</b>${icon("put")}톡 눌러 놓기${icon("throw")}누른 채 끌어 던지기${held.mass > 1 && !full ? `<b>${keyName(options.bind.use[0])}</b>${icon("shove")}내려치기` : ""}`;
+  else if (held) html = `${w.canDraw(p) ? `<b>${act}</b>${icon("draw")}톡 눌러 뜨기` : w.packable(held) === "" ? `<b>${act}</b>${icon("stow")}톡 눌러 가방에 넣기` : ""}${full ? `<b>${act}</b>${icon("pour")}누른 채 끌어 붓기` : ""}<b>${lift}</b>${icon("put")}톡 눌러 놓기${held.fixed ? "" : `${icon("throw")}누른 채 끌어 던지기`}${held.mass > 1 && !full ? `<b>${keyName(options.bind.use[0])}</b>${icon("shove")}내려치기` : ""}`;
   else if (p.tow) html = `<b>${lift}</b>${icon("put")}${p.tow.id < 0 ? "동료를 끌고 있다. 놓기" : "끌고 있다. 놓기"}`;
   else if (p.job?.deed === "pump") html = `${icon("pump")}펌프질하는 중. 움직이면 멈춘다`;
   else if (p.job?.deed === "craft") html = `${icon(p.job.item as Icon)}${ITEM[p.job.item!].name} 만드는 중${p.job.more ? `, ${p.job.more}번 더` : ""}`;
@@ -133,14 +135,16 @@ export function offer(w: World): void {
     const b = spotted.target, q = spotted.place, fx0 = q?.x ?? b?.x ?? p.x, fz0 = q?.z ?? b?.z ?? p.z, high = q ? 2 : b ? Math.min(2.2, b.gone > 0 ? 0.3 : b.h * (b.grown && b.grown < 1 ? b.grown : 1)) : 0.4;
     put($("#focus"), `<b>${keyOf("act")}</b>${icon(f.deed)}${f.name}${f.note ? `<small>${f.note}</small>` : ""}${b && b === grabs ? `<b class="also">${lift}</b>${icon("lift")}${verb}` : ""}`);
     $("#focus").classList.toggle("no", !f.ok);
-    pin($("#focus"), fx0, high + 0.35, fz0);
-    if (b && b.r < 1) mark = { x: b.x, y: 0, z: b.z, r: Math.max(0.34, b.r + 0.12), kind: "good" };
+    pin($("#focus"), fx0, (q ? 0 : b?.y ?? 0) + high + 0.35, fz0);
+    if (b && b.r < 1) mark = { x: b.x, y: b.y, z: b.z, r: Math.max(0.34, b.r + 0.12), kind: "good" };
   }
   // 들 수 있는 것이 상호작용할 것과 다르면 그 위에 따로 띄운다
   const apart = grabs && !(f && spotted?.target === grabs) ? grabs : null;
   $("#grabtag").hidden = !apart;
   if (apart) {
-    put($("#grabtag"), `<b>${lift}</b>${icon("lift")}${verb}<small>${kg(w.heft(apart))}${how === "haul" ? (w.heft(apart) > MOST_STAT * 4 ? ", 혼자서는 들 수 없다" : `, 근력 ${Math.ceil(w.heft(apart) / 4)}부터 들 수 있다`) : ""}</small>`);
+    // 위에 얹힌 것의 무게까지 들어야 한다
+    const load = w.topload(apart), all = w.heft(apart) + load;
+    put($("#grabtag"), `<b>${lift}</b>${icon("lift")}${verb}<small>${kg(all)}${load ? " (얹힌 것까지)" : ""}${how === "haul" ? (all > MOST_STAT * 4 ? ", 혼자서는 들 수 없다" : `, 근력 ${Math.ceil(all / 4)}부터 들 수 있다`) : ""}</small>`);
     pin($("#grabtag"), apart.x, apart.y + Math.min(2.2, apart.h) + 0.3, apart.z, f ? $("#focus") : null);
     mark ??= { x: apart.x, y: apart.y, z: apart.z, r: apart.r + 0.12, kind: "good" };
   }

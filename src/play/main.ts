@@ -34,6 +34,7 @@ import { say, mark, armed, hud, mailTag, offer } from "./panel";
 import { tick, rippleAt } from "./happen";
 import { crowd, seen, pose, tags, LIFT, dipping, hefting, moving, SHIFT, arc } from "./folk";
 import { glide, wade, rolled, QX, AX, QZ, afloat, sways, depths, slim, raise, sooty, TONGUES, jelly, beasts, prints, fixtures, loot, volley, magicks, SOOT, treeAt, coat, crops, FAERIE, growing } from "./field";
+import { GUIDED } from "./guide";
 import "./play.css";
 
 net.onWorld = (s, id, again) => {
@@ -44,7 +45,8 @@ net.onWorld = (s, id, again) => {
   // 방장의 세상에서 이미 없어진 나무와 붙박이는 처음부터 없는 모습이다
   settleScars(w);
   if (again) (bag.slots = had), bag.pick(at);
-  else front.go("", false);
+  // 제 농장에서 읽은 우편은 남의 농장과 상관없다
+  else guide.start(GUIDED, 0), front.go("", false);
   enterView(w), again || say("방에 들어왔다", 4);
 };
 net.onEnd = (why) => (say(why, 5), title(), front.tell(why));
@@ -273,14 +275,14 @@ function draw(dt: number, k: number): void {
       marks.push({ x: hx, y: 0, z: hz, r: 0.5, kind: (seed ? w.canSet(bag.now as Item, hx, hz).ok : w.canTill(hx, hz)) ? "good" : "halt" });
     } else if (bag.now === "can" && pointAt) {
       const [hx, hz] = w.reachable(p, pointAt), b = w.vesselAt(hx, hz);
-      marks.push({ x: b?.x ?? hx, y: 0, z: b?.z ?? hz, r: b ? b.r + 0.14 : 0.36, kind: p.can > 0 ? "good" : "halt" });
+      marks.push({ x: b?.x ?? hx, y: b?.y ?? 0, z: b?.z ?? hz, r: b ? b.r + 0.14 : 0.36, kind: p.can > 0 ? "good" : "halt" });
     }
   }
   let every = 3;
   if (!ring.hidden) {
     // 고르는 동안: 대상과, 밀치기라면 밀려날 길과 멈출 자리까지
     const f = w.offers(p, undefined, ringMark);
-    if (f.spot && f.spot.r < 1.5) marks.push({ x: f.spot.x, y: 0, z: f.spot.z, r: Math.max(0.36, f.spot.r + 0.14), kind: !hover || hover.ok ? "good" : "halt" });
+    if (f.spot && f.spot.r < 1.5) marks.push({ x: f.spot.x, y: f.target?.y ?? 0, z: f.spot.z, r: Math.max(0.36, f.spot.r + 0.14), kind: !hover || hover.ok ? "good" : "halt" });
   }
   if (!paused() && controls.shoving && !controls.guarding && p.hold < 0) {
     // 밀치기를 겨누는 동안: 밀리는 것마다 밀려날 길과 멈출 자리

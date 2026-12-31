@@ -159,6 +159,7 @@ export const objects = {
     for (let k = 0; best && k < 3; k++) {
       const low: Body = best, top = this.solid.find((o) => o.gone <= 0 && !o.by && !o.fixed && !o.life && o.y > low.y && o.y - p.y < 1.6 && this.restsOn(o) === low);
       if (!top || best.fix) break;
+      if (this.underfoot(p, top)) return null;
       best = top;
     }
     return best;

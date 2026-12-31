@@ -183,6 +183,8 @@ function target(w: World, g: Grip): { yaw: number; far: number; pour: boolean; f
   // 들기 단추로는 통째로 던지고, 상호작용 단추로는 담긴 것을 끼얹는다
   const p = w.me, b = w.bodies[p.hold], max = g.lift ? w.castFar(p, b) : SPLASH;
   if (!g.lift && (b.fill?.kg ?? 0) <= 0.5) return null;
+  // 모닥불처럼 던지지 못하는 것은 내려놓기만 한다
+  if (g.lift && b.fixed) return null;
   const foe = g.lift ? creatureAt(w, g.x + g.dx, g.y + g.dy) : null;
   const made = (yaw: number, far: number) => ({ yaw, far, pour: !g.lift, foe: foe?.id ?? null });
   const q = foe ? foe : ground(g.x + g.dx, g.y + g.dy, p.y), d = q ? Math.hypot(q.x - p.x, q.z - p.z) : 0;
@@ -194,12 +196,15 @@ export const douse = (w: World): boolean => { const f = w.me.hold >= 0 ? w.bodie
 export function read(w: World): Input {
   const p = w.me;
   if (paused()) {
+    // 창이 열리면 깔거나 던지려던 것은 거둔다
+    (now.lining = null), (aiming = null);
     // 함께할 때는 창을 열어도 세상이 멈추지 않는다. 그동안 나는 가만히 서 있는다
     const t = bag.now, still: Input = { ...IDLE, halt: true, item: t && !isTool(t) ? t : t === "can" || !t ? t ?? "bare" : null, trade: now.sales.shift() ?? null, craft: now.making, raise: now.raising, fit: now.fits.shift() ?? null };
     (now.making = null), (now.raising = null);
     return still;
   }
   const c = controls.read(), [mx, mz] = toWorld(c.x, c.y);
+  if (c.halt) now.lining = null;
   const out: Input = { mx, mz, run: c.run, use: c.use, roll: c.roll, jump: c.jump, shove: false, grab: false, heat: false, skill: c.skill, high: c.high, ...(c.halt && { halt: true }), deed: null, pour: false, swap: 0, eat: c.eat, item: null, mark: null, at: null, wield: null, trade: null, face: null, aim: null, far: null };
   const at = (x: number, y: number) => {
     const foe = creatureAt(w, x, y), q = foe ?? ground(x, y, 0.7);
@@ -292,9 +297,9 @@ export function read(w: World): Input {
   if (held) (out.shove = fresh && c.use), (out.use = false);
   const done = controls.taken();
   if (done && held) {
-    const t = tapped(done) ? null : target(w, done);
+    const bulky = done.lift && w.bodies[p.hold].fixed, t = tapped(done) || bulky ? null : target(w, done);
     if (t) (out.use = true), (out.aim = t.yaw), (out.far = t.far), (out.foe = t.foe), (out.pour = t.pour);
-    else if (tapped(done)) {
+    else if (tapped(done) || bulky) {
       // 가리킨 자리에 놓는다
       if (done.lift) (out.grab = true), (out.at = laid(w));
       // 몸에 불이 붙었으면 든 물을 바로 제게 붓는다

@@ -5,7 +5,7 @@ import type { ArtId } from "./arts";
 import { perk } from "./calling";
 import { maxHealth, maxStamina, mod, type Stat } from "./growth";
 import { calm } from "./matter";
-import { type Body, dirOf, level, type Player, TICK, turnTo, yawOf } from "./types";
+import { away, type Body, dirOf, level, type Player, TICK, turnTo, yawOf } from "./types";
 import { isLit } from "./species";
 import { type Blow, type BreedId, CRIT } from "./weapons";
 import { fair } from "./creatures";
@@ -48,7 +48,7 @@ const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => v
     for (const b of w.foesBy(p, m.reach)) w.smite(p, b, m.power * magic(p)), b.gone <= 0 && w.stagger(b, 0.6, p);
   },
   flamejet: (w, p, m, n) => w.puff(p, 0.95 + n * 0.95, 0.5 + n * 0.22, n, m.power * magic(p) * perk(p, "fire")),
-  roots: (w, p, m) => { const [x, z] = w.aimed(p, m.reach); w.plant0(p, "roots", x, z, 1.5, 4.5); for (const b of w.foesNear(x, z, 1.5)) w.smite(p, b, m.power * magic(p)); },
+  roots: (w, p, m) => { const [x, z] = w.aimed(p, m.reach); w.plant0(p, "roots", x, z, 1.5, 4.5); for (const b of w.foesNear(x, z, 1.5)) if (w.rooted0(x, z, b)) w.smite(p, b, m.power * magic(p)); },
   rainfall: (w, p, m) => { const [x, z] = w.aimed(p, m.reach); w.plant0(p, "rain", x, z, 2, 6); },
   smoke: (w, p) => { w.plant0(p, "smoke", p.x, p.z, 2, 6); for (const b of w.foesNear(p.x, p.z, 7)) (b.life!.alert = 0), (b.life!.prey = 0); },
   sacred: (w, p, m) => {
@@ -59,6 +59,7 @@ const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => v
   },
   cure: (w, p, m) => {
     const o = w.players.filter((q) => (q === p || Math.hypot(q.x - p.x, q.z - p.z) < m.reach) && !q.bed).sort((a, b) => Number(!!b.down) - Number(!!a.down) || a.health / maxHealth(a) - b.health / maxHealth(b) || a.id - b.id)[0];
+    if (!o.down && o.health >= maxHealth(o)) return vain(w, p, m, "다친 사람이 없다");
     if (o.down) (o.down = false), (o.state = { ...o.state, burn: 0 }), (o.mercy = 2);
     w.soothe(p, o, 35 * magic(p));
   },
@@ -112,8 +113,10 @@ export const spells = {
     return this.players.filter((q) => !q.down && !q.bed && (q === p || (Math.hypot(q.x - p.x, q.z - p.z) < r && Math.abs(q.y - p.y) < 2)));
   },
   foesNear(this: World, x: number, z: number, r: number): Body[] {
-    return this.solid.filter((b) => fair(b) && b.gone <= 0 && !b.by && Math.hypot(b.x - x, b.z - z) < r + b.r);
+    return this.solid.filter((b) => fair(b) && b.gone <= 0 && !b.by && away(b, x, z) < r + b.r);
   },
+  /** 뿌리는 높은 벽을 지나 뻗지 못한다. */
+  rooted0(this: World, x: number, z: number, b: Body): boolean { return !this.walls.between(x, z, b.x, b.z, this.walls.land(x, z) + 0.9, 0, b.r); },
   /** 벽에 가리지 않은 둘레의 몬스터. */
   foesBy(this: World, p: Player, r: number): Body[] {
     return this.foesNear(p.x, p.z, r).filter((b) => Math.abs(b.y - p.y) < 1.5 && !this.walls.between(p.x, p.z, b.x, b.z, p.y + 0.9, 0, b.r));
@@ -162,7 +165,7 @@ export const spells = {
         if (o.kind === "frost") for (const q of this.puddles) if (!q.pond && !q.spring && q.liquid !== "oil" && !(q.ice! > 0) && Math.abs((q.y ?? 0) - this.walls.land(x, z)) < 0.5 && Math.hypot(q.x - x, q.z - z) < q.r) (q.ice = 12), (q.t = Math.max(q.t, 14)), (q.vx = q.vz = 0), this.events.push({ type: "freeze", x: q.x, y: q.y ?? 0, z: q.z });
         // 불의 주문은 덤불에 닿아도 터진다
         if ((o.kind === "fire" || o.kind === "ball") && this.shrubs(x, o.y - 0.1, z).some((q) => q.kind !== "grass")) { this.strikeAt(o, null, false), (o.left = -1); break; }
-        const b = this.solid.find((q) => q.gone <= 0 && !q.by && q.kind !== "bush" && q.kind !== "bit" && q.y < o.y && q.y + q.h + (q.life ? 0.2 : 0) > o.y - 0.1 && Math.hypot(q.x - x, q.z - z) < q.r + 0.1);
+        const b = this.solid.find((q) => q.gone <= 0 && !q.by && q.kind !== "bush" && q.kind !== "bit" && q.y < o.y && q.y + q.h + (q.life ? 0.2 : 0) > o.y - 0.1 && away(q, x, z) < q.r + 0.1);
         if (b) { this.strikeAt(o, b, false), (o.left = -1); break; }
       }
       if (o.left <= 0 && o.left > -1) o.kind === "ball" ? this.strikeAt(o, null, false) : this.events.push({ type: "fizzle", x: o.x, y: floor < o.y ? o.y : floor, z: o.z, kind: o.kind }), (o.left = -1);
@@ -204,7 +207,7 @@ export const spells = {
       if (q.kind === "roots") {
         // 뿌리도 나무다. 불길이 닿으면 붙들린 것과 함께 탄다
         if (this.flames.some((f) => Math.hypot(f.x - q.x, f.z - q.z) < f.r + q.r * 0.8)) { this.scald(q.x, q.z, q.r, y), this.events.push({ type: "flare", x: q.x, z: q.z, r: q.r * 0.8 }), (q.t = 0); continue; }
-        for (const b of this.foesNear(q.x, q.z, q.r)) if (b.y < y + 0.6 && b.life!.mood !== "leap") (b.vx = b.vz = 0), b.life!.mood !== "splat" && Object.assign(b.life!, { mood: "stun", t: 0, wait: Math.max(0.2, Math.min(q.t, 0.4)) });
+        for (const b of this.foesNear(q.x, q.z, q.r)) if (b.y < y + 0.6 && this.rooted0(q.x, q.z, b) && b.life!.mood !== "leap") (b.vx = b.vz = 0), b.life!.mood !== "splat" && Object.assign(b.life!, { mood: "stun", t: 0, wait: Math.max(0.2, Math.min(q.t, 0.4)) });
       } else if (q.kind === "rain" && this.n % 20 === 0) {
         this.drench(q.x, q.z, q.r, "water", 0, 1.3);
         if (this.n % 60 === 0) for (const p of this.players) if (!p.down && Math.abs(p.y - y) < 1.3 && Math.hypot(p.x - q.x, p.z - q.z) < q.r) this.soothe(p, p, 6);

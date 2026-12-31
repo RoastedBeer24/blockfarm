@@ -192,7 +192,7 @@ bag.onShow = (what) => {
   $("#about").hidden = $("#grid").hidden = false, ($("#bagwho").hidden = true), book.show(false, null), calendar.show(false, null), gear.show(false, null), $("#togear").classList.remove("on"), $("#tocal").classList.remove("on"), $("#towho").classList.remove("on"), $("#tobook").classList.remove("on");
   $("#bagname").classList.add("on"), $("#tocraft").classList.remove("on");
 };
-controls.onCraft = () => (front.open || !$("#letter").hidden || night || station.at || (shop.at && shop.at !== "hand") ? 0 : shop.at ? bag.show("") : (controls.drop(), page("craft")));
+controls.onCraft = () => (front.open || world.now?.me.down || !$("#letter").hidden || night || station.at || (shop.at && shop.at !== "hand") ? 0 : shop.at ? bag.show("") : (controls.drop(), page("craft")));
 $("#tocraft").onclick = () => page("craft");
 $("#towho").onclick = () => page("who");
 $("#togear").onclick = () => page("gear");
@@ -241,7 +241,7 @@ export function enterView(w: World): void {
   void dress();
   controls.drop();
 }
-controls.onBag = () => (front.open ? 0 : !$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : night ? endNight() : (controls.drop(), bag.show(bag.open ? "" : "bag")));
+controls.onBag = () => (front.open || (world.now?.me.down && !night) ? 0 : !$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : night ? endNight() : (controls.drop(), bag.show(bag.open ? "" : "bag")));
 /** 하던 것을 모두 내려놓는다: 연 창, 겨누던 것, 시키려던 일. 밤이 지나거나, 쓰러지거나, 다른 세상으로 갈 때. */
 export function setDown(): void {
   now.lining = null;
@@ -261,7 +261,7 @@ const visitor = (g: Report): string => {
 /** 밤이 지나는 동안의 까만 막과, 아침에 보는 셈. */
 export let night = false;
 export function nightfall(e: Extract<World["events"][number], { type: "dawn" }>, merged: Item[] = []): void {
-  const why = { sleep: "잘 잤다", late: "길에서 잠들었다", fell: "쓰러져 집으로 옮겨졌다" }[e.why], sum = e.sold.reduce((a, q) => a + q[2], 0);
+  const why = { sleep: "잘 잤다", late: "길에서 잠들었다", fell: "쓰러져 집으로 옮겨졌다" }[e.fallen?.includes(world.now!.self) ? "fell" : e.why], sum = e.sold.reduce((a, q) => a + q[2], 0);
   night = true;
   setDown();
   const line = (k: Item, n: string, g: string) => `<div>${icon(k)}<span>${ITEM[k].name} ${n}</span><b>${g}</b></div>`;

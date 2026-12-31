@@ -3,7 +3,7 @@
 import { type Perk, perk } from "./calling";
 import { maxHealth } from "./growth";
 import { NATURE } from "./matter";
-import { type Body, dirOf, type Input, level, type Player, TICK, turnTo, yawOf } from "./types";
+import { away, type Body, dirOf, type Input, level, type Player, TICK, turnTo, yawOf } from "./types";
 import { fair } from "./creatures";
 import type { World } from "./world";
 
@@ -95,8 +95,9 @@ export const powers = {
     if (this.walls.between(p.x, p.z, x, z, p.y + 0.9)) return;
     this.events.push({ type: "puff", x, y: p.y, z, r, ice });
     ice ? this.frost(x, z, r, p.id) : this.scald(x, z, r, p.y);
-    for (const b of this.solid) if (b.life && b.gone <= 0 && !b.by && !p.struck.includes(b.id) && Math.abs(b.y - p.y) < 1.2 && Math.hypot(b.x - x, b.z - z) < r + b.r) {
+    for (const b of this.solid) if (b.life && b.gone <= 0 && !b.by && !p.struck.includes(b.id) && Math.abs(b.y - p.y) < 1.2 && away(b, x, z) < r + b.r) {
       p.struck.push(b.id);
+      if (this.spare(b, p.x, p.z)) continue;
       const amount = Math.max(1, Math.round((heat ? perk(p, "hunt") : 1) * (ice ? 9 : (heat || 16) * this.guardOf(b).fire)));
       this.events.push({ type: "scorch", target: b.id, amount }), this.damage(b, amount);
       if (b.gone <= 0) this.stagger(b, 0.4, p);
@@ -124,11 +125,11 @@ export const powers = {
     for (; d < p.far && !hit; d += 0.12) {
       const x = x0 + fx * d, z = z0 + fz * d;
       if (this.walls.between(x0, z0, x, z, high)) break;
-      hit = [...this.solid, ...this.around(x, z, 1)].find((b) => b.gone <= 0 && !b.by && b.kind !== "grass" && !(b.fix && b.h < 0.5) && b.y < high && b.y + b.h > high - 0.35 && Math.hypot(b.x - x, b.z - z) < b.r + 0.06) ?? null;
+      hit = [...this.solid, ...this.around(x, z, 1)].find((b) => b.gone <= 0 && !b.by && b.kind !== "grass" && !(b.fix && b.h < 0.5) && b.y < high && b.y + b.h > high - 0.35 && away(b, x, z) < b.r + 0.06) ?? null;
     }
     const x = x0 + fx * d, z = z0 + fz * d;
     this.events.push({ type: "ember", x: x0 + fx * 0.4, y: high, z: z0 + fz * 0.4, x1: x, y1: hit ? high : this.walls.land(x, z) + 0.05, z1: z });
-    if (hit?.life) {
+    if (hit?.life && !this.spare(hit, p.x, p.z)) {
       const amount = Math.max(1, Math.round(11 * this.guardOf(hit).fire));
       this.events.push({ type: "scorch", target: hit.id, amount }), this.damage(hit, amount);
       if (hit.gone <= 0) this.feed(hit, 0.8);

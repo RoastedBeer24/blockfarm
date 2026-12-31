@@ -7,7 +7,7 @@ import { type Item, ITEM } from "./items";
 import { spreads } from "./manure";
 import { calm, type Matter } from "./matter";
 import type { Block } from "./shape";
-import { type Body, fold, type Player } from "./types";
+import { spine, type Body, fold, type Player } from "./types";
 import type { World } from "./world";
 
 export interface TileDef {
@@ -93,6 +93,7 @@ export const tiles = {
     if (near && !(this.pond && this.pond.edge(cx, cz) < near) && !this.puddles.some((q) => q.spring && !q.pond && q.liquid === "water" && Math.hypot(q.x - cx, q.z - cz) < q.spring + near)) return "물가에 세운다";
     if (this.puddles.some((q) => q.spring && !q.pond && Math.hypot(q.x - cx, q.z - cz) < q.spring + 0.5)) return "물 위에는 놓을 수 없다";
     if (this.plotAt(cx, cz)) return "밭 위에는 놓지 않는다";
+    if (this.shaded(cx, cz)) return "큰 작물이 자리를 차지하고 있다";
     if (floor ? this.floorAt(cx, cz) === ITEM[k].floor : this.tileAt(cx, cz)) return "이미 놓여 있다";
     if (this.places.some((q) => Math.hypot(q.x - cx, q.z - cz) < q.r + (floor ? 0.1 : 0.5))) return "여기는 비워 둔다";
     const [bx, bz] = this.walls.settle(cx, cz, floor ? 0.3 : 0.4, 0, 0.8);
@@ -193,7 +194,7 @@ export const tiles = {
     if (b.fix?.name === "sluice") return (b.open = !b.open), void this.events.push({ type: "swung", target: b.id, open: b.open, x: b.x, z: b.z });
     if (b.fix?.name !== "gate") return;
     const up = b.turn === 1, block = (o: { x: number; z: number; y: number }, r: number) => o.y < 0.9 && Math.abs(o.x - b.x) < (up ? 0.09 : 0.42) + r && Math.abs(o.z - b.z) < (up ? 0.42 : 0.09) + r;
-    if (b.open && (this.players.some((q) => block(q, 0.3)) || this.solid.some((o) => o.gone <= 0 && !o.by && block(o, o.r)))) return void this.events.push({ type: "lack", who: p.id, need: "문 사이가 막혀 있다" });
+    if (b.open && (this.players.some((q) => block(q, 0.3)) || this.solid.some((o) => o.gone <= 0 && !o.by && block(((q) => ({ x: q[0], y: o.y, z: q[1] }))(spine(o, b.x, b.z)), o.r)))) return void this.events.push({ type: "lack", who: p.id, need: "문 사이가 막혀 있다" });
     b.open = !b.open;
     this.link(b.x, b.z);
     this.events.push({ type: "swung", target: b.id, open: b.open, x: b.x, z: b.z });

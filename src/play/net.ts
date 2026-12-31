@@ -144,7 +144,7 @@ export class Net {
   }
   private apply(w: World, list: Change[]): void {
     for (const c of list) {
-      if ("join" in c) w.players.some((p) => p.id === c.join.id) || w.welcome(w.join(c.join.id, c.x, c.z), selfOf(c.join.self), c.join.stats);
+      if ("join" in c) w.players.some((p) => p.id === c.join.id) || w.welcome(w.join(c.join.id, c.x, c.z), selfOf(c.join.self), c.join.stats, c.join.name);
       else if ("leave" in c) w.leave(c.leave);
       if (this.role === "host") continue;
       if ("join" in c) c.join.id !== this.me.id && this.mates.set(c.join.id, c.join);

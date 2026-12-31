@@ -111,7 +111,8 @@ export class Controls {
       if (!on || (e.button === 0 && e.target !== pad)) return;
       e.preventDefault(), this.cancel(), on();
     });
-    pad.addEventListener("contextmenu", (e) => e.preventDefault());
+    // 오른쪽 단추는 게임이 쓴다. 글을 적는 칸에서만 브라우저의 메뉴를 띄운다
+    addEventListener("contextmenu", (e) => (e.target as HTMLElement).closest?.("input, textarea") || e.preventDefault());
     addEventListener("pointermove", (e) => {
       this.mouse = { x: e.clientX, y: e.clientY };
       if (this.hold) (this.hold.dx = e.clientX - this.hold.x), (this.hold.dy = e.clientY - this.hold.y);

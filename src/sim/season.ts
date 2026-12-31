@@ -78,6 +78,8 @@ export const season = {
     if (!this.seasons) return;
     const rain = this.force("rain", "storm"), snow = this.force("snow", "blizzard");
     this.pouring = rain;
+    // 비가 그친 뒤에도 풀과 나무와 울타리는 한동안 젖어 있다
+    this.damp = rain > 0.25 ? 12 : Math.max(0, this.damp - dt);
     if (rain > 0.2) this.rainfall(rain, dt);
     if (snow > 0) this.snow = Math.min(1, this.snow + snow * dt * (this.force("blizzard") ? 0.006 : 0.0035));
     if (this.force("storm") > 0.5 && (this.thunder -= dt) <= 0) (this.thunder = 14 + this.dice() * 26), this.lightning();
@@ -161,7 +163,10 @@ export const season = {
       const c = CROPS[nameOf(b) as keyof typeof CROPS];
       // 해마다 나는 것은 열매만 지고 포기는 남는다
       if (c.year) b.grown = Math.min(b.grown ?? 1, 1 - (c.again ?? 1) / c.days);
-      else (b.dead = true), (b.giant = false);
+      else {
+        (b.dead = true), (b.giant = false), (b.h = c.h);
+        if (b.fix!.thicket) Object.assign(b.fix!.thicket, { r: c.r, slow: c.slow, h: c.h });
+      }
       b.state = calm();
     }
     // 바람이 불고 난 아침에는 치웠던 자리에 나뭇가지가 새로 떨어져 있다

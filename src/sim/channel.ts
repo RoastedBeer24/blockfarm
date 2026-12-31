@@ -39,9 +39,10 @@ export const channel = {
   /** 한 순간 흐른다. */
   channels(this: World): void {
     const list = this.pipes();
-    for (const b of this.tiles) if (b.gone <= 0 && b.fix!.name === "wheel" && this.turning()) for (const [dx, dz] of SIDES) {
-      const o = this.tileAt(b.x + dx, b.z + dz);
-      if (isPipe(o)) { this.charge(o, WHEEL * TICK, "water"); break; }
+    for (const b of this.tiles) if (b.gone <= 0 && b.fix!.name === "wheel" && this.turning()) {
+      // 한 줄이 가득 찼거나 막혔으면 남은 물은 다음 줄로 간다
+      let kg = WHEEL * TICK;
+      for (const [dx, dz] of SIDES) { const o = this.tileAt(b.x + dx, b.z + dz); if (kg > 1e-6 && isPipe(o)) kg = this.charge(o, kg, "water"); }
     }
     if (!list.length) return;
     for (const b of list) {

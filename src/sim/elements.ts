@@ -191,6 +191,8 @@ export const elements = {
   feed(this: World, b: Body, t: number): boolean {
     // 비가 오면 새 불이 붙지 않고, 무더위에는 쉽게 붙는다
     if (this.pouring > 0.25 && b.state.burn <= 0) return false;
+    // 막 비가 그쳤으면 땅에 박힌 것들은 젖어 있어 더디게 붙는다
+    if (this.damp > 0 && b.state.burn <= 0 && (b.fix || b.kind === "grass")) t *= 0.12;
     if (this.seasons && this.air() >= SCORCH - 2) t *= 1.6;
     if (b.state.burn <= 0 && this.blazing() >= RULES.fires) return false;
     // 땔감이 다 된 것은 더 넣어야 붙는다

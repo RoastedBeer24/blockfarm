@@ -33,9 +33,12 @@ export const farm = {
   plotAt(this: World, x: number, z: number): Body | undefined {
     return this.plots.find((b) => Math.floor(b.x) === Math.floor(x) && Math.floor(b.z) === Math.floor(z));
   },
+  /** 큰 작물이 차지한 아홉 칸 안인가. */
+  shaded(this: World, x: number, z: number, r = 0): boolean { return this.plots.some((b) => b.giant && b.gone <= 0 && Math.max(Math.abs(b.x - x), Math.abs(b.z - z)) < 1.5 + r); },
   /** 일굴 수 있는 칸인가. 이미 일군 빈 밭이면 도로 메울 수 있다. */
   canTill(this: World, x: number, z: number): boolean {
     const old = this.plotAt(x, z), cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
+    if (this.shaded(cx, cz)) return false;
     if (old) return old.gone > 0;
     if (!this.tillable(cx, cz) || this.floorAt(cx, cz) || this.plots.length >= MAX_PLOTS) return false;
     for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !b.fix.once && (b.until ?? 0) < 1e8 && !isCrop(b.fix.name) && b.mat !== "tree")) && !b.by && !b.life && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;
@@ -67,7 +70,8 @@ export const farm = {
   canSet(this: World, k: Item, x: number, z: number): { ok: boolean; note: string; plot: Body | null } {
     const cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5, plot = this.plotAt(cx, cz) ?? null, def = ITEM[k], no = (note: string) => ({ ok: false, note, plot }), yes = { ok: true, note: "", plot };
     const bare = () => !plot && this.canTill(cx, cz);
-    if (this.plots.some((b) => b.giant && b.gone <= 0 && Math.max(Math.abs(b.x - cx), Math.abs(b.z - cz)) < 1.5)) return no("큰 작물이 자리를 차지하고 있다");
+    if (this.shaded(cx, cz)) return no("큰 작물이 자리를 차지하고 있다");
+    if (plot && this.crowd(plot, cx, cz, 0)) return no("다른 물건이 있다");
     if (def.bed === "paddy") return plot && plot.gone > 0 && !plot.bed ? yes : no("갈아 둔 빈 밭에 놓는다");
     if (def.bed) return bare() ? yes : no("빈 땅에 놓는다");
     const c = def.seed && CROPS[def.seed];
@@ -148,7 +152,6 @@ export const farm = {
     if ((!crop && !bed) || !(p.bag[seed] > 0)) return;
     const q = this.canSet(seed, cx, cz);
     if (!q.ok) return void this.events.push({ type: "lack", who: p.id, need: q.note });
-    if (q.plot && this.crowd(q.plot, cx, cz, 0)) return void this.events.push({ type: "full", who: p.id });
     if (!q.plot) for (const g of this.around(cx, cz, 1)) if (g.kind === "grass" && g.gone <= 0 && Math.abs(g.x - cx) < 0.6 && Math.abs(g.z - cz) < 0.6) this.lose(g, "cut");
     p.bag[seed]--;
     if (bed) {
@@ -243,11 +246,15 @@ export const farm = {
   /** 밤이 지나 아침이 된다: 판 것은 돈이 되고, 물 준 작물은 자라고, 부서진 것은 돌아온다. */
   dawn(this: World, why: Night): void {
     const sold: [Item, number, number][] = (Object.entries(this.shipped) as [Item, number][]).filter((q) => q[1] > 0).map(([k, n]) => [k, n, n * this.worth(k)]);
+    const fallen = this.players.filter((p) => p.down).map((p) => p.id);
     const lost = why === "sleep" ? 0 : Math.min(500, Math.floor(this.money * 0.1)), due = (Object.entries(this.ordered) as [Item, number][]).filter((q) => q[1] > 0);
     this.money += sold.reduce((a, q) => a + q[2], 0) - lost;
     (this.shipped = {}), (this.ordered = {}), (this.shelved = {});
     // 날이 바뀌기 전에, 자는 동안 다녀간 것을 셈한다
     const guest = this.nightly();
+    // 자는 동안 내렸을 비도 밭을 적신다
+    const sky = this.today();
+    if (sky.to > this.clock && (sky.kind === "rain" || sky.kind === "storm")) for (const b of this.plots) b.moist = true;
     this.day++;
     (this.tracks = this.tracks.filter((q) => q.day === this.day - 1)), (this.visit = null);
     this.clock = DAY.from;
@@ -308,7 +315,7 @@ export const farm = {
       }
     }
     this.orders = [];
-    this.events.push({ type: "dawn", day: this.day, why, sold, lost, came, guest });
+    this.events.push({ type: "dawn", day: this.day, why, fallen, sold, lost, came, guest });
   },
   /** 저장할 것만 뽑는다. */
   save(this: World): Save {
@@ -323,7 +330,7 @@ export const farm = {
       rest: { falls: this.falls.map((f) => ({ ...f })), streams: this.streams.map((f) => ({ ...f })), holes: this.holes.map((h) => ({ ...h })), parched: this.parched, cold: n3(p.cold), snug: n3(p.snug), shelved: agedOf(this.shelved) },
       body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
       // 함께하던 사람이 모은 것은 그 사람이 서 있던 자리에 두고 간 셈으로 적는다
-      loot: [...this.players.slice(1).flatMap((q) => this.spares(q).map(([k, n]) => [k, n3(q.x), n3(q.z), null, n] as NonNullable<Save["loot"]>[number])), ...this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n || l.y > this.walls.land(l.x, l.z) + 0.05 ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1, n3(l.y)] : [l.kind, n3(l.x), n3(l.z)]) as NonNullable<Save["loot"]>[number]), ...this.arrows.filter((a) => !a.burn).map((a) => ["arrow", n3(a.x), n3(a.z)] as NonNullable<Save["loot"]>[number])],
+      loot: [...this.players.slice(1).flatMap((q) => this.spares(q).flatMap(([k, n]) => { const old = (q.worn[k] ?? []).slice(0, n); return [...old.map((v) => [k, n3(q.x), n3(q.z), [...v], 1]), ...(n > old.length ? [[k, n3(q.x), n3(q.z), null, n - old.length]] : [])] as NonNullable<Save["loot"]>; })), ...this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n || l.y > this.walls.land(l.x, l.z) + 0.05 ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1, n3(l.y)] : [l.kind, n3(l.x), n3(l.z)]) as NonNullable<Save["loot"]>[number]), ...this.arrows.filter((a) => !a.burn).map((a) => ["arrow", n3(a.x), n3(a.z)] as NonNullable<Save["loot"]>[number])],
       // 물건 위에 얹혀 있던 물은 그 발치에 고인 셈으로 적는다
       puddles: [...this.puddles.map(({ id: _id, ...q }) => q), ...this.films.filter((f) => f.kg > 0.05 && this.bodies[f.id]).map((f) => ({ x: n3(this.bodies[f.id].x), z: n3(this.bodies[f.id].z), y: this.walls.land(this.bodies[f.id].x, this.bodies[f.id].z), r: spread(f.kg), t: LIQUIDS[f.liquid].keep, liquid: f.liquid, vx: 0, vz: 0 }))],
       self: selfOf(p), used: [p.used ?? 0, p.gritted ? 1 : 0], stats: { ...p.stats }, skills: { ...p.skills }, points: p.points, sets: structuredClone(p.sets), taught: [...(p.taught ?? [])], own: [...(p.own ?? [])], shield: !!p.shield, board: p.board, unarmed: p.unarmed, outfitted: p.outfitted,
@@ -334,7 +341,7 @@ export const farm = {
       made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, ...(b.gone > 0 ? { gone: b.until, x: n3(b.homeX), y: n3(b.homeY), z: n3(b.homeZ), left: 0 } : { x: n3(b.x), y: n3(b.by ? this.walls.land(b.x, b.z) : b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left }), fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }), turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }), ...(b.kind === "bit" && b.worn && { worn: agedOf(b.worn) }) })),
       tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0, b.brew?.map((q) => [...q])]), floors: { ...this.floors },
       herd: this.solid.filter((b) => b.life && !wild(b) && !b.life.raid && b.gone <= 0).map((b) => [b.kind, n3(b.x), n3(b.z), Math.max(1, Math.round(b.left)), b.life!.zone]),
-      called: this.called, spoiled: this.spoiled, tracks: this.tracks.map((q) => ({ ...q })),
+      quiver: { ...this.quiver }, called: this.called, spoiled: this.spoiled, tracks: this.tracks.map((q) => ({ ...q })),
       worn: agedOf(p.worn), book: { ...this.book },
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
       props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: n3(b.by ? this.walls.land(b.x, b.z) : b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }) })),
@@ -426,7 +433,7 @@ export const farm = {
       // 부서져서 돌아올 날을 기다리는 팻말과 상자
       if (o.gone) this.lose(b, "harvest"), (b.until = o.gone);
     }
-    (this.called = q.called ?? 0), (this.spoiled = q.spoiled ?? -9), (this.tracks = (q.tracks ?? []).map((o) => ({ ...o })));
+    (this.quiver = { ...q.quiver }), (this.called = q.called ?? 0), (this.spoiled = q.spoiled ?? -9), (this.tracks = (q.tracks ?? []).map((o) => ({ ...o })));
     if (q.herd) {
       for (const b of this.solid) if (b.life && !wild(b)) b.gone = 1e9;
       for (const [kind, x, z, left, zone] of q.herd) if (isCreature(kind)) { const b = this.add(kind, x, z, this.walls.land(x, z)); (b.life = born(x, z, zone, 1, 0)), (b.left = Math.min(b.hp, left)); }
