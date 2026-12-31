@@ -28,7 +28,7 @@ import { book, calendar, setDown, station, shop, store, hint, gear, guide, front
 import { muted } from "./happen";
 
 /** 작물과 씨앗의 그림은 수백 가지라, 처음 보일 때 찍는다. */
-const LATER = new Set<string>((Object.keys(CROPS) as Crop[]).flatMap((k) => [k, CROPS[k].seed]).filter((k) => !OWN.has(k) && !["carrot", "tomato", "cabbage", "sunflower", "apple"].includes(k)));
+const LATER = new Set<string>([...ALL.filter((k) => ITEM[k].furn), ...(Object.keys(CROPS) as Crop[]).flatMap((k) => [k, CROPS[k].seed]).filter((k) => !OWN.has(k) && !["carrot", "tomato", "cabbage", "sunflower", "apple"].includes(k))]);
 const queue: string[] = [], asked = new Set<string>();
 let shooting = false;
 photoLater([...LATER], (n) => void (asked.has(n) || (asked.add(n), queue.push(n))));
@@ -36,7 +36,7 @@ photoLater([...LATER], (n) => void (asked.has(n) || (asked.add(n), queue.push(n)
 function develop(): void {
   if (shooting || !queue.length) return;
   shooting = true;
-  const list = Object.fromEntries(queue.splice(0, 8).map((k) => { const s = ITEM[k as Item].seed; return [k, s ? { model: "loot-seed", on: `loot-${s}`, yaw: 0.35, pitch: 0.35 } : { model: `loot-${k}`, yaw: 0.35, pitch: 0.4 }]; }));
+  const list = Object.fromEntries(queue.splice(0, 8).map((k) => { const s = ITEM[k as Item].seed; return [k, s ? { model: "loot-seed", on: `loot-${s}`, yaw: 0.35, pitch: 0.35 } : ITEM[k as Item].furn ? { model: modelOf(k as Item) } : { model: `loot-${k}`, yaw: 0.35, pitch: 0.4 }]; }));
   void shoot(renderer, list).then(usePhotos, (err) => console.warn("아이콘", err)).then(() => (shooting = false));
 }
 /** 모델에서 찍을 아이콘. 물건은 떨어진 것과 같은 모델, 연장은 손에 드는 모델이다. */

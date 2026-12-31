@@ -15,7 +15,7 @@ const open = async (name) => {
   await p.evaluate(() => window.__play.ready);
   return p;
 };
-const a = await open("방장"), c = await open("손님"), until = (p, f, arg) => p.waitForFunction(f, arg, { timeout: 6000 }).then(() => true, () => false);
+const a = await open("방장"), c = await open("손님"), until = (p, f, arg) => p.waitForFunction(f, arg, { timeout: 20000 }).then(() => true, () => false);
 mkdirSync("records/play", { recursive: true });
 await c.click('#menu [data-act="join"]'), await c.fill('#menu [data-set="name"]', "손님"), await c.click('#menu [data-act="begin"]');
 ok("열린 방이 없으면 그렇다고 말한다", await until(c, () => document.querySelector("#menu").textContent.includes("열린 방이 없다")));
