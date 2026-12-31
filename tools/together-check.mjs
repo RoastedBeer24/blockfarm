@@ -7,6 +7,7 @@ const PORT = process.env.PORT ?? "4186", server = spawn(process.execPath, ["node
 process.on("exit", () => server.kill());
 for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yard`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--disable-renderer-backgrounding", "--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows"] }), ctx = await b.newContext({ viewport: { width: 480, height: 320 } });
+ctx.setDefaultTimeout(120000); // 창 둘을 함께 띄우면 처음 그림을 찍는 동안 오래 멈춘다
 const errs = [], bad = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, more), on || bad.push(name));
 const open = async (name) => {
   const p = await ctx.newPage();
