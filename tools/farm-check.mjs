@@ -20,7 +20,7 @@ const r = await p.evaluate(async () => {
   const w = g.world.now, m = w.me, near = (x, z) => ([m.x, m.z] = w.fit(m, x, z), (m.y = 0)), run = (n, f = {}) => { for (let i = 0; i < n; i++) g.tick(typeof f === "function" ? f(i) : f), i % 6 === 0 && g.draw(0.1, 1); };
   const name = (q) => q.fix?.name ?? q.kind, all = (re) => w.bodies.filter((q) => re.test(name(q)));
   out.겹침 = g.clashes();
-  out.처음 = { 밭: w.plots.length, 슬라임: w.zones.length, 모닥불: all(/campfire/).length, 우물: w.places.filter((q) => q.kind === "well").length, 잡초: all(/^weed/).length, 돌: all(/^stone/).length, 가지: all(/^branch/).length, 바위: all(/^rock/).length, 가방: Object.entries(m.bag).filter(([, n]) => n).join(" ") };
+  out.처음 = { 밭: w.plots.length, 슬라임: w.zones.length, 모닥불: all(/campfire/).length, 우물: w.places.filter((q) => q.kind === "well" && q.x < 100).length, 잡초: all(/^weed/).length, 돌: all(/^stone/).length, 가지: all(/^branch/).length, 바위: all(/^rock/).length, 가방: Object.entries(m.bag).filter(([, n]) => n).join(" ") };
   // 알맞은 도구로 치운다
   const clear = (re, tool, wield) => {
     // 둘레가 트인 것을 고른다

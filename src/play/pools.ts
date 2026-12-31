@@ -178,8 +178,11 @@ export class Pools {
     if (!this.moist && !here.length) return;
     let left = here.length > 0;
     if (this.moist) for (let i = 0; i < m.length; i += 2) {
-      if (m[i] && fade) (m[i] -= 1), (left = true);
-      if (slow && m[i + 1]) (m[i + 1] -= 1), (left = true);
+      if (!m[i] && !m[i + 1]) continue;
+      // 바래지 않는 박자에도 자국은 남아 있다. 바랜 것만 세면 자국 전체가 꺼졌다 켜지며 깜빡인다
+      left = true;
+      if (m[i] && fade) m[i] -= 1;
+      if (m[i + 1] && slow) m[i + 1] -= 1;
     }
     for (const o of here) {
       const q = { x: o.x - FROM.value.x, z: o.z - FROM.value.y, r: o.r, id: o.id, liquid: o.liquid }, r = (this.shown.get(q.id) ?? q.r) * 0.95, k = q.liquid === "oil" ? 1 : 0;
