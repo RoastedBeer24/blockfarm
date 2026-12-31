@@ -126,11 +126,11 @@ export function offer(w: World): void {
   const chips = [(p.ward ?? 0) > 0 && `<b>${icon("ward")}${Math.ceil(p.ward!)}</b>`, hot > 0 && `<b>${icon("hot")}${Math.ceil(hot)}</b>`, p.state.burn > 0 && `<b>${icon("burn")}불탐</b>`, p.state.wet > 0 && `<b>${icon("wet")}${Math.ceil(p.state.wet)}</b>`, p.blade.burn > 0 && `<b>${icon("flame")}${Math.ceil(p.blade.burn)}</b>`, (p.blade.oil ?? 0) > 0 && `<b>${icon("coat")}${Math.ceil(p.blade.oil!)}</b>`, (p.state.ice ?? 0) > 0 && `<b>${icon("ice")}</b>`, p.cold >= 0.5 && `<b>${icon("ice")}추움</b>`, p.sweat && `<b>${icon("sun")}더움</b>`, (p.state.oil ?? 0) > 0 && `<b>${icon("tar")}${Math.ceil(p.state.oil!)}</b>`].filter(Boolean).join("");
   put($("#chips"), chips);
   // 앞의 것 위에 할 일을 띄운다
-  const f = !held && o && !aiming && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") && best && (best.ok || best.deed === "sleep" || best.deed === "water" || best.deed === "plant" || best.deed === "harvest") ? best : null, spotted = f && w.offers(p, undefined, ringMark);
+  const f = !held && o && !aiming && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") && best && (best.ok || best.deed === "sleep" || best.deed === "rebuild" || best.deed === "water" || best.deed === "plant" || best.deed === "harvest") ? best : null, spotted = f && w.offers(p, undefined, ringMark);
   $("#focus").hidden = !f;
   mark = null;
   if (f && spotted) {
-    const b = spotted.target, q = spotted.place, fx0 = q?.x ?? b?.x ?? p.x, fz0 = q?.z ?? b?.z ?? p.z, high = q ? 2 : b ? Math.min(2.2, b.gone > 0 ? 0.3 : b.h * (b.grown && b.grown < 1 ? b.grown : 1)) : 0.4;
+    const b = spotted.target, q = spotted.place, fx0 = q?.x ?? b?.x ?? p.x, fz0 = q?.z ?? b?.z ?? p.z, high = q ? (q.kind === "gap" ? 1.1 : 2) : b ? Math.min(2.2, b.gone > 0 ? 0.3 : b.h * (b.grown && b.grown < 1 ? b.grown : 1)) : 0.4;
     put($("#focus"), `<b>${keyOf("act")}</b>${icon(f.deed)}${f.name}${f.note ? `<small>${f.note}</small>` : ""}${b && b === grabs ? `<b class="also">${lift}</b>${icon("lift")}${verb}` : ""}`);
     $("#focus").classList.toggle("no", !f.ok);
     pin($("#focus"), fx0, (q ? 0 : b?.y ?? 0) + high + 0.35, fz0);

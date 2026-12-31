@@ -88,7 +88,7 @@ export const raid = {
     if (f.mood === "idle" && f.t >= f.wait && this.thinks()) this.scheme(b, f, kind);
     if (f.mood === "walk" || f.mood === "run") {
       // 돌아가던 길에 틈에 닿았으면 달리던 채로 넘는다
-      if (r.leave && gap && Math.hypot(b.x - gap.x, b.z - gap.z) < 1.1) return this.vault(b, f, gap.x + gap.dx * 3.4, gap.z + gap.dz * 3.4, 0.9);
+      if (r.leave && gap && Math.hypot(b.x - gap.x, b.z - gap.z) < 1.1) return kind !== "gorani" && this.wallLeft(r.gap) > 0 && this.batter(kind, r.gap, true), this.vault(b, f, gap.x + gap.dx * 3.4, gap.z + gap.dz * 3.4, 0.9);
       // 앞을 막은 울타리: 고라니는 뛰어넘고, 멧돼지와 곰은 들이받는다
       const to = f.path?.[0], wall = to && this.fenceAhead(b, to[0], to[1]);
       if (wall) return this.breach(b, f, kind, wall, to!);
@@ -106,7 +106,9 @@ export const raid = {
   },
   /** 다음 할 일을 정한다: 먹을 것을 찾거나, 돌아간다. */
   scheme(this: World, b: Body, f: Life, kind: Guest): void {
-    const r = f.raid!, gap = this.gaps[r.gap], go = (way: [number, number][]) => ((f.path = way), (f.stuck = 0), become(f, r.leave ? "run" : "walk"));
+    const r = f.raid!;
+    if (r.leave && this.gaps[r.gap]) r.gap = this.wayOut(r.gap);
+    const gap = this.gaps[r.gap], go = (way: [number, number][]) => ((f.path = way), (f.stuck = 0), become(f, r.leave ? "run" : "walk"));
     if (!r.leave) {
       if (!r.sated) for (const q of this.lures(kind, b.x, b.z).slice(0, 3)) {
         if (this.solid.some((o) => o !== b && o.life?.raid?.goal?.id === q.id && o.gone <= 0)) continue;
@@ -126,7 +128,7 @@ export const raid = {
       return become(f, "idle", 2 + this.dice() * 2);
     }
     if (!gap) return void (b.gone = 1e9);
-    if (Math.hypot(b.x - gap.x, b.z - gap.z) < 1.3) return this.vault(b, f, gap.x + gap.dx * 3.4, gap.z + gap.dz * 3.4, 0.9);
+    if (Math.hypot(b.x - gap.x, b.z - gap.z) < 1.3) return kind !== "gorani" && this.wallLeft(r.gap) > 0 && this.batter(kind, r.gap, true), this.vault(b, f, gap.x + gap.dx * 3.4, gap.z + gap.dz * 3.4, 0.9);
     const way = this.trespass(kind, () => this.route(b, gap.x, gap.z, 0.9, 5000, 70));
     if (way) return go(way);
     // 갇혔으면 한참 뒤 아무도 안 볼 때 사라진다

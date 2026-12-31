@@ -1,10 +1,11 @@
 // 놀이 화면이 시작되는 곳: 조각을 잇고, 장마다 그리고, 시계를 돌린다. 하는 일은 저마다의 파일에 있다 (core, acts, room, panel, flow, happen, folk, field).
 import { isTool } from "./bag";
+import { BREEDS } from "../sim/weapons";
 import { ITEM, type Item, CROPS } from "../sim/items";
 import type { Stat } from "../sim/growth";
 import { shielded, artAt } from "../sim/arts";
 import { type Fire, waver } from "./flames";
-import { RULES, KINDS, yawOf, TICK } from "../sim/world";
+import { RULES, KINDS, lowOf, yawOf, TICK } from "../sim/world";
 import * as THREE from "three";
 import { sinks } from "../sim/soak";
 import { LAG, RUN } from "../sim/liquid";
@@ -26,7 +27,7 @@ import { pushOut } from "../sim/shape";
 import { type Pose, shoot } from "../render/icons";
 import { tell } from "./hint";
 import { SLOTS, PRESETS } from "../looks";
-import { bag, myself, controls, $, sound, world, others, enact, yard, type Prop, props, builds, scaleOf, me, hand, fx, rills, beats, bowls, VESSEL, filled, YAW, camera, at, farm, felling, works, ghosts, modelOf, scene, wellWater, sky, weather, porch, flames, lamps, FIRELIGHT, POND, pondView, view, pools, above, renderer, look, plants, stage, now } from "./core";
+import { bag, myself, controls, $, sound, world, others, enact, yard, type Prop, props, builds, scaleOf, me, hand, fx, rills, beats, bowls, VESSEL, filled, gaze, camera, at, farm, felling, works, ghosts, modelOf, scene, wellWater, sky, weather, porch, flames, lamps, FIRELIGHT, POND, pondView, view, pools, above, renderer, look, plants, stage, now } from "./core";
 import { net, build, host, settleScars, front, enterView, title, station, paused, shop, frozen, autosave, guide, ready, endNight } from "./flow";
 import { setting, rotate, menu, aiming, pointAt, aimFar, aimFoe, aimYaw, ring, laid, spin, razed, ringMark, hover, shoveYaw, foreseen, focused, focus } from "./acts";
 import { drawRoom, shieldOn, dress, dressDoll } from "./room";
@@ -111,7 +112,7 @@ function draw(dt: number, k: number): void {
       if (b.by && by.bed) d.stand.visible = false;
       // 날아가는 동안은 돈다
       const spin = !b.lying && !b.fixed && !b.by && b.y > 0.3 && Math.hypot(b.vx, b.vz) > 1;
-      const long = KINDS[b.kind].h / 2, thick = b.rolls ? 0.36 : b.r;
+      const long = KINDS[b.kind].h / 2, thick = b.rolls ? lowOf(b) / 2 : b.r;
       d.actor.group.position.y = b.lying ? -long : 0;
       if (b.lying) {
         // 누운 통은 제 축으로 구른다
@@ -193,7 +194,7 @@ function draw(dt: number, k: number): void {
     if (b.kind === "campfire") {
       // 불가의 눈이 녹는다
       if (b.state.burn > 0 && w.snow > 0 && beats(60)) snowStep(s.x, s.z, 1.3, 1);
-      if (b.state.burn > 0) for (const [k, [u, v, q, wide]] of TONGUES.entries()) burning.push({ x: s.x + u * Math.cos(YAW) + v * Math.sin(YAW), y: s.y + 0.1, z: s.z - u * Math.sin(YAW) + v * Math.cos(YAW), s: q, wide, key: `c${b.id},${k}` });
+      if (b.state.burn > 0) for (const [k, [u, v, q, wide]] of TONGUES.entries()) burning.push({ x: s.x + u * Math.cos(gaze.yaw) + v * Math.sin(gaze.yaw), y: s.y + 0.1, z: s.z - u * Math.sin(gaze.yaw) + v * Math.cos(gaze.yaw), s: q, wide, key: `c${b.id},${k}` });
     } else if (b.kind === "torch") {
       // 불꽃은 구르거나 날 때도 횃불 끝에 붙어 있다
       const tip = hand.set(0, 0.58 - (b.lying ? KINDS.torch.h / 2 : 0), 0).applyQuaternion(d.stand.quaternion);
@@ -206,7 +207,7 @@ function draw(dt: number, k: number): void {
     else if (b.state.burn > 0) {
       // 겉을 타고 오른다. 카메라 쪽 면과 꼭대기에 두어 속에 묻히지 않게 한다. 번질수록 커진다
       const big = 0.5 + 0.45 * (sooty[i] ?? 0), high = b.lying ? 0.7 : Math.min(b.h, 1.5);
-      for (const [a, h, k] of [[-0.9, 0.15, 1], [0, 0.35, 0.9], [0.9, 0.2, 1], [0.3, 0.95, 1.15], [2.6, 0.7, 0.8]]) burning.push({ x: s.x + Math.sin(YAW + a) * b.r * 1.08, y: s.y + high * h, z: s.z + Math.cos(YAW + a) * b.r * 1.08, s: big * k * Math.min(1, b.r / 0.3), key: `b${b.id}${a}` });
+      for (const [a, h, k] of [[-0.9, 0.15, 1], [0, 0.35, 0.9], [0.9, 0.2, 1], [0.3, 0.95, 1.15], [2.6, 0.7, 0.8]]) burning.push({ x: s.x + Math.sin(gaze.yaw + a) * b.r * 1.08, y: s.y + high * h, z: s.z + Math.cos(gaze.yaw + a) * b.r * 1.08, s: big * k * Math.min(1, b.r / 0.3), key: `b${b.id}${a}` });
     }
   }
   enact(myself);
@@ -228,7 +229,7 @@ function draw(dt: number, k: number): void {
     if (b.state.burn > 0 && b.gone <= 0) burning.push({ x: b.x, y: b.y + 0.02, z: b.z, s: 0.42 + Math.sin(n * 7) * 0.08, key: `g${n}` });
   });
   const marks: Parameters<Fx["aim"]>[0] = [];
-  jelly(dt, w, burning, marks), beasts(dt, w, burning, marks), prints(w);
+  jelly(dt, w, burning, marks), beasts(dt, w, burning, marks), prints(w), farm.patch(w.mended);
   fixtures(dt, w, burning);
   loot(w);
   volley(w, burning, k);
@@ -247,6 +248,9 @@ function draw(dt: number, k: number): void {
     const end = path.at(-1);
     if (end) marks.push({ x: end[0], y: p.y, z: end[2], r: 0.24, kind: "good" });
   }
+  // 활이나 주문, 던질 것을 들고 생물을 가리키면 겨눈 것을 표시한다
+  const prey = !paused() && aimFoe !== null && ((p.hold < 0 && armed(p).length && bag.now && isTool(bag.now) && (p.weapon.blows[0].shot || BREEDS[p.weapon.breed ?? "straight"].focus)) || aiming?.foe) ? w.bodies[aiming?.foe ?? aimFoe] : null;
+  if (prey && prey.gone <= 0) marks.push({ x: prey.x, y: prey.y, z: prey.z, r: prey.r + (prey.long ?? 0) + 0.18, kind: "danger" });
   if (mark && ring.hidden && !paused()) marks.push(mark);
   // 든 것이 놓일 자리
   if (held && !aiming && !paused() && p.act === "none" && !p.air && held.kind !== "bit" && pointAt) { const q = w.spotFor(p, held, laid(w)); if (q.ok) marks.push({ x: q.x, y: q.y, z: q.z, r: held.r + 0.08, kind: "good" }); }
@@ -440,4 +444,4 @@ function sunk(): [number, string] {
   for (const b of w.bodies) if (b.kind !== "grass" && b.kind !== "dummy" && /* 옮겨 심은 덤불은 헤치고 지나간다 */ b.kind !== "bush" && !b.fix && b.gone <= 0 && !b.by && b.fly <= 0 && b.y + b.h > p.y + 0.27 && b.y < p.y + 1.8) note(RULES.radius + b.r - Math.hypot(b.x - p.x, b.z - p.z), b.kind);
   return [worst, who];
 }
-Object.assign(window, { __play: { weather, shoot: (list: Record<string, Pose>, out: number) => shoot(renderer, list, out), CROPS, fx, sunk, ready, world, stage, controls, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (now.turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (now.playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { now.dist = v; }, clashes: () => farm.clashes() } });
+Object.assign(window, { __play: { weather, shoot: (list: Record<string, Pose>, out: number) => shoot(renderer, list, out), CROPS, fx, sunk, ready, world, stage, controls, gaze, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (now.turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (now.playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { now.dist = v; }, clashes: () => farm.clashes() } });

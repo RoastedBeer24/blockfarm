@@ -15,7 +15,7 @@ import type { Block } from "./shape";
 import { KEPT, LASTING } from "./hoist";
 import { spread } from "./liquid";
 import { CAN, DASH, SHOWER, DAY, LIQUIDS, type Liquid } from "./stuff";
-import { type Body, fold, nameOf, type Night, type Player, RULES, type Save, TICK } from "./types";
+import { lowOf, type Body, fold, nameOf, type Night, type Player, RULES, type Save, TICK } from "./types";
 import { isTile, TILES } from "./tiles";
 import { ASHY, stepOf } from "./manure";
 import { become, born, isCreature, wild } from "./creatures";
@@ -341,6 +341,7 @@ export const farm = {
       made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, ...(b.gone > 0 ? { gone: b.until, x: n3(b.homeX), y: n3(b.homeY), z: n3(b.homeZ), left: 0 } : { x: n3(b.x), y: n3(b.by ? this.walls.land(b.x, b.z) : b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left }), fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }), turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }), ...(b.kind === "bit" && b.worn && { worn: agedOf(b.worn) }) })),
       tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0, b.brew?.map((q) => [...q])]), floors: { ...this.floors },
       herd: this.solid.filter((b) => b.life && !wild(b) && !b.life.raid && b.gone <= 0).map((b) => [b.kind, n3(b.x), n3(b.z), Math.max(1, Math.round(b.left)), b.life!.zone]),
+      mended: [...this.mended],
       // 아직 있는 손님의 화살도 지금 나간 셈으로 적는다
       quiver: { ...this.quiver, ...Object.fromEntries(this.players.map((q) => [q.tag, this.quivered(q)]).filter(([, n]) => n !== null)) }, called: this.called, spoiled: this.spoiled, tracks: this.tracks.map((q) => ({ ...q })),
       worn: agedOf(p.worn), book: { ...this.book },
@@ -415,7 +416,7 @@ export const farm = {
       if (o.gone) return this.lose(b, "harvest"), void (b.until = o.until);
       Object.assign(b, { x: o.x, y: o.y, z: o.z, left: o.left ?? b.hp, fuel: o.fuel });
       b.state.burn = o.burn;
-      if (o.lying) (b.lying = true), (b.face = o.face ?? b.face), (b.h = b.rolls ? 0.72 : b.r * 2);
+      if (o.lying) (b.lying = true), (b.face = o.face ?? b.face), (b.h = lowOf(b));
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
     });
     // 집은 상하지 않는다. 예전에 타거나 상한 저장이면 새것으로 되돌린다
@@ -429,12 +430,12 @@ export const farm = {
       Object.assign(b, { left: o.left || b.hp, fuel: o.fuel, turn: o.turn });
       Object.assign(b.state, o.state);
       if (b.kind === "chest") (b.store = Object.fromEntries(Object.entries(o.store ?? {}).filter(([k, n]) => k in ITEM && n! > 0))), (b.worn = agedOf(o.worn)), this.weighChest(b);
-      if (o.lying) (b.lying = true), (b.face = o.face ?? b.face), (b.h = b.rolls ? 0.72 : b.r * 2);
+      if (o.lying) (b.lying = true), (b.face = o.face ?? b.face), (b.h = lowOf(b));
       if (b.fill && o.fill) this.fillTo(b, o.fill[1], o.fill[0]);
       // 부서져서 돌아올 날을 기다리는 팻말과 상자
       if (o.gone) this.lose(b, "harvest"), (b.until = o.gone);
     }
-    (this.quiver = { ...q.quiver }), (this.called = q.called ?? 0), (this.spoiled = q.spoiled ?? -9), (this.tracks = (q.tracks ?? []).map((o) => ({ ...o })));
+    (this.mended = this.gaps.map((_, k) => q.mended?.[k] ?? 0)), (this.quiver = { ...q.quiver }), (this.called = q.called ?? 0), (this.spoiled = q.spoiled ?? -9), (this.tracks = (q.tracks ?? []).map((o) => ({ ...o })));
     if (q.herd) {
       for (const b of this.solid) if (b.life && !wild(b)) b.gone = 1e9;
       for (const [kind, x, z, left, zone] of q.herd) if (isCreature(kind)) { const b = this.add(kind, x, z, this.walls.land(x, z)); (b.life = born(x, z, zone, 1, 0)), (b.left = Math.min(b.hp, left)); }

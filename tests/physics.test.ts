@@ -79,10 +79,10 @@ describe("불과 얼음, 둥근 것", () => {
   it("통나무 하나 위에는 통나무가 얹히지 않지만, 둘에 걸치면 쌓인다", () => {
     const { w } = make("땅"), log = (x: number, y: number) => Object.assign(w.build("log", x, 24, y), { face: Math.PI / 2 });
     log(12, 0);
-    const lone = log(12.05, 0.72);
-    log(20, 0), log(20.74, 0);
-    const pile = log(20.37, 0.72);
-    run(w, 3), expect(lone.y).toBeLessThan(0.05), expect(pile.y).toBeGreaterThan(0.6);
+    const lone = log(12.05, 0.4);
+    log(20, 0), log(20.46, 0);
+    const pile = log(20.23, 0.4);
+    run(w, 3), expect(lone.y).toBeLessThan(0.05), expect(pile.y).toBeGreaterThan(0.35);
   });
 });
 describe("무게", () => {

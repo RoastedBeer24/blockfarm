@@ -10,7 +10,7 @@ import { spine, type Act, type Body, dirOf, type Input, nameOf, type Player, RUL
 import { type Blow, BREEDS, CRIT, TOOLS } from "./weapons";
 import { type Wood, woodOf } from "./woods";
 import { critical, hexed, magic, MANA, maxMana, SORE } from "./spells";
-import { familyOf, fair } from "./creatures";
+import { familyOf, fair, tame } from "./creatures";
 import type { World } from "./world";
 export const combat = {
   begin(this: World, p: Player, act: Act): void {
@@ -50,7 +50,7 @@ export const combat = {
   lean(this: World, p: Player, yaw: number, reach: number, light = false, core = false): number {
     let best = yaw, score = Infinity;
     for (const b of this.solid) {
-      if (b.gone > 0 || b.by || b.kind === "campfire" || (!light && b.kind !== "dummy" && !fair(b)) || (b.life && !fair(b))) continue;
+      if (b.gone > 0 || b.by || b.kind === "campfire" || (!light && b.kind !== "dummy" && !fair(b)) || (b.life && (!fair(b) || tame(b)))) continue;
       const at = core ? b.life : undefined, dx = b.x + (at?.cx ?? 0) - p.x, dz = b.z + (at?.cz ?? 0) - p.z, d = Math.hypot(dx, dz), a = Math.abs(turnTo(yaw, yawOf(dx, dz)));
       if (d > reach + 1 || a > 1.3) continue;
       if (d + a < score) (score = d + a), (best = yawOf(dx, dz));

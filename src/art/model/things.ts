@@ -304,7 +304,7 @@ export const things: ModelDef[] = [
       for (const [a, b, c] of [[1, 0.55, 0], [0.55, 1, 0.06], [0.84, 0.84, 0.03]] as const) h.add("root", [-r * a, c, -r * b], [r * a, top - c, r * b], skin);
     };
     return [
-      make(`log${k}`, (h) => { body(h, 5.2, 15.2), h.add("root", [4.4, 9, -1], [7, 10.8, 0.8], skin, [0, 0, 24], [4.6, 9.8, 0]); }),
+      make(`log${k}`, (h) => { body(h, 3.1, 15.2), h.add("root", [2.5, 9, -0.7], [4.4, 10.3, 0.6], skin, [0, 0, 24], [2.6, 9.6, 0]); }),
       make(`loot-plank${k}`, (h) => {
         // 켜서 쌓은 판자 세 장. 마구리에 나이테가 보인다
         const board = (r: Ramp): Paint => (t) => (Math.abs(t.nx) > 0.5 ? pick(P.pale, 0.55 + (Math.floor(on(t).u * 2) % 2 ? 0 : 0.2)) : wood(r)(t));

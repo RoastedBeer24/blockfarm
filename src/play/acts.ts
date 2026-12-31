@@ -21,6 +21,7 @@ import * as THREE from "three";
 import { RISE } from "../sim/shape";
 import { perk } from "../sim/calling";
 import { isTool, WIELD } from "./bag";
+import { aloft } from "../sim/fowl";
 import { TOOLS } from "../sim/weapons";
 import { kinOf } from "../sim/species";
 import { MAP } from "../maps";
@@ -131,6 +132,7 @@ export function focus(w: World): void {
     see(b.x, b.z, b.y, plot && b.gone > 0 ? 0.05 : tree ? 3.4 : b.h * (plot ? 0.4 + 0.6 * (b.grown ?? 1) : 1), plot ? 0.45 : tree ? 0.8 : b.r + 0.1, b, () => (plot && b.gone > 0 ? [EMPTY[b.bed ?? "soil"], ...(fed(b.bed) ? ["물을 주지 않아도 된다"] : [b.moist ? "젖어 있다" : "말라 있다"]), ...(b.rich ? [RICH[b.rich]] : []), "씨앗을 들고 가리키면 심는다"] : describe(b)));
   }
   for (const l of w.loot) if (l.t < 1e8 && !far(l.x, l.z)) see(l.x, l.z, l.y, 0.4, 0.35, null, () => [ITEM[l.kind].name, ITEM[l.kind].about, "가까이 가면 줍는다"]);
+  w.gaps.forEach((g, k) => see(g.x + g.dx * 1.3, g.z + g.dz * 1.3, 0, 1, 1, null, () => { const n = w.mendCost(k); return ["농장의 돌담", w.wallLeft(k) <= 0 ? `무너져 있어 야생동물이 넘어온다. 돌 ${n}개로 고친다` : n ? `들이받혀 상했다. 돌 ${n}개로 손본다` : "고쳐서 튼튼하다. 멧돼지와 곰이 들이받으면 상한다"]; }));
   for (const q of w.places) if (q.kind === "well") see(q.x, q.z, 0, 1.6, q.r + 0.1, null, () => ["우물", "물뿌리개를 채우고, 그릇으로 뜨고, 씻을 수 있다"]);
   see(p.x, p.z, p.y, 1.7, 0.4, null, () => [plainText(host.name) || "나", `체력 ${Math.ceil(p.health)}/${maxHealth(p)}`, ...(p.hold >= 0 ? [`${withEul(nameOf(w.bodies[p.hold]))} 들고 있다`] : []), ...(p.state.wet > 0 ? ["젖어 있다"] : []), ...(w.seasons ? [`서 있는 곳은 ${Math.round(p.feels)}도${p.cold >= 0.5 ? ". 몸이 얼어 스태미나가 느리게 찬다" : p.sweat ? ". 더워서 스태미나가 느리게 찬다" : p.snug > 0 ? ". 몸이 따뜻하다" : ""}`] : []), ...((p.state.oil ?? 0) > 0 ? ["기름이 묻었다"] : [])]);
   if (!best) {
@@ -168,12 +170,13 @@ export const usual = (o: Option[]): Option | null => o.find((q) => q.ok && q.dee
 const SPLASH = 2.4;
 /** 마우스가 가리킨 생물. 화면에 보이는 몸의 크기로 고른다. 하늘의 새도 고를 수 있다. */
 function creatureAt(w: World, x: number, y: number): Body | null {
+  // 까마귀처럼 작고 빠른 것도 둘레 26픽셀(날고 있으면 52픽셀) 안이면 가리킨 것으로 친다
   let best: Body | null = null, near = 1;
   for (const b of w.solid) if (fair(b) && b.gone <= 0 && !b.by && Math.hypot(b.x - w.me.x, b.z - w.me.z) < 16) {
     at.set(b.x, b.y + b.h / 2, b.z).project(camera);
     const px = ((at.x + 1) / 2) * innerWidth, py = ((1 - at.y) / 2) * innerHeight;
     at.set(b.x, b.y + b.h / 2 + 1, b.z).project(camera);
-    const one = Math.abs(((1 - at.y) / 2) * innerHeight - py) * 1.3, d = Math.hypot(px - x, py - y) / (one * (Math.max(b.r, b.h / 2) + (b.long ?? 0) + 0.12));
+    const one = Math.abs(((1 - at.y) / 2) * innerHeight - py) * 1.3, d = Math.hypot(px - x, py - y) / Math.max((aloft(b) ? 52 : 26) * HUD.k, one * (Math.max(b.r, b.h / 2) + (b.long ?? 0) + 0.12));
     if (d < near) (near = d), (best = b);
   }
   return best;
@@ -370,7 +373,7 @@ export function menu(w: World): void {
   if (!open || !o.length) return void (ring.hidden = true);
   const all = w.targets(p), n = o.length, b = o[0]?.target, [cx, cy] = ringAt(w), i = Math.max(0, all.findIndex((q) => q.key === ringMark));
   hover = chosen(w, o, g);
-  const what = b ? nameOf(b) : all[i]?.key === "pool" ? ((q) => (q?.pond ? "연못" : q?.liquid === "oil" ? "고인 기름" : "샘"))(w.pool(w.me)) : all[i]?.place?.kind === "well" ? "우물" : "";
+  const what = b ? nameOf(b) : all[i]?.key === "pool" ? ((q) => (q?.pond ? "연못" : q?.liquid === "oil" ? "고인 기름" : "샘"))(w.pool(w.me)) : all[i]?.place?.kind === "well" ? "우물" : all[i]?.place?.kind === "gap" ? "무너진 돌담" : "";
   put(ring, `<div class="disc" style="background-image:${donut(n).replace(/"/g, "'")}"></div>${hover ? `<div class="disc on" style="background-image:${donut(n, o.indexOf(hover)).replace(/"/g, "'")}"></div>` : ""}` + o.map((q, k) => {
     const a = (Math.PI * 2 * k) / n, r = DONUT.mid * 2;
     return `<div class="opt${q.ok ? "" : " no"}" style="transform:translate(${Math.round(Math.sin(a) * r)}px,${Math.round(-Math.cos(a) * r)}px)">${icon(q.deed)}<span>${q.name}</span></div>`;

@@ -19,7 +19,7 @@ describe("주문과 몸", () => {
     expect(near((w) => { const o = w.build("oil", 20, z - 2); w.fillTo(o, 24, "oil"), w.blast(o); }).left).toBeLessThan(340);
     const { w, p } = make(), b = beast(w, "bear", 20, 25, 0); (p.x = 20), (p.z = z - 0.8), expect(w.shoved(p, Math.PI)).toContain(b);
   });
-  it("온순한 염소는 숨결과 불씨에 다치지 않는다", () => { const { w, p } = make(), b = beast(w, "goat", 20, 21.2); (p.yaw = Math.PI), (p.dx = 0), (p.dz = 1), (p.far = 3); w.puff(p, 1, 0.6, 0, 13), w.ember(p); expect(b.left).toBe(b.hp); });
+  it("둘레에 거는 공격은 염소를 고르지 않지만, 겨누면 맞는다", () => { const { w, p } = make(), b = beast(w, "goat", 20, 21.2); expect(w.foesNear(20, 21, 3)).toEqual([]); (p.yaw = Math.PI), (p.dx = 0), (p.dz = 1), (p.far = 3); w.ember(p); expect(b.left).toBeLessThan(b.hp); });
   it("뿌리는 높은 벽을 지나지 못한다", () => { const { w } = make([box(18, 21, 22, 21.4)]), near = beast(w, "boar", 20, 20.2), far = beast(w, "boar", 20, 22.2); expect([w.rooted0(20, 20.5, near), w.rooted0(20, 20.5, far)]).toEqual([true, false]); });
 });
 describe("함께하기", () => {

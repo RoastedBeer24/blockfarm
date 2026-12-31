@@ -50,13 +50,19 @@ export const archery = {
   /** 가리킨 생물. 이미 쓰러졌거나, 들렸거나, 겨눈 쪽에서 크게 벗어났으면 없다. */
   sighted(this: World, p: Player, yaw: number, id: number | null | undefined): Body | null {
     const b = id === null || id === undefined ? undefined : this.bodies[id];
-    return b && fair(b) && b.gone <= 0 && !b.by && b.y - p.y < 6 && b.y - p.y > -2 && Math.abs(turnTo(yaw, yawOf(b.x - p.x, b.z - p.z))) < 0.5 ? b : null;
+    return b && fair(b) && b.gone <= 0 && !b.by && b.y - p.y < 6 && b.y - p.y > -2 && Math.abs(turnTo(yaw, yawOf(b.x - p.x, b.z - p.z))) < (aloft(b) ? 1.3 : 0.5) ? b : null;
   },
   /** 빠르기 v로 던지거나 쏠 때 그 생물이 있을 자리(몸의 가운데)와 닿기까지의 시간. */
   ahead0(this: World, p: Player, b: Body, v: number, skip: number): { x: number; y: number; z: number; t: number } {
     let x = b.x, z = b.z, t = 0;
-    for (let k = 0; k < 3; k++) (t = Math.max(0.07, (Math.hypot(x - p.x, z - p.z) - skip) / v)), (x = b.x + b.vx * t), (z = b.z + b.vz * t);
-    const y = Math.max(this.walls.land(x, z), b.y + (aloft(b) ? b.vy * t : 0)) + b.h * 0.55;
+    const spin = aloft(b) ? b.life!.spin ?? 0 : 0;
+    for (let k = 0; k < 4; k++) {
+      // 맴도는 것은 도는 길을 따라 앞지른다
+      t = Math.max(0.07, (Math.hypot(x - p.x, z - p.z) - skip) / v);
+      const a = -(spin * t) / 2, c = Math.cos(a), n = Math.sin(a);
+      (x = b.x + (b.vx * c - b.vz * n) * t), (z = b.z + (b.vx * n + b.vz * c) * t);
+    }
+    const y = Math.max(this.walls.land(x, z), b.y + (aloft(b) ? b.vy * Math.min(t, 0.25) : 0)) + b.h * 0.55;
     return { x, y, z, t };
   },
   /** 그쪽으로 쏠 때의 처음 빠르기. 가리킨 거리에 떨어지게 띄우고, 가리킨 것이 생물이면 그 몸을 겨눈다. off는 부채꼴로 벌리는 각도다. */
@@ -111,7 +117,7 @@ export const archery = {
       // 불화살은 지나는 덤불과 풀에 불을 옮긴다
       if (a.burn && n === 0) for (const b of this.shrubs(x, y, z)) this.kindle(b);
       for (const b of this.solid) {
-        if (b.gone > 0 || b.by || b.kind === "bush" || b.kind === "bit" || a.hit.includes(b.id) || y < b.y - (b.life?.mood === "fly" ? 0.15 : 0) || y > b.y + b.h + (b.life?.mood === "fly" ? 0.15 : 0) || Math.hypot(...spine(b, x, z).map((q, i) => q - (i ? z : x))) > b.r + (b.life?.mood === "fly" ? 0.16 : 0.04)) continue;
+        if (b.gone > 0 || b.by || b.kind === "bush" || b.kind === "bit" || a.hit.includes(b.id) || y < b.y - (b.life?.mood === "fly" ? 0.22 : 0) || y > b.y + b.h + (b.life?.mood === "fly" ? 0.22 : 0) || Math.hypot(...spine(b, x, z).map((q, i) => q - (i ? z : x))) > b.r + (b.life?.mood === "fly" ? 0.24 : 0.04)) continue;
         a.hit.push(b.id);
         this.pierce(a, b);
         if (a.pass-- <= 0) return this.spent(a, b);

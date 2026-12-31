@@ -20,7 +20,7 @@ export type Goal = { what: "plot" | "loot" | "chest" | "rest"; id: number; x: nu
 /** 남은 흔적. */
 export interface Track { x: number; z: number; a: number; k: Guest | "dirt"; day: number }
 /** 밤사이 다녀간 것: 누가, 무엇을 몇 포기, 먹을 것을 몇 개, 부순 울타리. */
-export interface Report { kind: Guest; lost: [Crop, number][]; food: number; broke: number }
+export interface Report { kind: Guest; lost: [Crop, number][]; food: number; broke: number; /** 고친 담이 버텼는가(held), 무너졌는가(fell). */ wall?: "held" | "fell" }
 
 /** 철마다 하루에 올 확률 (봄, 여름, 가을, 겨울). 하루에 한 무리만 온다. */
 export const CHANCE: Record<Guest, [number, number, number, number]> = { crow: [0.18, 0.14, 0.22, 0.06], gorani: [0.1, 0.08, 0.1, 0.06], boar: [0.03, 0.06, 0.12, 0.03], bear: [0.03, 0.02, 0.04, 0] };
@@ -67,7 +67,7 @@ export const visits = {
   },
   /** 올 만한 날인가. 심은 것이 없어도 온다. */
   tempting(this: World, kind: Guest): boolean {
-    return this.spoiled !== this.day - 1 && !(kind === "crow" && (this.pouring > 0.2 || this.force("wind", "blizzard") > 0.3)) && (kind === "crow" || this.gaps.length > 0);
+    return this.spoiled !== this.day - 1 && !(kind === "crow" && (this.pouring > 0.2 || this.force("wind", "blizzard") > 0.3)) && (kind === "crow" || (kind === "gorani" ? this.openGaps().length : this.gaps.length) > 0);
   },
   /** 때가 되었는지 본다. 반 초에 한 번. */
   greet(this: World): void {
@@ -90,13 +90,16 @@ export const visits = {
   /** 들어올 틈: 고른 틈의 앞이 막혔거나 거기서 먹을 것까지 길이 없으면 다른 틈으로 온다. */
   way(this: World, kind: Guest, first: number): number {
     if (kind === "crow") return first;
-    const at = this.gaps.map((_, k) => (first + k) % this.gaps.length), me = (k: number) => ({ ...KINDS[kind], id: -1, kind, x: this.gaps[k].x, y: 0, z: this.gaps[k].z }) as Body;
+    // 고친 틈으로는 오지 않는다. 모두 막혔으면 하나를 골라 들이받는다
+    const free = this.openGaps(), at = this.gaps.map((_, k) => (first + k) % this.gaps.length).filter((k) => !free.length || free.includes(k)), me = (k: number) => ({ ...KINDS[kind], id: -1, kind, x: this.gaps[k].x, y: 0, z: this.gaps[k].z }) as Body;
     const open = at.filter((k) => this.passable(me(k))(this.gaps[k].x, this.gaps[k].z));
-    return open.find((k) => { const g = this.gaps[k], q = this.lures(kind, g.x, g.z)[0]; return q && this.trespass(kind, () => this.route(me(k), q.x, q.z, reachOf(kind, q), 5000, 70)); }) ?? open[0] ?? first;
+    return open.find((k) => { const g = this.gaps[k], q = this.lures(kind, g.x, g.z)[0]; return q && this.trespass(kind, () => this.route(me(k), q.x, q.z, reachOf(kind, q), 5000, 70)); }) ?? open[0] ?? at[0] ?? first;
   },
   arrive(this: World, kind: Guest, gap: number): void {
     const n = kind === "crow" ? 2 + Math.floor(this.dice() * 2) : kind === "gorani" ? 1 + Math.floor(this.dice() * 1.6) : 1, g = this.gaps[gap], make = KINDS[kind];
     if (!g && kind !== "crow") return;
+    // 고친 담은 들이받아 보고, 버티면 돌아간다
+    if (kind !== "crow" && this.wallLeft(gap) > 0 && (kind === "gorani" || !this.batter(kind, gap))) return;
     // 먼저 가 볼 데: 밭이 있으면 밭, 없으면 사람이 있는 쪽
     const field = this.sown(), someone = this.players[Math.floor(this.dice() * this.players.length)] ?? { x: this.wide / 2, z: this.deep / 2 }, hub = field.length ? field[Math.floor(this.dice() * field.length)] : { x: Math.max(6, Math.min(this.wide - 8, someone.x)), z: Math.max(6, Math.min(this.deep - 8, someone.z + 3)) };
     for (let i = 0; i < n; i++) {
@@ -196,10 +199,16 @@ export const visits = {
     if (!g || g.kind === "crow" || !this.tempting(g.kind)) return null;
     const { kind } = g, out: Report = { kind, lost: [], food: 0, broke: 0 }, lost = new Map<Crop, number>(), first = Math.floor(this.dice() * this.gaps.length);
     this.called = this.day;
-    let left = 1 + Math.floor(this.dice() * 3);
+    // 틈이 모두 막혔으면 하나를 들이받는다
+    if (!this.openGaps().length) {
+      if (!this.batter(kind, first)) return (out.wall = "held"), out;
+      out.wall = "fell";
+    }
+    let left = 1 + Math.floor(this.dice() * 3), marked = 0;
     for (let k = 0; k < this.gaps.length && left > 0 && !lost.size && !out.food; k++) {
+      if (this.wallLeft((first + k) % this.gaps.length) > 0) continue;
       const gap = this.gaps[(first + k) % this.gaps.length], me = { ...KINDS[kind], id: -1, kind, x: gap.x, y: 0, z: gap.z } as Body;
-      if (!k) for (let i = 0; i < 4; i++) this.mark(gap.x - gap.dx * i * 0.9 + (i % 2) * 0.3, gap.z - gap.dz * i * 0.9 + (i % 2) * 0.3, yawOf(-gap.dx, -gap.dz), kind);
+      if (!marked) for (let i = (marked = 1) - 1; i < 4; i++) this.mark(gap.x - gap.dx * i * 0.9 + (i % 2) * 0.3, gap.z - gap.dz * i * 0.9 + (i % 2) * 0.3, yawOf(-gap.dx, -gap.dz), kind);
       for (const q of this.lures(kind, gap.x, gap.z, true).slice(0, 8)) {
         if (left <= 0) break;
         const way = this.trespass(kind, () => this.route(me, q.x, q.z, reachOf(kind, q) + 0.15, 5000, 70));

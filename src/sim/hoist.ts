@@ -3,7 +3,7 @@
 import { isCrop, type Item, ITEM } from "./items";
 import { substance } from "./heft";
 import { canLift, dents, NATURE, soft } from "./matter";
-import { type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
+import { away, type Body, dirOf, type Kind, KINDS, nameOf, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
 import { sinks } from "./soak";
 import type { World } from "./world";
@@ -39,10 +39,10 @@ export const hoist = {
   /** 물건의 윗면 높이. 못에 가라앉은 것은 그 깊이만큼 낮다. */
   topOf(this: World, b: Body): number { return b.y + b.h - (this.pond && b.y < 0.05 && !b.fix && !b.life && b.kind !== "grass" && sinks(b) && this.pond.edge(b.x, b.z) < -0.2 && !this.bears(b.x, b.z, b.mass) ? this.pond.bed(b.x, b.z) : 0); },
   /** 이 사람이 딛고 선 물건인가. 제 발밑의 것은 끌거나 들 수 없다. */
-  underfoot(this: World, p: Player, b: Body): boolean { return !p.air && p.y > 0.05 && Math.abs(this.topOf(b) - p.y) < 0.06 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.06; },
+  underfoot(this: World, p: Player, b: Body): boolean { return !p.air && p.y > 0.05 && Math.abs(this.topOf(b) - p.y) < 0.06 && away(b, p.x, p.z) < b.r + 0.06; },
   /** 위에 얹힌 물건과 사람의 무게 (kg). 여러 겹이면 모두 더한다. */
   topload(this: World, b: Body): number {
-    const pile = [b], on = (o: { x: number; y: number; z: number }, low: Body) => Math.abs(o.y - this.topOf(low)) < 0.06 && Math.hypot(o.x - low.x, o.z - low.z) < low.r + 0.06;
+    const pile = [b], on = (o: { x: number; y: number; z: number }, low: Body) => Math.abs(o.y - this.topOf(low)) < 0.06 && away(low, o.x, o.z) < low.r + 0.06;
     let kg = 0;
     for (let i = 0; i < pile.length && i < 12; i++) for (const o of this.solid) if (o.gone <= 0 && !o.by && o.y > 0.05 && o.kind !== "bit" && !pile.includes(o) && on(o, pile[i])) pile.push(o), (kg += o.mass);
     for (const p of this.players) if (!p.air && p.y > 0.05 && pile.some((o) => on(p, o))) kg += RULES.mass;
@@ -216,7 +216,7 @@ export const hoist = {
   },
   /** 토막 난 통나무를 땅에 눕힌다. 놓을 수가 다 찼으면 가방에 담을 수 있는 것으로 떨군다. */
   layLog(this: World, x: number, z: number, y: number, wood: Body["wood"], face: number, vx = 0, vz = 0): void {
-    const [sx, sz] = this.walls.settle(x, z, KINDS.log.r, y, 0.72), b = this.build("log", sx, sz, y + 0.05, wood);
+    const [sx, sz] = this.walls.settle(x, z, 0.4, y, 0.5), b = this.build("log", sx, sz, y + 0.05, wood);
     (b.face = face), (b.vx = vx), (b.vz = vz), (b.vy = 1.4);
   },
   /** 무게가 힘에 얼마나 가까운가 (0..1). */

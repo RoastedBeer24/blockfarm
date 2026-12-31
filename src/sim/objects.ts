@@ -9,7 +9,7 @@ import { inWood, WOODS } from "./woods";
 import { type Crop, CROPS, type Item, ITEM, isCrop } from "./items";
 import { isItem } from "./jobs";
 import type { Liquid } from "./stuff";
-import { facingPoints, flung, type Body, dirOf, type Kind, KINDS, type Loot, nameOf, type Player, RULES, spine, TICK, turnTo, yawOf } from "./types";
+import { away, axisOf, lowOf, facingPoints, flung, type Body, dirOf, type Kind, KINDS, type Loot, nameOf, type Player, RULES, spine, TICK, turnTo, yawOf } from "./types";
 import { isTile } from "./tiles";
 import { heavyItem, sinks } from "./soak";
 import { aloft } from "./fowl";
@@ -59,7 +59,7 @@ export const objects = {
   /** 세워 둔 통이 넘어져 구른다. 뚜껑이 없으면 쏟아진다. */
   topple(this: World, b: Body, dx: number, dz: number): void {
     if (!b.rolls || b.lying) return;
-    (b.lying = true), (b.h = 0.72), (b.face = yawOf(dx, dz));
+    (b.lying = true), (b.h = lowOf(b)), (b.face = yawOf(dx, dz));
     this.events.push({ type: "topple", target: b.id });
     if (b.fill?.kg) b.fill.leak = 1;
   },
@@ -334,7 +334,7 @@ export const objects = {
   /** 밑을 받치고 있는 물건. 땅이나 붙박이 위면 없다. */
   restsOn(this: World, b: Body): Body | null {
     if (b.y < 0.05) return null;
-    return this.solid.find((o) => o !== b && o.gone <= 0 && !o.by && !o.life && Math.abs(this.topOf(o) - b.y) < 0.04 && Math.hypot(o.x - b.x, o.z - b.z) < o.r + 0.06) ?? null;
+    return this.solid.find((o) => o !== b && o.gone <= 0 && !o.by && !o.life && Math.abs(this.topOf(o) - b.y) < 0.04 && away(o, b.x, b.z) < o.r + 0.06) ?? null;
   },
   /** 땅이나 밑의 물건에 끌려 느려진다. 누운 통은 옆으로만 구르고, 길이로 밀면 끌린다. */
   rub(this: World, b: Body): void {
@@ -452,7 +452,7 @@ export const objects = {
     this.trample(b);
     for (const o of this.solid) {
       if (o === b || o.gone > 0 || o.by || o.y > b.y + b.h - 0.02 || this.topOf(o) < b.y + 0.02) continue;
-      const [bx, bz, ox, oz] = facingPoints(b, o), dx = ox - bx, dz = oz - bz, d = Math.hypot(dx, dz), r = o.r + b.r + (o.life?.mood === "fly" ? 0.12 : 0);
+      const [bx, bz, ox, oz] = facingPoints(b, o), dx = ox - bx, dz = oz - bz, d = Math.hypot(dx, dz), r = o.r + b.r + (o.life?.mood === "fly" ? 0.2 : 0);
       // 위에서 떨어진 것은 몬스터를 짓누르고 옆으로 구른다
       if (o.life && !b.life && b.vy < -3 && -b.vy > v && d < r * 0.8 && b.y > o.y + o.h * 0.35) {
         const got = Math.round(ache(-b.vy, b.mass, NATURE[b.mat].hard) * NATURE[o.mat].guard.blunt), [ux, uz] = d > 0.05 ? [-dx / d, -dz / d] : dirOf(b.id);
@@ -575,7 +575,7 @@ export const objects = {
   butt(b: Body): number { return b.life?.raid && b.life.mood === "charge" ? (b.kind === "bear" ? 1 : 0.8) : NATURE[b.mat].hard; },
   /** 긴 몸의 머리와 엉덩이가 벽에 박히면 몸을 물린다. 빠르기만큼만 물러 튀지 않는다. */
   snout(this: World, b: Body): void {
-    const r = b.r * 0.5, reach = b.long! + b.r - r, [fx, fz] = dirOf(b.life!.yaw), most = Math.max(0.04, Math.hypot(b.vx, b.vz) * TICK + 0.02);
+    const r = b.r * 0.5, reach = b.long! + b.r - r, [fx, fz] = dirOf(axisOf(b)!), most = Math.max(0.04, Math.hypot(b.vx, b.vz) * TICK + 0.02);
     for (const s of [1, -1]) {
       const x = b.x + fx * reach * s, z = b.z + fz * reach * s, [sx, sz] = this.walls.settle(x, z, r, b.y, b.h), dx = sx - x, dz = sz - z, d = Math.hypot(dx, dz);
       if (d < 1e-3) continue;
@@ -585,7 +585,7 @@ export const objects = {
   },
   /** 겹친 물건을 떼어 놓는다. 무거운 것은 덜 움직이고, 벽에 막히면 상대가 더 물러난다. */
   part(this: World): void {
-    for (const b of this.solid) if (b.long && b.life && b.gone <= 0 && !b.by && !b.hurled && !aloft(b)) this.snout(b);
+    for (const b of this.solid) if (b.long && axisOf(b) !== null && b.gone <= 0 && !b.by && !b.hurled && !aloft(b)) this.snout(b);
     // 넓은 칸으로 나눠 이웃한 칸의 것만 본다. 물건이 많아져도 느려지지 않는다
     const live = this.solid.filter((b) => b.gone <= 0 && !b.by && !aloft(b)), cells = new Map<number, number[]>(), at = (v: number) => Math.floor(v / CELL), near: number[] = [];
     live.forEach((b, i) => { const k = at(b.z) * 4096 + at(b.x), l = cells.get(k); l ? l.push(i) : cells.set(k, [i]); });

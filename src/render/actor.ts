@@ -566,6 +566,28 @@ export class Stand extends THREE.Group {
     for (const q of this.meshes) q.setMatrixAt(i, m), (q.instanceMatrix.needsUpdate = true);
   }
 }
+/** 화면을 돌려 볼 때 나무가 사람을 가리지 않게 뚫는 자리. xyz는 카메라에서 본 사람의 자리, w는 뚫는 정도(처음 각도에서는 0). */
+export const PEEK = { value: new THREE.Vector4(0, 0, -17, 0) };
+const TALL = (name: string): boolean => name.startsWith("tree-") || name === "bush" || (name.startsWith("crop-") && isCrop(name.slice(5).replace(/-mid$/, "")) && CROPS[name.slice(5).replace(/-mid$/, "") as keyof typeof CROPS].form === "tree");
+/** 셰이더 조각: 카메라와 사람 사이에 든 점을 사람 둘레로 둥글게 뺀다. 가장자리는 잔 점으로 흐린다. */
+const peeked = <T extends THREE.Material>(mat: T): T => {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => {
+    base.call(mat, sh, r);
+    sh.uniforms.uPeek = PEEK;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPeek;").replace("#include <fog_vertex>", "#include <fog_vertex>\nvPeek = mvPosition.xyz;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vPeek;\nuniform vec4 uPeek;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      if (uPeek.w > 0.0) {
+        float farP = length(uPeek.xyz), t = dot(vPeek, uPeek.xyz) / (farP * farP);
+        if (t < 1.0 - 0.7 / farP) {
+          vec2 dotP = floor(gl_FragCoord.xy / 3.0);
+          if (length(vPeek - uPeek.xyz * t) / t < uPeek.w * (1.25 + 0.3 * fract(sin(dot(dotP, vec2(12.99, 78.23))) * 43758.55))) discard;
+        }
+      }`);
+  };
+  mat.customProgramCacheKey = () => key + " peek";
+  return mat;
+};
 let wallId = 0;
 /** 움직이지 않는 물건: 여러 개를 한꺼번에 그린다. at은 [x, y, z, 도는 각도, 크기]. */
 export async function scatter(name: string, at: [number, number, number, number, number?][], line = true, soft = false, burn: null | { stump: number; fruit?: number } = null): Promise<Stand> {
@@ -602,6 +624,8 @@ export async function scatter(name: string, at: [number, number, number, number,
     };
     mat.customProgramCacheKey = () => `${key} bend`;
   };
+  const tall = TALL(name);
+  if (tall) peeked(body.material);
   if (moves) flexible(body.material);
   // 그림자도 같이 흔들린다
   const still = moves || shrinks(coat) ? shrink(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), coat) : null;
@@ -610,11 +634,13 @@ export async function scatter(name: string, at: [number, number, number, number,
   if (line) {
     const hull = new THREE.InstancedMesh(mergeGeometries(b), shrink(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), coat), at.length);
     hull.renderOrder = 1.5;
+    if (tall) peeked(hull.material);
     if (moves) flexible(hull.material);
     all.push(hull);
   }
   if (burn) {
     const hot = [charred(seasonal(toon({ map, ...bodyStencil(id) }, 0.25), coat)), charred(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, ...lineStencil(id) }), true)].slice(0, all.length);
+    if (tall) hot.forEach(peeked);
     if (moves) hot.forEach(flexible);
     g.meshes = all;
     g.flammable(all.map(() => new Float32Array(leaf)), hot, still, moves ? flexible : undefined);

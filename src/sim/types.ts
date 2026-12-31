@@ -105,7 +105,7 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "stow" | "uproot" | "lay" | "swing" | "pump" | "rot" | "dig" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
+export type Deed = "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "rebuild" | "stow" | "uproot" | "lay" | "swing" | "pump" | "rot" | "dig" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
 /** 만드는 자리: 맨손, 톱질대, 작업대, 불가. */
 export type Bench = "hand" | "saw" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
@@ -204,10 +204,15 @@ interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fi
 }
 /** 그 사람이 막 던졌거나 민 것이라 잠깐 부딪히지 않는가. 제 발로 선 야생동물은 때려서 밀렸을 뿐이니 그대로 부딪힌다. */
 export const flung = (b: Body, p: Player): boolean => p.id === b.thrower && b.fly > 0 && !(b.life?.raid && !b.hurled);
+/** 긴 몸이 놓인 방향: 동물은 보는 쪽, 누운 통나무는 구르는 쪽과 직각이다. 서 있는 것은 길지 않다. */
+export const axisOf = (b: Body): number | null => (b.life ? b.life.yaw : b.lying && b.long ? (b.face ?? 0) + Math.PI / 2 : null);
+/** 누웠을 때의 높이. */
+export const lowOf = (b: { kind: Kind; rolls?: boolean; r: number }): number => (b.kind === "log" ? 0.4 : b.rolls ? 0.72 : b.r * 2);
 /** 사람에게서 가장 가까운 몸의 가운데 줄 위의 자리. 몸이 긴 네발짐승이 아니면 그냥 가운데다. */
 export const spine = (b: Body, x: number, z: number): [number, number] => {
-  if (!b.long || !b.life) return [b.x, b.z];
-  const [dx, dz] = dirOf(b.life.yaw), k = Math.max(-b.long, Math.min(b.long, (x - b.x) * dx + (z - b.z) * dz));
+  const a = b.long ? axisOf(b) : null;
+  if (a === null || !b.long) return [b.x, b.z];
+  const [dx, dz] = dirOf(a), k = Math.max(-b.long, Math.min(b.long, (x - b.x) * dx + (z - b.z) * dz));
   return [b.x + dx * k, b.z + dz * k];
 };
 /** 그 점에서 몸의 가운데 줄까지의 거리. 긴 몸은 머리와 엉덩이까지 잰다. */
@@ -241,7 +246,7 @@ export const KINDS: Record<Kind, Make> = {
   bench: { r: 0.5, h: 0.78, mass: 38, mat: "wood", hp: 60 },
   chest: { r: 0.46, h: 0.7, mass: 34, mat: "wood", hp: 70 },
   /** 토막 낸 통나무. 뉘어 놓으면 구른다. 도끼로 치면 장작이 된다. */
-  log: { r: 0.36, h: 0.95, mass: 22, mat: "wood", hp: 60, rolls: true },
+  log: { r: 0.22, long: 0.25, h: 0.95, mass: 22, mat: "wood", hp: 60, rolls: true },
   saw: { r: 0.5, h: 0.66, mass: 26, mat: "wood", hp: 50 },
   branch: { r: 0.4, h: 0.24, mass: 3, mat: "wood", hp: 12 },
   stone: { r: 0.3, h: 0.35, mass: 7, mat: "stone", hp: 26 },
@@ -344,6 +349,8 @@ export interface Life {
   jam?: number;
   /** 농장에 들어온 야생동물의 일 (visits.ts). 뛰어넘는 길, 들이받는 울타리, 마지막 발자국. */
   /** 덤비는 야생동물의 싸움 (brawl.ts): 지금과 지난번의 공격, 이번에 맞힌 사람, 이은 수, 쌓인 비틀거림, 포효한 수. */
+  /** 나는 것이 도는 빠르기 (1초에 라디안). 앞질러 겨눌 때 쓴다. */
+  spin?: number;
   act?: Attack; last?: Attack; hits?: number[]; chain?: number; poise?: number; roars?: number;
   raid?: Raid; leap?: [number, number, number, number]; block?: number; px?: number; pz?: number;
 }
@@ -383,6 +390,8 @@ export type Happening =
   | { type: "knock"; target: number; x: number; y: number; z: number }
   | { type: "faint" | "rise" | "vault" | "flap" | "reel"; target: number }
   | { type: "charge"; target: number; act: Attack }
+  | { type: "rebuilt"; x: number; z: number; whole: boolean; all: boolean }
+  | { type: "batter"; kind: Guest; x: number; z: number; fell: boolean }
   | { type: "warn"; target: number; kind: Guest; act: Attack }
   /** 야생동물: 숲에서 소리가 났다, 들어왔다, 돌아갔다, 예고, 놀람, 씹기, 앉을 데가 없다, 먹었다, 부딪혔다. */
   | { type: "near"; kind: Guest; x: number; z: number }
@@ -482,7 +491,7 @@ export type Happening =
 
 /** 하루가 끝난 까닭: 잠, 새벽 2시, 쓰러짐. */
 export type Night = "sleep" | "late" | "fell";
-export interface Place { kind: "well" | "door" | "soil" | "pool"; x: number; z: number; r: number }
+export interface Place { kind: "well" | "door" | "soil" | "pool" | "gap"; x: number; z: number; r: number }
 /** 그 높이(발이나 바닥)에서 닿는 웅덩이인가. */
 export const level = (q: Puddle, y: number): boolean => Math.abs((q.y ?? 0) - y) < 0.5;
 /** 방향과 각도: 모델은 -Z를 보므로 yaw가 0이면 -Z를 본다. */
@@ -498,7 +507,7 @@ export interface Save {
   /** 온순한 생물: 종, 자리, 남은 체력, 지역. */
   herd?: [string, number, number, number, number][];
   /** 야생동물이 온 날과 피해를 입은 날, 남은 흔적. */
-  quiver?: Record<string, number>;
+  mended?: number[]; quiver?: Record<string, number>;
   called?: number; spoiled?: number; tracks?: Track[];
   /** 이 농장의 날씨를 정하는 수, 연못의 얼음과 쌓인 눈. */
   luck?: number; ice?: number; snow?: number;

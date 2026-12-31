@@ -42,12 +42,14 @@ export interface CreatureDef {
   pace: [number, number, number];
   /** 쓰러뜨리면 나오는 것과 배우는 것. */
   drops: Item[]; learn: number;
+  /** 길들인 것. 잡을 수는 있지만, 저절로 겨누거나 둘레에 거는 공격은 고르지 않는다. */
+  tame?: boolean;
   /** 사람이 손에 들고 있으면 따라오는 먹이. */
   likes?: Item[];
 }
 export const CREATURES: Record<Creature, CreatureDef> = {
   slime: { name: "초록 슬라임", about: "풀밭에 사는 슬라임. 가까이 가면 웅크렸다가 덮친다", family: "slime", wild: true, sight: [7.5, 11], pace: [2.4, 3.6, 4.6], drops: ["gel", "gel", "core"], learn: 15 },
-  goat: { name: "염소", about: "풀을 뜯으며 돌아다닌다. 당근이나 사과를 들고 있으면 따라온다", family: "beast", wild: false, sight: [6, 6], pace: [1.1, 3.6, 4.2], drops: [], learn: 0, likes: ["carrot", "apple", "cabbage"] },
+  goat: { name: "염소", about: "풀을 뜯으며 돌아다닌다. 당근이나 사과를 들고 있으면 따라온다", family: "beast", wild: false, game: true, tame: true, sight: [6, 6], pace: [1.1, 3.6, 4.2], drops: ["meat", "meat", "hide"], learn: 0, likes: ["carrot", "apple", "cabbage"] },
   // 농장에 들어오는 야생동물 (docs/wildlife.md)
   crow: { name: "까마귀", about: "갓 심은 씨앗과 열매를 쪼아 먹는다. 허수아비 둘레에는 내려앉지 않는다", family: "fowl", wild: false, game: true, sight: [4, 6], pace: [1, 5, 5], drops: ["feather", "feather"], learn: 4 },
   gorani: { name: "고라니", about: "잎을 뜯어 먹는다. 나무 울타리를 뛰어넘고, 등불 곁에는 오지 않는다. 밤에 비명 같은 소리를 지른다", family: "beast", wild: false, game: true, sight: [6, 9], pace: [1.6, 6.2, 6.4], drops: ["meat", "meat", "hide", "fang"], learn: 10 },
@@ -60,6 +62,8 @@ export const familyOf = (b: Body): FamilyDef => FAMILIES[speciesOf(b).family];
 /** 사람과 싸우는 생물인가. 저절로 겨누는 것과 몬스터에게만 거는 주문은 이것만 본다. */
 export const wild = (b: Body): boolean => !!b.life && speciesOf(b).wild;
 /** 잡을 수 있는 생물인가: 싸우는 것과 사냥감. 저절로 겨누기와 넓게 미치는 주문은 이것을 본다. */
+/** 길들인 것인가. */
+export const tame = (b: Body): boolean => !!b.life && !!speciesOf(b).tame;
 export const fair = (b: Body): boolean => !!b.life && (speciesOf(b).wild || !!speciesOf(b).game);
 /** 걸음을 떼기 앞서 길을 찾을 수 있는가. 한 순간에 몇 마리만 찾고 나머지는 다음 순간으로 미룬다. */
 const THINK = 2;

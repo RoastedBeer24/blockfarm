@@ -7,7 +7,7 @@ import { CAN } from "../sim/stuff";
 import { held, STORE } from "../sim/chest";
 import type { Input, Player, World } from "../sim/world";
 import { keyShort, options } from "./options";
-import { type Icon, icon } from "./ui";
+import { chips, type Icon, icon } from "./ui";
 
 export type Tool = "sword" | "axe" | "pick" | "sickle" | "hoe" | "can" | "greataxe" | "mace" | "dagger" | "rapier" | "staff" | "bow" | "wand" | "oak" | "seal" | "harp" | "orb" | "tome";
 export type Thing = Tool | Item;
@@ -54,7 +54,7 @@ export class BagView {
   onTrade: (t: NonNullable<Input["trade"]>) => void = () => {};
   onPick: () => void = () => {};
   /** 물건의 설명 (hint.ts의 tell). */
-  tell: (t: Thing) => { name: string; about: string; facts: [string, string][] } = (t) => ({ name: this.name(t), about: "", facts: [] });
+  tell: (t: Thing) => { name: string; tags: string[]; about: string; facts: [string, string][] } = (t) => ({ name: this.name(t), tags: [], about: "", facts: [] });
   onShow: (what: Open) => void = () => {};
   private last = "";
   /** 상자에 넣고 꺼낼 때 있는 대로 모두 옮기는가. */
@@ -276,7 +276,7 @@ export class BagView {
     $("#tocraft").hidden = ship || into;
     // 보관 상자에서는 자리가 좁아 쓰는 법만 적는다. 물건의 설명은 툴팁이 한다
     const q = t && !into && this.tell(t);
-    $("#about").innerHTML = t && q ? `<div class="big">${icon(t as Icon, 2)}<div><b>${q.name}</b><small>${q.about}</small></div></div>${ship ? "" : `<div class="facts">${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}</div>`}` : `<p>${into ? "누르면 옮긴다. Shift를 누른 채 누르면 " + (this.whole ? "하나만" : "모두") + " 옮긴다" : ship ? "넣을 것을 누른다. 자기 전에는 다시 꺼낼 수 있다. 돈은 다음 날 아침에 들어온다" : "끌어다 놓아 자리를 바꾼다. 두 번 누르면 지금 고른 툴바 칸으로 온다. 창 밖에 놓으면 발 앞에 하나 떨구고, 쓰레기통에 놓으면 모두 버린다. 맨 윗줄이 툴바다"}</p>`;
+    $("#about").innerHTML = t && q ? `<div class="big">${icon(t as Icon, 2)}<div><b>${q.name}</b>${chips(q.tags)}<small>${q.about}</small></div></div>${ship ? "" : `<div class="facts">${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}</div>`}` : `<p>${into ? "누르면 옮긴다. Shift를 누른 채 누르면 " + (this.whole ? "하나만" : "모두") + " 옮긴다" : ship ? "넣을 것을 누른다. 자기 전에는 다시 꺼낼 수 있다. 돈은 다음 날 아침에 들어온다" : "끌어다 놓아 자리를 바꾼다. 두 번 누르면 지금 고른 툴바 칸으로 온다. 창 밖에 놓으면 발 앞에 하나 떨구고, 쓰레기통에 놓으면 모두 버린다. 맨 윗줄이 툴바다"}</p>`;
     $("#ship").hidden = !ship || seeds;
     if (into && box) {
       const store = box.store ?? {}, list = (Object.keys(store) as Item[]).filter((k) => store[k]! > 0).sort((a, b) => rank(a) - rank(b) || ALL.indexOf(a) - ALL.indexOf(b));

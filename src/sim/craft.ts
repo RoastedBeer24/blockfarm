@@ -7,7 +7,7 @@ import { anyOf, type Crop, CROPS, type Item, ITEM, type Tag } from "./items";
 import { inWood, WOOD_KEYS, type Wood, woodOf, WOODS } from "./woods";
 import type { Job } from "./jobs";
 import { calm, canLift, NATURE } from "./matter";
-import { type Bench, type Body, dirOf, type Kind, KINDS, type Player, RULES } from "./types";
+import { lowOf, type Bench, type Body, dirOf, type Kind, KINDS, type Player, RULES } from "./types";
 import type { World } from "./world";
 
 export interface Recipe {
@@ -159,7 +159,7 @@ export const craft = {
     Object.assign(b, { x, y, z, homeX: x, homeY: y, homeZ: z, vx: 0, vy: 0, vz: 0, gone: 0, until: undefined, by: 0, left: b.hp, lying: false, h: KINDS[kind].h * size, state: calm(), ache: 0, still: 0, fuel: b.fire });
     if (kind === "chest") (b.store = {}), (b.worn = {});
     if (b.fill) this.fillTo(b, 0);
-    if (kind === "log") (b.lying = true), (b.h = 0.72), (b.face = 0);
+    if (kind === "log") (b.lying = true), (b.h = lowOf(b)), (b.face = 0);
     return b;
   },
   place(this: World, p: Player, j: Job): void {

@@ -42,6 +42,7 @@ export const JOBS: Record<Deed, JobDef> = {
   raze: { name: "밭 없애기", needs: 2, clip: "hoe", time: 0.85, at: 0.4, run: (w, p, _b, j) => (w.plotAt(j.x, j.z) ? w.raze(j.x, j.z) : w.liftFloor(p, j.x, j.z)) },
   craft: { name: "만들기", run: (w, p, _b, j) => w.made(p, j) },
   place: { name: "놓기", clip: "sow", time: 0.62, at: 0.3, run: (w, p, _b, j) => w.place(p, j) },
+  rebuild: { name: "돌담 고치기", clip: "sow", time: 1.3, at: 0.9, near: 0.7, run: (w, p, _b, j) => w.mendGap(p, j.x, j.z) },
   stow: { name: "가방에 넣기", clip: "sow", time: 0.62, at: 0.3, near: 0.8, run: (w, p, b) => w.stow(p, b!) },
   uproot: { name: "뽑기", clip: "pull", time: 0.95, at: 0.62, near: 0.72, run: (w, p, b) => b && w.graspable(b) && (isTile(b) ? w.pullTile(p, b) : w.hoistUp(p, w.loosen(b))) },
   lay: { name: "놓기", clip: "sow", time: 0.62, at: 0.3, run: (w, p, _b, j) => w.layTiles(p, j.item!, [j.x, j.z], j.to ?? null, j.turn ?? 0) },

@@ -287,6 +287,8 @@ function advance(w: World, inputs: Map<number, Input>): void {
       const hint = { charge: "멧돼지가 땅을 긁는다. 달려오면 옆으로 피한다", gore: "", maul: "곰이 일어섰다. 뒤로 물러난다", swipe: "곰이 앞발을 든다. 두 번 휘두른다", roar: "곰이 성났다", pounce: "곰이 몸을 낮춘다. 달려와 덮친다" }[e.act];
       if (hint && Math.hypot(b.x - p.x, b.z - p.z) < 8) once(e.target, e.act) && say(hint, 3);
     }
+    else if (e.type === "rebuilt") { sound.work(), sound.bump(8); for (let k = -2; k <= 2; k++) fx.dust(e.x + k * 0.3, e.z + k * 0.1, 0); if (Math.hypot(e.x - p.x, e.z - p.z) < 8) say(!e.whole ? "상한 돌담을 손봤다" : e.all ? "무너진 돌담을 모두 막았다. 이제 멧돼지와 곰만 들이받으러 온다" : "무너진 돌담을 고쳤다. 이쪽으로는 들어오지 못한다", 5); }
+    else if (e.type === "batter") { sound.cry(e.kind, Math.max(0.3, loudness(e.x, e.z))), sound.bump(16); for (let k = -2; k <= 2; k++) fx.dust(e.x + k * 0.3, e.z + k * 0.1, 0); say(`${NAMES[e.kind]}${e.kind === "bear" ? "이" : "가"} 고친 돌담을 ${e.fell ? "들이받아 무너뜨렸다" : "들이받다가 돌아갔다. 돌담이 상했다"}`, 6); }
     else if (e.type === "reel") { const b = body(e.target); fx.motes(b.x, b.y + b.h, b.z, 12, ["#ffe08a", "#fff4cf"]), fx.dust(b.x, b.z, b.y), sound.dull(); if (Math.hypot(b.x - p.x, b.z - p.z) < 9 && once(e.target, "reel")) say(`${NAMES[b.kind]}${b.kind === "bear" ? "이" : "가"} 비틀거린다. 지금이 칠 때다`, 3); }
     else if (e.type === "spook") { const b = body(e.target); fx.dust(b.x, b.z, b.y); }
     else if (e.type === "vault") { const b = body(e.target); fx.dust(b.x, b.z, 0); }

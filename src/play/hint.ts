@@ -3,21 +3,50 @@
 import { BOW } from "../sim/archery";
 import { perk } from "../sim/calling";
 import { RECIPES } from "../sim/craft";
-import { cooked, CROPS, isTag, type Item, ITEM, TAGS } from "../sim/items";
+import { KINDS_OF } from "../sim/crops";
+import { cooked, CROPS, isCrop, isTag, type Item, ITEM, TAGS } from "../sim/items";
 import { WOODS } from "../sim/woods";
 import { CAN } from "../sim/stuff";
-import { TOOLS as WEAPONS } from "../sim/weapons";
+import { BREEDS, TOOLS as WEAPONS } from "../sim/weapons";
 import type { World } from "../sim/world";
 import { isTool, type Thing, TOOLS, WIELD } from "./bag";
 import { seasonsOf, traits } from "./book";
-import { HUD } from "./ui";
+import { chips, HUD } from "./ui";
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
 const span = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}분${s % 60 ? ` ${s % 60}초` : ""}` : `${s}초`);
 const KIND = { slash: "참격", pierce: "관통", blunt: "타격", fire: "화염" };
 const MAT: Record<string, string> = { tree: "나무", wood: "나무 물건", stone: "바위", clay: "항아리", straw: "짚과 풀" };
-/** 물건 하나의 설명: 이름, 한 줄 설명, 알아 둘 숫자들. */
-export function tell(t: Thing, w: World): { name: string; about: string; facts: [string, string][] } {
+/** 작물이 아닌 물건 가운데 쓰임만으로는 알 수 없는 것의 분류. */
+const SORT_NAME = { ...KINDS_OF, root: "뿌리채소", leaf: "잎채소", fruit: "열매채소", craft: "특용 작물" };
+const SORTED: Partial<Record<Item, string>> = { meat: "음식 재료", feather: "전리품", hide: "전리품", fang: "전리품", tusk: "전리품", pelt: "전리품", claw: "전리품", gel: "전리품", core: "전리품", arrow: "화살", flint: "도구", skewer: "도구", torch: "불", campfire: "불", saw: "제작대", lamp: "불빛" };
+/** 물건의 분류. 첫째가 큰 갈래이고, 뒤는 겸하는 쓰임이다. */
+export function tagsOf(t: Thing): string[] {
+  if (isTool(t)) {
+    if (t === "can") return ["도구"];
+    const q = WEAPONS[WIELD[t]!], b = q.breed && BREEDS[q.breed];
+    return [...(b ? [b.focus ? "촉매" : "무기"] : []), ...(q.tool ? ["도구"] : []), ...(b && b.name !== q.name ? [b.name] : []), ...(b ? [b.hands === 2 ? "두 손" : "한 손"] : [])];
+  }
+  const d = ITEM[t], k = d.base ?? t, out: string[] = [], used = RECIPES.some((r) => Object.keys(r.needs).some((q) => q === t || (isTag(q) && TAGS[q].includes(t))));
+  if (d.seed) out.push(["tree", "shrub"].includes(CROPS[d.seed].form) ? "묘목" : "씨앗", SORT_NAME[CROPS[d.seed].sort]);
+  else if (isCrop(t)) out.push("작물", SORT_NAME[CROPS[t].sort]);
+  else if (SORTED[t]) out.push(SORTED[t]!);
+  else if (d.food) out.push("음식");
+  else if (d.rich || k === "straw") out.push(d.rich ? "거름" : "재료");
+  else if (d.bed) out.push("심는 자리");
+  else if (d.floor) out.push("길");
+  else if (k === "bench") out.push("제작대");
+  else if (k === "chest" || k === "pail" || t === "jar" || t === "tub") out.push(k === "chest" ? "보관함" : "그릇");
+  else if (d.tile || (d.place && k !== "trunk")) out.push("설치물");
+  else out.push("재료");
+  if (d.food && !d.raw && !out.includes("음식")) out.push("먹을 수 있음");
+  if (d.raw) out.push("구울 수 있음");
+  if (d.fuel) out.push("땔감");
+  if (used && !d.seed && !isCrop(t) && !out.includes("재료")) out.push("재료");
+  return [...new Set(out)];
+}
+/** 물건 하나의 설명: 이름, 분류, 한 줄 설명, 알아 둘 숫자들. */
+export function tell(t: Thing, w: World): { name: string; tags: string[]; about: string; facts: [string, string][] } {
   const p = w.me, facts: [string, string][] = [];
   if (isTool(t)) {
     const n = WIELD[t];
@@ -33,7 +62,7 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
       else if (s.hot > 0) facts.push(["상태", "날이 달궈졌다"]);
       else if ((s.oil ?? 0) > 0) facts.push(["상태", "기름을 발랐다"]);
     }
-    return { name: TOOLS[t][0], about: TOOLS[t][1], facts };
+    return { name: TOOLS[t][0], tags: tagsOf(t), about: TOOLS[t][1], facts };
   }
   const heals = (n: number) => Math.round(n * perk(p, "feast")), d = ITEM[t], used = [...new Set(RECIPES.filter((r) => Object.keys(r.needs).some((k) => k === t || (isTag(k) && TAGS[k].includes(t)))).map((r) => ITEM[r.make].name))];
   facts.push(["가진 것", `${p.bag[t]}개`]);
@@ -55,7 +84,7 @@ export function tell(t: Thing, w: World): { name: string; about: string; facts: 
   if (p.worn[t]?.length) facts.push(["사용하던 것", `${p.worn[t]!.length}개`]);
   if (used.length) facts.push(["재료", used.join(", ")]);
   facts.push(["가격", `${w.worth(t)}골드`]);
-  return { name: d.name, about: d.about, facts };
+  return { name: d.name, tags: tagsOf(t), about: d.about, facts };
 }
 export class Hint {
   private el = $("#card");
@@ -71,7 +100,7 @@ export class Hint {
     const box = this.at && !$("#drag") ? document.elementFromPoint(this.at.x, this.at.y)?.closest<HTMLElement>("[data-thing]") : null, t = box?.dataset.thing as Thing | undefined;
     this.el.hidden = !t;
     if (!t || !box) return void (this.last = "");
-    const q = tell(t, w), html = `<b>${q.name}</b><p>${q.about}</p>${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}`;
+    const q = tell(t, w), html = `<b>${q.name}</b>${chips(q.tags)}<p>${q.about}</p>${q.facts.map(([k, v]) => `<div><span>${k}</span><i>${v}</i></div>`).join("")}`;
     if (html !== this.last) this.el.innerHTML = this.last = html;
     // 가리킨 칸을 가리지 않게 위나 아래에 띄운다
     const r = box.getBoundingClientRect(), W = this.el.offsetWidth * HUD.k, H = this.el.offsetHeight * HUD.k, up = r.top - H - 8;

@@ -8,12 +8,13 @@ import { calm } from "./matter";
 import { away, type Body, dirOf, level, type Player, TICK, turnTo, yawOf } from "./types";
 import { isLit } from "./species";
 import { type Blow, type BreedId, CRIT } from "./weapons";
-import { fair } from "./creatures";
+import { fair, tame } from "./creatures";
+import { aloft } from "./fowl";
 import type { World } from "./world";
 
 /** 날아가는 주문과 던진 단검. */
 export type Shot = "frost" | "volt" | "fire" | "ball" | "dark" | "knife";
-export interface Bolt { id: number; who: number; kind: Shot; x: number; y: number; z: number; vx: number; vz: number; left: number; power: number; /** 높은 데서 낮은 곳을 겨눴다. */ dip?: boolean }
+export interface Bolt { id: number; who: number; kind: Shot; x: number; y: number; z: number; vx: number; vz: number; /** 하늘이나 낮은 것을 겨눴을 때 오르내리는 빠르기. */ vy?: number; left: number; power: number; /** 높은 데서 낮은 곳을 겨눴다. */ dip?: boolean }
 /** 자리에 남는 주문: 뿌리, 비, 연기. */
 export interface Field { id: number; kind: "roots" | "rain" | "smoke"; who: number; x: number; z: number; r: number; t: number }
 const SPEED: Record<Shot, number> = { frost: 11, volt: 22, fire: 12, ball: 9, dark: 10, knife: 15 };
@@ -24,7 +25,7 @@ export const FOCUS: Partial<Record<BreedId, Stat[]>> = { wand: ["int"], oak: ["w
 export const magic = (p: Player): number => { const l = p.weapon.breed && FOCUS[p.weapon.breed]; return (1 + 0.08 * (l ? Math.max(...l.map((k) => mod(p.stats[k]))) : 0)) * perk(p, "spell"); };
 export const maxMana = (p: Player): number => 100 + 8 * Math.max(0, mod(p.stats.int), mod(p.stats.wis), mod(p.stats.cha));
 /** 1초에 차는 마나와, 촉매로 때렸을 때 차는 마나. */
-export const MANA = { flow: 3, hit: 7 };
+export const MANA = { flow: 0.6, hit: 4 };
 /** 저주에 걸렸는가, 잠들었는가. */
 export const hexed = (w: World, b: Body): boolean => (b.life?.hex ?? 0) > w.n * TICK;
 export const napping = (w: World, b: Body): boolean => (b.life?.nap ?? 0) > w.n * TICK;
@@ -53,7 +54,7 @@ const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => v
   smoke: (w, p) => { w.plant0(p, "smoke", p.x, p.z, 2, 6); for (const b of w.foesNear(p.x, p.z, 7)) (b.life!.alert = 0), (b.life!.prey = 0); },
   sacred: (w, p, m) => {
     // 하늘에서 내려오므로 벽 너머가 아니면 몸집이나 저항을 가리지 않는다
-    const b = w.chosen(p, m.reach), [x, z] = b ? [b.x, b.z] : w.aimed(p, m.reach);
+    const up = w.sighted(p, p.yaw, p.foe), b = up && aloft(up) && Math.hypot(up.x - p.x, up.z - p.z) < m.reach ? up : w.chosen(p, m.reach), [x, z] = b ? [b.x, b.z] : w.aimed(p, m.reach);
     w.events.push({ type: "ray", x, y: b?.y ?? w.walls.land(x, z), z });
     if (b) w.smite(p, b, m.power * magic(p)), b.gone <= 0 && w.stagger(b, 0.3, p);
   },
@@ -113,7 +114,7 @@ export const spells = {
     return this.players.filter((q) => !q.down && !q.bed && (q === p || (Math.hypot(q.x - p.x, q.z - p.z) < r && Math.abs(q.y - p.y) < 2)));
   },
   foesNear(this: World, x: number, z: number, r: number): Body[] {
-    return this.solid.filter((b) => fair(b) && b.gone <= 0 && !b.by && away(b, x, z) < r + b.r);
+    return this.solid.filter((b) => fair(b) && !tame(b) && b.gone <= 0 && !b.by && away(b, x, z) < r + b.r);
   },
   /** 뿌리는 높은 벽을 지나 뻗지 못한다. */
   rooted0(this: World, x: number, z: number, b: Body): boolean { return !this.walls.between(x, z, b.x, b.z, this.walls.land(x, z) + 0.9, 0, b.r); },
@@ -149,9 +150,14 @@ export const spells = {
     this.fields.push({ id: ++this.drops, kind, who: p.id, x, z, r, t });
   },
   hurl(this: World, p: Player, kind: Shot, m: Blow, near = false): void {
-    const [fx, fz] = dirOf(p.yaw), v = SPEED[kind], far = near ? Math.max(1.2, Math.min(m.reach, p.far)) : m.reach;
+    const foe = this.sighted(p, p.yaw, p.foe);
+    // 시전하는 사이에 옮겨 간 새를 따라 돌아선다
+    if (foe && aloft(foe)) p.yaw = yawOf(foe.x - p.x, foe.z - p.z);
+    const [fx, fz] = dirOf(p.yaw), v = SPEED[kind], far = near ? Math.max(1.2, Math.min(m.reach, p.far)) : m.reach, high = 0.72;
+    // 가리킨 생물이 있으면 그 몸을 향해 난다. 하늘의 까마귀도 맞힌다
+    const q = foe && Math.hypot(foe.x - p.x, foe.z - p.z) <= m.reach + 0.5 && Math.abs(foe.y + foe.h * 0.55 - p.y - high) > 0.5 ? this.ahead0(p, foe, v, 0.3) : null, aim = q && { vx: (q.x - p.x - fx * 0.3) / q.t, vz: (q.z - p.z - fz * 0.3) / q.t, vy: (q.y - p.y - high) / q.t };
     const d = Math.min(m.reach, p.far), dip = this.walls.land(p.x + fx * d, p.z + fz * d) < p.y - 0.3;
-    this.bolts.push({ ...(dip && { dip }), id: ++this.drops, who: p.id, kind, x: p.x + fx * 0.3, y: p.y + 0.72, z: p.z + fz * 0.3, vx: fx * v, vz: fz * v, left: far, power: m.power * (kind === "knife" ? 1 + 0.06 * mod(p.stats.dex) : magic(p) * (kind === "fire" || kind === "ball" ? perk(p, "fire") : 1)) });
+    this.bolts.push({ ...(dip && { dip }), id: ++this.drops, who: p.id, kind, x: p.x + fx * 0.3, y: p.y + 0.72, z: p.z + fz * 0.3, vx: fx * v, vz: fz * v, ...aim, left: aim ? Math.min(m.reach + 1, Math.hypot(aim.vx, aim.vz) * q!.t + 0.6) : far, power: m.power * (kind === "knife" ? 1 + 0.06 * mod(p.stats.dex) : magic(p) * (kind === "fire" || kind === "ball" ? perk(p, "fire") : 1)) });
   },
   bolting(this: World): void {
     for (const o of this.bolts) {
@@ -160,12 +166,13 @@ export const spells = {
         const x = o.x + (o.vx * TICK) / 4, z = o.z + (o.vz * TICK) / 4;
         if (x < 0.1 || z < 0.1 || x > this.wide - 0.1 || z > this.deep - 0.1 || this.walls.solid(x, z, o.y) || this.walls.land(x, z) > o.y) { this.strikeAt(o, null, true), (o.left = -1); break; }
         (o.x = x), (o.z = z), (o.left -= (v * TICK) / 4);
+        if (o.vy) o.y += (o.vy * TICK) / 4;
         // 언덕에서 아래를 겨눴으면 턱을 지나 내려가고, 서리는 지나는 물을 얼린다
         if (o.dip) o.y = Math.max(o.y - 0.07, Math.min(o.y, this.walls.land(x, z) + 0.72));
         if (o.kind === "frost") for (const q of this.puddles) if (!q.pond && !q.spring && q.liquid !== "oil" && !(q.ice! > 0) && Math.abs((q.y ?? 0) - this.walls.land(x, z)) < 0.5 && Math.hypot(q.x - x, q.z - z) < q.r) (q.ice = 12), (q.t = Math.max(q.t, 14)), (q.vx = q.vz = 0), this.events.push({ type: "freeze", x: q.x, y: q.y ?? 0, z: q.z });
         // 불의 주문은 덤불에 닿아도 터진다
         if ((o.kind === "fire" || o.kind === "ball") && this.shrubs(x, o.y - 0.1, z).some((q) => q.kind !== "grass")) { this.strikeAt(o, null, false), (o.left = -1); break; }
-        const b = this.solid.find((q) => q.gone <= 0 && !q.by && q.kind !== "bush" && q.kind !== "bit" && q.y < o.y && q.y + q.h + (q.life ? 0.2 : 0) > o.y - 0.1 && away(q, x, z) < q.r + 0.1);
+        const b = this.solid.find((q) => q.gone <= 0 && !q.by && q.kind !== "bush" && q.kind !== "bit" && q.y - (aloft(q) ? 0.3 : 0) < o.y && q.y + q.h + (aloft(q) ? 0.3 : q.life ? 0.2 : 0) > o.y - 0.1 && away(q, x, z) < q.r + (aloft(q) ? 0.32 : 0.1));
         if (b) { this.strikeAt(o, b, false), (o.left = -1); break; }
       }
       if (o.left <= 0 && o.left > -1) o.kind === "ball" ? this.strikeAt(o, null, false) : this.events.push({ type: "fizzle", x: o.x, y: floor < o.y ? o.y : floor, z: o.z, kind: o.kind }), (o.left = -1);
@@ -174,7 +181,7 @@ export const spells = {
   },
   /** 주문이 닿았다. */
   strikeAt(this: World, o: Bolt, b: Body | null, wall: boolean): void {
-    const p = this.players.find((q) => q.id === o.who) ?? null, [x, z] = [o.x, o.z], y = this.walls.land(x, z);
+    const p = this.players.find((q) => q.id === o.who) ?? null, [x, z] = [o.x, o.z], y = Math.max(this.walls.land(x, z), o.vy ? o.y - 0.72 : 0);
     this.events.push({ type: "fizzle", x, y: o.y, z, kind: o.kind });
     this.noise(x, z);
     if (b?.gem) return this.burst(b, o.who);

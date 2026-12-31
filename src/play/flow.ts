@@ -28,7 +28,7 @@ import { options } from "./options";
 import { maxMana } from "../sim/spells";
 import { type Item, ITEM } from "../sim/items";
 import { dateName } from "../sim/season";
-import { controls, $, bag, START, YARD, SPRINGS, farm, plants, felling, props, gels, herd, renderer, world, ZONES, POND, PLACES, stage, works, pools, above, fx, rills, weather, lootA, scene, lootOf, myself, builds, bowls, filled, flames, bowl, look, look0, sound, view, me, now } from "./core";
+import { controls, homeView, $, bag, START, YARD, SPRINGS, farm, plants, felling, props, gels, herd, renderer, world, ZONES, POND, PLACES, stage, works, pools, above, fx, rills, weather, lootA, scene, lootOf, myself, builds, bowls, filled, flames, bowl, look, look0, sound, view, me, now } from "./core";
 import { dress, apply, dressDoll, booth, eye } from "./room";
 import { PHOTOS, say } from "./panel";
 import { rippleAt, tick } from "./happen";
@@ -201,6 +201,7 @@ $("#tocal").onclick = () => page("cal");
 $("#bagname").onclick = () => bag.open === "bag" && page("bag");
 /** 메인 화면: 뒤로 농장이 보인다. */
 export function title(): void {
+  homeView(true);
   net.on && net.stop();
   (now.playing = false), (myself.id = 1);
   build().clock = 600;
@@ -255,8 +256,9 @@ export function setDown(): void {
 /** 밤사이 다녀간 야생동물 한 줄. */
 const visitor = (g: Report): string => {
   const who = `${CREATURES[g.kind].name}${g.kind === "bear" ? "이" : "가"}`, lost = g.lost.map(([k, n]) => `${ITEM[k].name} ${n}포기`), more = [...(g.food ? [`먹을 것 ${g.food}개`] : [])];
+  if (g.wall === "held") return `<p>밤사이 ${who} 고친 돌담을 들이받다가 돌아갔다. 돌담이 상했으니 돌로 손본다</p>`;
   const what = g.kind === "gorani" && lost.length ? `${lost.join(", ")}의 잎을 뜯어 먹었다` : lost.length || more.length ? `${[...lost, ...more].join(", ")}를 잃었다` : "잃은 것은 없다";
-  return `<p>밤사이 ${who} 다녀갔다. ${what}${g.broke ? `. 울타리 ${g.broke}칸이 부서졌다` : ""}</p>`;
+  return `<p>밤사이 ${who} 다녀갔다. ${what}${g.broke ? `. 울타리 ${g.broke}칸이 부서졌다` : ""}${g.wall === "fell" ? ". 고친 돌담이 무너졌다" : ""}</p>`;
 };
 /** 밤이 지나는 동안의 까만 막과, 아침에 보는 셈. */
 export let night = false;

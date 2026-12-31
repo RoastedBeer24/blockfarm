@@ -29,6 +29,11 @@ export class Controls {
   get focusing(): boolean {
     return options.bind.focus.some((k) => this.keys.has(k));
   }
+  /** 화면 돌리기: 마우스가 움직인 만큼, 그리고 톡 쳤을 때. */
+  onGaze: (dx: number, dy: number) => void = () => {};
+  onHome: () => void = () => {};
+  /** 화면 돌리기 키를 누른 때와 그동안 움직인 만큼. 누르고 있지 않으면 없다. */
+  private spun: { t: number; by: string; far: number } | null = null;
   private pushed = false;
   /** 이번에 누르는 동안 한 번이라도 막았는가. 그랬으면 떼어도 밀치지 않는다. */
   private warded = false;
@@ -114,6 +119,12 @@ export class Controls {
     // 오른쪽 단추는 게임이 쓴다. 글을 적는 칸에서만 브라우저의 메뉴를 띄운다
     addEventListener("contextmenu", (e) => (e.target as HTMLElement).closest?.("input, textarea") || e.preventDefault());
     addEventListener("pointermove", (e) => {
+      if (this.spun && this.mouse) {
+        const dx = e.clientX - this.mouse.x, dy = e.clientY - this.mouse.y;
+        this.spun.far += Math.abs(dx) + Math.abs(dy);
+        // 톡 치다가 손이 떨린 것은 돌린 것으로 보지 않는다
+        if (this.spun.far > 5) this.onGaze(dx, dy);
+      }
       this.mouse = { x: e.clientX, y: e.clientY };
       if (this.hold) (this.hold.dx = e.clientX - this.hold.x), (this.hold.dy = e.clientY - this.hold.y);
     });
@@ -138,6 +149,7 @@ export class Controls {
     if (!Object.values(options.bind).some((k) => k.includes(code))) return false;
     this.keys.add(code);
     if (on("use")) this.once.add("use");
+    if (on("gaze") && !this.spun) this.spun = { t, by: code, far: 0 };
     if (on("jump")) this.once.add("jump");
     if (on("roll")) this.once.add("roll");
     // 겨누는 동안의 상호작용과 들기 단추는 겨누던 것을 거두기만 한다
@@ -153,6 +165,10 @@ export class Controls {
   private up(code: string, t: number): void {
     if (!this.keys.delete(code)) return;
     if (options.bind.run.includes(code) && t - this.shift < 220) this.once.add("roll");
+    if (this.spun?.by === code) {
+      if (t - this.spun.t < 250 && this.spun.far <= 5) this.onHome();
+      this.spun = null;
+    }
     if (this.hold?.by === code) this.release(t);
     if (this.shoving && options.bind.shove.includes(code)) (this.pushed = !this.guarding && !this.warded), (this.shoving = false);
     if (this.ready >= 0 && options.bind[`skill${this.ready + 1}` as Action].includes(code)) (this.skill = this.ready), (this.ready = -1);
@@ -171,7 +187,7 @@ export class Controls {
   }
   /** 창이 열리면 누르던 것을 모두 놓는다. */
   drop(): void {
-    this.keys.clear(), this.once.clear(), this.cancel();
+    this.keys.clear(), this.once.clear(), this.cancel(), (this.spun = null);
     (this.shoving = this.pushed = false), (this.ready = this.skill = -1), (this.let = null), (this.halt = true);
   }
   get grip(): Grip | null {

@@ -294,6 +294,11 @@ export const work = {
         put(v, house ?? null, [o("sleep", null, !gone, gone ? "집이 타 버렸다" : "")], q);
       }
     }
+    // 농장을 두른 돌담이 무너진 데: 돌을 쌓아 고친다
+    this.gaps.forEach((g, k) => {
+      const n = this.mendCost(k), q: Place = { kind: "gap", x: g.x + g.dx * 0.85, z: g.z + g.dz * 0.85, r: 0.5 }, d = Math.hypot(q.x - p.x, q.z - p.z) - q.r;
+      if (n && d < 1.1 && p.y < 1) put(Math.max(0, d) + 0.1, null, [o("rebuild", null, p.bag.stone >= n, `돌 ${n}개가 필요하다. 지금 ${p.bag.stone}개`)], q);
+    });
     if (!this.places.length) for (const q of this.springs) put(near(q.x, q.z, q.r, 1), null, [dip && o("draw", null), p.can < CAN && o("fill", null)]);
     // 땅바닥의 물로는 (샘이라도) 씻지 못한다. 씻는 것은 우물과 물이 담긴 그릇이다. 샘에서는 물뿌리개만 채운다
     const pool = this.pool(p);

@@ -23,6 +23,12 @@ await put();await p.evaluate(()=>{const g=__play,w=g.world.now,m=w.me;m.bag.crat
 await K("Digit2");await T(300);await K("KeyG");await T(500);s=await st();ok("연장을 바꿔도 G로 내려놓기",s.hold<0,s);
 await p.evaluate(()=>window.dispatchEvent(new Event("blur")));await p.keyboard.down("KeyD");await p.evaluate(()=>window.dispatchEvent(new Event("blur")));await T(500);s=await st();ok("창을 벗어나면 멈춘다",s.sp<.3,s);await p.keyboard.up("KeyD");
 for(let i=0;i<14;i++)await K("Digit"+(1+i%5),10);await T(500);s=await p.evaluate(()=>[__play.bag.at,__play.world.now.me.tool]);ok("연장을 빠르게 바꿔도 맞는다",s[0]===s[1],s);
+// 화면 돌리기: 누른 채 움직이면 돌고, 떼면 그대로, 톡 치면 처음 각도
+const gz=()=>p.evaluate(()=>[__play.gaze.yaw,__play.gaze.pitch]),g0=await gz();
+await p.mouse.move(200,200);await p.mouse.move(260,230);ok("그냥 움직이면 돌지 않는다",(await gz())[0]===g0[0],await gz());
+await p.keyboard.down("Backquote");await p.mouse.move(460,300,{steps:5});const g1=await gz();ok("누르고 움직이면 돈다",Math.abs(g1[0]-g0[0])>0.8&&g1[1]>g0[1],g1);
+await p.keyboard.up("Backquote");await p.mouse.move(100,100);await T(300);ok("떼면 그 각도로 남는다",(await gz())[0]===g1[0],await gz());
+await K("Backquote",40);await T(2500);const g2=await gz();ok("톡 치면 처음 각도로 돌아온다",Math.abs(g2[0]-g0[0])<0.01&&Math.abs(g2[1]-g0[1])<0.01,g2);
 // 하나뿐이던 키를 빼앗으면 맞바꾸고, 둘째 키는 그대로다
 await p.evaluate(()=>{__play.front.go("pause",false);__play.front.go("keys")});await T(200);await p.click('[data-act="bind"][data-k="act"][data-at="0"]');await K("KeyG");await T(200);s=await p.evaluate(()=>[...document.querySelectorAll('[data-act=bind]')].filter(e=>["act","grab"].includes(e.dataset.k)).map(e=>e.textContent).join(" "));ok("키를 맞바꾼다",s==="G 오른쪽 클릭 F 없음",s);
 console.log("실패",bad);await b.close();process.exit(bad ? 1 : 0);

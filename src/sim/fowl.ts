@@ -4,8 +4,8 @@ import { type Body, dirOf, type Life, TICK, turnTo, yawOf } from "./types";
 import type { Guest } from "./visits";
 import type { World } from "./world";
 
-/** 맴도는 높이와 반지름, 사람이 이보다 가까우면 날아오른다. */
-const HIGH = 4.4, WIDE = 4.5, SHY = 3.1;
+/** 맴도는 높이와 반지름(높으면 화면 위로 벗어나 겨눌 수 없다), 사람이 이보다 가까우면 날아오른다. */
+const HIGH = 2.9, WIDE = 4, SHY = 3.1;
 export const fowl = {
   /** 날거나 뛰어넘는 동안에는 물건의 움직임(drift)을 하지 않으므로, 굳은 시간과 불과 얼음은 여기서 흐른다. 언 새는 떨어진다. */
   hang(this: World, b: Body): void {
@@ -69,6 +69,7 @@ export const fowl = {
     }
     const want = yawOf(tx - b.x, tz - b.z), turn = Math.max(-1, Math.min(1, turnTo(f.yaw, want) * 3)) * 3.4 * TICK;
     f.yaw += r.phase === "land" ? turnTo(f.yaw, want) * 0.12 : turn;
+    f.spin = r.phase === "land" ? 0 : turn / TICK;
     const [dx, dz] = r.phase === "land" && Math.hypot(tx - b.x, tz - b.z) < 2.5 ? [(tx - b.x) / (Math.hypot(tx - b.x, tz - b.z) || 1), (tz - b.z) / (Math.hypot(tx - b.x, tz - b.z) || 1)] : dirOf(f.yaw);
     (b.x += dx * pace * TICK), (b.z += dz * pace * TICK), (b.vy = Math.max(-3.2, Math.min(2.8, (high - b.y) * 2.4))), (b.y += b.vy * TICK);
     (b.vx = dx * pace), (b.vz = dz * pace);

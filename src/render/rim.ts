@@ -31,13 +31,15 @@ export function outland(cliff: THREE.Material): THREE.Group {
   for (let z = -BEYOND; z < H + BEYOND; z++) for (let x = -BEYOND; x < W + BEYOND; x++) {
     const y = high(x, z) ? RISE : 0, inside = x >= 0 && z >= 0 && x < W && z < H;
     // 지도 안의 땅은 Farm이 그린다. 지도 끝에서 바깥으로 떨어지는 옆면만 여기서 잇는다
-    if (inside && x < W - 1 && z < H - 1) continue;
+    if (inside && x && z && x < W - 1 && z < H - 1) continue;
     const c = [[x, y, z], [x, y, z + 1], [x + 1, y, z + 1], [x + 1, y, z]];
     if (!inside) quad(pos, uv, c, c.map((q) => [q[0] / 16, q[2] / 16]));
     const k = c.map((q) => { const d = Math.max(-q[0], -q[2], q[0] - W, q[2] - H, 0); return shade(d + 4); });
     if (!inside) for (const i of [0, 1, 2, 0, 2, 3]) col.push(k[i], k[i], k[i]);
     if (y && !high(x, z + 1) && (!inside || z === H - 1)) quad(side, suv, [[x, y, z + 1], [x, 0, z + 1], [x + 1, 0, z + 1], [x + 1, y, z + 1]], [[x / 8, 0], [x / 8, 1], [(x + 1) / 8, 1], [(x + 1) / 8, 0]]);
     if (y && !high(x + 1, z) && (!inside || x === W - 1)) quad(side, suv, [[x + 1, y, z + 1], [x + 1, 0, z + 1], [x + 1, 0, z], [x + 1, y, z]], [[(z + 1) / 8, 0], [(z + 1) / 8, 1], [z / 8, 1], [z / 8, 0]]);
+    if (y && !high(x - 1, z) && (!inside || !x)) quad(side, suv, [[x, y, z], [x, 0, z], [x, 0, z + 1], [x, y, z + 1]], [[z / 8, 0], [z / 8, 1], [(z + 1) / 8, 1], [(z + 1) / 8, 0]]);
+    if (y && !high(x, z - 1) && (!inside || !z)) quad(side, suv, [[x + 1, y, z], [x + 1, 0, z], [x, 0, z], [x, y, z]], [[(x + 1) / 8, 0], [(x + 1) / 8, 1], [x / 8, 1], [x / 8, 0]]);
   }
   const geo = (p: number[], t: number[], k?: number[]) => {
     const q = new THREE.BufferGeometry();

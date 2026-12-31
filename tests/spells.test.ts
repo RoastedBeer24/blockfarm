@@ -22,13 +22,13 @@ describe("주문", () => {
     for (const w of TOOLS) if (w.arm && BREEDS[w.breed!].focus) expect(ART_LIST.filter(([k]) => suits(k, w.arm!)).every(([k]) => isSpell(k) || k === "bash"), w.name).toBe(true);
   });
   it("촉매마다 마나가 아주 적게 드는 주문이 하나씩 있다", () => {
-    for (const w of TOOLS) if (w.arm && BREEDS[w.breed!].focus) expect(ART_LIST.some(([k, a]) => suits(k, w.arm!) && (a.blow.mana ?? 99) <= 5), w.name).toBe(true);
+    for (const w of TOOLS) if (w.arm && BREEDS[w.breed!].focus) expect(ART_LIST.some(([k, a]) => suits(k, w.arm!) && (a.blow.mana ?? 99) <= 9), w.name).toBe(true);
   });
   it("마나를 쓰고, 모자라면 나가지 않고 알린다. 때리면 조금 찬다", () => {
-    const { w, p } = mage("wand", "lightning"); cast(w, 60); expect(p.mana!).toBeLessThan(82), expect(p.mana!).toBeGreaterThan(74);
+    const { w, p } = mage("wand", "lightning"); cast(w, 60); expect(p.mana!).toBeLessThan(62), expect(p.mana!).toBeGreaterThan(59);
     p.mana = 5; const ev = cast(w, 20); expect([ev.some((e) => e.type === "lack"), ev.some((e) => e.type === "cast")]).toEqual([true, false]);
-    p.mana = 0; foe(w, 13.3), run(w, 40, (i) => ({ use: i === 0 })), expect(p.mana!).toBeGreaterThan(7);
-    p.mana = 10; run(w, 600), expect(p.mana!).toBeGreaterThan(38), expect(p.mana!).toBeLessThanOrEqual(maxMana(p));
+    p.mana = 0; foe(w, 13.3), run(w, 40, (i) => ({ use: i === 0 })), expect(p.mana!).toBeGreaterThan(3.9);
+    p.mana = 10; run(w, 600), expect(p.mana!).toBeGreaterThan(15), expect(p.mana!).toBeLessThan(19), expect(p.mana!).toBeLessThanOrEqual(maxMana(p));
   });
   it("서리 화살은 얼리고, 번개창은 물을 타고 번지고, 불꽃 화살은 불을 붙인다", () => {
     const a = mage("wand", "frostbolt"), b = foe(a.w, 15); cast(a.w, 60); expect([b.state.ice! > 0, b.left < 1e4]).toEqual([true, true]);

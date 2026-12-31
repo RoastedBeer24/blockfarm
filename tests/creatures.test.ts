@@ -1,6 +1,6 @@
 // 생물의 틀: 분류, 길 찾기, 짐승류의 행동 (docs/creatures.md).
 import { describe, expect, it } from "vitest";
-import { born, CREATURES, type Creature, FAMILIES, familyOf } from "../src/sim/creatures";
+import { become, born, CREATURES, type Creature, FAMILIES, familyOf } from "../src/sim/creatures";
 import { Pond } from "../src/sim/pond";
 import { TOOLS } from "../src/sim/weapons";
 import { IDLE, type Input, KINDS, RULES, World } from "../src/sim/world";
@@ -56,7 +56,7 @@ describe("짐승류", () => {
   });
   it("불을 보면 달아나고, 무기에는 다치지 않고 놀라기만 한다", () => {
     const { w } = make(), b = goat(w, 20, 20), f = w.build("campfire", 21, 20); f.state.burn = 300; run(w, 240); expect(Math.hypot(b.x - 21, b.z - 20)).toBeGreaterThan(2);
-    const q = make(), g = goat(q.w, 6.1, 5); run(q.w, 120, (i) => ({ use: i === 0, aim: -Math.PI / 2 })); expect(g.left).toBe(g.hp), expect(g.x).toBeGreaterThan(7.5);
+    const q = make(), g = goat(q.w, 6.1, 5); run(q.w, 120, (i) => ({ use: i === 0, aim: -Math.PI / 2 })); expect(g.left).toBeLessThan(g.hp), expect(g.x).toBeGreaterThan(6.5);
   });
   it("불에 바짝 붙어 있어도, 몸에 불이 붙어도 달아난다", () => {
     for (const at of [0.8, 0.9, 1]) { const { w } = make(), b = goat(w, 20, 20), f = w.build("campfire", 20 + at, 20); f.state.burn = 300; run(w, 240), expect(Math.hypot(b.x - f.x, b.z - f.z), String(at)).toBeGreaterThan(2); }
@@ -69,18 +69,18 @@ describe("짐승류", () => {
     for (const o of l) q.w.startle(o, 20, 24); run(q.w, 60, () => ({}), () => ((most = Math.max(most, calls)), (calls = 0))); expect(most).toBeLessThanOrEqual(2), expect(l.filter((o) => o.life!.mood === "run" || o.z < 17.9).length).toBeGreaterThan(0);
   });
   it("지역 밖에 나와 있으면 스스로 돌아간다", () => { const { w } = make([], { zones: [{ name: "", x0: 5, z0: 5, x1: 15, z1: 15, foe: "goat", max: 0, every: 1e9 }] }), b = goat(w, 27, 27); (b.life!.zone = 0), (b.life!.wait = 0), run(w, 60 * 60), expect(b.x).toBeLessThan(15.5); });
-  it("화살과 단검, 주문에도 다치지 않는다. 밤이 지나도, 저장해도 그대로 있다", () => {
+  it("화살과 단검, 주문에 맞으면 다치고 밀려난다. 밤이 지나도, 저장해도 그대로 있다", () => {
     const { w, p } = make(), b = goat(w, 7, 5); w.giveArms(), w.teachAll(); const at = (n: string) => TOOLS.findIndex((t) => t.arm === n); p.mana = 100;
-    for (const [arm, art] of [["bow", "longshot"], ["dagger", "knife"], ["harp", "discord"], ["tome", "darkbolt"]] as const) { Object.assign(b, { x: 7, z: 5, vx: 0, vz: 0 }), run(w, 3, () => ({ wield: at(arm) })), (p.sets[arm][0] = art), run(w, 80, (i) => ({ skill: i ? -1 : 0, aim: -Math.PI / 2, far: 3 })), expect(b.left, art).toBe(b.hp), expect(b.x, art).toBeGreaterThan(7.2); }
+    for (const [arm, art] of [["bow", "longshot"], ["dagger", "knife"], ["harp", "discord"], ["tome", "darkbolt"]] as const) { Object.assign(b, { x: 7, z: 5, vx: 0, vz: 0 }), run(w, 3, () => ({ wield: at(arm) })), (p.sets[arm][0] = art), run(w, 80, (i) => ({ skill: i ? -1 : 0, aim: -Math.PI / 2, far: 3 })), expect(b.left, art).toBeLessThan(b.hp), expect(b.x, art).toBeGreaterThan(7.05), (b.left = b.hp); }
     (b.left = 12); const n = make().w; n.load(JSON.parse(JSON.stringify(w.save()))); const c = n.bodies.filter((o) => o.kind === "goat" && o.gone <= 0); expect(c.map((o) => [o.left, Math.abs(o.x - b.x) < 0.01])).toEqual([[12, true]]);
     w.dawn("sleep"), expect([b.gone, b.left]).toEqual([0, b.hp]);
   });
   it("쓰러진 것은 들었다 놓아도 마저 쉬고, 못에 빠졌으면 떠밀려 나온다", () => {
-    const { w, p } = make(), b = goat(w, 6, 5); p.stats.str = 14; w.damage(b, 99), run(w, 60), w.pickUp(p, b), run(w, 60 * 5), w.put(p, b), run(w, 60), expect([b.life!.mood, b.left]).toEqual(["down", 1]), run(w, 60 * 26), expect(b.life!.mood).not.toBe("down");
-    const pond = new Pond([{ x: 20, z: 20, r: 4 }]), q = make([], { pond }); q.w.pond = pond; const g = goat(q.w, 20.5, 20); q.w.damage(g, 99), run(q.w, 60 * 15), expect(pond.edge(g.x, g.z)).toBeGreaterThan(-0.3);
+    const { w, p } = make(), b = goat(w, 6, 5); p.stats.str = 14; (b.left = 1), become(b.life!, "down", 30), run(w, 60), w.pickUp(p, b), run(w, 60 * 5), w.put(p, b), run(w, 60), expect([b.life!.mood, b.left]).toEqual(["down", 1]), run(w, 60 * 26), expect(b.life!.mood).not.toBe("down");
+    const pond = new Pond([{ x: 20, z: 20, r: 4 }]), q = make([], { pond }); q.w.pond = pond; const g = goat(q.w, 20.5, 20); (g.left = 1), become(g.life!, "down", 30), run(q.w, 60 * 15), expect(pond.edge(g.x, g.z)).toBeGreaterThan(-0.3);
   });
   it("좁은 틈에서 마주친 둘도 결국 지나간다", () => { const { w } = make([box(10, 19, 19.4, 21, 2), box(20.6, 19, 30, 21, 2)]), a = goat(w, 20, 17), b = goat(w, 20, 23); const send = () => { for (const [o, z] of [[a, 24], [b, 16]] as const) if (o.life!.mood === "idle") { const way = w.route(o, 20 + (z === 24 ? 1.5 : -1.5), z); if (way) Object.assign(o.life!, { path: way, mood: "walk", t: 0, stuck: 0 }); } }; run(w, 60 * 40, () => ({}), send); expect(a.z).toBeGreaterThan(21), expect(b.z).toBeLessThan(19); });
-  it("크게 다쳐도 죽지 않는다. 쓰러져 쉬다가 일어난다", () => { const { w } = make(), b = goat(w, 20, 20), e = (w.damage(b, 999), run(w, 60)); expect([b.gone, b.life!.mood]).toEqual([0, "down"]); expect(e.length).toBeGreaterThanOrEqual(0); run(w, 60 * 31), expect(b.life!.mood).not.toBe("down"), expect(b.left).toBeGreaterThan(10); });
+  it("잡으면 고기와 가죽이 나온다", () => { const { w } = make(), b = goat(w, 20, 20); w.damage(b, 999), run(w, 60); expect(b.gone).toBeGreaterThan(0), expect(w.loot.map((l) => l.kind).sort()).toEqual(["hide", "meat", "meat"]); });
   it("저절로 겨누는 공격과 몬스터에게만 거는 주문은 염소를 고르지 않는다", () => { const { w, p } = make(); goat(w, 6, 5); expect(w.foesNear(5, 5, 5)).toEqual([]), expect(w.lean(p, 0.3, 3)).toBe(0.3); });
   it("들고 던지면 땅에 내린 뒤 다시 걷는다", () => { const { w, p } = make(), b = goat(w, 6, 5); p.stats.str = 12; w.pickUp(p, b), expect(p.hold).toBe(b.id), run(w, 60 * 12), expect([p.hold, b.by, b.y]).toEqual([-1, 0, 0]); (b.life!.wait = 0), run(w, 600), expect(Math.hypot(b.x - 6, b.z - 5)).toBeGreaterThan(0.3); });
   it("모두 같은 계산이다: 옮겨 적은 세상에서도 똑같이 움직인다", () => { const { w } = make(PEN(true)), b = goat(w, 20, 18); b.life!.wait = 0; run(w, 300); const n = make(PEN(true)).w; n.restoreAll(JSON.parse(JSON.stringify(w.snapshot(), (_, v) => (v === Infinity ? 1e99 : v)))); run(w, 600), run(n, 600); const c = n.bodies.find((o) => o.kind === "goat")!; expect([c.x, c.z]).toEqual([b.x, b.z]), expect(familyOf(b).name).toBe("짐승류"); });

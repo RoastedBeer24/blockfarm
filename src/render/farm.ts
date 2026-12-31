@@ -74,6 +74,9 @@ export class Farm {
       // 낮은 이웃을 보는 옆면
       if (y && !high(x, z + 1) && z + 1 < H) quad(side, suv, [[x, y, z + 1], [x, 0, z + 1], [x + 1, 0, z + 1], [x + 1, y, z + 1]], [[x / 8, 0], [x / 8, 1], [(x + 1) / 8, 1], [(x + 1) / 8, 0]]);
       if (y && x + 1 < W && !high(x + 1, z)) quad(side, suv, [[x + 1, y, z + 1], [x + 1, 0, z + 1], [x + 1, 0, z], [x + 1, y, z]], [[z / 8, 0], [z / 8, 1], [(z + 1) / 8, 1], [(z + 1) / 8, 0]].reverse().map((_, i, r) => [r[[3, 2, 1, 0][i]][0], [0, 1, 1, 0][i]]));
+      // 화면을 돌리면 뒤쪽에서도 보인다
+      if (y && x > 0 && !high(x - 1, z)) quad(side, suv, [[x, y, z], [x, 0, z], [x, 0, z + 1], [x, y, z + 1]], [[z / 8, 0], [z / 8, 1], [(z + 1) / 8, 1], [(z + 1) / 8, 0]]);
+      if (y && z > 0 && !high(x, z - 1)) quad(side, suv, [[x + 1, y, z], [x + 1, 0, z], [x, 0, z], [x, y, z]], [[(x + 1) / 8, 0], [(x + 1) / 8, 1], [x / 8, 1], [x / 8, 0]]);
     }
     // 화면 끝까지 이어지는 낮은 풀밭과 높은 풀밭
     const geo = (p: number[], t: number[]) => {
@@ -175,6 +178,11 @@ export class Farm {
     // 저장은 이 차례로 적힌다. 나중에 붙박이가 된 부들과 연잎은 맨 뒤에 두어, 예전 저장의 차례가 밀리지 않게 한다
     const late = (n: string) => n === "reed" || n === "lily";
     for (const last of [false, true]) kinds.forEach(([n, q], k) => n in FIXED && late(n) === last && q.forEach((spot, i) => this.fixed.push({ thing: made.find((t) => t.spot === spot)!, stand: stands[k], i })));
+    if (MAP.gaps?.length && set["wall-gap"]) {
+      const spots = set["wall-gap"], whole = await scatter("wall-1", spots);
+      for (const m of whole.meshes) m.frustumCulled = false;
+      this.group.add(whole), (this.rubble = { stand: stands[kinds.findIndex(([n]) => n === "wall-gap")], whole, spots }), this.patch([0]);
+    }
     if (MAP.rim) {
       const now = new Map(this.fixed.map((f, i) => [f.thing.spot, i]));
       for (const last of [false, true]) for (const [n, q] of old) if (n in FIXED && late(n) === last) for (const s of q) this.moved.push(now.get(s) ?? -1);
@@ -184,6 +192,19 @@ export class Farm {
       q.forEach((spot, i) => this.wild.push({ spot, mesh: g.children[0] as THREE.InstancedMesh, i }));
       return g;
     })])));
+  }
+  private rubble: { stand: Stand; whole: Stand; spots: Spot[] } | null = null;
+  private patched = "";
+  /** 고친 틈에는 무너진 담 대신 온전한 담을 세운다. left는 틈마다의 튼튼함이다. */
+  patch(left: number[]): void {
+    const q = this.rubble, key = left.map((v) => +(v > 0)).join();
+    if (!q || key === this.patched) return;
+    this.patched = key;
+    const m = new THREE.Object3D();
+    q.spots.forEach((s, i) => {
+      const k = (MAP.gaps ?? []).reduce((a, g, n, l) => (Math.hypot(g.x - s[0], g.z - s[2]) < Math.hypot(l[a].x - s[0], l[a].z - s[2]) ? n : a), 0), up = (left[k] ?? 0) > 0;
+      for (const [stand, on] of [[q.stand, !up], [q.whole, up]] as const) m.position.set(s[0], s[1], s[2]), m.rotation.set(0, s[3], 0), m.scale.setScalar(on ? 1 : 1e-4), m.updateMatrix(), stand.place(i, m.matrix);
+    });
   }
   /** 버려진 땅에 널린 것들: 자리를 하나씩 대어 보고, 겹치지 않으면 놓는다. 어느 창에서든 같은 자리다. */
   private async strew(set: Record<string, Spot[]>, actors: Thing[], r: (i: number, s?: number) => number): Promise<void> {

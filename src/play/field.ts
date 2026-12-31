@@ -21,7 +21,7 @@ import { HUD } from "./ui";
 import { Actor } from "../render/actor";
 import type { Arrow } from "../sim/archery";
 import { hexed, napping } from "../sim/spells";
-import { props, farm, myself, others, sinkAt, world, plants, POND, works, sky, gels, herd, $, at, camera, scene, fx, beats, lootA, lootOf, modelOf, view, YAW, type Prop, bag, now } from "./core";
+import { props, farm, myself, others, sinkAt, world, plants, POND, works, sky, gels, herd, $, at, camera, scene, fx, beats, lootA, lootOf, modelOf, view, gaze, type Prop, bag, now } from "./core";
 import { frozen } from "./flow";
 
 export const SPELLS: Record<string, string[]> = { frost: ["#ffffff", "#bfeaff", "#8fd3f0"], volt: ["#fff6c0", "#ffe27a", "#bfeaff"], fire: ["#ffe27a", "#ffb23e", "#f5792a"], dark: ["#8a5cc0", "#5a3a78", "#c9a7ff"], leaf: ["#8cc653", "#63b257", "#c4e08a"], holy: ["#fff3c4", "#ffe08a", "#ffffff"], song: ["#ffd0e0", "#ffe08a", "#c9e8ff"], smoke: ["#8d93a8", "#b7bccd", "#d9dce8"] };
@@ -351,7 +351,7 @@ export function fixtures(dt: number, w: World, burning: Fire[]): void {
       v.gone = Math.max(v.gone, Math.max(0, (k - 0.42) / 0.58) * 0.96);
       const high = b.h * (1 - v.gone * 0.4), m = house ? 12 : tree && !b.stump ? 7 : b.h > 0.7 ? 3 : 2;
       for (let q = 0; q < m; q++) {
-        const a = tree ? Math.PI / 2 - YAW + (q - 3) * 0.62 : q * 2.4 + n, d = tree && !b.stump ? 1.25 : b.r * 0.55;
+        const a = tree ? Math.PI / 2 - gaze.yaw + (q - 3) * 0.62 : q * 2.4 + n, d = tree && !b.stump ? 1.25 : b.r * 0.55;
         if (house) {
           // 처마를 따라, 카메라 쪽으로 조금 나와서
           const u = (q % 6) / 5 - 0.5;

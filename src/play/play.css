@@ -237,6 +237,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #card[hidden], #craft[hidden] { display: none; }
 #card b { font-size: 15px; color: #b4475f; }
 #card p { margin: 1px 0 5px; }
+.tags { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 3px; margin: 2px 0 4px; }
+.tags u { text-decoration: none; font-size: 11px; font-weight: 700; line-height: 1.3; padding: 0 5px; color: #6b4a3a; background: #ecd9ae; border: 1px solid #c9a978; }
+.tags .main { color: #fff8e4; background: #a8566a; border-color: #83404f; }
 #card div { display: flex; justify-content: space-between; gap: 16px; }
 #card div span { opacity: 0.7; white-space: nowrap; }
 #card div i { font-style: normal; font-weight: 700; text-align: right; }

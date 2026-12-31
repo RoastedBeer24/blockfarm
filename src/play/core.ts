@@ -18,7 +18,7 @@ import { Sky } from "./sky";
 import { BagView } from "./bag";
 import { TINT, Water } from "./water";
 import { SURFACE } from "../sim/pond";
-import { Actor } from "../render/actor";
+import { Actor, PEEK } from "../render/actor";
 import * as THREE from "three";
 import { type Kind, World, type Body, type Deed, type Input } from "../sim/world";
 import { coatOf } from "../render/season";
@@ -209,8 +209,20 @@ scene.add(porch);
 export const flames = new Flames();
 scene.add(flames.group);
 
-// ---- 카메라: 비스듬히 내려다보는 고정 시점
-export const YAW = 0.6, PITCH = 0.76, view = new THREE.Vector3(START.x, 0.7, START.z), hand = new THREE.Vector3();
+// ---- 카메라: 비스듬히 내려다본다. 화면 돌리기 키를 누른 채 마우스를 움직이면 돌고, 톡 치면 처음 각도로 돌아온다
+const YAW = 0.6, PITCH = 0.76;
+/** 지금 보는 각도. home이면 처음 각도로 돌아가는 중이다. 각도는 화면에만 쓰고 게임 셈에는 넣지 않는다. */
+export const gaze = { yaw: YAW, pitch: PITCH, home: false };
+/** 마우스가 움직인 만큼(픽셀) 화면을 돌린다. 하늘 끝이 보이거나 머리 위에서 뒤집히기 전에 멈춘다. */
+export function turnView(dx: number, dy: number): void {
+  (gaze.home = false), (gaze.yaw -= dx * 0.0055), (gaze.pitch = Math.max(0.52, Math.min(1.36, gaze.pitch + dy * 0.004)));
+}
+/** 처음 각도로. quick이면 바로, 아니면 가까운 쪽으로 부드럽게 돈다. */
+export function homeView(quick = false): void {
+  gaze.yaw = YAW + Math.atan2(Math.sin(gaze.yaw - YAW), Math.cos(gaze.yaw - YAW));
+  quick ? ((gaze.yaw = YAW), (gaze.pitch = PITCH), (gaze.home = false)) : (gaze.home = true);
+}
+export const view = new THREE.Vector3(START.x, 0.7, START.z), hand = new THREE.Vector3();
 export function look(dt: number, x: number, z: number, y = 0): void {
   const k = 1 - Math.exp(-dt * 7);
   view.x += (x - view.x) * k;
@@ -219,9 +231,19 @@ export function look(dt: number, x: number, z: number, y = 0): void {
   view.y += (0.7 + y * 0.45 - view.y) * k;
   now.shake *= Math.exp(-dt * 16);
   const s = options.shake ? Math.sin(performance.now() / 14) * now.shake : 0;
+  if (gaze.home) {
+    const q = 1 - Math.exp(-dt * 12);
+    (gaze.yaw += (YAW - gaze.yaw) * q), (gaze.pitch += (PITCH - gaze.pitch) * q);
+    if (Math.abs(gaze.yaw - YAW) + Math.abs(gaze.pitch - PITCH) < 0.002) homeView(true);
+  }
   follow(view.x, view.z);
-  camera.position.set(view.x + Math.sin(YAW) * Math.cos(PITCH) * now.dist + now.shakeX * s, view.y + Math.sin(PITCH) * now.dist, view.z + Math.cos(YAW) * Math.cos(PITCH) * now.dist + now.shakeZ * s);
+  const { yaw, pitch } = gaze;
+  camera.position.set(view.x + Math.sin(yaw) * Math.cos(pitch) * now.dist + now.shakeX * s, view.y + Math.sin(pitch) * now.dist, view.z + Math.cos(yaw) * Math.cos(pitch) * now.dist + now.shakeZ * s);
   camera.lookAt(view.x + now.shakeX * s, view.y, view.z + now.shakeZ * s);
+  // 처음 각도에서 벗어난 만큼 앞을 가린 나무를 뚫어 보인다
+  camera.updateMatrixWorld();
+  const off = Math.hypot(Math.sin((yaw - YAW) / 2) * 2, pitch - PITCH), p = hand.set(x, y + 0.75, z).applyMatrix4(camera.matrixWorldInverse);
+  PEEK.value.set(p.x, p.y, p.z, Math.min(1, Math.max(0, off - 0.04) * 5));
 }
 export function size(): void {
   renderer.setPixelRatio(Math.min(devicePixelRatio, options.sharp));
@@ -242,13 +264,14 @@ addEventListener("resize", size);
 
 export const controls = new Controls($("#view"), [...document.querySelectorAll<HTMLElement>("#skills button"), $("#power")]);
 controls.onWake = () => sound.wake();
+(controls.onGaze = turnView), (controls.onHome = () => homeView());
 controls.drawing = () => world.now?.me.act === "draw";
 controls.shield = () => !!world.now && guards(world.now.me);
 export const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.7), spot = new THREE.Vector3();
 export const world = { now: null as World | null }, stage = { blocks: [] as Block[] };
 
 /** 화면의 방향을 세계의 방향으로. 화면의 위쪽이 카메라가 보는 쪽이다. */
-export const toWorld = (x: number, y: number): [number, number] => [x * Math.cos(YAW) + y * Math.sin(YAW), -x * Math.sin(YAW) + y * Math.cos(YAW)];
+export const toWorld = (x: number, y: number): [number, number] => [x * Math.cos(gaze.yaw) + y * Math.sin(gaze.yaw), -x * Math.sin(gaze.yaw) + y * Math.cos(gaze.yaw)];
 /** 화면의 한 점이 가리키는 땅. up은 그 땅에서 얼마나 위를 보는가. */
 export function ground(px: number, py: number, up: number): THREE.Vector3 | null {
   ray.setFromCamera(new THREE.Vector2((px / innerWidth) * 2 - 1, 1 - (py / innerHeight) * 2), camera);

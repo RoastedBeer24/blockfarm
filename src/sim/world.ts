@@ -8,7 +8,7 @@ import { type Bag, type Crop, emptyBag, type Item } from "./items";
 import { JOBS, timing } from "./jobs";
 import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
-import { flung, level, type Body, dirOf, type Falling, type Stream, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, spine, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
+import { away, flung, level, type Body, dirOf, type Falling, type Stream, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, spine, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
 import { LONGSWORD, owns, TOOLS } from "./weapons";
 import type { Wood } from "./woods";
 import { type Pond, WADE } from "./pond";
@@ -31,6 +31,7 @@ import { creatures } from "./creatures";
 import { route } from "./route";
 import { aloft, fowl } from "./fowl";
 import { brawl } from "./brawl";
+import { mason } from "./mason";
 import { raid } from "./raid";
 import { type Gap, type Guest, type Track, visits } from "./visits";
 import { chest } from "./chest";
@@ -42,7 +43,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -110,6 +111,8 @@ export class World {
   sought = { n: 0, k: 0 };
   /** 담의 틈과, 곧 올 야생동물. 온 날과 피해를 입은 날, 남은 흔적 (visits.ts). */
   gaps: Gap[] = [];
+  /** 돌로 고친 틈의 튼튼함 (mason.ts). */
+  mended: number[] = [];
   visit: { kind: Guest; t: number; gap: number } | null = null;
   called = 0; spoiled = -9;
   tracks: Track[] = [];
@@ -577,7 +580,7 @@ export class World {
     for (const b of this.solid) {
       if (b === but || b.gone > 0 || b.by || b.kind === "dummy" || b.kind === "torch" || b.kind === "sign" || b.kind === "bush" || b.kind === "bit" || b.life || (b.kind === "campfire" && !but)) continue;
       const t = this.topOf(b);
-      if (t > top && t <= y + 0.26 && Math.hypot(x - b.x, z - b.z) < b.r + 0.06) top = t;
+      if (t > top && t <= y + 0.26 && away(b, x, z) < b.r + 0.06) top = t;
     }
     return top;
   }
