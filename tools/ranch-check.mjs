@@ -19,7 +19,8 @@ await E((shown) => {
   window.put = (x, z, yaw = 0) => { Object.assign(m, { x, z, y: 0, yaw, gx: 0, gz: 0, sit: null }), S(12); };
 }, only === "깜빡임");
 if (only !== "깜빡임") {
-  const key = async (k, n = 60) => { await p.keyboard.down(k); await E(() => S(3)); await p.keyboard.up(k); await E((n) => S(n), n); };
+  // 느린 컴퓨터에서 길게 누른 것으로 읽히지 않게, 누르고 떼는 사이에는 그리지 않는다
+  const key = async (k, n = 60) => { await E((k) => { const go = (t) => window.dispatchEvent(new KeyboardEvent(t, { code: k, bubbles: true })); go("keydown"), __play.tick(), go("keyup"); }, k); await E((n) => S(n), n); };
   const st = () => E(() => { const g = __play, w = g.world.now, m = w.me, t = document.querySelector("#focus"); return { x: m.x, z: m.z, money: w.money, bag: { ...m.bag }, store: !!g.store.at, focus: t.hidden ? "" : t.innerText.replace(/\n/g, " "), letter: !document.querySelector("#letter").hidden, shown: g.lands.map((l) => l.farm.group.visible) }; });
   await E(() => put(212.5, 3.6)); let s = await st(); ok("마을의 북쪽 문에서 목장으로 갈 수 있다", s.focus.includes("목장으로 가기"), s);
   await key("KeyF"); s = await st(); ok("문을 열면 목장이다", s.x > 90 && s.x < 146 && s.shown[1] && !s.shown[0], s);

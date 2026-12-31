@@ -25,7 +25,8 @@ await E(() => {
   put(26, 28.6);
 });
 if (only !== "깜빡임") {
-  const key = async (k, n = 60) => { await p.keyboard.down(k); await E(() => S(1)); await p.keyboard.up(k); await E((n) => S(n), n); };
+  // 느린 컴퓨터에서 길게 누른 것으로 읽히지 않게, 누르고 떼는 사이에는 그리지 않는다
+  const key = async (k, n = 60) => { await E((k) => { const go = (t) => window.dispatchEvent(new KeyboardEvent(t, { code: k, bubbles: true })); go("keydown"), __play.tick(), go("keyup"); }, k); await E((n) => S(n), n); };
   await E(() => { const g = __play; (g.world.now.me.bag.coop = 1), (g.bag.slots[5] = "coop"), g.bag.pick(5), S(6, 4); });
   const [ax, ay] = await E(() => at(26.5, 24.6)); await p.mouse.move(ax, ay), await E(() => S(6, 3)), await wait(1500), await E(() => S(6, 4));
   ok("놓는 법이 뜬다", (await p.textContent("#offer")).includes("닭장 세우기"), await p.textContent("#offer"));
