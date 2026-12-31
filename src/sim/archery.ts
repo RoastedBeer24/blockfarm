@@ -86,7 +86,7 @@ export const archery = {
   },
   /** 화살을 날린다. 여러 대면 부채꼴로 퍼진다. */
   shoot(this: World, p: Player, m: Blow, yaw: number, far: number, pull: number): void {
-    const q = m.shot!, n = Math.min(q.n, p.bag.arrow), lit = (q.fire || p.blade.burn > 0) && this.pouring <= 0.25;
+    const q = m.shot!, n = Math.min(q.n, p.bag.arrow), lit = (q.fire || p.blade.burn > 0) && this.rainAt(p.x) <= 0.25;
     if (n < 1) return;
     p.bag.arrow -= n;
     // 활에 붙인 불은 화살촉의 불이라 한 번 쏘면 없다
@@ -112,7 +112,7 @@ export const archery = {
     // 빠르므로 한 순간을 셋으로 나눠 본다
     for (let n = 0; n < 3; n++) {
       const x = a.x + (a.vx * TICK) / 3, y = a.y + (a.vy * TICK) / 3, z = a.z + (a.vz * TICK) / 3;
-      if (!a.burn && this.pouring <= 0.25 && y < 1.7 && this.flames.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + 0.12)) a.burn = true;
+      if (!a.burn && this.rainAt(x) <= 0.25 && y < 1.7 && this.flames.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + 0.12)) a.burn = true;
       const floor = this.walls.land(x, z), wall = x < 0.05 || z < 0.05 || x > this.span[0] - 0.05 || z > this.span[1] - 0.05 || (y > floor && this.walls.solid(x, z, y));
       if (wall || (floor > a.y && y < floor)) return this.lodge(a, true);
       (a.x = x), (a.y = y), (a.z = z);
@@ -187,7 +187,7 @@ export const archery = {
     const cost = Math.round(n * 1.5 * Math.sqrt(3.5 / SHIELD.mass)), broke = p.stamina <= cost, d = Math.hypot(p.x - x, p.z - z) || 1;
     (p.stamina = Math.max(0, p.stamina - cost)), (p.rest = RULES.rest);
     // 막을 때마다 상하고, 불타는 것을 막으면 불이 옮는다
-    if (!p.blaze && this.pouring <= 0.25 && p.state.wet <= 0 && (this.solid.some((b) => b.gone <= 0 && b.state.burn > 0 && Math.hypot(b.x - x, b.z - z) < 0.3) || this.scorching(x, z, 0))) (p.blaze = 6), this.events.push({ type: "board", who: p.id, what: "ignite" });
+    if (!p.blaze && this.rainAt(p.x) <= 0.25 && p.state.wet <= 0 && (this.solid.some((b) => b.gone <= 0 && b.state.burn > 0 && Math.hypot(b.x - x, b.z - z) < 0.3) || this.scorching(x, z, 0))) (p.blaze = 6), this.events.push({ type: "board", who: p.id, what: "ignite" });
     this.chafe(p, n * 0.35);
     this.events.push({ type: "guarded", who: p.id, x, z, broke });
     if (broke) return (p.tired = RULES.tired), n * 0.5;
@@ -215,7 +215,7 @@ export const archery = {
   /** 나무 방패는 타기도 한다. 젖으면 꺼진다. */
   smolder(this: World, p: Player): void {
     if (!((p.blaze ?? 0) > 0)) return;
-    if (p.state.wet > 0 || this.pouring > 0.25 || !shielded(p)) return void (p.blaze = 0);
+    if (p.state.wet > 0 || this.rainAt(p.x) > 0.25 || !shielded(p)) return void (p.blaze = 0);
     (p.blaze = Math.max(0, p.blaze! - TICK)), this.chafe(p, 9 * TICK);
   },
   /** 앞에서 온 것인가. */

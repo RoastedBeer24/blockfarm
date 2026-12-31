@@ -46,7 +46,7 @@ float high(vec2 p) {
 void main() {
   vec2 p = (floor(vAt * 32.0) + 0.5) / 32.0;
   // 높은 땅에 고인 것은 턱 너머 허공에 그리지 않는다
-  if (uLand.x > 0.0 && texture2D(uHigh, vec2(p.x, -p.y) / uLand).r < 0.5) discard;
+  if (uLand.x > 0.0 && texture2D(uHigh, (vec2(p.x, -p.y) - uFrom) / uLand).r < 0.5) discard;
   vec4 f = texture2D(uField, (p - uAt) / ${SPAN.toFixed(1)} + 0.5);
   vec4 soaked = damp(p);
   // 연못에 든 물은 연못이 된다. 젖은 흙의 자국도 물 위에는 없다
@@ -204,6 +204,11 @@ export class Pools {
     this.marks.fill(0);
     this.damp.needsUpdate = true;
     this.moist = false;
+  }
+  /** 높은 땅의 지도를 바꾼다 (지역이 바뀔 때). 없으면 높은 땅이 없는 것이다. */
+  terrain(high: { w: number; h: number; at: (x: number, z: number) => boolean } | null): void {
+    const { w, h, at } = high ?? { w: 1, h: 1, at: () => false }, u = this.mesh.material.uniforms, map = new THREE.DataTexture(Uint8Array.from({ length: w * h }, (_, i) => (at((i % w) + 0.5, Math.floor(i / w) + 0.5) ? 255 : 0)), w, h, THREE.RedFormat);
+    (map.unpackAlignment = 1), (map.needsUpdate = true), u.uHigh.value.dispose(), (u.uHigh.value = map), u.uLand.value.set(w, h);
   }
   /** 연못이 얼지 않아 웅덩이의 물이 이어지는가. */
   set shore(on: boolean) { this.mesh.material.uniforms.uShore.value = on ? 1 : 0; }

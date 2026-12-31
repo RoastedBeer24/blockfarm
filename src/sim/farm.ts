@@ -380,7 +380,7 @@ export const farm = {
       states = states.filter((s) => s[0] !== "r" || this.moved[s[1]] >= 0).map((s) => (s[0] === "r" ? [s[0], this.moved[s[1]], s[2], s[3]] : s));
     }
     // 이제는 갈 수 없는 바깥에 두고 온 것은 집 앞으로 옮긴다. 다른 지역(마을)에 둔 것은 그대로 둔다
-    const home = <T extends { x: number; z: number }>(o: T, n = 0): T => ((o.x > this.wide + 9 ? this.walls.land(o.x, o.z) > 0 : this.beyond(o.x, o.z)) && this.bed ? { ...o, y: 0, x: this.bed.x - 1.5 + (n % 5) * 1.05, z: this.bed.z + 2 + (Math.floor(n / 5) % 4) * 1.05 } : o);
+    const home = <T extends { x: number; z: number }>(o: T, n = 0): T => ((o.x > this.wide + 9 ? this.walls.land(o.x, o.z) > 0 : this.beyond(o.x, o.z)) && this.yard ? { ...o, y: 0, x: this.yard.x - 1.5 + (n % 5) * 1.05, z: this.yard.z + 2 + (Math.floor(n / 5) % 4) * 1.05 } : o);
     let strays = 0;
     const back = <T extends { x: number; z: number }>(o: T): T => { const at = home(o, strays); return at !== o && strays++, at; };
     this.rooted().forEach((b, i) => {

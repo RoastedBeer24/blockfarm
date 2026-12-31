@@ -25,7 +25,8 @@ import { aloft } from "../sim/fowl";
 import { TOOLS } from "../sim/weapons";
 import { kinOf } from "../sim/species";
 import { SHOPS } from "../sim/market";
-import { FOLKS, HOUSES, NOTES } from "../village";
+import { NOTES } from "../village";
+import { EVERYONE, ROOM_NOTES } from "../rooms";
 import { controls, world, sound, NAMES, kg, keyOf, withEul, withRo, withWa, ray, $, camera, view, plainText, ground, put, at, bag, toWorld, POND, now } from "./core";
 import { say, peruse } from "./panel";
 import { paused, host, station, shop, store } from "./flow";
@@ -61,7 +62,7 @@ function nameOf(b: Body): string {
 export function options0(w: World): Option[] {
   const { list, target, place: q } = w.offers(w.me, undefined, ringMark);
   return list.map((o) => {
-    const b = o.target, name = o.deed === "travel" ? `${withRo(q!.name!)} 가기` : o.deed === "shop" ? `${SHOPS[q!.shop!].name} 물건 보기` : o.deed === "talk" ? `${withWa(q!.name!)} 이야기하기` : o.deed === "look" ? `${q?.name} ${q?.kind === "house" ? "문 두드리기" : "읽기"}` : o.deed === "swing" ? (b?.fix?.name === "sluice" ? (b.open ? "마개 닫기" : "마개 열기") : b?.open ? "문 닫기" : "문 열기") : o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "그루터기 제거" : o.deed === "light" && b && b.state.burn > 0 ? "횃불에 불 옮기기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
+    const b = o.target, name = o.deed === "travel" ? (q!.way === "in" ? (q!.name === "집" ? "집에 들어가기" : `${q!.name}에 들어가기`) : q!.way === "out" ? "밖으로 나가기" : `${withRo(q!.name!)} 가기`) : o.deed === "shop" ? `${SHOPS[q!.shop!].name} 물건 보기` : o.deed === "talk" ? `${withWa(q!.name!)} 이야기하기` : o.deed === "look" ? `${q?.name} 살펴보기` : o.deed === "swing" ? (b?.fix?.name === "sluice" ? (b.open ? "마개 닫기" : "마개 열기") : b?.open ? "문 닫기" : "문 열기") : o.deed === "chop" && b?.mat !== "tree" ? "부수기" : o.deed === "chop" && b?.stump ? "그루터기 제거" : o.deed === "light" && b && b.state.burn > 0 ? "횃불에 불 옮기기" : o.deed === "water" && b && !(b.fix && isCrop(b.fix.name)) ? (b.fill ? "물 붓기" : "물 뿌리기") : JOBS[o.deed].name;
     return { deed: o.deed, name, note: o.ok ? "" : o.note, ok: o.ok, target: b ?? target };
   });
 }
@@ -133,13 +134,13 @@ export function focus(w: World): void {
     see(b.x, b.z, b.y, plot && b.gone > 0 ? 0.05 : tree ? 3.4 : b.h * (plot ? 0.4 + 0.6 * (b.grown ?? 1) : 1), plot ? 0.45 : tree ? 0.8 : b.r + 0.1, b, () => (plot && b.gone > 0 ? [EMPTY[b.bed ?? "soil"], ...(fed(b.bed) ? ["물을 주지 않아도 된다"] : [b.moist ? "젖어 있다" : "말라 있다"]), ...(b.rich ? [RICH[b.rich]] : []), "씨앗을 들고 가리키면 심는다"] : describe(b)));
   }
   for (const l of w.loot) if (l.t < 1e8 && !far(l.x, l.z)) see(l.x, l.z, l.y, 0.4, 0.35, null, () => [ITEM[l.kind].name, ITEM[l.kind].about, "가까이 가면 줍는다"]);
-  for (const q of w.places) if (q.name && q.kind !== "well" && q.kind !== "seat" && !far(q.x, q.z)) see(q.x, q.z, 0, q.kind === "folk" ? 1.6 : 1.8, q.kind === "folk" ? 0.4 : 0.8, null, () => (q.kind === "folk" ? [q.name!, q.shop ? `${SHOPS[q.shop].name} 주인` : "마을 사람"] : q.kind === "road" ? [`${withRo(q.name!)} 가는 길`, "문을 열고 나간다"] : [q.name!, HOUSES.find((k) => k.model === q.id)?.about ?? "읽을 것이 있다"]));
+  for (const q of w.places) if (q.name && q.kind !== "well" && q.kind !== "seat" && !far(q.x, q.z)) see(q.x, q.z, 0, q.kind === "folk" ? 1.6 : 1.8, q.kind === "folk" ? 0.4 : 0.8, null, () => (q.kind === "folk" ? [q.name!, q.shop ? `${SHOPS[q.shop].name} 주인` : "마을 사람"] : q.kind === "road" ? (q.way === "in" ? [q.name!, "문을 열고 들어간다"] : q.way ? ["문", "밖으로 나간다"] : [`${withRo(q.name!)} 가는 길`, "문을 열고 나간다"]) : q.kind === "door" ? ["침대", "누우면 다음 날 아침이 된다"] : [q.name!, ROOM_NOTES[q.id!]?.[1] ?? "살펴볼 수 있다"]));
   w.gaps.forEach((g, k) => see(g.x + g.dx * 1.3, g.z + g.dz * 1.3, 0, 1, 1, null, () => { const n = w.mendCost(k); return ["농장의 돌담", w.wallLeft(k) <= 0 ? `무너져 있어 야생동물이 넘어온다. 돌 ${n}개로 고친다` : n ? `들이받혀 상했다. 돌 ${n}개로 손본다` : "고쳐서 튼튼하다. 멧돼지와 곰이 들이받으면 상한다"]; }));
   for (const q of w.places) if (q.kind === "well") see(q.x, q.z, 0, 1.6, q.r + 0.1, null, () => [q.name ?? "우물", "물뿌리개를 채우고, 그릇으로 뜨고, 씻을 수 있다"]);
   see(p.x, p.z, p.y, 1.7, 0.4, null, () => [plainText(host.name) || "나", `체력 ${Math.ceil(p.health)}/${maxHealth(p)}`, ...(p.hold >= 0 ? [`${withEul(nameOf(w.bodies[p.hold]))} 들고 있다`] : []), ...(p.state.wet > 0 ? ["젖어 있다"] : []), ...(w.seasons ? [`서 있는 곳은 ${Math.round(p.feels)}도${p.cold >= 0.5 ? ". 몸이 얼어 스태미나가 느리게 찬다" : p.sweat ? ". 더워서 스태미나가 느리게 찬다" : p.snug > 0 ? ". 몸이 따뜻하다" : ""}`] : []), ...((p.state.oil ?? 0) > 0 ? ["기름이 묻었다"] : [])]);
   if (!best) {
     // 아무것도 없으면 바닥의 액체를 본다
-    const up = ground(at0.x, at0.y, RISE)?.clone(), top = !!up && high(up.x, up.z) > 0, g = top ? up! : ground(at0.x, at0.y, 0), q = g && w.puddles.find((k) => level(k, top ? RISE : 0) && Math.hypot(k.x - g.x, k.z - g.z) < k.r);
+    const up = ground(at0.x, at0.y, RISE)?.clone(), top = !!up && w.walls.land(up.x, up.z) > 0, g = top ? up! : ground(at0.x, at0.y, 0), q = g && w.puddles.find((k) => level(k, top ? RISE : 0) && Math.hypot(k.x - g.x, k.z - g.z) < k.r);
     if (q) {
       const oil = q.liquid === "oil", name = oil ? "기름" : (q.ice ?? 0) > 0 ? "얼음" : "물";
       best = { d: 0, b: null, lines: [q.pond ? "연못" : q.spring ? `${name} 샘` : `고인 ${name}`, (q.burn ?? 0) > 0 ? "불타고 있다" : oil ? "미끄럽고 불이 잘 붙는다. 물과 섞이지 않는다" : (q.ice ?? 0) > 0 ? "물이 얼었다" : "불을 끄고 번개를 옮긴다", q.spring ? "마르지 않는다" : oil ? `${about(q.t)}쯤 뒤에 땅에 스민다` : w.fate(q)], spot: { x: g!.x, y: q.y ?? 0, z: g!.z, r: 0.3 } };
@@ -337,13 +338,13 @@ function meet(q: Place | null, deed: Deed): void {
   if (!q) return;
   if (deed === "shop") return store.show({ id: q.shop!, keeper: q.name! });
   if (deed === "look") {
-    const text = NOTES[q.id!];
-    if (q.id !== "board") return say(text ? text.join(". ") : `${q.name}. ${HOUSES.find((k) => k.model === q.id)?.about ?? ""}`, 5);
+    const text = NOTES[q.id!] ?? ROOM_NOTES[q.id!] ?? [q.name!];
+    if (q.id !== "board") return say(text.join(". "), 5);
     controls.drop(), ($("#letter .win").innerHTML = `${text.map((t, i) => (i ? `<p>${t}</p>` : `<h2>${t}</h2>`)).join("")}<button>닫기</button>`), ($("#letter").hidden = false);
     return;
   }
   // 말할 때마다 다음 말을 한다
-  const f = FOLKS.find((k) => k.id === q.id)!, n = spoken.get(f.id) ?? 0;
+  const f = EVERYONE.find((k) => k.q.id === q.id)!.q, n = spoken.get(f.id) ?? 0;
   spoken.set(f.id, n + 1), sound.lift(), say(`${f.name}: ${f.lines[n % f.lines.length]}`, 5);
 }
 /** 손에 고른 것을 꺼내 쥘 수 있는가: 놓는 물건은 힘이 닿아야 하고, 작은 물건은 언제나 된다. 연장은 아니다. */

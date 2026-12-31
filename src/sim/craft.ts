@@ -118,7 +118,9 @@ export const craft = {
   },
   /** 놓을 자리. ok가 아니면 note에 까닭이 있다. */
   footing(this: World, p: Player, item: Item, at: [number, number] | null): { x: number; y: number; z: number; r: number; ok: boolean; note: string } {
-    return this.spotFor(p, KINDS[ITEM[item].place!], at);
+    const q = this.spotFor(p, KINDS[ITEM[item].place!], at);
+    // 마을과 집 안에는 새로 짓지 않는다
+    return q.x > this.wide + 9 ? { ...q, ok: false, note: "농장 안에만 놓는다" } : q;
   },
   /** 그만한 것을 내려놓을 자리. */
   spotFor(this: World, p: Player, q: { r: number; h: number; long?: number }, at: [number, number] | null): { x: number; y: number; z: number; r: number; ok: boolean; note: string } {
@@ -217,7 +219,7 @@ export const craft = {
   // ------------------------------------------------------------------ 불 붙이기와 끄기
   /** 부싯돌로 바로 붙는 것인가. 굵은 나무에는 불똥만으로 붙지 않는다. */
   tinder(this: World, b: Body): boolean {
-    return this.pouring <= 0.25 && b.gone <= 0 && !b.by && b.state.burn <= 0 && b.state.wet <= 0 && !(this.damp > 0 && b.fix) && b.fuel !== 0 && NATURE[b.mat].ignite !== undefined && (!!b.fire || b.mat === "straw" || b.mat === "leaf" || (b.state.oil ?? 0) > 0);
+    return this.rainAt(b.x) <= 0.25 && b.gone <= 0 && !b.by && b.state.burn <= 0 && b.state.wet <= 0 && !(this.damp > 0 && b.fix) && b.fuel !== 0 && NATURE[b.mat].ignite !== undefined && (!!b.fire || b.mat === "straw" || b.mat === "leaf" || (b.state.oil ?? 0) > 0);
   },
   /** 불똥을 튀긴다. 그 자리의 불쏘시개와 기름에 붙는다. */
   strikeFire(this: World, x: number, z: number, only: Body | null): boolean {

@@ -253,7 +253,7 @@ export function pose(h: Hero, w: World, dt: number, k: number): void {
   const wet = p.speed > 0.2 ? w.puddles.find((q) => Math.abs((q.y ?? 0) - p.y) < 0.2 && Math.hypot(x - q.x, z - q.z) < q.r * 0.9) : undefined;
   if (wet && (hero.wade -= p.speed * dt) < 0) (hero.wade = 0.7), rippleAt(x, p.y, z, 1.2), fx.drip(x, p.y + 0.12, z, p.speed > 4 ? 9 : 5, p.speed > 4 ? 1.4 : 0.9, 0.8, wet.liquid === "oil"), sound.drip();
   // 눈 위에는 발자국이 남는다. 두 발이 번갈아 찍힌다
-  if (w.snow > 0.2 && !p.air && p.speed > 0.3 && (hero.print += p.speed * dt) > 0.36 && !(POND && POND.edge(x, z) < 0)) (hero.print = 0), (hero.left = !hero.left), snowStep(x + Math.cos(p.yaw) * (hero.left ? 0.13 : -0.13), z - Math.sin(p.yaw) * (hero.left ? 0.13 : -0.13), p.act === "roll" ? 0.34 : 0.1);
+  if (w.snow > 0.2 && !w.roofed(x) && !p.air && p.speed > 0.3 && (hero.print += p.speed * dt) > 0.36 && !(POND && POND.edge(x, z) < 0)) (hero.print = 0), (hero.left = !hero.left), snowStep(x + Math.cos(p.yaw) * (hero.left ? 0.13 : -0.13), z - Math.sin(p.yaw) * (hero.left ? 0.13 : -0.13), p.act === "roll" ? 0.34 : 0.1);
   if (p.act === "none" && !p.air && p.speed > 0.3 && (hero.stride += p.speed * dt) > (p.speed > 4 ? 1.25 : 0.95)) (hero.stride = 0), sound.step(p.speed > 4);
   // 횃불은 왼팔을 앞으로 뻗어 몸에서 떼어 든다
   const torch = (held?.kind ?? (p.job ? null : gear)) === "torch" && p.act !== "roll" && p.act !== "throw";

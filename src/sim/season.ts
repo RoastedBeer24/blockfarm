@@ -73,6 +73,10 @@ export const season = {
     const q = this.today();
     return kinds.includes(q.kind) ? Math.max(0, Math.min(1, (this.clock - q.from) / 25, (q.to - this.clock) / 25)) : 0;
   },
+  /** 그 자리에 내리는 비의 세기. 지붕 밑은 0이다. */
+  rainAt(this: World, x: number): number {
+    return this.roofed(x) ? 0 : this.pouring;
+  },
   /** 하늘이 하는 일. 1초에 열 번. */
   skies(this: World, dt: number): void {
     if (!this.seasons) return;
@@ -103,7 +107,7 @@ export const season = {
       if (b.fix || b.fire) b.fuel = was;
       if (c) this.events.push({ type: "change", what: "body", id: b.id, change: c });
     };
-    for (const b of this.solid) if (b.gone <= 0) {
+    for (const b of this.solid) if (b.gone <= 0 && !this.roofed(b.x)) {
       // 들고 있는 횃불도 비를 맞으면 꺼진다
       out(b);
       // 비를 맞은 것은 젖어, 그친 뒤에도 한동안 불이 붙지 않는다
@@ -112,7 +116,7 @@ export const season = {
       if (b.cap && b.fill && !b.lying && !(b.state.ice! > 0) && b.fill.kg < b.cap && (b.fill.kg < 0.05 || b.fill.liquid === "water")) this.fillTo(b, Math.min(b.cap, b.fill.kg + dt * k * 0.06 * (b.r / 0.3)), "water");
     }
     for (const b of [...this.busy]) out(b);
-    for (const p of this.players) if (!p.bed) {
+    for (const p of this.players) if (!p.bed && !this.roofed(p.x)) {
       if (p.state.burn > 0 || p.blade.hot > 0 || p.blade.burn > 0) {
         const c = soak(p.state, 5), h = p.blade.hot > 0 || p.blade.burn > 0 ? soak(p.blade, 3) : null;
         if (c) this.events.push({ type: "change", what: "player", id: p.id, change: c });
@@ -122,14 +126,14 @@ export const season = {
       // 사람 둘레의 낮은 데에 물이 고인다
       if (this.dice() < dt * 0.35 * k && this.puddles.filter((q) => !q.spring).length < 16) {
         const a = this.dice() * 6.28, d = 2 + this.dice() * 9, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
-        if (x > 1 && z > 1 && x < this.wide - 1 && z < this.deep - 1 && !(this.pond && this.pond.edge(x, z) < 0.8) && !this.plotAt(x, z)) this.spill(x, z, 0.35 + this.dice() * 0.4, "water");
+        if (x > 1 && z > 1 && x < this.span[0] - 1 && z < this.span[1] - 1 && !this.walls.land(x, z) && !this.walls.solid(x, z, 0.3) && !(this.pond && this.pond.edge(x, z) < 0.8) && !this.plotAt(x, z)) this.spill(x, z, 0.35 + this.dice() * 0.4, "water");
       }
     }
   },
   /** 번개가 나무에 떨어진다. 약하면 불이 붙고, 강하면 그 자리에서 쪼개진다. */
   lightning(this: World): void {
     const trees = this.bodies.filter((b) => b.mat === "tree" && b.fix && b.gone <= 0 && !b.stump), t = this.dice() < 0.75 ? trees[Math.floor(this.dice() * trees.length)] : undefined;
-    if (!t) return void this.events.push({ type: "lightning", x: this.dice() * this.wide, z: this.dice() * this.deep, target: -1, strong: false });
+    if (!t) return void this.events.push({ type: "lightning", ...this.somewhere(), target: -1, strong: false });
     const strong = this.dice() < 0.35, { x, y, z } = t;
     this.events.push({ type: "lightning", x, z, target: t.id, strong });
     this.noise(x, z);
@@ -142,12 +146,17 @@ export const season = {
     for (const k of [-1, 1]) this.layLog(x + k * 0.6, z + 0.5, y, woodOf(t.fix!.name), this.dice() * 6.28, k, 0.4);
     for (const k of ["coal", "coal"] as const) this.drop(k, x, z, y + 0.8);
   },
+  /** 번개가 떨어질 아무 데: 농장이거나, 마을에 나가 있는 사람 둘레다. */
+  somewhere(this: World): { x: number; z: number } {
+    const p = this.players[Math.floor(this.dice() * this.players.length)], away = !!p && p.x > this.wide + 9 && !this.roofed(p.x);
+    return away ? { x: p.x + (this.dice() - 0.5) * 30, z: p.z + (this.dice() - 0.5) * 30 } : { x: this.dice() * this.wide, z: this.dice() * this.deep };
+  },
   /** 돌풍에 가벼운 것이 밀린다. */
   blowAway(this: World): void {
     this.events.push({ type: "gust" });
     // 떨어진 깃털과 섬유는 떠올라 날려 간다
-    for (const l of this.loot) if (l.t < 1e8 && l.t > 1 && flies(...substance(l.kind)) < 1) { const v = 1.6 + this.dice() * 1.4; (l.vx = BREEZE[0] * v), (l.vz = BREEZE[1] * v), (l.vy = 2.6); }
-    for (const b of this.solid) if (b.gone <= 0 && !b.by && !b.fixed && !b.life && b.mass < 4 && b.kind !== "torch") this.kick(b, BREEZE[0], BREEZE[1], 1.6 + this.dice() * 1.2, 0);
+    for (const l of this.loot) if (!this.roofed(l.x) && l.t < 1e8 && l.t > 1 && flies(...substance(l.kind)) < 1) { const v = 1.6 + this.dice() * 1.4; (l.vx = BREEZE[0] * v), (l.vz = BREEZE[1] * v), (l.vy = 2.6); }
+    for (const b of this.solid) if (b.gone <= 0 && !this.roofed(b.x) && !b.by && !b.fixed && !b.life && b.mass < 4 && b.kind !== "torch") this.kick(b, BREEZE[0], BREEZE[1], 1.6 + this.dice() * 1.2, 0);
   },
   /** 밤사이 하늘이 한 일. 날짜가 바뀐 뒤에 부른다. */
   turn(this: World): void {

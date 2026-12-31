@@ -190,7 +190,7 @@ export const elements = {
   },
   feed(this: World, b: Body, t: number): boolean {
     // 비가 오면 새 불이 붙지 않고, 무더위에는 쉽게 붙는다
-    if (this.pouring > 0.25 && b.state.burn <= 0) return false;
+    if (this.rainAt(b.x) > 0.25 && b.state.burn <= 0) return false;
     // 막 비가 그쳤으면 땅에 박힌 것들은 젖어 있어 더디게 붙는다
     if (this.damp > 0 && b.state.burn <= 0 && (b.fix || b.kind === "grass")) t *= 0.12;
     if (this.seasons && this.air() >= SCORCH - 2) t *= 1.6;
@@ -287,14 +287,14 @@ export const elements = {
       if ((q.burn ?? 0) > 0) {
         if ((q.burn! -= dt) <= 0) q.spring ? (q.r = 0.3) : (q.t = 0);
       } else {
-        this.drench(q.x, q.z, q.r, q.liquid, 0, q.spring ? DEPTH.pool : DEPTH.film);
+        this.drench(q.x, q.z, q.r, q.liquid, 0, q.spring ? DEPTH.pool : DEPTH.film, !!q.spring);
         if (q.spring && q.r < q.spring) q.r = Math.min(q.spring, q.r + dt * 0.12);
       }
     }
     this.puddles = this.puddles.filter((q) => q.t > 0 && (q.spring || q.r > 0.12));
   },
   /** 둘레를 적시거나 기름을 묻힌다. top은 땅에서 그 높이까지 닿는다는 뜻이다. 타는 자리에 닿지 않은 불은 꺼지지 않는다. */
-  drench(this: World, x: number, z: number, r: number, liquid: Liquid = "water", but = 0, top: number = DEPTH.film): void {
+  drench(this: World, x: number, z: number, r: number, liquid: Liquid = "water", but = 0, top: number = DEPTH.film, pool = false): void {
     const y = this.walls.land(x, z), same = (o: { y: number }) => o.y > y - 0.3 && o.y < y + Math.max(0.5, top);
     /** 이 물이 그 불에 (또는 불이 붙을 자리에) 닿는가. */
     const touches = (b: Body) => {
@@ -303,8 +303,8 @@ export const elements = {
       return b.y + f.low <= y + top && Math.hypot(f.x - x, f.z - z) < r + (b.kind === "torch" ? 0.08 : b.r * (b.h > 1 && !b.fix ? 1.05 : 0.6));
     };
     const tell = (what: "body" | "player" | "blade", id: number, c: Change) => c && this.events.push({ type: "change", what, id, change: c });
-    /** 물은 높은 벽을 지나 튀지 않는다. */
-    const open = (o: { x: number; z: number; r?: number }) => !this.walls.between(x, z, o.x, o.z, y + 1, 0, o.r ?? 0);
+    /** 물은 높은 벽을 지나 튀지 않는다. 못에 든 것은 가운데에 기둥이 있어도 젖는다. */
+    const open = (o: { x: number; z: number; r?: number }) => pool || !this.walls.between(x, z, o.x, o.z, y + 1, 0, o.r ?? 0);
     const wet = (b: Body) => {
       if (liquid === "oil") return b.state.burn > 0 ? void 0 : smear(b.state, 15);
       // 꺼지면 남은 땔감은 그대로다

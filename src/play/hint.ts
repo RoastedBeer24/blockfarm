@@ -74,7 +74,7 @@ export function tell(t: Thing, w: World): { name: string; tags: string[]; about:
   if (d.fuel) facts.push(["땔감", span(d.fuel)]);
   if (d.seed) {
     const c = CROPS[d.seed], own = traits(d.seed);
-    facts.push(["심는 곳", { soil: "밭", paddy: "논", shore: "물가", log: "버섯 재배목", tree: "빈 땅", pot: "화분" }[c.bed]], ["심는 계절", seasonsOf(d.seed)], ["성장 기간", `${c.days}일${c.again && c.again !== c.days ? `, 그 뒤 ${c.again}일마다` : ""}`], ["주문", `${d.cost}골드`]);
+    facts.push(["심는 곳", { soil: "밭", paddy: "논", shore: "물가", log: "버섯 재배목", tree: "빈 땅", pot: "화분" }[c.bed]], ["심는 계절", seasonsOf(d.seed)], ["성장 기간", `${c.days}일${c.again && c.again !== c.days ? `, 그 뒤 ${c.again}일마다` : ""}`], ["씨앗값", `${d.cost}골드`]);
     if (own.length) facts.push(["특징", own.join(", ")]);
   }
   if (d.bed) facts.push(["쓰기", d.bed === "paddy" ? "빈 밭을 가리켜 놓는다" : "빈 땅을 가리켜 놓는다"]);

@@ -21,7 +21,7 @@ import { HUD } from "./ui";
 import { Actor } from "../render/actor";
 import type { Arrow } from "../sim/archery";
 import { hexed, napping } from "../sim/spells";
-import { props, farm, myself, others, sinkAt, world, plants, POND, works, sky, gels, herd, $, at, camera, scene, fx, beats, lootA, lootOf, modelOf, view, gaze, type Prop, bag, now } from "./core";
+import { area, town, props, farm, myself, others, sinkAt, world, plants, POND, works, sky, gels, herd, $, at, camera, scene, fx, beats, lootA, lootOf, modelOf, view, gaze, type Prop, bag, now } from "./core";
 import { frozen } from "./flow";
 
 export const SPELLS: Record<string, string[]> = { frost: ["#ffffff", "#bfeaff", "#8fd3f0"], volt: ["#fff6c0", "#ffe27a", "#bfeaff"], fire: ["#ffe27a", "#ffb23e", "#f5792a"], dark: ["#8a5cc0", "#5a3a78", "#c9a7ff"], leaf: ["#8cc653", "#63b257", "#c4e08a"], holy: ["#fff3c4", "#ffe08a", "#ffffff"], song: ["#ffd0e0", "#ffe08a", "#c9e8ff"], smoke: ["#8d93a8", "#b7bccd", "#d9dce8"] };
@@ -328,12 +328,12 @@ export function loot(w: World): void {
 /** 계절의 옷을 땅과 나무에 입힌다. 달라졌을 때만 한다. */
 export let bareNow = false;
 export function coat(w: World): void {
-  const s = w.seasons ? seasonOf(w.day) : 0, snow = Math.round(w.snow * 50) / 50, key = `${s} ${snow} ${w.map}`;
+  const s = w.seasons ? seasonOf(w.day) : 0, snow = area >= 0 ? 0 : Math.round(w.snow * 50) / 50, key = `${s} ${snow} ${w.map}`;
   if (key === now.dressed) return;
   (now.dressed = key), (bareNow = s === WINTER), setSeason(s, snow);
   if (snow <= 0) wipe();
   // 잎이 지는 나무는 겨울에 가지만 남는다
-  if (now.stripped !== bareNow) farm.fixed.forEach(({ thing, stand, i }, n) => BARE.has(thing.name) && !scar.has(n) && stand.char(i, 0, bareNow ? 1 : 0)), farm.rim.strip(bareNow);
+  if (now.stripped !== bareNow) farm.fixed.forEach(({ thing, stand, i }, n) => BARE.has(thing.name) && !scar.has(n) && stand.char(i, 0, bareNow ? 1 : 0)), farm.rim.strip(bareNow), town?.fixed.forEach(({ thing, stand, i }) => BARE.has(thing.name) && stand.char(i, 0, bareNow ? 1 : 0)), town?.rim.strip(bareNow);
   now.stripped = bareNow;
 }
 /** 붙박이: 그을리고, 사라지고, 흔들리고, 다시 자란다. */

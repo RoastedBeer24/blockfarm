@@ -103,7 +103,7 @@ export class World {
   n = 0;
   wells = 0;
   /** 물을 긷는 곳. */
-  springs: { x: number; z: number; r: number }[] = [];
+  springs: { x: number; z: number; r: number; name?: string }[] = [];
   falls: Falling[] = [];
   /** 막 누가 나갔다. */
   parted = false;
@@ -130,13 +130,21 @@ export class World {
   /** 시간이 흐르면 달라지는 풀 (타거나, 젖었거나, 다시 자라는). */
   busy = new Set<Body>();
 
-  constructor(map: { /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {
+  /** 지붕 밑인가 (집과 가게 안). 비와 바람과 추위가 들지 않는다. */
+  roofed: (x: number) => boolean = () => false;
+  /** 집 앞마당. 갈 수 없는 데 있던 것을 옮겨 둔다. */
+  yard: { x: number; z: number } | null = null;
+  constructor(map: { roofed?: (x: number) => boolean; /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {
     this.tillable = map.tillable ?? (() => true);
     (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null), (this.seasons = !!map.seasons), (this.wide = map.w), (this.deep = map.h), (this.span = map.span ?? [map.w, map.h]);
     this.places = map.places ?? [];
     this.springs = [...(map.wells ?? []), ...this.places.filter((q) => q.kind === "well")];
     const door = this.places.find((q) => q.kind === "door");
     if (door) this.bed = { x: door.x, z: door.z + 0.7 };
+    if (map.roofed) this.roofed = map.roofed;
+    // 침대가 집 안에 있으면 앞마당은 집의 문 앞이다
+    const out = door && this.roofed(door.x) && this.places.find((q) => q.way === "out" && Math.abs(q.x - door.x) < 12)?.to;
+    this.yard = out ? { x: out[0], z: out[1] } : this.bed;
     for (const q of map.springs ?? []) this.puddles.push({ id: ++this.wells, ...q, t: 1e9, spring: q.r });
     for (const q of this.pond?.rounds ?? []) this.puddles.push({ id: ++this.wells, x: q.x, z: q.z, r: q.r, liquid: "water", t: 1e9, spring: q.r, pond: true });
     this.zones = (map.zones ?? []).map((q) => ({ ...q, t: 0.5 }));
@@ -244,6 +252,13 @@ export class World {
     // 불과 물은 1초에 열 번 번진다
     if (this.n % 6 === 0) this.skies(TICK * 6), this.spread(TICK * 6);
     for (const p of this.players) this.skate(p);
+  }
+
+  /** 가만히 있어도 흐르는 것: 마나, 보호, 방패의 불. */
+  tide(p: Player): void {
+    p.mana = Math.min(maxMana(p), (p.mana ?? 0) + MANA.flow * perk(p, "mana") * TICK);
+    if (p.ward) p.ward = Math.max(0, p.ward - TICK);
+    if (p.blaze) this.smolder(p);
   }
 
   // ------------------------------------------------------------------ 사람
@@ -526,9 +541,7 @@ export class World {
       }
     }
     p.rest = Math.max(0, p.rest - TICK);
-    p.mana = Math.min(maxMana(p), (p.mana ?? 0) + MANA.flow * perk(p, "mana") * TICK);
-    if (p.ward) p.ward = Math.max(0, p.ward - TICK);
-    if (p.blaze) this.smolder(p);
+    this.tide(p);
     if (p.rest <= 0) p.stamina = Math.min(maxStamina(p), p.stamina + RULES.regen * (p.act === "guard" ? 0.4 : 1) * this.pant(p) * this.blessed(p, "wind") * TICK);
   }
   /** 사람이 설 수 있는 자리로 맞춘다. */

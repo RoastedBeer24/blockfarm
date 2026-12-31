@@ -19,26 +19,31 @@ export const market = {
     const q = this.places.find((k) => k.kind === "road" && Math.hypot(k.x - x, k.z - z) < 0.5);
     if (!q?.to) return;
     p.tow = null;
-    Object.assign(p, { x: q.to[0], z: q.to[1], yaw: q.to[2], y: 0, vy: 0, air: false, gx: 0, gz: 0, speed: 0 }), this.clear(p);
+    Object.assign(p, { x: q.to[0], z: q.to[1], yaw: q.to[2], y: 0, vy: 0, air: false, gx: 0, gz: 0, speed: 0 }), this.clear(p), (p.ox = p.x), (p.oz = p.z);
     this.events.push({ type: "travel", who: p.id, name: q.name ?? "" });
   },
   /** 긴 의자에 앉는다. 움직이거나 다른 일을 하거나 맞으면 일어난다. */
   sitDown(this: World, p: Player, x: number, z: number): void {
     const q = this.places.find((k) => k.kind === "seat" && Math.hypot(k.x - x, k.z - z) < 0.1);
     if (!q?.to || this.players.some((o) => o.sit && Math.hypot(o.sit.x - x, o.sit.z - z) < 0.1)) return;
-    p.sit = { x, z, back: [q.to[0], q.to[1]] }, Object.assign(p, { x, z, y: SEAT, yaw: q.to[2], vy: 0, air: false, gx: 0, gz: 0, speed: 0 });
+    p.sit = { x, z, back: [q.to[0], q.to[1]] }, Object.assign(p, { x, z, y: SEAT, yaw: q.to[2], vy: 0, air: false, gx: 0, gz: 0, speed: 0, ox: x, oz: z });
     this.events.push({ type: "sat", who: p.id });
   },
   /** 앉아 있는 동안의 한 순간. 계속 앉아 있으면 참이다. */
   seated(this: World, p: Player, i: Input): boolean {
     const s = p.sit!;
     if (p.act === "job") this.dropJob(p), (p.act = "none"), (p.t = 0);
-    if (p.act === "hurt" || Math.hypot(i.mx, i.mz) > 0.3 || i.use || i.roll || i.jump || i.grab || i.shove || i.skill >= 0 || i.power || i.deed) {
+    if (p.act === "hurt" || Math.hypot(i.mx, i.mz) > 0.3 || i.use || i.roll || i.jump || i.grab || i.shove || i.skill >= 0 || i.power || i.deed || i.eat || i.craft) {
       p.sit = null;
-      Object.assign(p, { x: s.back[0], z: s.back[1], y: 0 }), this.clear(p);
+      Object.assign(p, { x: s.back[0], z: s.back[1], y: 0, gx: 0, gz: 0 }), this.clear(p), (p.ox = p.x), (p.oz = p.z);
       return false;
     }
-    (p.speed = 0), (p.stamina = Math.min(maxStamina(p), p.stamina + 40 * TICK));
+    // 창에서 시킨 것은 앉은 채로 한다. 몸의 시계(마나, 보호, 맞은 뒤의 틈)도 그대로 간다
+    if (i.trade) this.trade(p, i.trade);
+    if (i.raise) this.raise1(p, i.raise);
+    if (i.fit) this.fitArt(p, i.fit);
+    (p.mercy = Math.max(0, p.mercy - TICK)), (p.tired = Math.max(0, p.tired - TICK)), (p.rest = Math.max(0, p.rest - TICK)), this.tide(p);
+    (p.speed = p.gx = p.gz = 0), (p.stamina = Math.min(maxStamina(p), p.stamina + 40 * TICK));
     return true;
   },
   /** 그 가게에서 지금 파는 것과 값. 씨앗은 제철인 것만, 농사 레벨이 모자란 것은 far다. */

@@ -500,7 +500,7 @@ export type Happening =
 /** 하루가 끝난 까닭: 잠, 새벽 2시, 쓰러짐. */
 export type Night = "sleep" | "late" | "fell";
 /** 할 일이 있는 자리. road는 다른 지역으로 가는 길(to: 나설 자리와 방향), folk는 마을 사람, house는 닫힌 집, board는 읽을 것이다. */
-export interface Place { kind: "well" | "door" | "soil" | "pool" | "gap" | "road" | "folk" | "house" | "board" | "seat"; x: number; z: number; r: number; name?: string; id?: string; shop?: ShopId; to?: [number, number, number] }
+export interface Place { kind: "well" | "door" | "soil" | "pool" | "gap" | "road" | "folk" | "house" | "board" | "seat"; x: number; z: number; r: number; name?: string; id?: string; shop?: ShopId; /** 건물로 드나드는 문인가. */ way?: "in" | "out"; to?: [number, number, number] }
 export type ShopId = "store" | "clinic";
 /** 그 높이(발이나 바닥)에서 닿는 웅덩이인가. */
 export const level = (q: Puddle, y: number): boolean => Math.abs((q.y ?? 0) - y) < 0.5;

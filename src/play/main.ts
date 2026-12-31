@@ -27,7 +27,8 @@ import { pushOut } from "../sim/shape";
 import { type Pose, shoot } from "../render/icons";
 import { tell } from "./hint";
 import { SLOTS, PRESETS } from "../looks";
-import { fountain, streetlamps, region, town, bag, myself, controls, $, sound, world, others, enact, yard, type Prop, props, builds, scaleOf, me, hand, fx, rills, beats, bowls, VESSEL, filled, gaze, camera, at, farm, felling, works, ghosts, modelOf, scene, wellWater, sky, weather, porch, flames, lamps, FIRELIGHT, POND, pondView, view, pools, above, renderer, look, plants, stage, now } from "./core";
+import { originOf, ROOMS } from "../rooms";
+import { inside, fountain, streetlamps, region, town, bag, myself, controls, $, sound, world, others, enact, yard, type Prop, props, builds, scaleOf, me, hand, fx, rills, beats, bowls, VESSEL, filled, gaze, camera, at, farm, felling, works, ghosts, modelOf, scene, wellWater, sky, weather, porch, flames, lamps, FIRELIGHT, POND, pondView, view, pools, above, renderer, look, plants, stage, now } from "./core";
 import { net, build, host, settleScars, front, enterView, title, station, paused, shop, store, frozen, autosave, guide, ready, endNight } from "./flow";
 import { setting, rotate, menu, aiming, pointAt, aimFar, aimFoe, aimYaw, ring, laid, spin, razed, ringMark, hover, shoveYaw, foreseen, focused, focus } from "./acts";
 import { townsfolk } from "./townsfolk";
@@ -196,7 +197,7 @@ function draw(dt: number, k: number): void {
     }
     if (b.kind === "campfire") {
       // 불가의 눈이 녹는다
-      if (b.state.burn > 0 && w.snow > 0 && beats(60)) snowStep(s.x, s.z, 1.3, 1);
+      if (b.state.burn > 0 && w.snow > 0 && !w.roofed(b.x) && beats(60)) snowStep(s.x, s.z, 1.3, 1);
       if (b.state.burn > 0) for (const [k, [u, v, q, wide]] of TONGUES.entries()) burning.push({ x: s.x + u * Math.cos(gaze.yaw) + v * Math.sin(gaze.yaw), y: s.y + 0.1, z: s.z - u * Math.sin(gaze.yaw) + v * Math.cos(gaze.yaw), s: q, wide, key: `c${b.id},${k}` });
     } else if (b.kind === "torch") {
       // 불꽃은 구르거나 날 때도 횃불 끝에 붙어 있다
@@ -326,11 +327,17 @@ function draw(dt: number, k: number): void {
   coat(w);
   if (!frozen()) refill(dt, w.force("snow", "blizzard"));
   sky.set(w.clock, w.seasons ? [0, 1, 0, -2][seasonOf(w.day)] : 0, weather.cloud, weather.flash, weather.white, perk(p, "night") / 2);
-  sound.weather(paused() && !net.on ? 0 : w.force("rain", "storm"), paused() && !net.on ? 0 : Math.max(w.force("wind"), w.force("blizzard")));
-  const visiting = region(x);
-  townsfolk(w, frozen() ? 0 : dt, visiting);
+  // 집 안에서는 빗소리와 바람 소리가 멀게 들린다
+  const hush = w.roofed(x) ? 0.3 : 1;
+  sound.weather(paused() && !net.on ? 0 : hush * w.force("rain", "storm"), paused() && !net.on ? 0 : hush * Math.max(w.force("wind"), w.force("blizzard")));
+  // 창밖의 빛깔은 바깥의 하늘을 따르고, 방 안은 제 빛으로 비춘다
+  const area = region(x), visiting = area === -2, home = area === -1, room = area >= 0;
+  if (room) inside!.draw(dt, gaze.yaw, sky.night, sky.out, weather.cloud), sky.indoors();
+  if (inside && room) for (const [key, fx1, fy1, fz1, s] of inside.fires(sky.night)) burning.push({ x: fx1, y: fy1, z: fz1, s, key });
+  weather.group.visible = !room;
+  townsfolk(w, frozen() ? 0 : dt, area);
   if (fountain && (fountain.group.visible = visiting)) fountain.draw(frozen() ? 0 : dt, Math.min(1, Math.max(w.ice * 2.5, (w.puddles.find((q) => q.spring && q.y)?.ice ?? 0) / 3)), (a, b, c) => fx.drip(a, b, c, 2, 0.55, 0.6));
-  porch.intensity = visiting ? 0 : sky.night * 9;
+  porch.intensity = home ? sky.night * 9 : 0;
   // 마을의 가로등. 가까운 둘은 사람과 건물도 비춘다
   streetlamps?.draw(visiting, sky.night);
   if (visiting && sky.night > 0.15) for (const q of VILLAGE.set["town-lamp"]) burning.push({ x: AT[0] + q[0], y: 1.1, z: AT[1] + q[2], s: 0, key: `t${q[0]},${q[2]}`, lamp: true });
@@ -349,10 +356,12 @@ function draw(dt: number, k: number): void {
   flames.update(dt, camera, burning.filter((f) => f.s > 0));
   // 가까운 큰불 둘이 둘레를 밝힌다
   const near = burning.filter((f) => f.s > 0.45 || f.lamp).sort((a, b) => Math.hypot(a.x - x, a.z - z) / (a.s || 0.4) - Math.hypot(b.x - x, b.z - z) / (b.s || 0.4)), one = near[0], two = near.find((f) => Math.hypot(f.x - one.x, f.z - one.z) > 2.5);
+  // 등불이 비추는 데를 옮길 때는 먼저 사그라들었다가 새 자리에서 켜진다. 그대로 건너뛰면 화면이 번쩍인다
+  const lit = [one, two].filter(Boolean) as Fire[], tag = (f: Fire) => f.key ?? `${f.x.toFixed(1)},${f.z.toFixed(1)}`, kept = lamps.map((l) => lit.find((f) => tag(f) === l.userData.at));
   lamps.forEach((l, i) => {
-    const f = i ? two : one, t = performance.now() / 1000 + i * 9;
-    l.intensity += ((f ? (4 + sky.night * 9) * (f.s === 0 ? 0.55 : f.lamp ? 0.7 : f.s) * (0.76 + 0.24 * waver(t * 7, i) + 0.08 * waver(t * 17, i + 5)) : 0) - l.intensity) * Math.min(1, dt * 9);
-    if (f) l.position.set(f.x, f.y + 0.9, f.z), l.color.set(f.s === 0 ? "#fff0c4" : FIRELIGHT);
+    const f = kept[i] ?? lit.find((q) => !kept.includes(q) && (kept[1 - i] || lit.indexOf(q) === i || lit.length === 1)), t = performance.now() / 1000 + i * 9, go = f && (tag(f) === l.userData.at || l.intensity < 0.3);
+    if (go) (l.userData.at = tag(f)), l.position.set(f.x, f.y + 0.9, f.z), l.color.set(f.s === 0 ? "#fff0c4" : FIRELIGHT);
+    l.intensity += ((go ? (4 + sky.night * 9) * (f.s === 0 ? 0.55 : f.lamp ? 0.7 : f.s) * (0.76 + 0.24 * waver(t * 7, i) + 0.08 * waver(t * 17, i + 5)) : 0) - l.intensity) * Math.min(1, dt * (go ? 9 : 14));
   });
   // 큰불에서는 연기가 오른다
   if ((now.puff -= dt) < 0) {
@@ -369,16 +378,16 @@ function draw(dt: number, k: number): void {
   pondView?.draw(frozen() ? 0 : dt, w.ice, w.holes, w.force("rain", "storm"));
   weather.draw(w, frozen() ? 0 : dt, view.x, view.z, fx.land);
   WIND.value.y = 1 + Math.max(w.force("wind") * 1.5, w.force("blizzard") * 1.8, w.force("storm") * 0.8);
-  setFrost(w.seasons && w.snow < 0.2 && w.pouring <= 0 ? Math.max(0, Math.min(1, (3 - w.air()) / 5)) * Math.max(0, Math.min(1, (620 - w.clock) / 120)) : 0);
+  setFrost(!room && w.seasons && w.snow < 0.2 && w.pouring <= 0 ? Math.max(0, Math.min(1, (3 - w.air()) / 5)) * Math.max(0, Math.min(1, (620 - w.clock) / 120)) : 0);
   // 추우면 입김이 나오고, 더우면 땀이 흐른다
   if (w.seasons) for (const q of w.players) if (!q.down && !q.bed && Math.hypot(q.x - view.x, q.z - view.z) < 12) {
     if (q.feels < COLD + 4 && beats(0.45)) fx.breath(q.x - Math.sin(q.yaw) * 0.5, q.y + 1.12, q.z - Math.cos(q.yaw) * 0.5, -Math.sin(q.yaw), -Math.cos(q.yaw));
     if (q.sweat && q.speed > 3 && beats(1.5)) fx.drip(q.x, q.y + 1.6, q.z, 2, 0.5);
   }
   pools.shore = w.ice <= 0.05;
-  drawFilms(w.films, frozen() ? 0 : dt, view.x, view.z, w.force("rain", "storm"));
+  drawFilms(w.films, frozen() ? 0 : dt, view.x, view.z, w.force("rain", "storm"), room);
   // 비가 오면 물건마다 빗물이 흘러내린다
-  if (!frozen() && w.force("rain", "storm") > 0.1 && beats(40)) rills.watch(view.x, view.z), rills.rain(beats(40), fx.land);
+  if (!frozen() && !room && w.force("rain", "storm") > 0.1 && beats(40)) rills.watch(view.x, view.z), rills.rain(beats(40), fx.land);
   rills.draw(w, frozen() ? 0 : dt, fx.land);
   above.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
   pools.draw(renderer, loose, frozen() ? 0 : dt, view.x, view.z);
@@ -390,7 +399,9 @@ function draw(dt: number, k: number): void {
   fx.update(p.still > 0 ? 0 : dt, camera);
   // 메인 화면에서는 농장을 천천히 훑는다
   const t0 = performance.now() / 9000;
-  document.body.classList.contains("titled") ? look(dt, MAP.view.x + Math.sin(t0) * 5, MAP.view.z + Math.cos(t0 * 0.8) * 2.5) : look(dt, x + p.gx * 0.16, z + p.gz * 0.16, y);
+  // 방에서는 방의 가운데로 조금 쏠려 안쪽까지 보인다
+  const [ox, oz] = room ? originOf(area) : [0, 0], lean = room ? [(ox + ROOMS[area].w / 2 - x) * 0.4, (oz + ROOMS[area].d / 2 - z) * 0.4] : [0, 0];
+  document.body.classList.contains("titled") ? look(dt, MAP.view.x + Math.sin(t0) * 5, MAP.view.z + Math.cos(t0 * 0.8) * 2.5) : look(dt, x + p.gx * 0.16 + lean[0], z + p.gz * 0.16 + lean[1], y);
   if (!paused()) (now.since += dt) > 60 && autosave();
   if (!paused() && !p.job) guide.walk(p.speed * dt);
   guide.draw(w, dt, paused() || !now.playing || !ring.hidden);
@@ -456,4 +467,4 @@ function sunk(): [number, string] {
   for (const b of w.bodies) if (b.kind !== "grass" && b.kind !== "dummy" && /* 옮겨 심은 덤불은 헤치고 지나간다 */ b.kind !== "bush" && !b.fix && b.gone <= 0 && !b.by && b.fly <= 0 && b.y + b.h > p.y + 0.27 && b.y < p.y + 1.8) note(RULES.radius + b.r - Math.hypot(b.x - p.x, b.z - p.z), b.kind);
   return [worst, who];
 }
-Object.assign(window, { __play: { weather, shoot: (list: Record<string, Pose>, out: number) => shoot(renderer, list, out), CROPS, fx, sunk, ready, world, stage, controls, gaze, town, store, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (now.turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (now.playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { now.dist = v; }, clashes: () => farm.clashes() } });
+Object.assign(window, { __play: { weather, shoot: (list: Record<string, Pose>, out: number) => shoot(renderer, list, out), CROPS, fx, sunk, ready, world, stage, controls, gaze, town, inside, store, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (now.turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (now.playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { now.dist = v; }, clashes: () => farm.clashes() } });

@@ -247,7 +247,7 @@ export const combat = {
     // 친구는 다치지 않고 한 걸음쯤 밀려난다
     for (const o of this.players) {
       const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
-      if (o === p || o.down || o.bed || p.struck.includes(-o.id) || d > q.reach + RULES.radius || Math.abs(o.y - p.y) > 1 || Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > q.arc / 2 || !this.within(p, o.x, o.z, RULES.radius)) continue;
+      if (o === p || o.down || o.bed || o.sit || p.struck.includes(-o.id) || d > q.reach + RULES.radius || Math.abs(o.y - p.y) > 1 || Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > q.arc / 2 || !this.within(p, o.x, o.z, RULES.radius)) continue;
       p.struck.push(-o.id);
       if (o.act === "none" || o.act === "heat") {
         // 얼음 위에서는 살살 밀어도 미끄러진다

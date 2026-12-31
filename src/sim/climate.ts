@@ -58,7 +58,8 @@ export const climate = {
   },
   /** 그 자리의 온도: 가장 가까운 불 하나와, 물과 얼음의 몫을 더한다. */
   warmth(this: World, x: number, z: number, y = 0): number {
-    const sky = this.air();
+    // 집 안은 한겨울에도 한여름에도 지낼 만하다
+    const sky = this.roofed(x) ? Math.max(18, Math.min(24, this.air())) : this.air();
     let hot = 0, cool = 0;
     const near = (d: number, much: number, ox: number, oz: number) => {
       if (d >= REACH) return 0;
@@ -138,6 +139,6 @@ export const climate = {
   fate(this: World, q: { x: number; z: number; r: number; y?: number; ice?: number }): string {
     const t = this.warmth(q.x, q.z, q.y ?? 0);
     if (q.ice! > 0) return t < COLD ? "미끄럽다. 추워서 녹지 않는다" : "미끄럽다. 천천히 녹고 있다";
-    return t < COLD ? "가장자리부터 얼고 있다" : this.drying(t) <= 0 ? (this.pouring > 0.1 ? "비가 와서 마르지 않는다" : "추워서 마르지 않는다") : this.drying(t) > 1.5 ? "더워서 빨리 마른다" : this.drying(t) < 0.7 ? "서늘해서 천천히 마른다" : "조금씩 마른다";
+    return t < COLD ? "가장자리부터 얼고 있다" : this.drying(t, q.x) <= 0 ? (this.rainAt(q.x) > 0.1 ? "비가 와서 마르지 않는다" : "추워서 마르지 않는다") : this.drying(t) > 1.5 ? "더워서 빨리 마른다" : this.drying(t) < 0.7 ? "서늘해서 천천히 마른다" : "조금씩 마른다";
   },
 };

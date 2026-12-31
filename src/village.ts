@@ -23,25 +23,23 @@ export const FOUNTAIN = { x: SQUARE.x, z: SQUARE.z, r: 1.78, y: 0.5 };
 const slabs: [number, number, number, number][] = [[8, 22, 24, 25], [36, 24, 55, 27], [28, 32, 32, 47], [15, 15, 26, 18], [25, 14, 35, 18], [28, 14, 32, 22], [38, 15, 44, 18], [34, 16, 40, 19], [42, 24, 51, 28], [9, 29, 12, 36], [9, 25, 12, 30], [32, 18, 36, 21], [20, 18, 24, 21], [46, 15, 50, 25]];
 export const paved = (x: number, z: number): boolean => Math.hypot(x - SQUARE.x, z - SQUARE.z) < SQUARE.r || slabs.some(([a, b, c, d]) => x >= a && z >= b && x < c && z < d);
 
-/** 건물: 모델, 자리, 이름, 문 앞의 자리와 거기서 할 일. */
-export interface House { model: string; spot: Spot; name: string; door: [number, number]; about: string }
+/** 건물: 모델, 자리, 이름, 문 앞의 자리. 안은 rooms.ts에 있다. */
+export interface House { model: string; spot: Spot; name: string; door: [number, number] }
 export const HOUSES: House[] = [
-  { model: "town-store", spot: [20.5, 0, 12.2, 0], name: "잡화점", door: [18.9, 15], about: "" },
-  { model: "town-clinic", spot: [30, 0, 11, 0], name: "진료소", door: [30, 13.6], about: "" },
-  { model: "town-temple", spot: [41, 0, 11.2, 0], name: "사원", door: [41, 15.3], about: "조용하다. 종지기가 자리를 비웠다" },
-  { model: "town-inn", spot: [46.6, 0, 21, 0], name: "여관", door: [46.6, 24], about: "손님방을 고치는 중이다. 조금 있으면 문을 연다" },
-  { model: "town-smithy", spot: [8.6, 0, 33, E], name: "대장간", door: [11.2, 31.7], about: "화덕에 불만 지펴 놓았다. 대장장이는 광석을 구하러 갔다" },
-  { model: "town-carpenter", spot: [9.6, 0, 40.4, E], name: "목공소", door: [12.2, 39.3], about: "안에서 톱질 소리가 난다. 아직 주문을 받지 않는다" },
-  { model: "town-museum", spot: [21, 0, 38.2, 0], name: "박물관", door: [21, 42.4], about: "진열장이 텅 비어 있다. 문을 열 준비를 하고 있다" },
-  { model: "town-home-0", spot: [38.4, 0, 38, 0], name: "파란 지붕 집", door: [38.4, 40.6], about: "문이 잠겨 있다" },
-  { model: "town-home-1", spot: [48, 0, 35.4, 0], name: "붉은 지붕 집", door: [49, 38], about: "문이 잠겨 있다" },
-  { model: "town-home-2", spot: [50.6, 0, 12.4, 0], name: "보라 지붕 집", door: [49.9, 15], about: "문이 잠겨 있다" },
+  { model: "town-store", spot: [20.5, 0, 12.2, 0], name: "잡화점", door: [18.9, 15] },
+  { model: "town-clinic", spot: [30, 0, 11, 0], name: "진료소", door: [30, 13.6] },
+  { model: "town-temple", spot: [41, 0, 11.2, 0], name: "사원", door: [41, 15.3] },
+  { model: "town-inn", spot: [46.6, 0, 21, 0], name: "여관", door: [46.6, 24] },
+  { model: "town-smithy", spot: [8.6, 0, 33, E], name: "대장간", door: [11.2, 31.7] },
+  { model: "town-carpenter", spot: [9.6, 0, 40.4, E], name: "목공소", door: [12.2, 39.3] },
+  { model: "town-museum", spot: [21, 0, 38.2, 0], name: "박물관", door: [21, 42.4] },
+  { model: "town-home-0", spot: [38.4, 0, 38, 0], name: "파란 지붕 집", door: [38.4, 40.6] },
+  { model: "town-home-1", spot: [48, 0, 35.4, 0], name: "붉은 지붕 집", door: [49, 38] },
+  { model: "town-home-2", spot: [50.6, 0, 12.4, 0], name: "보라 지붕 집", door: [49.9, 15] },
 ];
-/** 마을 사람. look은 차림의 이름(LOOKS), yaw는 서 있는 쪽이다 (0이면 북쪽, π면 남쪽). */
+/** 거리에 나와 있는 사람. 가게와 집 안에 있는 사람은 rooms.ts에 있다. look은 차림의 이름(LOOKS), yaw는 서 있는 쪽이다 (0이면 북쪽, π면 남쪽). */
 export interface Folk { id: string; name: string; x: number; z: number; yaw: number; shop?: "store" | "clinic"; lines: string[] }
 export const FOLKS: Folk[] = [
-  { id: "helen", name: "헬렌", x: 21.2, z: 15.1, yaw: Math.PI, shop: "store", lines: ["어서 와. 씨앗은 철에 맞는 것만 들여놓아.", "비가 온 다음 날은 물을 주지 않아도 돼.", "광장 게시판도 한번 들여다봐."] },
-  { id: "oscar", name: "오스카", x: 31.9, z: 13.9, yaw: Math.PI, shop: "clinic", lines: ["다친 데가 있으면 보여 주게.", "추운 날에는 따뜻한 것을 먹고 나가게.", "슬라임에게 덮쳤다고? 다음에는 옆으로 구르게."] },
   { id: "hugo", name: "휴고", x: 34.6, z: 30.6, yaw: 0.8, lines: ["분수 물은 산에서 내려온다네.", "남쪽 문은 호수로 가는 길인데, 아직 길을 고치는 중이야.", "자네가 그 농장을 맡은 사람이군."] },
   { id: "nina", name: "니나", x: 25.2, z: 31.2, yaw: -0.9, lines: ["안녕! 농장에 고라니도 와?", "나는 커서 모험가가 될 거야.", "밤에 숲에서 이상한 소리가 났어."] },
 ];
@@ -53,7 +51,6 @@ export const placesOf = (gate: { x: number; z: number }): Place[] => [
   { kind: "road", x: gate.x, z: gate.z, r: 0.9, name: "마을", to: [...rot(10.2, 23.5, 0, 0), -E] },
   { kind: "road", x: AT[0] + 7, z: 23.5, r: 1.1, name: "농장", to: [gate.x - 1.7, gate.z, E] },
   ...FOLKS.map((q): Place => ({ kind: "folk", x: AT[0] + q.x, z: AT[1] + q.z, r: 0.32, name: q.name, id: q.id, ...(q.shop && { shop: q.shop }) })),
-  ...HOUSES.filter((q) => q.about).map((q): Place => ({ kind: "house", x: AT[0] + q.door[0], z: AT[1] + q.door[1], r: 0.45, name: q.name, id: q.model })),
   { kind: "well", x: AT[0] + FOUNTAIN.x, z: AT[1] + FOUNTAIN.z, r: 2.05, name: "분수" },
   ...SEATS.flatMap(([x, , z, r]) => [-0.37, 0.37].map((k): Place => { const fx = Math.sin(r), fz = Math.cos(r); return { kind: "seat", x: AT[0] + x + fz * k, z: AT[1] + z - fx * k, r: 0.3, name: "긴 의자", to: [AT[0] + x + fz * k + fx * 0.72, AT[1] + z - fx * k + fz * 0.72, Math.atan2(-fx, -fz)] }; })),
   { kind: "board", x: AT[0] + 24.4, z: 20.1, r: 0.6, name: "게시판", id: "board" },
@@ -62,7 +59,7 @@ export const placesOf = (gate: { x: number; z: number }): Place[] => [
 ];
 /** 읽을 글. */
 export const NOTES: Record<string, string[]> = {
-  board: ["광장 게시판", "잡화점: 제철 씨앗과 농장 물건을 판다.", "진료소: 다친 사람은 언제든 오시오.", "여관과 대장간은 곧 다시 문을 엽니다.", "남쪽과 동쪽 길은 고치는 중. 돌아가지 말고 기다려 주시오."],
+  board: ["광장 게시판", "잡화점: 제철 씨앗과 농장 물건을 판다.", "진료소: 다친 사람은 언제든 오시오.", "여관, 대장간, 목공소, 박물관, 사원은 누구나 들어와 구경할 수 있습니다.", "남쪽과 동쪽 길은 고치는 중. 돌아가지 말고 기다려 주시오."],
   south: ["호수로 가는 문", "길을 고치는 중이라 닫혀 있다."],
   east: ["바닷가로 가는 문", "길을 고치는 중이라 닫혀 있다."],
 };

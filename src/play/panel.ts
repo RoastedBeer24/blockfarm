@@ -21,7 +21,7 @@ import { dateName, WEATHER } from "../sim/season";
 import { HOT, skyOf, rangeOf } from "../sim/climate";
 import { LETTER } from "./guide";
 import { MAP } from "../maps";
-import { OWN, renderer, modelOf, $, world, bag, at, camera, me, keyOf, put, controls, ZONES, kg, weather, scene, view, now } from "./core";
+import { sky, OWN, renderer, modelOf, $, world, bag, at, camera, me, keyOf, put, controls, ZONES, kg, weather, scene, view, now } from "./core";
 import { options0, usual, ring, aiming, douse, ringMark, setting, pointAt, palm } from "./acts";
 import { booth } from "./room";
 import { book, calendar, setDown, station, shop, store, hint, gear, guide, front, night, paused } from "./flow";
@@ -175,7 +175,7 @@ export function offer(w: World): void {
   put($("#sky"), w.seasons && skyNow(w) !== "sun" ? icon(`w-${skyNow(w)}` as Icon) : "");
   put($("#temp"), w.seasons ? `${Math.round(w.me.feels)}도` : "");
   $("#temp").classList.toggle("cold", w.me.feels < 3), $("#temp").classList.toggle("hot", w.me.feels >= HOT - 2);
-  $("#dial").style.background = `#${(scene.background as THREE.Color).getHexString()}`;
+  $("#dial").style.background = `#${sky.out.getHexString()}`;
 }
 /** 지금 하늘의 모습. 비가 그친 뒤면 맑음이다. 밤낮은 시계의 그림이 따로 알려 준다. */
 const skyNow = (w: World) => { const k = w.today().kind; return w.force(k) > 0 || k === "wind" || k === "heat" ? k : "sun"; };

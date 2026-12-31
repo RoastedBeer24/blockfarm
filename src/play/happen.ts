@@ -9,11 +9,11 @@ import { SKILLS } from "../sim/growth";
 import { ARTS } from "../sim/arts";
 import { JOBS } from "../sim/jobs";
 import { CAN } from "../sim/stuff";
-import { controls, fountain, herd, NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, rills, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now, withEul } from "./core";
+import { area, controls, fountain, herd, NAMES, above, pools, POND, pondView, world, view, me, gels, acting, myself, others, sound, farm, felling, fx, rills, works, weather, keyOf, hero, type Hero, yard, propOf, bag, now, withEul } from "./core";
 import { read } from "./acts";
 import { dress } from "./room";
 import { number, say, peruse } from "./panel";
-import { autosave, net, settleGrass, nightfall, guide } from "./flow";
+import { autosave, net, settleGrass, nightfall, guide, paused } from "./flow";
 import { moving } from "./folk";
 import { rest, fixAt, scarOf, bareNow, LEAVES, SOOT, treeAt, sooty, RIME, gust, FAERIE, HOLY, SPELLS, HUE, rays, growing, wild, sprig, peeked } from "./field";
 
@@ -56,7 +56,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
     acting(p === p0 ? myself : others.get(p.id) ?? myself);
     muted = p !== p0;
     (after.shake = was[0]), (after.pain = was[1]);
-    if (muted && (e.type === "got" || e.type === "spent" || Math.hypot(p.x - p0.x, p.z - p0.z) > 15)) continue;
+    if (muted && (e.type === "got" || e.type === "spent" || (e.type !== "travel" && Math.hypot(p.x - p0.x, p.z - p0.z) > 15))) continue;
     // 어디서 난 일인가: 일곱 칸까지는 그대로 들리고, 멀어질수록 작아져 스물두 칸이면 들리지 않는다. 화면도 그만큼만 흔들린다
     const spot = e.type === "arc" ? { x: e.path[1][0], z: e.path[1][1] } : "x" in e ? e : e.type === "mend" ? w.players.find((q) => q.id === e.target) ?? p : ("target" in e && w.bodies[e.target]) || p;
     sound.near = loudness(spot.x, spot.z);
@@ -278,7 +278,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "many") number(e.x, e.z, `+${e.n}`, "heal", 0.2);
     else if (e.type === "giant") say(`밤사이 큰 작물로 뭉쳤다: ${ITEM[e.crop as Item].name}`, 6);
     else if (e.type === "heavy") say(`너무 무겁다 (${e.mass}kg, ${e.limit}kg까지)`);
-    else if (e.type === "near") sound.cry(e.kind, 0.45), say({ crow: "까마귀 소리가 들린다", gorani: "숲에서 비명 같은 소리가 들린다", boar: "숲에서 거친 콧김 소리가 들린다", bear: "숲에서 낮게 으르렁거리는 소리가 들린다. 불을 피워 두는 것이 좋다" }[e.kind], 5);
+    else if (e.type === "near") area === -1 && (sound.cry(e.kind, 0.45), say({ crow: "까마귀 소리가 들린다", gorani: "숲에서 비명 같은 소리가 들린다", boar: "숲에서 거친 콧김 소리가 들린다", bear: "숲에서 낮게 으르렁거리는 소리가 들린다. 불을 피워 두는 것이 좋다" }[e.kind], 5));
     else if (e.type === "cry") { const b = body(e.target); sound.cry(e.kind, Math.max(0.3, loudness(b.x, b.z))); }
     else if (e.type === "warn") {
       const b = body(e.target), near = loudness(b.x, b.z);
@@ -287,15 +287,15 @@ function advance(w: World, inputs: Map<number, Input>): void {
       const hint = { charge: "멧돼지가 땅을 긁는다. 달려오면 옆으로 피한다", gore: "", maul: "곰이 일어섰다. 뒤로 물러난다", swipe: "곰이 앞발을 든다. 두 번 휘두른다", roar: "곰이 성났다", pounce: "곰이 몸을 낮춘다. 달려와 덮친다" }[e.act];
       if (hint && Math.hypot(b.x - p.x, b.z - p.z) < 8) once(e.target, e.act) && say(hint, 3);
     }
-    else if (e.type === "sat") { const who = w.players.find((q) => q.id === e.who); if (who) sound.lift(); if (e.who === p.id) say("움직이면 일어난다", 2.5); }
+    else if (e.type === "sat") { const who = w.players.find((q) => q.id === e.who); if (who) sound.lift(); if (e.who === w.self) say("움직이면 일어난다", 2.5); }
     else if (e.type === "travel") {
       // 먼 데로 옮겨 갔으니 그 사이를 이어 그리지 않는다
-      const who = w.players.find((q) => q.id === e.who), h = e.who === p.id ? myself : others.get(e.who);
+      const who = w.players.find((q) => q.id === e.who), h = e.who === w.self ? myself : others.get(e.who);
       if (who && h) (h.ox = who.x), (h.oy = who.y), (h.oz = who.z);
-      if (e.who === p.id) (now.veil = 1), view.set(p.x, 0.7, p.z), controls.drop(), sound.creak(true), say(e.name, 3), autosave();
+      if (e.who === w.self) (now.veil = 1), view.set(p.x, 0.7, p.z), controls.drop(), sound.creak(true), say(e.name, 3), autosave();
     }
-    else if (e.type === "bought") { if (e.who === p.id) sound.got(2), say(`${ITEM[e.item].name} ${e.n}개를 샀다. ${e.gold}골드`, 2.5); }
-    else if (e.type === "cured") { if (e.who === p.id) sound.got(2), fx.motes(p.x, p.y + 0.6, p.z, 10, ["#9fe08a", "#d8f5b0"]), say(`말끔히 나았다. ${e.gold}골드`, 3); }
+    else if (e.type === "bought") { if (e.who === w.self) sound.got(2), say(`${ITEM[e.item].name} ${e.n}개를 샀다. ${e.gold}골드`, 2.5); }
+    else if (e.type === "cured") { if (e.who === w.self) sound.got(2), fx.motes(p.x, p.y + 0.6, p.z, 10, ["#9fe08a", "#d8f5b0"]), say(`말끔히 나았다. ${e.gold}골드`, 3); }
     else if (e.type === "rebuilt") { sound.work(), sound.bump(8); for (let k = -2; k <= 2; k++) fx.dust(e.x + k * 0.3, e.z + k * 0.1, 0); if (Math.hypot(e.x - p.x, e.z - p.z) < 8) say(!e.whole ? "상한 돌담을 손봤다" : e.all ? "무너진 돌담을 모두 막았다. 이제 멧돼지와 곰만 들이받으러 온다" : "무너진 돌담을 고쳤다. 이쪽으로는 들어오지 못한다", 5); }
     else if (e.type === "batter") { sound.cry(e.kind, Math.max(0.3, loudness(e.x, e.z))), sound.bump(16); for (let k = -2; k <= 2; k++) fx.dust(e.x + k * 0.3, e.z + k * 0.1, 0); say(`${NAMES[e.kind]}${e.kind === "bear" ? "이" : "가"} 고친 돌담을 ${e.fell ? "들이받아 무너뜨렸다" : "들이받다가 돌아갔다. 돌담이 상했다"}`, 6); }
     else if (e.type === "reel") { const b = body(e.target); fx.motes(b.x, b.y + b.h, b.z, 12, ["#ffe08a", "#fff4cf"]), fx.dust(b.x, b.z, b.y), sound.dull(); if (Math.hypot(b.x - p.x, b.z - p.z) < 9 && once(e.target, "reel")) say(`${NAMES[b.kind]}${b.kind === "bear" ? "이" : "가"} 비틀거린다. 지금이 칠 때다`, 3); }
@@ -430,8 +430,8 @@ function jobDone(deed: keyof typeof JOBS, target: number, w: World, p: Player): 
     const oil = w.bodies[p.hold]?.fill?.liquid === "oil";
     sound.splash(), fx.drip(fx0, 0.8, fz0, 18, 1, 1, oil);
   } else if (deed === "wash") sound.splash(), dabble(fx0, fz0), fx.drip(p.x, p.y + 1.6, p.z, 16, 0.9);
-  else if (deed === "ship") sound.work(), muted || bag.show("ship");
-  else if (deed === "open") sound.work(), peeked.set(target, performance.now() + 1400), muted || bag.show("chest", target);
+  else if (deed === "ship") sound.work(), muted || paused() || bag.show("ship");
+  else if (deed === "open") sound.work(), peeked.set(target, performance.now() + 1400), muted || paused() || bag.show("chest", target);
   else if (deed === "read") sound.lift(), peruse(w, w.bodies[p.job?.target ?? -1] ?? null);
   else if (deed === "sleep") sound.work();
   else if (deed === "cook") sound.hiss(), fx.smoke(x, 0.8, z, 0.5);

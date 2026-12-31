@@ -659,7 +659,7 @@ export const objects = {
   },
   /** 떨어져 있는 것이 불에 닿았는가. 다 타면 재가 되거나 없어진다. */
   toast(this: World, l: Loot): void {
-    const n = NATURE[substance(l.kind)[1]], hot = n.ignite !== undefined && l.kind !== "coal" && l.kind !== "ash" && this.pouring < 0.25 && this.flames.some((q) => q.r > 0.12 && Math.hypot(q.x - l.x, q.z - l.z) < q.r + 0.22 && Math.abs(l.y - this.walls.land(q.x, q.z)) < 0.6 && !this.walls.between(q.x, q.z, l.x, l.z, l.y + 0.95, q.r));
+    const n = NATURE[substance(l.kind)[1]], hot = n.ignite !== undefined && l.kind !== "coal" && l.kind !== "ash" && this.rainAt(l.x) < 0.25 && this.flames.some((q) => q.r > 0.12 && Math.hypot(q.x - l.x, q.z - l.z) < q.r + 0.22 && Math.abs(l.y - this.walls.land(q.x, q.z)) < 0.6 && !this.walls.between(q.x, q.z, l.x, l.z, l.y + 0.95, q.r));
     if (!hot) return void (l.heat && (l.heat = Math.max(0, l.heat - 0.12)));
     l.heat = (l.heat ?? 0) + 0.25;
     const done = l.heat >= n.ignite! * 6;
@@ -699,6 +699,9 @@ export const objects = {
         const k = heavyItem(l.kind) ? 0.35 : 1;
         (l.x += ux * TICK * k), (l.z += uz * TICK * k);
       }
+      // 분수에 떨어진 것은 테두리 밖으로 흘러나온다
+      const tub = l.y < 0.05 && l.vy <= 0 && l.t > 1 && l.t < 1e8 ? this.puddles.find((q) => q.spring && (q.y ?? 0) > 0.2 && Math.hypot(l.x - q.x, l.z - q.z) < q.r + 0.4) : undefined;
+      if (tub) { const a = Math.atan2(l.z - tub.z, l.x - tub.x), d = tub.spring! + 0.72; (l.x = tub.x + Math.cos(a) * d), (l.z = tub.z + Math.sin(a) * d), (l.y = tub.y! + 0.3), (l.vy = 0.6), (l.vx = Math.cos(a)), (l.vz = Math.sin(a)); }
       if (l.t < 0.6) continue;
       // 불길에 닿은 채로 있으면 재질대로 탄다: 섬유와 짚은 금세, 나무는 조금 뒤에, 채소는 한참 뒤에. 숯과 재는 이미 탄 것이다
       if ((this.n + l.id) % 15 === 0 && l.t < 1e8) this.toast(l);

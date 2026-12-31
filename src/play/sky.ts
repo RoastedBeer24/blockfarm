@@ -32,6 +32,17 @@ export class Sky {
   /** 어두운 정도 (0..1). 등불이 이만큼 밝아진다. */
   night = 0;
   constructor(private scene: THREE.Scene, private sun: THREE.DirectionalLight, private hemi: THREE.HemisphereLight) {}
+  /** 바깥의 하늘빛. 방 안에서도 창과 시계는 이 빛깔이다. */
+  readonly out = new THREE.Color();
+  /** 집 안의 빛: 비스듬한 위에서 고르게 들고, 밤에는 등불 빛깔이 된다. 바깥은 어둡다. set 다음에 부른다. */
+  indoors(): void {
+    const n = this.night, mix = (c: THREE.Color, a: string, b: string) => c.copy(A.set(a)).lerp(B.set(b), n);
+    SUN.set(0.34, 0.86, 0.38).normalize();
+    mix(this.sun.color, "#fff1da", "#ffbe7c"), mix(this.hemi.color, "#fff6ea", "#ffd3a0"), mix(this.hemi.groundColor, "#b7a7b4", "#7f6484");
+    (this.sun.intensity = 1.75 - 1.15 * n), (this.hemi.intensity = 2.05 - 0.75 * n);
+    (this.scene.background as THREE.Color).set("#1c1722"), (this.scene.fog as THREE.Fog).color.set("#1c1722");
+    this.tint.value.copy(this.sun.color).multiplyScalar(this.sun.intensity).add(A.copy(this.hemi.color).multiplyScalar(this.hemi.intensity)).multiplyScalar(1 / 4.3);
+  }
   /** minutes는 자정부터 잰 분. 새벽 1시는 1500이다. */
   /** late는 해가 늦게 지는 시간(여름은 +, 겨울은 -), cloud는 흐린 정도, flash는 번개의 번쩍임, white는 눈보라, see는 밤눈(0..1). */
   set(minutes: number, late = 0, cloud = 0, flash = 0, white = 0, see = 0): void {
@@ -65,6 +76,7 @@ export class Sky {
     const fog = this.scene.fog as THREE.Fog;
     (fog.near = 48 - white * 36), (fog.far = 78 - white * 44);
     (this.scene.fog as THREE.Fog).color.copy(this.scene.background as THREE.Color);
+    this.out.copy(this.scene.background as THREE.Color);
     this.night = Math.max(0, Math.min(1, (h - 18.6) / 2.2));
     // 밤눈이 있으면 어두울수록 하늘빛이 밝아지고 푸른 기가 옅어진다
     if (see > 0) (this.hemi.intensity += see * this.night * 1.15), this.hemi.color.lerp(A.set("#e4e2f6"), see * this.night * 0.7), this.hemi.groundColor.lerp(A.set("#a9a4d8"), see * this.night * 0.6);

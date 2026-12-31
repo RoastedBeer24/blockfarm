@@ -6,15 +6,16 @@ import { maxHealth } from "../src/sim/growth";
 import { CROPS } from "../src/sim/crops";
 import { IDLE, type Input, World } from "../src/sim/world";
 import { AT, FOLKS, FOUNTAIN, HOUSES, paved, placesOf, VILLAGE } from "../src/village";
+import { EVERYONE, LAST, outsideRoom, roofed, roomPlaces } from "../src/rooms";
 
 const GATE = { x: 54, z: 20.5 };
 const make = () => {
-  const w = new World({ w: 60, h: 52, span: [AT[0] + 60, 52], tillable: (x: number) => x < 53, high: (x: number, z: number) => x > 80 && VILLAGE.high(x - AT[0], z), blocks: [], gaps: [], edge: { x1: 54, z1: 47 }, places: [{ kind: "door", x: 13, z: 10.5, r: 0.55 }, ...placesOf(GATE)], springs: [{ x: AT[0] + FOUNTAIN.x, z: FOUNTAIN.z, r: 1.6, y: 0.45, liquid: "water" }], seasons: true } as never), p = w.join(1, 20, 24);
+  const w = new World({ w: 60, h: 52, span: [LAST, 52], roofed, tillable: (x: number) => x < 53, high: (x: number, z: number) => roofed(x) ? outsideRoom(x, z) : x > 80 && VILLAGE.high(x - AT[0], z), blocks: [], gaps: [], edge: { x1: 54, z1: 47 }, places: [{ kind: "door", x: 13, z: 10.5, r: 0.55 }, ...placesOf(GATE), ...roomPlaces(null)], springs: [{ x: AT[0] + FOUNTAIN.x, z: FOUNTAIN.z, r: 1.6, y: 0.45, liquid: "water" }], seasons: true } as never), p = w.join(1, 20, 24);
   (w.flowing = false), (w.forced = "sun"), (w.called = w.day);
   return { w, p };
 };
 const T = (w: World, n: number, f: (i: number) => Partial<Input> = () => ({})) => { const out: World["events"] = []; for (let i = 0; i < n; i++) w.tick(new Map(w.players.map((p) => [p.id, { ...IDLE, ...(p.id === 1 ? f(i) : {}) } as Input]))), out.push(...w.events), (w.events = []); return out; };
-const at = (id: string) => FOLKS.find((q) => q.id === id)!;
+const at = (id: string) => { const [x, z] = EVERYONE.find((k) => k.q.id === id)!.at; return { x, z }; };
 
 describe("오가기", () => {
   it("문을 열면 마을로, 서쪽 문을 열면 농장으로 간다", () => {
@@ -38,7 +39,7 @@ describe("오가기", () => {
   });
 });
 describe("가게", () => {
-  const front = (id: string) => { const q = make(), k = at(id); Object.assign(q.p, { x: AT[0] + k.x, z: k.z + 1.2 }); return q; };
+  const front = (id: string) => { const q = make(), k = at(id); Object.assign(q.p, { x: k.x, z: k.z + 1.2 }); return q; };
   it("제철 씨앗을 바로 산다. 돈이 모자라면 살 수 있는 만큼만 산다", () => {
     const { w, p } = front("helen"), g = w.goods(p, "store"), seeds = g.filter((q) => ITEM[q.item].seed); expect(seeds.length).toBeGreaterThan(3), expect(seeds.every((q) => w.grows(ITEM[q.item].seed!))).toBe(true);
     const k = seeds.find((q) => !q.far)!, had = p.bag[k.item]; w.money = k.cost * 3 + 1;
@@ -78,5 +79,5 @@ describe("의자와 분수", () => {
 });
 it("문 앞과 마을 사람의 자리는 낮은 땅이고, 가게 앞은 돌길이다", () => {
   for (const q of [...HOUSES.map((h) => h.door), ...FOLKS.map((f) => [f.x, f.z] as [number, number])]) expect([q, VILLAGE.high(q[0], q[1])]).toEqual([q, false]);
-  for (const id of ["helen", "oscar"]) expect(paved(at(id).x, at(id).z + 1)).toBe(true);
+  for (const id of ["town-store", "town-clinic"]) { const [x, z] = HOUSES.find((h) => h.model === id)!.door; expect([id, paved(x, z + 1)]).toEqual([id, true]); }
 });

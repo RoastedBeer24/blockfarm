@@ -120,7 +120,10 @@ export class Flames {
       (q.at = f), (q.seen = this.t);
     }
     let n = 0, low = 0;
-    for (const [key, q] of this.live) {
+    // 한도를 넘으면 카메라에 가까운 불부터 그린다
+    const live = [...this.live], off = (f: Fire) => (f.x - camera.position.x) ** 2 + (f.z - camera.position.z) ** 2;
+    if (live.length > MOST) live.sort((a, b) => off(a[1].at) - off(b[1].at));
+    for (const [key, q] of live) {
       const gone = this.t - q.seen, f = q.at;
       if (gone > 0) q.grow -= dt / OUT;
       else q.grow = Math.min(1, q.grow + dt / 0.35);

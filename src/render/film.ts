@@ -4,13 +4,14 @@ import * as THREE from "three";
 import type { Film } from "../sim/soak";
 
 const MOST = 8;
-const U = { uFilm: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uFilmTop: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uFilmN: { value: 0 }, uFilmWet: { value: 0 }, uFilmT: { value: 0 } };
+const U = { uFilm: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uFilmTop: { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }, uFilmId: { value: new Array(MOST).fill(0) }, uFilmN: { value: 0 }, uFilmWet: { value: 0 }, uFilmT: { value: 0 } };
 interface Shown { at: Film; k: number; damp: number; /** 옆면을 타고 내려온 길이 (칸). */ down: number }
 const shown = new Map<string, Shown>();
 /** 화면 가까이의 물을 셰이더에 적는다. 붓는 동안 차오르고, 마르면 젖은 빛만 남았다가 사라진다. */
-export function drawFilms(list: Film[], dt: number, x: number, z: number, rain = 0): void {
+export function drawFilms(list: Film[], dt: number, x: number, z: number, rain = 0, roof = false): void {
   // 비가 오면 금세 젖고, 그친 뒤에는 40초쯤에 걸쳐 마른다
   U.uFilmWet.value = Math.max(Math.min(rain > 0.05 ? 1 : 0, U.uFilmWet.value + dt * rain * 0.5), U.uFilmWet.value - dt / 40);
+  if (roof) U.uFilmWet.value = 0;
   U.uFilmT.value += dt;
   const live = new Set<string>();
   for (const f of list) {
@@ -19,9 +20,10 @@ export function drawFilms(list: Film[], dt: number, x: number, z: number, rain =
     shown.set(key, v);
   }
   for (const [key, v] of shown) if (!live.has(key)) (v.k = Math.max(0, v.k - dt * 1.5)), (v.damp -= dt / 14) <= 0 && shown.delete(key);
-  const near = [...shown.values()].sort((a, b) => Math.hypot(a.at.x - x, a.at.z - z) - Math.hypot(b.at.x - x, b.at.z - z)).slice(0, MOST);
+  // 가까운 여덟만 그린다. 아홉째와 자리를 바꿀 때 툭 꺼지지 않게, 여덟째에 가까울수록 옅게 한다
+  const off = (s: Shown) => Math.hypot(s.at.x - x, s.at.z - z), all = [...shown.values()].sort((a, b) => off(a) - off(b)), end = all.length > MOST ? off(all[MOST]) : Infinity, near = all.slice(0, MOST);
   U.uFilmN.value = near.length;
-  near.forEach(({ at, k, damp, down }, i) => (U.uFilm.value[i].set(at.x, at.z, at.r, k), U.uFilmTop.value[i].set(at.y, damp, at.liquid === "oil" ? 1 : 0, down)));
+  near.forEach((s, i) => { const { at, k, damp, down } = s, q = Math.min(1, (end - off(s)) / 1.2); U.uFilm.value[i].set(at.x, at.z, at.r, k * q), (U.uFilmId.value[i] = at.id % 97), U.uFilmTop.value[i].set(at.y, damp * q, at.liquid === "oil" ? 1 : 0, down); });
 }
 export const clearFilms = (): void => (shown.clear(), void (U.uFilmN.value = U.uFilmWet.value = 0));
 /** 재질에 물을 입힌다 (toon의 셰이더에 덧댄다). */
@@ -34,7 +36,7 @@ export function filmed(sh: THREE.WebGLProgramParametersWithUniforms): void {
       vFilm = (modelMatrix * vec4(transformed, 1.0)).xyz;
     #endif`);
   sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-    varying vec3 vFilm; uniform vec4 uFilm[${MOST}], uFilmTop[${MOST}]; uniform int uFilmN; uniform float uFilmT, uFilmWet;
+    varying vec3 vFilm; uniform vec4 uFilm[${MOST}], uFilmTop[${MOST}]; uniform float uFilmId[${MOST}]; uniform int uFilmN; uniform float uFilmT, uFilmWet;
     float grainF(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
     float softF(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(grainF(i), grainF(i + vec2(1, 0)), f.x), mix(grainF(i + vec2(0, 1)), grainF(i + vec2(1, 1)), f.x), f.y); }`)
     .replace("#include <map_fragment>", `#include <map_fragment>
@@ -66,7 +68,7 @@ export function filmed(sh: THREE.WebGLProgramParametersWithUniforms): void {
           }
         } else {
           // 옆면: 줄기마다 흘러내린다
-          float s = floor((abs(upF.x) > abs(upF.z) ? vFilm.z : vFilm.x) * 20.0), own = grainF(vec2(s, float(i) + 3.0)), y = floor(vFilm.y * 24.0) / 24.0;
+          float s = floor((abs(upF.x) > abs(upF.z) ? vFilm.z : vFilm.x) * 20.0), own = grainF(vec2(s, uFilmId[i] + 3.0)), y = floor(vFilm.y * 24.0) / 24.0;
           // 위에서부터 줄기마다 다른 빠르기로 적셔 내려온다
           if (g.x - vFilm.y > g.w * (0.5 + own * 0.9)) continue;
           float streak = step(own, 0.08 + f.w * 0.42);

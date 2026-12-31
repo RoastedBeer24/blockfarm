@@ -11,6 +11,8 @@ import { Felling } from "../render/felling";
 import { Pools } from "./pools";
 import { MAP } from "../maps";
 import { AT, inTown, VILLAGE } from "../village";
+import { originOf, roofed, roomAt } from "../rooms";
+import { Inside } from "../render/inside";
 import { FROM } from "../render/region";
 import { Fountain } from "./fountain";
 import { Streetlamps } from "./streetlamps";
@@ -108,11 +110,21 @@ scene.add(farm.group, plants.group, works.group, felling.group, pools.mesh, abov
 /** 마을. 농장과 같은 세상의 먼 자리에 있다 (village.ts). 시험장에는 없다. */
 export const town = MAP.id === "farm" ? new Farm(true, VILLAGE, true) : null;
 if (town) town.group.position.set(AT[0], 0, AT[1]), (town.group.visible = false), scene.add(town.group);
-/** 지금 마을을 보고 있는가. 지역이 바뀌면 그릴 것과 젖은 자국의 자리를 바꾼다. */
-export function region(x: number): boolean {
-  const on = !!town && inTown(x);
-  if (town && on !== town.group.visible) town.soil(), (town.group.visible = on), (farm.group.visible = plants.group.visible = works.group.visible = felling.group.visible = !on), FROM.value.set(on ? AT[0] : 0, on ? AT[1] : 0), pools.clear(), above.clear(), wipe();
-  return on;
+/** 집과 가게의 안. */
+export const inside = town ? new Inside() : null;
+if (inside) scene.add(inside.group);
+/** 보고 있는 지역: 농장(-1), 마을(-2), 방의 번호. 바뀌면 그릴 것과 젖은 자국의 자리를 바꾼다. */
+export let area = -1;
+export function region(x: number): number {
+  const to = !town ? -1 : roofed(x) ? roomAt(x) : inTown(x) ? -2 : -1;
+  if (!town || to === area) return area;
+  area = to;
+  if (to === -2) town.soil();
+  town.group.visible = to === -2, (farm.group.visible = plants.group.visible = works.group.visible = felling.group.visible = to === -1), inside!.show(to);
+  const [ox, oz] = to >= 0 ? originOf(to) : to === -2 ? AT : [0, 0];
+  FROM.value.set(ox, oz), pools.clear(), above.clear(), wipe(), rills.clear();
+  above.terrain(to >= 0 ? null : to === -2 ? { w: VILLAGE.w, h: VILLAGE.h, at: VILLAGE.high } : { w: W, h: H, at: (a, b) => high(a, b) > 0 });
+  return area;
 }
 export const sky = new Sky(scene, sun, hemi), bag = new BagView();
 TINT.value = sky.tint.value;

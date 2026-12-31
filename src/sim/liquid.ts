@@ -110,9 +110,9 @@ export const liquid = {
     });
   },
   /** 마르는 빠르기. 보통 날이 1이다. */
-  drying(this: World, t: number = this.air()): number {
+  drying(this: World, t: number = this.air(), x = 0): number {
     if (!this.seasons) return 1;
-    if (this.pouring > 0.1 || t < 0) return 0;
+    if (this.rainAt(x) > 0.1 || t < 0) return 0;
     // 17도가 보통이다. 더우면 두 배까지, 서늘하면 절반까지
     return Math.max(0.4, Math.min(2.2, 2 ** ((t - 17) / 13))) * (1 + 0.5 * this.force("wind"));
   },

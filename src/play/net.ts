@@ -29,9 +29,9 @@ export function windows(room: string): Wire {
   ch.onmessage = (e) => wire.onMessage(e.data as Message & Tag);
   return wire;
 }
-/** 사고파는 말과 스킬 끼우기는 한 순간에 하나만 셈하므로, 두 번째부터는 다음 순간으로 넘긴다. */
-function pull(list: Input[]): Input[] {
-  const one = (i: Input) => i.trade || i.fit, first = list.findIndex(one), next = first < 0 ? -1 : list.findIndex((i, n) => n > first && one(i));
+/** 사고파는 말, 스킬 끼우기, 능력치 올리기, 만들기는 한 순간에 하나만 셈하므로, 두 번째부터는 다음 순간으로 넘긴다. */
+export function pull(list: Input[]): Input[] {
+  const one = (i: Input) => i.trade || i.fit || i.raise || i.craft, first = list.findIndex(one), next = first < 0 ? -1 : list.findIndex((i, n) => n > first && one(i));
   return list.splice(0, next < 0 ? list.length : next);
 }
 /** 순간을 놓치지 않게 모은다: 누른 것은 하나라도 있으면 남기고, 이어지는 것은 마지막 것을 쓴다. */

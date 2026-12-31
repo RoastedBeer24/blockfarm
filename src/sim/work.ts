@@ -204,7 +204,7 @@ export const work = {
       // 뜨기는 그릇을 든 채로 하는 하나뿐인 일이다
       const mine = p.hold >= 0 ? this.bodies[p.hold] : this.inBag(p), tub = mine?.fill && this.tub(p, mine);
       if (tub) return { key: "draw", v: 0, spot: tub, target: null, place: { kind: "pool", x: tub.x, z: tub.z, r: tub.r }, list: this.canDraw(p) ? [{ deed: "draw", ok: true, target: null, note: "" }] : [] };
-      const well = this.springs.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1), q = well ?? this.pool(p);
+      const well = this.springs.find((q) => this.runs(q) && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1), q = well ?? this.pool(p);
       return { key: "draw", v: 0, spot: q ?? null, target: null, place: q ? { kind: "pool", x: q.x, z: q.z, r: q.r } : null, list: this.canDraw(p) ? [{ deed: "draw", ok: true, target: null, note: "" }] : [] };
     }
     if (want === "till") {
@@ -265,7 +265,7 @@ export const work = {
       const wet = can && (this.vesselAt(b.x, b.z) === b || (b.state.burn > 0 && b.r < 1)) && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
       if (b.kind === "campfire" || b.kind === "torch") {
         const lit = b.state.burn > 0, v = near(b.x, b.z, b.r, b.kind === "torch" ? 0.9 : 1.4);
-        const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), this.pouring > 0.25 ? "비가 와서 붙지 않는다" : b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), take = lit && grip === "torch" && p.bag.torch > 0 && o("light", b, this.handy(p, "torch")), out = lit && o("snuff", b), pack = !lit && o("stow", b);
+        const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), this.rainAt(b.x) > 0.25 ? "비가 와서 붙지 않는다" : b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), take = lit && grip === "torch" && p.bag.torch > 0 && o("light", b, this.handy(p, "torch")), out = lit && o("snuff", b), pack = !lit && o("stow", b);
         if (b.kind === "torch") put(v, b, [strike, take, lit && o("heat", b), out, pack, wet]);
         else put(v, b, [strike, take, lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), lit && o("craft", b), out, pack, wet]);
       } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), !b.burnt && !b.stump && o("shake", b)]);
@@ -285,7 +285,7 @@ export const work = {
       const v = near(q.x, q.z, q.r, q.kind === "door" ? 0.8 : 1);
       if (q.kind === "well") {
         // 마을의 분수는 추우면 언다
-        const hard = !!q.name && this.ice > 0.3, no = "얼어 있다";
+        const hard = !this.runs(q), no = "얼어 있다";
         put(v, null, [dip && o("draw", null, !hard, no), p.can < CAN && o("fill", null, !hard, no), o("wash", null, !hard, no)], q);
       }
       else if (q.kind === "road") put(v, null, [o("travel", null)], q);
@@ -313,13 +313,17 @@ export const work = {
     const kind = isItem(p.grip) && p.bag[p.grip] > 0 ? ITEM[p.grip].place : undefined, q = kind && KINDS[kind];
     return q?.cap ? ({ ...q, id: -1, kind, fill: { liquid: "water", kg: 0, leak: 0 } } as unknown as Body) : null;
   },
+  /** 얼지 않은 물인가. 이름이 있는 것(마을의 분수)은 추우면 언다. */
+  runs(this: World, q: { name?: string }): boolean {
+    return !q.name || this.ice <= 0.3;
+  },
   /** 우물이나 고인 물, 기름에서 그릇을 채울 수 있는가. 채울 액체를 준다. */
   canDraw(this: World, p: Player): Liquid | null {
     const b = p.hold >= 0 ? this.bodies[p.hold] : this.inBag(p);
     if (!b?.fill || b.fill.kg > b.cap! - 0.5) return null;
     const tub = this.tub(p, b);
     if (tub) return tub.fill!.liquid;
-    if (this.springs.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1 && this.within(p, q.x, q.z, q.r))) return "water";
+    if (this.springs.some((q) => this.runs(q) && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1 && this.within(p, q.x, q.z, q.r))) return "water";
     const q = this.pool(p), l = q && (q.liquid ?? "water");
     return l && (b.fill.kg < 0.5 || b.fill.liquid === l) ? l : null;
   },
