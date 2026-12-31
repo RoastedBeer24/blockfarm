@@ -1,5 +1,6 @@
 // 보관 상자와 작물 도감이 화면에서도 제대로인가 (먼저 빌드한다): F로 열기, 눌러서 옮기기, 닫히는 때, 도감, 뚜껑의 깜빡임.
 //   node tools/chest-check.mjs [사진을 둘 폴더]
+import { light } from "./light.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -11,6 +12,7 @@ let bad = 0;
 const errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, on ? "" : JSON.stringify(more)), on || bad++);
 p.on("pageerror", (e) => errs.push(e.message)), p.on("console", (m) => (m.type() === "error" || m.type() === "warning") && !/GPU stall|GL Driver/.test(m.text()) && errs.push(m.text().slice(0, 160)));
 await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+await light(p);
 const until = (f, t = 6000) => p.waitForFunction(f, null, { timeout: t }).then(() => true, () => false);
 const now = () => p.evaluate(() => { const g = window.__play, w = g.world.now, c = w.bodies[window.box]; return { open: g.bag.open, store: { ...c.store }, carrot: w.me.bag.carrot, stone: w.me.bag.stone, plank: w.me.bag.plank }; });
 const cell = async (k) => (await p.evaluate((k) => window.__play.bag.slots.indexOf(k), k)) + 1;
@@ -36,7 +38,7 @@ await p.waitForTimeout(150), await p.click('#chest [data-thing="carrot"]', { mod
 ok("상자의 것을 누르면 꺼낸다", s.carrot === 1 && s.store.carrot === 4, s);
 await p.waitForTimeout(150), await p.click("#same"), (s = await now());
 ok("같은 것만 모두 넣는다", s.carrot === 0 && s.stone === 0 && s.plank === 4 && s.store.carrot === 5 && s.store.stone === 9, s);
-dir && (await p.waitForTimeout(1500), await p.screenshot({ path: `${dir}/chest.png` }));
+dir && (await light(p, false), await p.waitForTimeout(1500), await p.screenshot({ path: `${dir}/chest.png` }), await light(p));
 const box = await p.evaluate(() => { const q = document.querySelector("#bagwin .win").getBoundingClientRect(); return [q.top, q.bottom, innerHeight]; });
 ok("창이 화면을 벗어나지 않는다", box[0] >= 0 && box[1] <= box[2] + 1, box);
 await p.waitForTimeout(150), await p.click("#empty"), (s = await now());
@@ -59,11 +61,12 @@ await p.hover('#bagbook [data-crop="radish"]'), await p.waitForTimeout(200);
 ok("가리키면 거둔 수를 보인다", (await p.innerText("#bagbook .note")).includes("지금까지 1개 수확"), await p.innerText("#bagbook .note"));
 await p.click('#bagbook [data-season="-1"]'), await p.waitForTimeout(200);
 ok("전체는 208종이다", (await p.locator("#bagbook .pages .slot").count()) === 208);
-dir && (await p.waitForTimeout(6000), await p.screenshot({ path: `${dir}/book.png` }));
+dir && (await light(p, false), await p.waitForTimeout(6000), await p.screenshot({ path: `${dir}/book.png` }), await light(p));
 await p.click("#bagname"), await p.waitForTimeout(100);
 ok("가방 탭으로 돌아온다", await p.evaluate(() => document.querySelector("#bagbook").hidden && !document.querySelector("#grid").hidden));
 await p.click("#close");
 // ---- 네 방향으로 놓고, 닫힌 때와 열린 때와 열리는 가운데의 겹친 면
+await light(p, false);
 const flick = await p.evaluate(async () => {
   const g = window.__play, w = g.world.now, m = w.me, out = [], gl = g.renderer.getContext(), c = gl.canvas, near = g.camera.near, boxes = [];
   g.hold(true);

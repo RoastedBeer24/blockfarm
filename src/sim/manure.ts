@@ -32,6 +32,7 @@ export const manure = {
   canSpread(this: World, k: Item, x: number, z: number): string {
     const b = this.plotAt(x, z), bed = b?.bed ?? "soil";
     if (!b) return "밭에만 준다";
+    if (!b.giant && this.shaded(b.x, b.z)) return "큰 작물이 자리를 차지하고 있다";
     if (b.rich || this.mulchOf(b)) return "이미 거름을 준 밭이다";
     if (b.gone <= 0 && b.dead) return "시든 작물을 먼저 치운다";
     if (!ITEM[k].rich) return bed === "soil" ? "" : "갈아 만든 밭에만 깐다";

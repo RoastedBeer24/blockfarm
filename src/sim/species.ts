@@ -64,7 +64,7 @@ export const powers = {
   /** 앞에 보이는 몬스터. */
   glimpse(this: World, p: Player, yaw: number): Body[] {
     const { reach, arc } = POWERS.faerie;
-    return this.solid.filter((b) => fair(b) && b.gone <= 0 && !b.by && Math.hypot(b.x - p.x, b.z - p.z) < reach + b.r && Math.abs(turnTo(yaw, yawOf(b.x - p.x, b.z - p.z))) < arc / 2 && !this.walls.between(p.x, p.z, b.x, b.z, p.y + 0.9, 0, b.r));
+    return this.solid.filter((b) => fair(b) && b.gone <= 0 && !b.by && away(b, p.x, p.z) < reach + b.r && Math.abs(turnTo(yaw, yawOf(b.x - p.x, b.z - p.z))) < arc / 2 && !this.walls.between(p.x, p.z, b.x, b.z, p.y + 0.9, 0, b.r));
   },
   /** 손이 닿는 사람 가운데 가장 급한 사람. 모두 멀쩡하면 없다. */
   patient(this: World, p: Player): Player | null {
@@ -106,7 +106,7 @@ export const powers = {
   },
   /** 둘레에 불을 옮긴다: 풀과 잎은 바로 붙고, 나무로 된 것은 데워진다. 얼음은 녹고 기름은 타오른다. */
   scald(this: World, x: number, z: number, r: number, y: number): void {
-    const near = (b: Body) => b.gone <= 0 && !b.by && b.y < y + 1.6 && b.y + b.h > y - 0.3 && Math.hypot(b.x - x, b.z - z) < r + b.r && (r < 1 || !this.walls.between(x, z, b.x, b.z, y + 0.9, 0, b.r));
+    const near = (b: Body) => b.gone <= 0 && !b.by && b.y < y + 1.6 && b.y + b.h > y - 0.3 && away(b, x, z) < r + b.r && (r < 1 || !this.walls.between(x, z, b.x, b.z, y + 0.9, 0, b.r));
     for (const b of [...this.solid, ...this.around(x, z, 2)]) {
       if (!near(b)) continue;
       if (b.state.wet > 0) b.state.wet = Math.max(0, b.state.wet - 3);

@@ -128,7 +128,7 @@ export class Controls {
     addEventListener("mouseup", (e) => this.up(`Mouse${e.button}`, e.timeStamp));
     // 화면의 스킬 그림을 눌러도 나간다
     skills.forEach((el, i) => {
-      el.addEventListener("pointerdown", (e) => (e.preventDefault(), e.stopPropagation(), el.setPointerCapture(e.pointerId), this.onWake(), (this.ready = i)));
+      el.addEventListener("pointerdown", (e) => e.button ? void 0 : (e.preventDefault(), e.stopPropagation(), el.setPointerCapture(e.pointerId), this.onWake(), (this.ready = i)));
       el.addEventListener("pointerup", () => this.ready === i && ((this.skill = i), (this.ready = -1)));
     });
   }

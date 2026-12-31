@@ -1,4 +1,5 @@
 // 시험판을 진짜 키보드, 마우스, 터치로 눌러 본다 (먼저 빌드한다). 아티팩트처럼 바깥 요청을 막는다.
+import { light } from "./light.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -18,6 +19,7 @@ async function open(opt) {
   });
   await p.goto(`http://localhost:${PORT}/play.html?yard`);
   await p.evaluate(() => window.__play.ready);
+  await light(p);
   // 메인 화면에서 새로 시작한다
   await p.locator('#menu [data-act="new"]').click();
   await p.locator('#menu [data-act="begin"]').click();
@@ -241,6 +243,7 @@ const pc = async () => {
   });
   ok("벽과 물건을 파고들지 않는다", sunk[0] < 0.08, `가장 깊이 ${sunk[0].toFixed(3)}칸 ${sunk[1]}`);
   // 깜빡임: 카메라의 가까운 면만 바꿔 그려, 보이는 면이 달라진 픽셀을 센다 (tools/flicker.mjs와 같은 방법)
+  await light(p, false);
   const flick = await p.evaluate(() => {
     const g = window.__play, me = g.world.now.players[0], gl = g.renderer.getContext(), c = gl.canvas, near = g.camera.near;
     g.hold(true);

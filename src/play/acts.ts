@@ -288,7 +288,7 @@ export function read(w: World): Input {
     // 들기는 누르는 순간 한다. 이어서 누르고 있어도 바로 던지려 들지 않는다
     controls.cancel();
     const slick = w.solid.find((b) => b.slips && b.gone <= 0 && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 1);
-    (w.nearest(p) || palm(w) || w.players.some((q) => q !== p && q.down && Math.hypot(q.x - p.x, q.z - p.z) < 1.3)) ? (out.grab = true) : say(slick ? "미끄러워서 잡히지 않는다" : "들 만한 것이 앞에 없다");
+    (w.nearest(p) || palm(w) || w.players.some((q) => q !== p && q.down && Math.hypot(q.x - p.x, q.z - p.z) < 1.3)) ? (out.grab = true) : say(slick ? "미끄러워서 잡히지 않는다" : [...w.solid, ...w.around(p.x, p.z, 1)].some((b) => b.gone <= 0 && b.state.burn > 0 && (b.kind === "campfire" || b.fix) && b.kind !== "grass" && Math.hypot(b.x - p.x, b.z - p.z) < b.r + 0.8) ? "타고 있어서 들 수 없다" : "들 만한 것이 앞에 없다");
   }
   aiming = held && grip && (grip.held > TAP || Math.hypot(grip.dx, grip.dy) > 14) ? target(w, grip) : null;
   if (aiming) out.face = aiming.yaw;

@@ -161,7 +161,7 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "chip") sound.creak(e.open), fx.ice(e.x, 0.05, e.z);
     else if (e.type === "level") sound.got(1), fx.sparks(p.x, p.y + 1.2, p.z, 14), say(`${SKILLS.find(([k]) => k === e.skill)![1]} ${e.level}레벨${e.skill === "fight" ? `. 능력치를 1점 올릴 수 있다 (${keyOf("bag")}, 인물)` : ""}${e.arts?.length ? `. 새 스킬: ${e.arts.map((k) => ARTS[k].name).join(", ")} (장비 탭에서 끼운다)` : ""}`, e.arts?.length ? 7 : 5);
     else if (e.type === "wriggle") sound.shove(), say("발버둥 치다 빠져나갔다");
-    else if (e.type === "spark") fx.sparks(e.x, 0.3, e.z, 16), sound.ignite(), !e.ok && say("불똥만 튀었다. 마른 풀이나 짚, 모닥불, 횃불, 기름에 붙는다");
+    else if (e.type === "spark") fx.sparks(e.x, 0.3, e.z, 16), sound.ignite(), !e.ok && say(w.damp > 0 ? "비에 젖어 있어 붙지 않는다. 마르기를 기다린다" : "불똥만 튀었다. 마른 풀이나 짚, 모닥불, 횃불, 기름에 붙는다");
     else if (e.type === "power") e.power === "breath" ? sound.roll() : sound.glow();
     else if (e.type === "puff" && e.ice) { fx.motes(e.x, e.y + 0.2, e.z, 16, RIME); for (let k = 0; k < 3; k++) fx.steam(e.x + Math.cos(k * 2.1) * e.r * 0.5, e.y + 0.1, e.z + Math.sin(k * 2.1) * e.r * 0.5); }
     else if (e.type === "puff") gust(e.x, e.y + 0.1, e.z, e.r), sound.flare(), fx.sparks(e.x, e.y + 0.6, e.z, 8);

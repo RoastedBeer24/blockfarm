@@ -30,12 +30,18 @@ export const sync = {
       if (n > old.length) this.drop(k, p.x, p.z, p.y, n - old.length), (this.loot.at(-1)!.n = n - old.length);
     }
     // 받은 화살을 남에게 주고 나갔으면 다시 들어와도 그만큼 적게 가진다
-    if (p.guest && p.tag && p.outfitted && p.calling && (CLASSES[p.calling].gear as string[]).includes("bow")) this.quiver[p.tag] = Math.min(20, p.bag.arrow);
+    const rest = this.quivered(p);
+    if (rest !== null) this.quiver[p.tag!] = rest;
     this.players = this.players.filter((q) => q !== p);
     // 제 화살을 받고 들어왔으므로 쏜 것도 가지고 나간다
     if (p.outfitted) this.arrows = this.arrows.filter((a) => a.who !== id);
     // 남은 사람이 모두 누워 있으면 다음 순간에 날이 넘어간다. 여기서 넘기면 화면이 모른다
     this.parted = true;
+  },
+  /** 손님에게 남은 시작 화살: 가방의 것과, 쏘아서 아직 땅에 박혀 있는 것. */
+  quivered(this: World, p: Player): number | null {
+    if (!p.guest || !p.tag || !p.outfitted || !p.calling || !(CLASSES[p.calling].gear as string[]).includes("bow")) return null;
+    return Math.min(20, p.bag.arrow + this.arrows.filter((a) => a.who === p.id).length);
   },
   /** 그 사람의 가방에서 들어올 때 받은 것을 뺀 나머지. */
   spares(this: World, p: Player): [Item, number][] {

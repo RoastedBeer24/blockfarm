@@ -217,8 +217,8 @@ export const combat = {
     const q = RULES.shove;
     return this.solid.filter((b) => {
       if (b.gone > 0 || b.by || b.kind === "campfire" || Math.abs(b.y - p.y) > 1) return false;
-      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
-      return d <= q.reach + b.r && (d <= b.r || Math.abs(turnTo(yaw, yawOf(dx, dz))) <= q.arc / 2 + Math.asin(Math.min(1, b.r / d))) && this.within(p, b.x, b.z, b.r, b.y);
+      const [bx, bz] = spine(b, p.x, p.z), dx = bx - p.x, dz = bz - p.z, d = Math.hypot(dx, dz);
+      return d <= q.reach + b.r && (d <= b.r || Math.abs(turnTo(yaw, yawOf(dx, dz))) <= q.arc / 2 + Math.asin(Math.min(1, b.r / d))) && this.within(p, bx, bz, b.r, b.y);
     });
   },
   /** 밀치면 지나갈 길. 실제로 움직이는 셈을 그림자에게 시켜 보므로 벽과 다른 물건에 막히는 것까지 맞는다. */

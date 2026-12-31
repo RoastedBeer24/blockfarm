@@ -251,7 +251,7 @@ export class World {
       return;
     }
     // 자리에서 일어난다
-    if (p.bed && (Math.hypot(i.mx, i.mz) > 0.3 || i.use || i.roll || i.jump || i.grab)) p.bed = false;
+    if (p.bed && (Math.hypot(i.mx, i.mz) > 0.3 || i.use || i.roll || i.jump || i.grab || i.shove || i.skill >= 0 || i.power || (i.deed && i.deed !== "sleep"))) p.bed = false;
     // 누른 것은 멈춘 동안에도 기억한다
     p.grip = i.item;
     if (i.grab) p.mark = i.mark;

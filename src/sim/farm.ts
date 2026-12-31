@@ -254,7 +254,7 @@ export const farm = {
     const guest = this.nightly();
     // 자는 동안 내렸을 비도 밭을 적신다
     const sky = this.today();
-    if (sky.to > this.clock && (sky.kind === "rain" || sky.kind === "storm")) for (const b of this.plots) b.moist = true;
+    if (sky.to > this.clock && (sky.kind === "rain" || sky.kind === "storm")) for (const b of this.plots) (b.moist = true), (b.kept = false);
     this.day++;
     (this.tracks = this.tracks.filter((q) => q.day === this.day - 1)), (this.visit = null);
     this.clock = DAY.from;
@@ -330,7 +330,7 @@ export const farm = {
       rest: { falls: this.falls.map((f) => ({ ...f })), streams: this.streams.map((f) => ({ ...f })), holes: this.holes.map((h) => ({ ...h })), parched: this.parched, cold: n3(p.cold), snug: n3(p.snug), shelved: agedOf(this.shelved) },
       body: { ...p.state }, blades: p.blades.map((s) => ({ ...s })), states,
       // 함께하던 사람이 모은 것은 그 사람이 서 있던 자리에 두고 간 셈으로 적는다
-      loot: [...this.players.slice(1).flatMap((q) => this.spares(q).flatMap(([k, n]) => { const old = (q.worn[k] ?? []).slice(0, n); return [...old.map((v) => [k, n3(q.x), n3(q.z), [...v], 1]), ...(n > old.length ? [[k, n3(q.x), n3(q.z), null, n - old.length]] : [])] as NonNullable<Save["loot"]>; })), ...this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n || l.y > this.walls.land(l.x, l.z) + 0.05 ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1, n3(l.y)] : [l.kind, n3(l.x), n3(l.z)]) as NonNullable<Save["loot"]>[number]), ...this.arrows.filter((a) => !a.burn).map((a) => ["arrow", n3(a.x), n3(a.z)] as NonNullable<Save["loot"]>[number])],
+      loot: [...this.players.slice(1).flatMap((q) => this.spares(q).flatMap(([k, n]) => { const old = (q.worn[k] ?? []).slice(0, n); return [...old.map((v) => [k, n3(q.x), n3(q.z), [...v], 1]), ...(n > old.length ? [[k, n3(q.x), n3(q.z), null, n - old.length]] : [])] as NonNullable<Save["loot"]>; })), ...this.loot.filter((l) => l.t < 1e8).map((l) => (l.old || l.n || l.y > this.walls.land(l.x, l.z) + 0.05 ? [l.kind, n3(l.x), n3(l.z), l.old ?? null, l.n ?? 1, n3(l.y)] : [l.kind, n3(l.x), n3(l.z)]) as NonNullable<Save["loot"]>[number]), ...this.arrows.filter((a) => !a.burn && !this.players.some((q) => q.id === a.who && this.quivered(q) !== null)).map((a) => ["arrow", n3(a.x), n3(a.z)] as NonNullable<Save["loot"]>[number])],
       // 물건 위에 얹혀 있던 물은 그 발치에 고인 셈으로 적는다
       puddles: [...this.puddles.map(({ id: _id, ...q }) => q), ...this.films.filter((f) => f.kg > 0.05 && this.bodies[f.id]).map((f) => ({ x: n3(this.bodies[f.id].x), z: n3(this.bodies[f.id].z), y: this.walls.land(this.bodies[f.id].x, this.bodies[f.id].z), r: spread(f.kg), t: LIQUIDS[f.liquid].keep, liquid: f.liquid, vx: 0, vz: 0 }))],
       self: selfOf(p), used: [p.used ?? 0, p.gritted ? 1 : 0], stats: { ...p.stats }, skills: { ...p.skills }, points: p.points, sets: structuredClone(p.sets), taught: [...(p.taught ?? [])], own: [...(p.own ?? [])], shield: !!p.shield, board: p.board, unarmed: p.unarmed, outfitted: p.outfitted,
@@ -341,7 +341,8 @@ export const farm = {
       made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, ...(b.gone > 0 ? { gone: b.until, x: n3(b.homeX), y: n3(b.homeY), z: n3(b.homeZ), left: 0 } : { x: n3(b.x), y: n3(b.by ? this.walls.land(b.x, b.z) : b.y), z: n3(b.z), left: b.hp > 1e6 ? 0 : b.left }), fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }), turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }), ...(b.kind === "bit" && b.worn && { worn: agedOf(b.worn) }) })),
       tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0, b.brew?.map((q) => [...q])]), floors: { ...this.floors },
       herd: this.solid.filter((b) => b.life && !wild(b) && !b.life.raid && b.gone <= 0).map((b) => [b.kind, n3(b.x), n3(b.z), Math.max(1, Math.round(b.left)), b.life!.zone]),
-      quiver: { ...this.quiver }, called: this.called, spoiled: this.spoiled, tracks: this.tracks.map((q) => ({ ...q })),
+      // 아직 있는 손님의 화살도 지금 나간 셈으로 적는다
+      quiver: { ...this.quiver, ...Object.fromEntries(this.players.map((q) => [q.tag, this.quivered(q)]).filter(([, n]) => n !== null)) }, called: this.called, spoiled: this.spoiled, tracks: this.tracks.map((q) => ({ ...q })),
       worn: agedOf(p.worn), book: { ...this.book },
       // 들고 있던 것은 발밑에 내려놓은 셈으로 적는다
       props: this.loose().map((b) => ({ gone: b.gone > 0 ? 1 : 0, until: b.until ?? 0, x: n3(b.x), y: n3(b.by ? this.walls.land(b.x, b.z) : b.y), z: n3(b.z), left: b.left, fuel: b.fuel, burn: n3(b.state.burn), fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }) })),

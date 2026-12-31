@@ -9,7 +9,7 @@ import { SCORCH } from "./climate";
 import { spread, weigh } from "./liquid";
 import { refreshed } from "./species";
 import { WOODS } from "./woods";
-import { type Body, nameOf, level, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
+import { away, type Body, nameOf, level, type Player, type Puddle, RULES, safe, type Spot, TICK } from "./types";
 import type { World } from "./world";
 /**
  * 불이 타는 자리: 그 가운데와, 밑에서 얼마나 위에서 타는가(low). 물은 이 높이까지 닿아야 끈다.
@@ -57,7 +57,7 @@ export const elements = {
         for (const o of [...this.solid, ...this.players]) if (!seen.has(o) && level(q, o.y) && Math.hypot(o.x - q.x, o.z - q.z) < q.r + 0.2 && !("gem" in o && o.gem)) this.jolt(o, queue, go(o, o.x, o.z), true);
       }
       for (const b of this.solid) if (first && b.mat === "leaf" && b.gone <= 0 && !b.by && b.state.wet <= 0 && Math.hypot(b.x - a.x, b.z - a.z) < 1.1 + b.r) this.kindle(b);
-      for (const b of this.solid) if (!seen.has(b) && b.gone <= 0 && !b.by && !b.gem && (first || b.state.wet > 0) && Math.hypot(b.x - a.x, b.z - a.z) < reach + b.r && !this.walls.between(a.x, a.z, b.x, b.z, this.walls.land(a.x, a.z) + 1, 0, b.r)) this.jolt(b, queue, go(b, b.x, b.z), b.state.wet > 0);
+      for (const b of this.solid) if (!seen.has(b) && b.gone <= 0 && !b.by && !b.gem && (first || b.state.wet > 0) && away(b, a.x, a.z) < reach + b.r && !this.walls.between(a.x, a.z, b.x, b.z, this.walls.land(a.x, a.z) + 1, 0, b.r)) this.jolt(b, queue, go(b, b.x, b.z), b.state.wet > 0);
       for (const p of this.players) if (!seen.has(p) && Math.hypot(p.x - a.x, p.z - a.z) < reach && !this.walls.between(a.x, a.z, p.x, p.z, this.walls.land(a.x, a.z) + 1)) {
         const wet = p.state.wet > 0 || !!wetAt(p.x, p.z);
         if (wet || (first && p.id !== by)) this.jolt(p, queue, go(p, p.x, p.z), wet);
@@ -82,7 +82,7 @@ export const elements = {
   frost(this: World, x: number, z: number, r: number, by = 0): void {
     this.events.push({ type: "frost", x, z, r });
     const tell = (what: "body" | "player" | "blade", id: number, c: Change) => c && this.events.push({ type: "change", what, id, change: c });
-    for (const b of [...this.solid, ...this.around(x, z, 3)]) if (b.gone <= 0 && !b.by && !b.gem && Math.hypot(b.x - x, b.z - z) < r + b.r * 0.5 && !this.walls.between(x, z, b.x, b.z, this.walls.land(x, z) + 0.9, 0, b.r)) {
+    for (const b of [...this.solid, ...this.around(x, z, 3)]) if (b.gone <= 0 && !b.by && !b.gem && away(b, x, z) < r + b.r * 0.5 && !this.walls.between(x, z, b.x, b.z, this.walls.land(x, z) + 0.9, 0, b.r)) {
       const was = b.state.burn;
       if (b.life?.soak === "oil") b.life.full *= 0.5;
       const c = chill(b.state, b.life?.soak === "water" ? 7 : 4);
@@ -114,8 +114,8 @@ export const elements = {
     const q = this.puddles.find((k) => k.liquid === "oil" && Math.hypot(k.x - x, k.z - z) < k.r + 0.2);
     if (q) this.flare(q);
     for (const o of [...this.solid, ...this.around(x, z, 3)]) {
-      const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1;
-      if (o.gone > 0 || d > r + o.r || this.walls.between(x, z, o.x, o.z, b.y + 1, 0, o.r)) continue;
+      const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1, near = away(o, x, z);
+      if (o.gone > 0 || near > r + o.r || this.walls.between(x, z, o.x, o.z, b.y + 1, 0, o.r)) continue;
       if (o.by) {
         // 들고 있던 기름통에도 불이 옮는다
         if (o.fill?.liquid === "oil" && o.fill.kg > 1) o.state.burn = 8;
@@ -233,7 +233,7 @@ export const elements = {
     for (const f of fires) {
       const me = f.me as Body, t = dt * f.k;
       for (const b of this.solid) if (b !== me && b.gone <= 0 && f.y < b.y + b.h + (b.fire ? 1 : 0.75) && b.y < f.y + (f.r > 1 ? 2 : 1.1)) {
-        const k = heat(Math.hypot(b.x - f.x, b.z - f.z) - b.r - f.r, 0.36);
+        const k = heat(away(b, f.x, f.z) - b.r - f.r, 0.36);
         if (k && !shut(f, b.x, b.z, b.y, b.r)) this.feed(b, t * k);
       }
       for (const b of this.around(f.x, f.z, f.r > 1 ? 3 : 2)) {

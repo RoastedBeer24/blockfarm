@@ -146,20 +146,22 @@ export const objects = {
     return far;
   },
   /** 앞에 있는 들 만한 것. */
-  nearest(this: World, p: Player): Body | null {
+  nearest(this: World, p: Player, skip: Body[] = []): Body | null {
     let best: Body | null = null, score = 1.25;
     for (const b of [...this.solid, ...this.around(p.x, p.z, 2)]) {
-      if (!this.graspable(b) || Math.abs(b.y - p.y) > 0.9 || this.underfoot(p, b)) continue;
+      if (!this.graspable(b) || Math.abs(b.y - p.y) > 0.9 || this.underfoot(p, b) || skip.includes(b)) continue;
       // 지은 것은 똑바로 바라볼 때만 잡힌다
       if (isTile(b) && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) > 0.7) continue;
       const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) - b.r, s = d + Math.abs(turnTo(p.yaw, yawOf(dx, dz))) * 0.22;
       if (d < 0.8 && s < score && this.within(p, b.x, b.z, b.r, b.y)) (score = s), (best = b);
     }
     // 쌓여 있으면 손이 닿는 맨 위의 것부터 든다
+    const first = best;
     for (let k = 0; best && k < 3; k++) {
       const low: Body = best, top = this.solid.find((o) => o.gone <= 0 && !o.by && !o.fixed && !o.life && o.y > low.y && o.y - p.y < 1.6 && this.restsOn(o) === low);
       if (!top || best.fix) break;
-      if (this.underfoot(p, top)) return null;
+      // 제가 딛고 선 더미는 빼고 다음 것을 찾는다
+      if (this.underfoot(p, top)) return skip.length < 3 ? this.nearest(p, [...skip, first!]) : null;
       best = top;
     }
     return best;

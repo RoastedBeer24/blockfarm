@@ -75,7 +75,7 @@ const CAST: Partial<Record<ArtId, (w: World, p: Player, m: Blow, n: number) => v
     w.events.push({ type: "wave", who: p.id, r: m.reach, arc: m.arc });
     const [fx, fz] = dirOf(p.yaw);
     for (const b of w.solid) {
-      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz) || 1;
+      const dx = b.x - p.x, dz = b.z - p.z, d = away(b, p.x, p.z) || 1;
       if (b.gone > 0 || b.by || Math.abs(b.y - p.y) > 1.2 || d > m.reach + b.r || Math.abs(turnTo(p.yaw, yawOf(dx, dz))) > m.arc / 2 + 0.2 || w.walls.between(p.x, p.z, b.x, b.z, p.y + 0.9, 0, b.r)) continue;
       // 소리에 언 것과 도자기는 깨지고, 몬스터는 비틀거린다
       if (b.state.ice! > 0) w.shatter(b);

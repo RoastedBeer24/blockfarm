@@ -241,7 +241,7 @@ export function enterView(w: World): void {
   void dress();
   controls.drop();
 }
-controls.onBag = () => (front.open || (world.now?.me.down && !night) ? 0 : !$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : night ? endNight() : (controls.drop(), bag.show(bag.open ? "" : "bag")));
+controls.onBag = () => (front.open || (world.now?.me.down && !night && !bag.open) ? 0 : !$("#letter").hidden ? ($("#letter").hidden = true) : shop.at && shop.at !== "hand" ? shop.show(null) : station.at ? station.show(null) : night ? endNight() : (controls.drop(), bag.show(bag.open ? "" : "bag")));
 /** 하던 것을 모두 내려놓는다: 연 창, 겨누던 것, 시키려던 일. 밤이 지나거나, 쓰러지거나, 다른 세상으로 갈 때. */
 export function setDown(): void {
   now.lining = null;

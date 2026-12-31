@@ -103,11 +103,9 @@ function pin(el: HTMLElement, x: number, y: number, z: number, other: HTMLElemen
   el.style.transform = `translate(${cx}px, ${by}px) translate(-50%, -100%) scale(${HUD.k})`;
 }
 export function offer(w: World): void {
-  // 쓰러졌거나 누워 있으면 할 수 있는 일이 없다
-  if (w.me.down || w.me.bed) { mark = null; for (const q of ["#offer", "#focus", "#grabtag"]) $(q).hidden = true; return; }
-  const p = w.me, held = p.hold >= 0 ? w.bodies[p.hold] : null, hot = p.blade.hot, act = keyOf("act"), o = held ? null : options0(w), best = o && usual(o);
+  const p = w.me, held = p.hold >= 0 ? w.bodies[p.hold] : null, out = !!p.down || !!p.bed, hot = p.blade.hot, act = keyOf("act"), o = held || out ? null : options0(w), best = o && usual(o);
   let html = "";
-  const full = (held?.fill?.kg ?? 0) > 0.5, lift = keyOf("grab"), able = !held && !p.tow && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") ? w.nearest(p) : null, how = able ? w.grasp(p, able) : "", grabs = how ? able : null, verb = able && isTile(able) ? "뽑아서 가방에" : how === "haul" ? "끌기" : how === "pull" ? "뽑아 들기" : "들기";
+  const full = (held?.fill?.kg ?? 0) > 0.5, lift = keyOf("grab"), able = !held && !out && !p.tow && ring.hidden && !p.air && (p.act === "none" || p.act === "heat") ? w.nearest(p) : null, how = able ? w.grasp(p, able) : "", grabs = how ? able : null, verb = able && isTile(able) ? "뽑아서 가방에" : how === "haul" ? "끌기" : how === "pull" ? "뽑아 들기" : "들기";
   if (aiming && held) html = aiming.pour ? `${icon("pour")}떼면 붓는다` : `${icon("throw")}떼면 던진다 <b>${aiming.far.toFixed(1)}칸</b> (${w.castFar(p, held).toFixed(0)}칸까지)`;
   else if (held && douse(w)) html = `<b>${act}</b>${icon("pour")}톡 눌러 몸의 불 끄기`;
   else if (held) html = `${w.canDraw(p) ? `<b>${act}</b>${icon("draw")}톡 눌러 뜨기` : w.packable(held) === "" ? `<b>${act}</b>${icon("stow")}톡 눌러 가방에 넣기` : ""}${full ? `<b>${act}</b>${icon("pour")}누른 채 끌어 붓기` : ""}<b>${lift}</b>${icon("put")}톡 눌러 놓기${held.fixed ? "" : `${icon("throw")}누른 채 끌어 던지기`}${held.mass > 1 && !full ? `<b>${keyName(options.bind.use[0])}</b>${icon("shove")}내려치기` : ""}`;
@@ -155,6 +153,8 @@ export function offer(w: World): void {
   if (small && !html && p.act === "none" && !ITEM[small].seed) put($("#offer"), `<b>${lift}</b>${icon("lift")}${ITEM[small].name} 쥐기`), ($("#offer").hidden = !ring.hidden);
   if (put1 && !html && p.act === "none") put($("#offer"), `${able || !w.handy(p, put1) ? "" : `<b>${lift}</b>${icon("lift")}꺼내 들기`}<b>${keyOf("skill3")}</b>돌리기`), ($("#offer").hidden = !ring.hidden);
   bag.draw(w), book.draw(w), calendar.draw(w), develop();
+  // 쓰러졌거나 누워 있으면 할 수 있는 일이 없다. 시계와 창은 그대로 흐른다
+  if (out) { mark = null; for (const q of ["#offer", "#focus", "#grabtag"]) $(q).hidden = true; }
   if (!!w.me.down !== now.wasDown && (now.wasDown = !!w.me.down)) setDown();
   station.draw(w);
   gateway(w);
