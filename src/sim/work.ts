@@ -148,7 +148,7 @@ export const work = {
     const got = this.springs.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < k.r + 1) ? want : this.ladle(p.x, p.z, p.y, 0.8, from, want);
     this.fillTo(b, b.fill!.kg + got, from);
   },
-  /** 출하 상자에 넣거나 씨앗을 주문한다. 값은 다음 날 아침에 셈한다. */
+  /** 출하 상자에 넣고 꺼내기, 버리기, 떨구기. 출하한 값은 다음 날 아침에 셈한다. 사는 것은 마을 가게(market.ts)에서만 한다. */
   trade(this: World, p: Player, t: NonNullable<Input["trade"]>): void {
     if (t.box !== undefined) return this.chestTrade(p, t);
     if (t.shop) return this.shopTrade(p, t);
@@ -185,14 +185,6 @@ export const work = {
       const l = this.shelved[t.back], n = this.shipped[t.back] ?? 0;
       if (l && l.length > n) (p.worn[t.back] ??= []).push(...l.splice(n));
     }
-    if (t.undo && (this.ordered[t.undo] ?? 0) > 0) {
-      this.ordered[t.undo]!--, (this.money += ITEM[t.undo].cost!);
-      // 제가 한 주문부터 거둔다
-      const last = (mine: boolean) => this.orders.reduce((a, [who, k], i) => (k === t.undo && (!mine || who === p.id) ? i : a), -1), at = last(true) >= 0 ? last(true) : last(false);
-      if (at >= 0) this.orders.splice(at, 1);
-    }
-    const crop = t.buy && ITEM[t.buy].seed, cost = crop && this.grows(crop) && levelOf(p.skills.farm) >= CROPS[crop].level ? ITEM[t.buy!].cost : 0;
-    if (cost && this.money >= cost) (this.money -= cost), (this.ordered[t.buy!] = (this.ordered[t.buy!] ?? 0) + 1), this.orders.push([p.id, t.buy!]);
   },
   /** 손이 닿는 만큼 당긴 자리. 가리킨 곳이 없으면 바로 앞이다. */
   reachable(p: Player, at: [number, number] | null): [number, number] {

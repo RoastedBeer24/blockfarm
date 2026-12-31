@@ -146,8 +146,7 @@ describe("심고 기르고 거둔다", () => {
     expect(f.print()).toBe(w.print());
   });
   it("레벨이 모자라거나 철이 아닌 씨앗은 살 수 없다", () => {
-    const w = land(1), buy = (k: Item) => { const m = w.money; w.trade(w.me, { buy: k }); return w.money < m; };
-    w.money = 5000;
+    const w = land(1), buy = (k: Item) => w.goods(w.me, "store").some((g) => g.item === k && !g.far);
     expect([buy("seedCarrot"), buy("seedTomato"), buy("seedWasabi")]).toEqual([true, false, false]);
     w.me.skills.farm = 1e6;
     expect(buy("seedWasabi")).toBe(true);

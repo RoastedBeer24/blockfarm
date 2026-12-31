@@ -129,7 +129,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
         if (r.clock) w0.clock = r.clock;
         if (r.can) { for (const b of w0.bodies) if (b.fix?.name === "carrot") b.grown = 0.5; g.bag.pick(5); }
         if (r.open || r.dawn) Object.assign(me.bag, { carrot: 6, tomato: 2, gel: 4, core: 1, plank: 9, roast: 1 }), Object.assign(w0.shipped, { cabbage: 3, sunflower: 2 });
-        if (r.dawn) Object.assign(w0.ordered, { seedTomato: 2, seedCabbage: 1 });
+        if (r.dawn) ;
         if (r.state) Object.assign(me, { health: 62, stamina: 70 }), (me.state.wet = 5), (me.blade.hot = 9);
         if (r.grow) w0.plots.forEach((b, i) => (w0.raise(b, ["carrot", "tomato", "cabbage", "sunflower"][Math.floor(b.z) % 4], (Math.floor(b.x) - 11) / 6), (b.moist = Math.floor(b.x) % 3 === 0)));
         if (r.empty) me.can = 0;

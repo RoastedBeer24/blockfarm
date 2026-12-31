@@ -78,10 +78,10 @@ export interface Input {
   /** 손에 든 연장 (TOOLS의 차례). null이면 그대로. */
   wield: number | null;
   /** 출하하거나 살 것. */
-  /** sell은 상자에 넣고, back은 도로 꺼내고, buy는 씨앗을 주문하고, undo는 주문을 무른다. all이면 있는 대로 모두. */
+  /** sell은 상자에 넣고, back은 도로 꺼낸다. buy는 shop의 가게에서 산다. all이면 있는 대로 모두. */
   /** toss는 하나를 바닥에 내던진다. */
   /** trash는 쓰레기통에 버리고(all이면 모두), restore는 마지막에 버린 것을 도로 꺼낸다. */
-  trade: { toss?: Item; trash?: Item; restore?: boolean; sell?: Item; back?: Item; buy?: Item; undo?: Item; all?: boolean;
+  trade: { toss?: Item; trash?: Item; restore?: boolean; sell?: Item; back?: Item; buy?: Item; all?: boolean;
     /** 보관 상자(box는 몸의 번호): 넣기, 꺼내기, 같은 것 모두 넣기, 모두 꺼내기. */
     /** 마을 가게에서 바로 사기(n개)와, 진료소에서 치료받기. */
     shop?: ShopId; n?: number; cure?: boolean;

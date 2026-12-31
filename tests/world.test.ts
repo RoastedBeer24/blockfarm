@@ -446,7 +446,7 @@ describe("하루", () => {
     expect(w.money).toBe(270);
     expect(Math.hypot(p.x - 5, p.z - 5)).toBeLessThan(1.2);
   });
-  it("자면 출하한 것이 돈이 되고, 주문한 씨앗이 오고, 부서진 것이 돌아온다", () => {
+  it("자면 출하한 것이 돈이 되고, 부서진 것이 돌아온다", () => {
     const w = farm(), p = w.join(1, 5, 5.6), b = w.add("crate", 15, 15);
     b.left = 0.1;
     b.state.burn = 5;
@@ -454,10 +454,10 @@ describe("하루", () => {
     expect(b.gone).toBeGreaterThan(0);
     p.bag.carrot = 3;
     p.yaw = 0;
-    const seed = p.bag.seedCarrot, e = run(w, 1, (n) => ({ trade: n === 0 ? { sell: "carrot", all: true } : n === 1 ? { buy: "seedCarrot" } : null, deed: n === 5 ? "sleep" : null }));
+    const seed = p.bag.seedCarrot, e = run(w, 1, (n) => ({ trade: n === 0 ? { sell: "carrot", all: true } : null, deed: n === 5 ? "sleep" : null }));
     expect(e.some((q) => q.type === "dawn" && q.why === "sleep")).toBe(true);
-    expect(w.money).toBe(300 - 20 + 105);
-    expect(p.bag.seedCarrot).toBe(seed + 1);
+    expect(w.money).toBe(300 + 105);
+    expect(p.bag.seedCarrot).toBe(seed);
     expect(b.gone).toBe(0);
   });
   it("괭이로 일궈 심고, 저장하면 밭째로 되살아난다", () => {
@@ -594,7 +594,7 @@ describe("하루", () => {
     c.w.shake(c.tree, 1, 0, 0);
     expect(c.w.loot).toHaveLength(1);
   });
-  it("떨어진 것은 주울 때까지 남고, 출하와 주문은 무를 수 있다", () => {
+  it("떨어진 것은 주울 때까지 남고, 출하는 무를 수 있다", () => {
     const w = farm(), p = w.join(1, 15, 15);
     w.drop("stone", 25, 25);
     run(w, 100);
@@ -602,8 +602,8 @@ describe("하루", () => {
     p.bag.carrot = 3;
     run(w, 0.1, (n) => ({ trade: n === 0 ? { sell: "carrot" } : null }));
     expect([p.bag.carrot, w.shipped.carrot]).toEqual([2, 1]);
-    run(w, 0.1, (n) => ({ trade: n === 0 ? { back: "carrot" } : n === 1 ? { buy: "seedCarrot" } : n === 2 ? { undo: "seedCarrot" } : null }));
-    expect([p.bag.carrot, w.shipped.carrot, w.money, w.ordered.seedCarrot]).toEqual([3, 0, 300, 0]);
+    run(w, 0.1, (n) => ({ trade: n === 0 ? { back: "carrot" } : null }));
+    expect([p.bag.carrot, w.shipped.carrot, w.money]).toEqual([3, 0, 300]);
   });
   it("물건마다 타는 빠르기가 다르고, 물 준 밭은 불이 잘 번지지 않는다", () => {
     const time = (kind: Kind) => {

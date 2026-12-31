@@ -1,4 +1,4 @@
-// 손님이 제 창의 단추로 하는 일이 방장의 세상에서도 그대로 되는가 (먼저 빌드한다): 요리, 만들기, 출하, 주문, 떨구기, 능력치, 잠자기, 아침.
+// 손님이 제 창의 단추로 하는 일이 방장의 세상에서도 그대로 되는가 (먼저 빌드한다): 요리, 만들기, 출하, 떨구기, 능력치, 잠자기, 아침.
 //   node tools/guest-check.mjs
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -50,8 +50,8 @@ ok(`만들기(${made}): 재료가 줄고 두 창이 같다`, !!made && same(s) &
 await c.evaluate(() => { const g = window.__play; g.bag.show("ship"); });
 await c.waitForTimeout(200);
 await c.evaluate(() => { const g = window.__play, i = g.bag.slots.indexOf("carrot"), e = document.querySelectorAll("#grid .slot")[i], q = e.getBoundingClientRect(); e.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, clientX: q.x + 5, clientY: q.y + 5, pointerId: 1 })); });
-await c.waitForTimeout(500), await press('#toseed'), await c.waitForTimeout(500), await press('#seeds [data-kind="all"]'), await c.waitForTimeout(500), await press('#seeds [data-k="seedCarrot"]'), await c.waitForTimeout(500), (s = await both());
-ok("출하와 주문: 돈과 상자가 함께 바뀐다", same(s) && s[0].shipped.carrot === 1 && s[0].bag.carrot === 3 && s[0].money === 480, JSON.stringify([s[0].shipped, s[0].money, s[0].bag.carrot]));
+await c.waitForTimeout(500), (s = await both());
+ok("출하: 가방과 상자가 함께 바뀐다", same(s) && s[0].shipped.carrot === 1 && s[0].bag.carrot === 3 && s[0].money === 500, JSON.stringify([s[0].shipped, s[0].money, s[0].bag.carrot]));
 // 보관 상자: 손님이 F로 열어 넣고 꺼낸다
 await set(() => { const w = window.__play.world.now, m = w.players.find((q) => q.id === 2); for (const q of w.solid) if (q.made && q.kind === "chest") w.lose(q, "harvest"); // 곁에 다른 볼일이 없는 빈자리
   for (let i = 0, x = 0, z = 0; i < 400; i++) if (((x = 6 + (i % 20)), (z = 8 + Math.floor(i / 20))), !w.solid.some((o) => o.gone <= 0 && Math.hypot(o.x - x, o.z - z) < 2.5) && !w.around(x, z, 3).some((o) => o.gone <= 0 && o.kind !== "grass" && Math.hypot(o.x - x, o.z - z) < 2) && !w.places.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2) && !w.puddles.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2) && w.walls.land(x, z) === 0) { w.build("chest", x, z), (m.x = x), (m.z = z - 0.85), (m.y = 0), (m.yaw = Math.PI); break; } });
@@ -76,13 +76,11 @@ await c.keyboard.press("Escape"), await c.waitForTimeout(150);
 const door = () => { const w = window.__play.world.now; for (const m of w.players) ([m.x, m.z] = w.walls.settle(8 + (m.id - 1) * 0.6, 10.1, 0.45, 0, 1.8)), (m.y = 0), (m.yaw = 0); };
 await set(door), await c.bringToFront(), await c.keyboard.press("KeyF", { delay: 60 });
 ok("손님이 누우면 기다린다고 말한다", (await until(c, () => window.__play.world.now.me.bed && document.querySelector("#say").textContent.includes("기다린다"))) && (await until(a, () => window.__play.world.now.players[1].bed)), await c.evaluate(() => document.querySelector("#focus").textContent + "/" + document.querySelector("#say").textContent));
-const carrots = (await both())[0];
 await a.bringToFront(), await a.keyboard.press("KeyF", { delay: 60 });
 ok("둘 다 누우면 두 창에 아침이 온다", (await until(a, () => window.__play.world.now.day === 2)) && (await until(c, () => window.__play.world.now.day === 2)));
 await c.waitForTimeout(400), (s = await both());
-ok("주문한 씨앗은 손님에게만 온다", same(s) && s[0].bag.seedCarrot === carrots.bag.seedCarrot + 1 && s[0].host.seedCarrot === carrots.host.seedCarrot, JSON.stringify([s[0].bag.seedCarrot, s[0].host.seedCarrot]));
 const news = await Promise.all([a, c].map((p) => p.textContent("#nightsum")));
-ok("도착했다는 말은 손님의 창에만 나온다", !news[0].includes("도착") && news[1].includes("도착"), news.join(" | "));
+ok("밤사이 판 것이 두 창에 똑같이 나온다", news[0].includes("35골드") && news[0] === news[1], news.join(" | "));
 ok("오류 없음", !errs.length, [...new Set(errs)].slice(0, 5).join(" | "));
 await b.close();
 process.exit(bad ? 1 : 0);

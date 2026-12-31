@@ -91,12 +91,13 @@ ok("서로 보인다", (await until(a, () => window.__play.others.get(2).me.grou
 await c.bringToFront(), await c.keyboard.press("Escape"), await c.click('#menu [data-act="go"][data-to="look"]'), await wait(400);
 ok("손님이 놀다가 꾸미기를 열면 다시 들어가기가 없다", await c.evaluate(() => { const t = document.querySelector("#menu").textContent; return t.includes("꾸미기") && !t.includes("들어간다") && !document.querySelector('#menu [data-act="begin"]'); }));
 await c.click('#menu [data-act="back"]'), await c.click('#menu [data-act="resume"]').catch(() => 0);
-// 한 묶음에 실린 것이 빠지지 않는다: 씨앗 다섯 개
+// 한 묶음에 실린 것이 빠지지 않는다: 출하 다섯 번
 await a.evaluate(() => { window.__play.world.now.money += 5000; }), await wait(200);
 await until(c, () => window.__play.net.drift > 1);
-const had = await a.evaluate(() => Object.values(window.__play.world.now.ordered).reduce((q, v) => q + v, 0));
-await c.evaluate(() => { for (let i = 0; i < 5; i++) window.__play.bag.onTrade({ buy: "seedCarrot" }); });
-ok("손님이 씨앗 다섯 개를 한 번에 주문한다", await until(a, (n) => Object.values(window.__play.world.now.ordered).reduce((q, v) => q + v, 0) === n + 5, had));
+for (const q of [a, c]) await q.evaluate(() => { const w = window.__play.world.now; w.players.find((k) => k.id === 2).bag.stone += 5; });
+const had = await a.evaluate(() => window.__play.world.now.shipped.stone ?? 0);
+await c.evaluate(() => { for (let i = 0; i < 5; i++) window.__play.bag.onTrade({ sell: "stone" }); });
+ok("손님이 한 번에 시킨 출하 다섯이 모두 들어간다", await until(a, (n) => window.__play.world.now.shipped.stone === n + 5, had));
 // 손님이 장비 탭에서 바꾼 스킬은 방장의 세상에서도 같다
 await c.evaluate(() => { const g = window.__play; g.bag.show("bag"), document.querySelector("#togear").click(); }), await wait(500);
 await c.click('#baggear [data-gear="sword"]'), await c.click('#baggear [data-art="pommel"]'), await c.click('#baggear [data-slot="2"]');

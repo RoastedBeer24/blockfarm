@@ -67,7 +67,7 @@ export class World {
   /** 날아가는 주문과, 자리에 남은 주문. */
   bolts: Bolt[] = []; fields: Field[] = [];
   zones: (Zone & { t: number })[] = [];
-  /** 며칠째인가, 지금 몇 분인가, 가진 돈, 출하 상자에 든 것, 주문한 씨앗. */
+  /** 며칠째인가, 지금 몇 분인가, 가진 돈, 출하 상자에 든 것. ordered는 상자로 씨앗을 주문하던 때(75판 앞)의 저장에 남은 것이고, 다음 아침에 온다. */
   day = 1; clock = DAY.from; money = 300;
   shipped: Partial<Bag> = {}; ordered: Partial<Bag> = {};
   /** 출하 상자에 넣은 것 가운데 쓰던 것. 도로 꺼내면 그대로 돌려준다. */
