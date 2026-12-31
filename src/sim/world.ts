@@ -244,7 +244,9 @@ export class World {
     }
     for (const s of this.swings) this.sway(s);
     for (const p of this.players) this.step(p, inputs.get(p.id) ?? IDLE);
-    for (const b of this.solid) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), aloft(b) ? this.hang(b) : b.life?.hen?.seat ? 0 : this.drift(b);
+    // 목장의 가축은 가까이에 사람이 없으면 쉰다. 2초에 한 번만 제자리에 있는지 본다
+    const idle = (b: Body) => !!b.life?.kept && !b.life.hen && b.state.burn <= 0 && (this.n + b.id) % 120 !== 0 && !this.players.some((p) => Math.abs(p.x - b.x) < 45);
+    for (const b of this.solid) if (!idle(b)) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), aloft(b) ? this.hang(b) : b.life?.hen?.seat ? 0 : this.drift(b);
     for (const q of this.zones) this.stock(q);
     this.volley();
     if (this.bolts.length) this.bolting();
