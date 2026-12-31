@@ -423,6 +423,10 @@ export class Actor {
   }
 
   /** 동작 위에 덧대는 자세: 뼈의 이름과 각도(도). 횃불을 앞으로 내미는 팔처럼 무엇을 하든 그대로인 것. */
+  /** 고개를 돌린 각도 (왼쪽, 위). */
+  glance: [number, number] = [0, 0];
+  private nod = new THREE.Quaternion();
+  private tilt = new THREE.Euler();
   /** 손에 든 것을 자루를 축으로 돌린 각도 (낫을 안쪽으로 벨 때 날을 앞세운다). */
   twist = 0;
   /** 든 것의 윤곽 (비켜 들 때 잰다). */
@@ -451,6 +455,9 @@ export class Actor {
       for (const [b, q] of this.past) this.under.has(b) || this.under.set(b, b.quaternion.clone()), blend(b.quaternion, q, e, this.last);
       for (const [b, v] of this.gone) this.spots.set(b, b.position.clone()), b.position.lerp(v, e);
     }
+    // 하던 동작은 그대로 두고 고개만 돌린다
+    const face = Math.abs(this.glance[0]) + Math.abs(this.glance[1]) > 0.004 ? this.bones.get("head") : undefined;
+    if (face) this.under.has(face) || this.under.set(face, face.quaternion.clone()), face.quaternion.premultiply(this.nod.setFromEuler(this.tilt.set(this.glance[1], this.glance[0], 0, "YXZ")));
     // 손목을 돌려 쥔다
     const grip = this.twist ? this.bones.get("held") : undefined;
     if (grip) this.under.has(grip) || this.under.set(grip, grip.quaternion.clone()), grip.rotateZ(this.twist);

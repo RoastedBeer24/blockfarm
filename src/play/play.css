@@ -281,7 +281,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 #about .facts div { display: flex; justify-content: space-between; gap: 12px; }
 #about .facts span { opacity: 0.7; white-space: nowrap; }
 #about .facts i { font-style: normal; font-weight: 700; text-align: right; }
-#craft .win { width: 560px; height: 340px; display: flex; flex-direction: column; overflow: hidden; }
+#craft .win { width: 560px; height: min(450px, calc(100dvh - 40px)); display: flex; flex-direction: column; overflow: hidden; }
 #craft .two { flex: 1; min-height: 0; overflow-y: auto; }
 @media (max-width: 660px) { #bagwin .win { width: 100%; height: calc(100dvh - 16px); max-height: 640px; } #about .facts { grid-template-columns: 1fr; } }
 @media (max-height: 540px) { #bagwin .win { height: calc(100dvh - 16px); } #bagcraft:not([hidden]) ~ #grid .slot:nth-child(n+13) { display: none; } }
@@ -291,7 +291,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcee; col
 
 /* 인물 탭과 능력치 */
 #bagwho { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px; }
-#bagwho .line { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+#bagwho .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin-bottom: 8px; }
+#bagwho .line:not(.kin) span { white-space: nowrap; }
 #bagwho .stats, #menu .stats { display: grid; grid-template-columns: 1fr; gap: 2px; margin: 6px 0 12px; }
 .stats > div { display: grid; grid-template-columns: 44px 32px 40px 32px 34px 1fr; align-items: center; gap: 6px; min-height: 38px; }
 #bagwho .stats > div { grid-template-columns: 44px 30px 34px 32px 1fr; min-height: 34px; }

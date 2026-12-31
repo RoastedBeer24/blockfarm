@@ -56,7 +56,7 @@ export const stock = {
   },
   /** 농장의 염소나 양을 세운다. */
   raise0(this: World, kind: Herd, x: number, z: number, day: number, home: number, coat: number, male: boolean, mum?: number): Body {
-    const used = new Set(this.herds().map((b) => b.life!.stock!.name)), names = male ? BUCKS : EWES, k = Math.floor(this.dice() * names.length), name = [...names.slice(k), ...names.slice(0, k)].find((n) => !used.has(n)) ?? `${names[k]} ${this.day}`;
+    const used = new Set(this.herds().map((b) => b.life!.stock!.name)), names = male ? BUCKS : EWES, k = Math.floor(this.dice() * names.length), name = [...names.slice(k), ...names.slice(0, k)].find((n) => !used.has(n)) ?? ["작은", "큰", "어린", "착한"].flatMap((q) => names.map((n) => `${q} ${n}`)).find((n) => !used.has(n)) ?? names[k];
     const b = this.add(kind, x, z);
     b.life = { ...born(x, z, -1, 0.4 + this.dice(), this.dice() * 6.28), kept: true, coat, male, stock: { name, day, home, fed: false, drunk: false, out: 0, pet: false, love: 0, grown: 0, ...(mum !== undefined && { mum }) } };
     return this.grow1(b), b;
@@ -143,7 +143,7 @@ export const stock = {
   stockDawn(this: World): void {
     for (const b of this.herds()) {
       const f = b.life!, h = f.stock!, s = this.barnOf(h), home = !!s && (this.housed(b.x, b.z) === s || (!!s.open && !b.by));
-      if (home && this.housed(b.x, b.z) !== s) { const k = this.herds().indexOf(b), [u, v] = Q.beds![k % Q.beds!.length]; [b.x, b.z] = outOf(s!, u, v); }
+      if (home && this.housed(b.x, b.z) !== s) { const k = this.herds().filter((o) => o.life!.stock!.home === s!.id).indexOf(b), [u, v] = Q.beds![k % Q.beds!.length]; [b.x, b.z] = outOf(s!, u, v); }
       const ate = h.fed || h.out > FORAGE;
       if (home) s!.dung = Math.min(MUCK, (s!.dung ?? 0) + 1);
       if (ate && h.drunk) h.grown++;
@@ -164,7 +164,7 @@ export const stock = {
     const came = this.comers.filter((c) => c.kind);
     this.comers = this.comers.filter((c) => !c.kind);
     for (const c of came) {
-      const s = this.stall(ROOM);
+      const s = this.stall(FULL);
       if (!s) { this.comers.push(c); continue; }
       const k = this.herds().filter((o) => o.life!.stock!.home === s.id).length, b = this.raise0(c.kind!, ...outOf(s, ...Q.beds![k % Q.beds!.length]), this.day - ADULT - 5, s.id, c.coat, c.male);
       (b.life!.stock!.grown = RIPE[c.kind!]), this.events.push({ type: "arrived", target: b.id });
@@ -173,7 +173,7 @@ export const stock = {
   /** 물통: 이어진 홈통에서 물이 들고, 몹시 추우면 언다. 1초에 네 번. */
   barnWater(this: World): void {
     for (const s of this.sheds) if (s.gone <= 0 && s.fix!.name === "barn") {
-      s.frozen = this.seasons && this.air() < -2;
+      s.frozen = this.seasons && this.air() < -2 && this.n > (s.thaw ?? 0);
       if ((s.water ?? 0) >= TANK || s.frozen) continue;
       const side = (s.turn ?? 0) % 2 === 1, w = side ? Q.d : Q.w, d = side ? Q.w : Q.d;
       for (const o of this.pipes()) {
@@ -188,8 +188,9 @@ export const stock = {
   fillTank(this: World, p: Player, x: number, z: number): void {
     const s = this.housed(x, z);
     if (s?.water === undefined) return;
-    const n = Math.min(p.can, Math.ceil((TANK - s.water) / DASH));
-    if (n > 0) (p.can -= n), (s.water = Math.min(TANK, s.water + n * DASH)), (s.frozen = false);
+    // 갓 부은 물은 1분쯤 얼지 않는다. 얼어 있으면 가득해도 한 번 부어 녹인다
+    const n = Math.min(p.can, Math.max(s.frozen ? 1 : 0, Math.ceil((TANK - s.water) / DASH)));
+    if (n > 0) (p.can -= n), (s.water = Math.min(TANK, s.water + n * DASH)), (s.frozen = false), (s.thaw = this.n + 3600);
   },
   /** 헌 짚을 걷어 낸다. 퇴비통에 넣으면 퇴비가 된다. */
   muckOut(this: World, p: Player, x: number, z: number): void {
@@ -199,7 +200,7 @@ export const stock = {
   },
   /** 젖을 짜거나 털을 깎는다. */
   takeYield(this: World, p: Player, b: Body): void {
-    if (!this.ripe(b)) return;
+    if (!this.ripe(b) || b.by || b.life!.mood === "down" || Math.hypot(p.x - b.x, p.z - b.z) > b.r + (b.long ?? 0) + 1.4) return;
     const h = b.life!.stock!, item = b.kind === "goat" ? "milk" : "wool", n = (b.kind === "goat" ? 1 : 2) + (h.love >= 8 && this.dice() < 0.3 ? 1 : 0);
     (h.grown = 0), (p.bag[item] += n), this.gain(p, "farm", 6), become(b.life!, "idle", 1.5), (b.life!.path = []);
     this.events.push({ type: "yielded", who: p.id, target: b.id, item, n });

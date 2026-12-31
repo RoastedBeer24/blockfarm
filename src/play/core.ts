@@ -210,7 +210,7 @@ export const lootA = new Map<number, THREE.Object3D>(), lootOf: Record<string, A
  * 사람 하나의 모습: 몸과 손에 드는 것들, 앞 순간의 자리. 그리는 함수들은 지금 그리는 사람(hero)의 것을 쓴다.
  * 손에 드는 것은 처음 들 때 만든다.
  */
-export interface Hero { id: number; me: Actor; hammer: Actor; saw: Actor; can: Actor; prize: Map<Item, Actor>; ox: number; oy: number; oz: number; /** 앞 순간의 동작과 그 진행. */ ot: number; oact: string; stride: number; scrape: number; wade: number; rustle: number; beat: number; print: number; left: boolean; /** 들고 있거나 막 던진 것이 한 손에 드는 것인가. */ light: boolean; pending: { t: number; go: () => void } | null; tag: HTMLElement | null; wore: string }
+export interface Hero { id: number; /** 맞은 뒤인가. 다치지 않는 동안 깜박인다. */ sore?: boolean; me: Actor; hammer: Actor; saw: Actor; can: Actor; prize: Map<Item, Actor>; ox: number; oy: number; oz: number; /** 앞 순간의 동작과 그 진행. */ ot: number; oact: string; stride: number; scrape: number; wade: number; rustle: number; beat: number; print: number; left: boolean; /** 들고 있거나 막 던진 것이 한 손에 드는 것인가. */ light: boolean; pending: { t: number; go: () => void } | null; tag: HTMLElement | null; wore: string }
 export function makeHero(id: number, body: Actor): Hero {
   const h: Hero = { id, me: body, hammer: new Actor(), saw: new Actor(), can: new Actor(), prize: new Map(), ox: START.x, oy: 0, oz: START.z, ot: 0, oact: "", stride: 0, scrape: 0, wade: 0, rustle: 0, beat: 0, print: 0, left: false, light: false, pending: null, tag: null, wore: "" };
   body.hands = true;

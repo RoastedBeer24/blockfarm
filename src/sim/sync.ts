@@ -11,10 +11,10 @@ import { type Blow, TOOLS } from "./weapons";
 import { ART_LIST, blowOf } from "./arts";
 import type { World } from "./world";
 
-const FLAT = ["comers", "pieces", "day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "orders", "book", "luck", "forced", "ice", "holes", "floors", "floorsN", "snow", "pouring", "damp", "sky", "quiver", "thunder", "gust", "parched", "loot", "arrows", "bolts", "fields", "puddles", "streams", "films", "zones", "falls", "flames", "shelved", "visit", "called", "spoiled", "tracks", "mended"] as const;
+const FLAT = ["comers", "folks", "pieces", "day", "clock", "money", "flowing", "seed", "drops", "n", "wells", "shipped", "ordered", "orders", "book", "luck", "forced", "ice", "holes", "floors", "floorsN", "snow", "pouring", "damp", "sky", "quiver", "thunder", "gust", "parched", "loot", "arrows", "bolts", "fields", "puddles", "streams", "films", "zones", "falls", "flames", "shelved", "visit", "called", "spoiled", "tracks", "mended"] as const;
 type Edge = Pick<Block, "off" | "hi" | "full">;
 /** 세상을 옮겨 적은 것. 그대로 보내거나(structuredClone) 다른 세상에 덮어쓸 수 있다. */
-export interface Snapshot { flat: Record<string, unknown>; players: Player[]; bodies: (Omit<Body, "fix" | "shape"> & { fix?: { name: string; edges: Edge[]; soft?: { r: number; h: number; slow: number; off?: boolean } }; shape?: Edge[] })[]; plots: number[]; busy: number[] }
+export interface Snapshot { gates?: [boolean, number][]; flat: Record<string, unknown>; players: Player[]; bodies: (Omit<Body, "fix" | "shape"> & { fix?: { name: string; edges: Edge[]; soft?: { r: number; h: number; slow: number; off?: boolean } }; shape?: Edge[] })[]; plots: number[]; busy: number[] }
 
 const edges = (l: Block[]): Edge[] => l.map(({ off, hi, full }) => ({ off, hi, full }));
 /** 동작 하나하나는 표에 있는 것이어야 한다. 이름과 몸짓으로 되찾는다. */
@@ -79,7 +79,7 @@ export const sync = {
   snapshot(this: World): Snapshot {
     const flat = Object.fromEntries(FLAT.map((k) => [k, this[k]]));
     return structuredClone({
-      flat, players: this.players, plots: this.plots.map((b) => b.id), busy: [...this.busy].map((b) => b.id),
+      flat, gates: this.swings.map((s) => [s.open, s.out]), players: this.players, plots: this.plots.map((b) => b.id), busy: [...this.busy].map((b) => b.id),
       bodies: this.bodies.map(({ fix, shape, ...b }) => ({ ...b, shape: shape && edges(shape), fix: fix && { name: fix.name, edges: edges(fix.blocks), soft: fix.thicket && { r: fix.thicket.r, h: fix.thicket.h, slow: fix.thicket.slow, off: fix.thicket.off } } })),
     }) as Snapshot;
   },
@@ -103,7 +103,8 @@ export const sync = {
     Object.assign(this, q.flat);
     this.plots = q.plots.map((i) => this.bodies[i]);
     (this.tiles = this.bodies.filter(isTile)), (this.sheds = this.tiles.filter(isShed));
-    this.refurnish();
+    q.gates?.forEach(([open, out], i) => { const s = this.swings[i]; if (s) (s.open = s.block.off = open), (s.out = out); });
+    this.refurnish(), this.seatFolks();
     this.busy = new Set(q.busy.map((i) => this.bodies[i]));
     this.players = q.players;
     for (const p of this.players) {
@@ -122,6 +123,7 @@ export const sync = {
     [this.n, this.seed, this.clock, this.money, this.puddles.length, this.loot.length, this.arrows.length, this.bolts.length, this.fields.length, Object.keys(this.floors).length, ...this.mended].forEach(put);
     for (const p of this.players) [p.id, p.x, p.y, p.z, p.health, p.hold, p.stamina, p.mana ?? 0, p.board ?? 0].forEach(put);
     for (const b of this.bodies) if (b.kind !== "grass" || b.gone > 0 || b.state.burn > 0) [b.id, b.x, b.y, b.z, b.left === Infinity ? 0 : b.left, b.gone > 1e8 ? 1 : b.gone, b.state.burn].forEach(put), b.store && Object.values(b.store).forEach(put);
+    for (const q of this.folks) [q.x, q.z, q.at].forEach(put);
     for (const q of this.pieces) [q.x, q.z, q.turn].forEach(put);
     for (const q of this.puddles) [q.x, q.z, q.r].forEach(put);
     return (h >>> 0).toString(36);

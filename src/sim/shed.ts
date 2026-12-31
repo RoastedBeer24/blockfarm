@@ -88,9 +88,10 @@ export const shed = {
     (p.bag.egg += b.nests?.reduce((a, n) => a + n.eggs.length, 0) ?? 0), (p.bag[b.nests ? "feed" : "hay"] += b.feed ?? 0), (p.bag.litter += b.dung ?? 0);
     this.pullTile(p, b);
   },
-  /** 무너진 자리에 재료의 절반이 남는다. */
-  salvage(this: World, b: Body): void {
+  /** 무너진 자리에 재료의 절반이 남는다. 부서졌으면(whole) 안에 든 것도 쏟아진다. */
+  salvage(this: World, b: Body, whole = false): void {
     const q = SHEDS[b.fix!.name];
+    if (whole) for (const [k, n] of [["egg", b.nests?.reduce((a, v) => a + v.eggs.length, 0) ?? 0], [b.nests ? "feed" : "hay", b.feed ?? 0], ["litter", b.dung ?? 0]] as [Item, number][]) if (n > 0) this.drop(k, ...outOf(b, 0, 0.8), 0.2, n);
     q.salvage.forEach(([k, n], i) => { const [x, z] = outOf(b, (i - (q.salvage.length - 1) / 2) * 1.2, 0); this.drop(k, x, z, 0.2, n); });
   },
 };

@@ -278,7 +278,7 @@ export interface Body extends Make {
   /** 닭장의 둥지와 모이통에 든 모이. */
   nests?: Nest[]; feed?: number;
   /** 외양간의 물통에 든 물 (kg)과 얼었는가, 쌓인 헌 짚. */
-  water?: number; frozen?: boolean; dung?: number;
+  water?: number; frozen?: boolean; /** 이때까지는 물이 얼지 않는다. */ thaw?: number; dung?: number;
   /** 사람이 집어 던져 날아가는 몬스터. 부딪히면 다친다. */
   hurled?: boolean;
   by: number; thrower: number; fly: number; homeX: number; homeY: number; homeZ: number;
@@ -425,7 +425,7 @@ export type Happening =
   | { type: "crouch" | "leap" | "splat" | "hop" | "slain" | "spawn"; target: number }
   | { type: "got"; who: number; loot: Loot["kind"]; n?: number }
   | { type: "first"; who: number; crop: Crop }
-  | { type: "dawn"; day: number; why: Night; /** 닭장의 소식: 온 닭, 깬 병아리, 품기 시작한 암탉. */ hens?: { came: string[]; hatched: number; broods: string[]; expects: string[]; births: [string, number][] }; /** 쓰러진 채 아침을 맞은 사람들. */ fallen?: number[]; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][]; /** 밤사이 다녀간 야생동물. */ guest?: Report | null }
+  | { type: "dawn"; day: number; why: Night; /** 닭장의 소식: 온 닭, 깬 병아리, 품기 시작한 암탉. */ hens?: { came: string[]; hatched: number; broods: string[]; expects: string[]; births: [string, number][]; /** 자리가 없어 목장에 남은 수. */ waits: number }; /** 쓰러진 채 아침을 맞은 사람들. */ fallen?: number[]; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][]; /** 밤사이 다녀간 야생동물. */ guest?: Report | null }
   | { type: "late" }
   /** 종족의 힘: 쓰기 시작했다, 빛이 붙었다, 회복시켰다, 불을 뿜었다, 불씨가 날아갔다, 버텼다. */
   | { type: "power"; who: number; power: Power; ice: boolean }

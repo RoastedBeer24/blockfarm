@@ -19,7 +19,7 @@ const KIND = { slash: "참격", pierce: "관통", blunt: "타격", fire: "화염
 const MAT: Record<string, string> = { tree: "나무", wood: "나무 물건", stone: "바위", clay: "항아리", straw: "짚과 풀" };
 /** 작물이 아닌 물건 가운데 쓰임만으로는 알 수 없는 것의 분류. */
 const SORT_NAME = { ...KINDS_OF, root: "뿌리채소", leaf: "잎채소", fruit: "열매채소", craft: "특용 작물" };
-const SORTED: Partial<Record<Item, string>> = { meat: "음식 재료", feather: "전리품", hide: "전리품", fang: "전리품", tusk: "전리품", pelt: "전리품", claw: "전리품", gel: "전리품", core: "전리품", arrow: "화살", flint: "도구", skewer: "도구", torch: "불", campfire: "불", saw: "제작대", lamp: "불빛" };
+const SORTED: Partial<Record<Item, string>> = { meat: "음식 재료", egg: "음식 재료", shears: "도구", feed: "먹이", hay: "먹이", milk: "음료", feather: "전리품", hide: "전리품", fang: "전리품", tusk: "전리품", pelt: "전리품", claw: "전리품", gel: "전리품", core: "전리품", arrow: "화살", flint: "도구", skewer: "도구", torch: "불", campfire: "불", saw: "제작대", lamp: "불빛" };
 /** 물건의 분류. 첫째가 큰 갈래이고, 뒤는 겸하는 쓰임이다. */
 export function tagsOf(t: Thing): string[] {
   if (isTool(t)) {
@@ -41,7 +41,7 @@ export function tagsOf(t: Thing): string[] {
   else if (k === "chest" || k === "pail" || t === "jar" || t === "tub") out.push(k === "chest" ? "보관함" : "그릇");
   else if (d.tile || (d.place && k !== "trunk")) out.push("설치물");
   else out.push("재료");
-  if (d.food && !d.raw && !d.drink && !out.includes("음식")) out.push("먹을 수 있음");
+  if (d.food && !d.raw && !d.drink && t !== "milk" && !out.includes("음식")) out.push("먹을 수 있음");
   if (d.raw) out.push("구울 수 있음");
   if (d.fuel) out.push("땔감");
   if (used && !d.seed && !isCrop(t) && !out.includes("재료")) out.push("재료");
@@ -68,7 +68,7 @@ export function tell(t: Thing, w: World): { name: string; tags: string[]; about:
   }
   const heals = (n: number) => Math.round(n * perk(p, "feast")), d = ITEM[t], used = [...new Set(RECIPES.filter((r) => Object.keys(r.needs).some((k) => k === t || (isTag(k) && TAGS[k].includes(t)))).map((r) => ITEM[r.make].name))];
   facts.push(["가진 것", `${p.bag[t]}개`]);
-  if (d.food) facts.push([d.drink ? "마시면" : "먹으면", `체력 +${d.drink ? d.food : heals(d.food)}`]);
+  if (d.food) facts.push([d.drink || t === "milk" ? "마시면" : "먹으면", `체력 +${d.drink ? d.food : heals(d.food)}`]);
   if (d.mana) facts.push(["마시면", `마나 +${d.mana}`]);
   if (d.warm) facts.push(["몸", "한동안 따뜻하다"]);
   if (d.raw) facts.push(["구우면", `${ITEM[cooked(t as Item)].name}, 체력 +${heals(ITEM[cooked(t as Item)].food!)}`]);

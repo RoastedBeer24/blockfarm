@@ -40,6 +40,7 @@ import { craft, RECIPES } from "./craft";
 import { hoist, STANDS } from "./hoist";
 import { sync } from "./sync";
 import { shed } from "./shed";
+import { folk, type Resident, type Walker } from "./folk";
 import { poultry } from "./poultry";
 import { type Herd, owned, stock } from "./stock";
 import { furnish, type Home, type Piece } from "./furnish";
@@ -48,7 +49,7 @@ import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...stock, ...poultry, ...shed, ...furnish, ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...market, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...folk, ...stock, ...poultry, ...shed, ...furnish, ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...market, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -144,9 +145,12 @@ export class World {
   sheds: Body[] = [];
   /** 사서 내일 아침에 올 닭. */
   comers: { coat: number; male: boolean; kind?: Herd }[] = [];
-  /** 저절로 닫히는 문. 열렸는가는 사람의 자리로만 정해지므로 저장하지 않는다. */
+  /** 저절로 닫히는 문. 사람이 다가오면 열리고, 사람이나 동물이 자리에 있는 동안 열려 있다. 저장하지 않지만 함께하기에서는 옮겨 적는다. */
   swings: Swing[] = [];
-  constructor(map: { home?: Home; roofed?: (x: number) => boolean; /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; swings?: Swing[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {
+  /** 마을 사람: 바뀌지 않는 것과 지금 있는 자리 (folk.ts). 저장하지 않는다. */
+  crew: Resident[] = [];
+  folks: Walker[] = [];
+  constructor(map: { home?: Home; roofed?: (x: number) => boolean; /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; swings?: Swing[]; folks?: Resident[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {
     this.tillable = map.tillable ?? (() => true);
     (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null), (this.seasons = !!map.seasons), (this.wide = map.w), (this.deep = map.h), (this.span = map.span ?? [map.w, map.h]);
     this.places = this.fixed0 = map.places ?? [];
@@ -162,6 +166,7 @@ export class World {
     this.zones = (map.zones ?? []).map((q) => ({ ...q, t: q.kept ? 0 : 0.5 }));
     this.walls = new Walls(map.blocks, ...this.span, map.high, !!map.edge);
     this.swings = map.swings ?? [];
+    if (map.folks) this.settleIn(map.folks);
     if (map.home) (this.home = map.home), (this.pieces = map.home.start.map((q) => ({ ...q }))), this.refurnish();
     (this.gaps = map.gaps ?? []), (this.edge = map.edge ?? null), (this.moved = map.moved ?? []);
     for (const t of map.thickets ?? []) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -245,9 +250,10 @@ export class World {
     }
     for (const s of this.swings) this.sway(s);
     for (const p of this.players) this.step(p, inputs.get(p.id) ?? IDLE);
+    if (this.crew.length) this.strollAll();
     // 목장의 가축은 가까이에 사람이 없으면 쉰다. 2초에 한 번만 제자리에 있는지 본다
     const idle = (b: Body) => !!b.life?.kept && !owned(b.life) && b.state.burn <= 0 && (this.n + b.id) % 120 !== 0 && !this.players.some((p) => Math.abs(p.x - b.x) < 45);
-    for (const b of this.solid) if (!idle(b)) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), aloft(b) ? this.hang(b) : b.life?.hen?.seat ? 0 : this.drift(b);
+    for (const b of this.solid) if (!idle(b)) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), aloft(b) ? this.hang(b) : b.life?.hen?.seat ? ((b.still = Math.max(0, b.still - TICK)), this.age(b)) : this.drift(b);
     for (const q of this.zones) this.stock(q);
     this.volley();
     if (this.bolts.length) this.bolting();

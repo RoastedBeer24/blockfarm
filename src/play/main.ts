@@ -32,7 +32,7 @@ import { originOf, ROOMS } from "../rooms";
 import { inside, fountain, streetlamps, pens, lands, region, town, bag, myself, controls, $, sound, world, others, enact, yard, type Prop, props, builds, scaleOf, me, hand, fx, rills, beats, bowls, VESSEL, filled, gaze, camera, at, farm, felling, works, ghosts, modelOf, scene, wellWater, sky, weather, porch, flames, lamps, FIRELIGHT, POND, pondView, view, pools, above, renderer, look, plants, stage, now } from "./core";
 import { net, build, host, settleScars, front, enterView, title, station, paused, shop, store, frozen, autosave, guide, ready, endNight } from "./flow";
 import { setting, rotate, menu, aiming, pointAt, aimFar, aimFoe, aimYaw, ring, laid, spin, razed, ringMark, hover, shoveYaw, foreseen, focused, focus } from "./acts";
-import { townsfolk } from "./townsfolk";
+import { folkOf, townsfolk } from "./townsfolk";
 import { landOf } from "../lands";
 import { drawRoom, shieldOn, dress, dressDoll } from "./room";
 import { say, mark, armed, hud, mailTag, offer } from "./panel";
@@ -482,4 +482,4 @@ function sunk(): [number, string] {
   for (const b of w.bodies) if (b.kind !== "grass" && b.kind !== "dummy" && /* 옮겨 심은 덤불은 헤치고 지나간다 */ b.kind !== "bush" && !b.fix && b.gone <= 0 && !b.by && b.fly <= 0 && b.y + b.h > p.y + 0.27 && b.y < p.y + 1.8) note(RULES.radius + b.r - Math.hypot(b.x - p.x, b.z - p.z), b.kind);
   return [worst, who];
 }
-Object.assign(window, { __play: { weather, shoot: (list: Record<string, Pose>, out: number) => shoot(renderer, list, out), CROPS, fx, sunk, ready, world, stage, controls, gaze, town, lands, inside, store, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (now.turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (now.playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { now.dist = v; }, clashes: () => farm.clashes() } });
+Object.assign(window, { __play: { folkOf, weather, shoot: (list: Record<string, Pose>, out: number) => shoot(renderer, list, out), CROPS, fx, sunk, ready, world, stage, controls, gaze, town, lands, inside, store, tick, draw, scene, renderer, camera, get me() { return myself.me; }, get mine() { return myself; }, props, builds, net, others, shop, tell, farm, plants, LOOKS: SLOTS, PRESETS, dressRoom: dressDoll, turn: (t: number) => (now.turn = t), bag, sky, endNight, paused, front, station, host, begin: () => (front.go("", false), host.start(-1), (now.playing = false)), hold: (h: boolean) => (held = h), WIND, set dist(v: number) { now.dist = v; }, clashes: () => farm.clashes() } });

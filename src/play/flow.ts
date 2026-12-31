@@ -1,4 +1,6 @@
 // 놀이의 흐름: 저장과 시작, 함께하기, 창과 탭, 밤과 아침, 멈추기.
+import { ROUTINES } from "../routine";
+import { resident } from "../sim/folk";
 import { CREATURES } from "../sim/creatures";
 import type { Report } from "../sim/visits";
 import { adopt, keep, copyLook, peek, AUTO, autoOf, type Kept } from "./saves";
@@ -23,8 +25,7 @@ import { Store } from "./store";
 import { AT, FOUNTAIN, LANE_IN, placesOf } from "../village";
 import { landAt, LANDS } from "../lands";
 import { RANCH_IN, RANCH_ZONES, ranchPlaces, swingsOf } from "../ranch";
-import { homeOf, LAST, outsideRoom, ROOMS, roofed, roomPlaces, wallsOf, originOf } from "../rooms";
-import { post } from "../render/place";
+import { EVERYONE, homeOf, LAST, outsideRoom, ROOMS, roofed, roomPlaces, wallsOf, originOf } from "../rooms";
 import { Hint } from "./hint";
 import { BookView } from "./book";
 import { CalendarView } from "./calendar";
@@ -60,22 +61,23 @@ export const ready = Promise.all([farm.fill(clear, extra), ...lands.map((l) => l
   const soft = new Map(farm.things.filter((t) => t.name in SOFT).map((t) => [t, { x: t.x, z: t.z, r: SOFT[t.name].r * (t.spot[4] ?? 1), slow: SOFT[t.name].slow, h: Math.max(...t.solids.map((q) => q.hi)) }]));
   // 바깥 지역의 것은 부서지지 않는 벽으로만 넣는다. 자리는 세계의 좌표로 옮긴다
   const pass = new Set(["tuft", "flower"]), swings = town ? swingsOf() : [];
-  const streets = lands.flatMap(({ def: { at: [ax, az], folks }, farm: { things } }) => {
+  const streets = lands.flatMap(({ def: { at: [ax, az] }, farm: { things } }) => {
     const shift = (q: Block): Block => ({ ...q, p: q.p.map(([x, z]) => [x + ax, z + az] as [number, number]) });
     for (const t of things) if (t.name in SOFT) soft.set(t, { x: t.x + ax, z: t.z + az, r: SOFT[t.name].r * (t.spot[4] ?? 1), slow: SOFT[t.name].slow, h: Math.max(...t.solids.map((q) => q.hi)) });
-    return [...things.filter((t) => !pass.has(t.name) && !(t.name in SOFT)).flatMap((t) => ((t.name.startsWith("tree") ? t.solids.filter((q) => q.lo - t.spot[1] < 1) : ENDS.test(t.name) ? t.solids.map((q) => ({ ...q, lo: 0, hi: 99 })) : t.solids) as Block[]).map(shift)), ...folks.map((q) => shift(post(q.name, q.x, 0, q.z, 0.28, 1.8).solids[0] as Block))];
+    return [...things.filter((t) => !pass.has(t.name) && !(t.name in SOFT)).flatMap((t) => ((t.name.startsWith("tree") ? t.solids.filter((q) => q.lo - t.spot[1] < 1) : ENDS.test(t.name) ? t.solids.map((q) => ({ ...q, lo: 0, hi: 99 })) : t.solids) as Block[]).map(shift))];
   });
-  // 방의 벽과 가구, 가게 주인. 바닥에 깐 것은 밟고 다닌다
-  const indoors = !inside ? [] : ROOMS.flatMap((q, i) => [...wallsOf(i), ...inside!.things[i].filter((t) => !/^in-(rug|doormat)/.test(t.name)).flatMap((t) => t.solids as Block[]), ...(q.folk ?? []).map((k) => post(k.name, originOf(i)[0] + k.x, 0, originOf(i)[1] + k.z, 0.28, 1.8).solids[0] as Block)]);
+  // 방의 벽과 가구. 사람은 걸어 다니므로 따로 넣는다. 바닥에 깐 것은 밟고 다닌다
+  const indoors = !inside ? [] : ROOMS.flatMap((q, i) => [...wallsOf(i), ...inside!.things[i].filter((t) => !/^in-(rug|doormat)/.test(t.name)).flatMap((t) => t.solids as Block[])]);
   // 집의 문은 들어가는 문이 되고, 잠자리는 집 안의 침대다
   const gate = MAP.rim?.set.gate?.[0], porch = PLACES.find((q) => q.kind === "door"), places = town && gate ? [...PLACES.filter((q) => q !== porch), ...placesOf({ x: gate[0], z: gate[2] + 1.25 }, RANCH_IN), ...ranchPlaces(LANE_IN), ...roomPlaces(porch ?? null)] : PLACES;
+  const folks = town ? EVERYONE.map((k) => resident(k.q.id, [k.at[0] - k.q.x, k.at[1] - k.q.z], ROUTINES[k.q.id] ?? { tasks: [[k.q.x, k.q.z, k.q.yaw, "", 9]] })) : [];
   const blocks = [...[...solid.values()].flat(), ...streets, ...indoors, ...swings.map((q) => q.block)];
   /** 새 세상을 만든다. 화면에 남아 있던 앞 세상의 자국도 걷어 낸다. */
   build = () => {
     for (const b of blocks) b.off = false;
     for (const t of soft.values() as Iterable<{ off?: boolean }>) t.off = false;
-    const w = (world.now = new World({ w: W, h: H, ...(town && { span: [LAST, Math.max(H, ...LANDS.map((l) => l.map.h))] as [number, number], roofed, home: homeOf(inside!.forms) }), high: (x, z) => (town && roofed(x) ? outsideRoom(x, z) : town && landAt(x) ? landAt(x)!.map.high(x - landAt(x)!.at[0], z - landAt(x)!.at[1]) : high(x, z) > 0), blocks, thickets: [...soft.values()], zones: town ? [...ZONES, ...RANCH_ZONES] : ZONES, swings, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, gaps: MAP.gaps, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places, springs: town ? [...SPRINGS, { x: AT[0] + FOUNTAIN.x, z: AT[1] + FOUNTAIN.z, r: FOUNTAIN.r - 0.15, y: FOUNTAIN.y - 0.05, liquid: "water" as const }] : SPRINGS }));
-    stage.blocks = blocks;
+    const w = (world.now = new World({ w: W, h: H, ...(town && { span: [LAST, Math.max(H, ...LANDS.map((l) => l.map.h))] as [number, number], roofed, home: homeOf(inside!.forms) }), high: (x, z) => (town && roofed(x) ? outsideRoom(x, z) : town && landAt(x) ? landAt(x)!.map.high(x - landAt(x)!.at[0], z - landAt(x)!.at[1]) : high(x, z) > 0), blocks, thickets: [...soft.values()], zones: town ? [...ZONES, ...RANCH_ZONES] : ZONES, swings, folks, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, gaps: MAP.gaps, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places, springs: town ? [...SPRINGS, { x: AT[0] + FOUNTAIN.x, z: AT[1] + FOUNTAIN.z, r: FOUNTAIN.r - 0.15, y: FOUNTAIN.y - 0.05, liquid: "water" as const }] : SPRINGS }));
+    stage.blocks = [...blocks, ...folks.map((q) => q.block)];
     w.join(1, START.x, START.z);
     for (const k of Object.keys(YARD) as (keyof typeof YARD)[]) for (const [x, z] of YARD[k]) w.add(k, x, z);
     for (const g of farm.wild) w.add("grass", g.spot[0], g.spot[2], g.spot[1]);
@@ -292,7 +294,7 @@ export function nightfall(e: Extract<World["events"][number], { type: "dawn" }>,
   night = true;
   setDown();
   const line = (k: Item, n: string, g: string) => `<div>${icon(k)}<span>${ITEM[k].name} ${n}</span><b>${g}</b></div>`;
-  $("#nightsum").innerHTML = `<h2>${dateName(e.day)}</h2><p>${why}</p>${e.sold.map(([k, n, g]) => line(k, `${n}개`, `${g}골드`)).join("")}${e.sold.length ? `<div class="sum"><span>모두</span><b>${sum}골드</b></div>` : ""}${e.lost ? `<div><span>잃은 돈</span><b>-${e.lost}골드</b></div>` : ""}${e.came.filter((q) => q[2] === world.now!.self).map(([k, n]) => line(k, "", `${n}개 도착`)).join("")}${e.hens ? [e.hens.came.length && `목장에서 온 동물: ${e.hens.came.join(", ")}`, e.hens.hatched && `병아리 ${e.hens.hatched}마리가 깼다`, ...e.hens.broods.map((n) => `${n}가 계란을 품기 시작했다`), ...e.hens.expects.map((n) => `${n}가 새끼를 뱄다`), ...e.hens.births.map(([n, k]) => `${n}가 새끼 ${k}마리를 낳았다`)].filter(Boolean).map((t) => `<p>${t}</p>`).join("") : ""}${e.guest ? visitor(e.guest) : ""}${merged.map((k) => line(k, "아홉 포기가 큰 작물로 뭉쳤다", "")).join("")}`;
+  $("#nightsum").innerHTML = `<h2>${dateName(e.day)}</h2><p>${why}</p>${e.sold.map(([k, n, g]) => line(k, `${n}개`, `${g}골드`)).join("")}${e.sold.length ? `<div class="sum"><span>모두</span><b>${sum}골드</b></div>` : ""}${e.lost ? `<div><span>잃은 돈</span><b>-${e.lost}골드</b></div>` : ""}${e.came.filter((q) => q[2] === world.now!.self).map(([k, n]) => line(k, "", `${n}개 도착`)).join("")}${e.hens ? [e.hens.came.length && `목장에서 온 동물: ${e.hens.came.join(", ")}`, e.hens.waits && `산 동물 ${e.hens.waits}마리가 자리가 없어 목장에서 기다린다. 닭장이나 외양간에 자리를 만들면 온다`, e.hens.hatched && `병아리 ${e.hens.hatched}마리가 깼다`, ...e.hens.broods.map((n) => `${n}가 계란을 품기 시작했다`), ...e.hens.expects.map((n) => `${n}가 새끼를 뱄다`), ...e.hens.births.map(([n, k]) => `${n}가 새끼 ${k}마리를 낳았다`)].filter(Boolean).map((t) => `<p>${t}</p>`).join("") : ""}${e.guest ? visitor(e.guest) : ""}${merged.map((k) => line(k, "아홉 포기가 큰 작물로 뭉쳤다", "")).join("")}`;
   $("#night").hidden = false;
   if (host.slot >= 0 && net.role !== "guest") host.save(host.slot);
 }

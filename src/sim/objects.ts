@@ -28,6 +28,8 @@ export const objects = {
     for (const f of this.around(x, z, 1)) {
       if (f.gone > 0 || !f.fix || !f.fix.blocks.some((q) => !q.off && q.hi > b.y - 0.05 && q.lo < b.y + b.h && pushOut(x, z, b.r + 0.02, q.p))) continue;
       if (b.state.burn > 0) this.feed(f, 1.6), (f.state.fed = 2);
+      // 건물은 무기에도 던진 것에도 상하지 않는다
+      if (isShed(f)) return NATURE[f.mat].hard;
       if (f.mat === "tree") b.mass * into * NATURE[b.mat].hard > 6 && this.shake(f, -ux, -uz, b.y);
       else if (f.mat !== "stone") {
         const n = Math.round(ache(Math.hypot(into, b.vy * 0.5), b.mass, NATURE[b.mat].hard) * NATURE[f.mat].guard.blunt);
@@ -104,7 +106,7 @@ export const objects = {
     if (how === "broke" && nameOf(b) === "rock" && this.dice() < 0.15) this.drop("flint", b.x, b.z, b.y);
     if (how === "cut" && nameOf(b) === "bush") this.drop("stick", b.x, b.z, b.y);
     if (how === "ash") this.cinder(b);
-    if (isShed(b) && how !== "harvest") this.salvage(b);
+    if (isShed(b) && how !== "harvest") this.salvage(b, how === "broke");
     if (b.brew?.length && how !== "harvest") how === "ash" ? (b.brew = []) : this.emptyBin(b, null);
     if (b.store && how !== "harvest") this.unload(b);
     // 큰 작물을 부수면 낱개로 쏟아지고, 다 타면 남는 것이 없다

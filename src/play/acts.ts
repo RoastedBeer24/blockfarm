@@ -1,4 +1,5 @@
 // 하기: 가리킨 것과 고르는 판, 살피기, 누른 것을 입력으로 옮기기(read).
+import { addressed } from "./townsfolk";
 import { ADULT, COST, type Herd, isHerd, petName, RIPE, WEAN } from "../sim/stock";
 import { GROWN, HATCH, PRICE, YOUNG } from "../sim/poultry";
 import { isShed, SHEDS } from "../sim/shed";
@@ -122,6 +123,11 @@ function describe(b: Body): string[] {
   if (b.rich) out.push(RICH[b.rich]);
   if (b.brew) { const q = world.now!.binOf(b); out.push(!q.all ? "비어 있다" : [q.done ? `다 된 퇴비 ${q.done}개` : "", q.all > q.done ? `${q.all - q.done}개가 퇴비가 되는 중이다. ${q.next}일 뒤에 나온다` : ""].filter(Boolean).join(". ")); }
   if (isPipe(b)) out.push(b.fill!.kg > 0.05 ? `${LIQUIDS[b.fill!.liquid].name} ${b.fill!.kg.toFixed(1)}kg` : "비어 있다");
+  if (isShed(b)) {
+    // 안에 남은 먹이와 물, 계란
+    const eggs = b.nests?.reduce((a, n) => a + n.eggs.length, 0) ?? 0;
+    out.push(`${b.nests ? "모이" : "건초"} ${b.feed ?? 0}개${b.nests ? `, 계란 ${eggs}개` : `, 물 ${Math.round(b.water ?? 0)}kg${b.frozen ? " (얼어 있다)" : ""}${b.dung ? `, 헌 짚 ${b.dung}개` : ""}`}`);
+  }
   if (isShed(b)) out.push("문으로 걸어 들어간다. 안이 비어 있으면 거두어 옮길 수 있다");
   else if (isTile(b)) out.push(`${keyOf("grab")} 키로 뽑아서 가방에 넣는다`);
   else if (tool) out.push(`${withEul(tool)} 들면 이어서 ${b.mat === "tree" ? "벨" : b.mat === "stone" ? "캘" : "베어 낼"} 수 있다`);
@@ -363,6 +369,7 @@ const spoken = new Map<string, number>();
 /** 마을 사람과 이야기하거나, 가게를 열거나, 문패와 게시판을 읽는다. */
 function meet(q: Place | null, deed: Deed): void {
   if (!q) return;
+  if (q.kind === "folk") addressed(q.id!);
   if (deed === "shop") return store.show({ id: q.shop!, keeper: q.name! });
   if (deed === "look") {
     const text = NOTES[q.id!] ?? RANCH_NOTES[q.id!] ?? ROOM_NOTES[q.id!] ?? [q.name!];

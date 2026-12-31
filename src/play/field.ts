@@ -183,7 +183,7 @@ export function beasts(dt: number, w: World, burning: Fire[], marks: Parameters<
     let g = herd.get(b.id);
     // 쓰러져 있던 몸이 새 동물로 다시 나왔다
     if (g?.fell !== undefined) g.actor.dispose(), g.bar?.remove(), herd.delete(b.id), (g = undefined);
-    if (!g) herd.set(b.id, (g = { actor: new Actor(), bar: null })), (g.actor.ghost = true), void g.actor.wear([lookOf(b, w)]), (g.look = lookOf(b, w)), (g.actor.group.rotation.y = f.yaw), scene.add(g.actor.group);
+    if (!g) herd.set(b.id, (g = { actor: new Actor(), bar: null })), (g.actor.ghost = !f.kept), void g.actor.wear([lookOf(b, w)]), (g.look = lookOf(b, w)), (g.actor.group.rotation.y = f.yaw), scene.add(g.actor.group);
     // 자라면 모습이 바뀐다
     if (owned(f) && g.look !== lookOf(b, w)) (g.look = lookOf(b, w)), void g.actor.wear([g.look]);
     // 새끼 염소와 양은 따로 그린 모습이라 조금 크게 보인다

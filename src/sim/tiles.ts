@@ -211,7 +211,7 @@ export const tiles = {
     if (b.fix?.name === "sluice") return (b.open = !b.open), void this.events.push({ type: "swung", target: b.id, open: b.open, x: b.x, z: b.z });
     if (isShed(b)) {
       const l = b.fix!.blocks[0], stuck = (o: { x: number; z: number }, r: number) => !!pushOut(o.x, o.z, r, l.p);
-      if (b.open && (this.players.some((q) => stuck(q, 0.32)) || this.solid.some((o) => o.gone <= 0 && !o.by && stuck(o, o.r)))) return void this.events.push({ type: "lack", who: p.id, need: "문 사이가 막혀 있다" });
+      if (b.open && (this.players.some((q) => stuck(q, 0.32)) || this.solid.some((o) => { const [sx, sz] = spine(o, ...this.doorOf(b, -0.07)); return o.gone <= 0 && !o.by && stuck({ x: sx, z: sz }, o.r); }))) return void this.events.push({ type: "lack", who: p.id, need: "문 사이가 막혀 있다" });
       (b.open = !b.open), this.link(b.x, b.z);
       const [x, z] = this.doorOf(b);
       return void this.events.push({ type: "swung", target: b.id, open: b.open, x, z });

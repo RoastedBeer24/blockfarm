@@ -920,6 +920,17 @@ export const wears: ModelDef[] = [
     }
     h.add("held", [3.5, G - 0.7, 3], [4.7, G + 0.7, 4.6], accent);
   }),
+  // 마을 사람의 연장: 빗자루와 망치
+  make("held-broom", (h) => {
+    const G = 9.3, tuft: Paint = (t) => pick(straw, 0.45 + (hash(Math.floor(t.x * 2.2), 3) - 0.5) * 0.5 - (t.z < -12.6 ? 0.12 : 0));
+    h.add("held", [3.65, G - 0.45, -9.4], [4.55, G + 0.45, 10], wood(from("#b07a4a")));
+    h.add("held", [2.6, G - 0.9, -10.2], [5.6, G + 0.9, -8.6], mat(grip)), h.add("held", [1.7, G - 1, -13.6], [6.5, G + 1, -10], tuft);
+  }),
+  make("held-hammer", (h) => {
+    const G = 9.3;
+    h.add("held", [3.6, G - 0.5, -6.4], [4.6, G + 0.5, 1.8], wood(from("#a9744c")));
+    h.add("held", [3.1, G - 2.2, -7.6], [5.1, G + 2.2, -5.2], mat(steel, { lift: -0.2 }));
+  }),
   make("held-hoe", (h) => {
     const G = 9.3;
     h.add("held", [3.6, G - 0.5, -13], [4.6, G + 0.5, 6], wood(from("#b07a4a")));

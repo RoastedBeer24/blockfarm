@@ -4,7 +4,7 @@
 import { become, born } from "./creatures";
 import { calm } from "./matter";
 import { seasonOf } from "./season";
-import { isShed, outOf, SHEDS } from "./shed";
+import { intoOf, isShed, outOf, SHEDS } from "./shed";
 import { type Body, KINDS, type Life, type Player, TICK, yawOf } from "./types";
 import { COST, isHerd, owned, RACK, ROOM } from "./stock";
 import type { World } from "./world";
@@ -82,7 +82,7 @@ export const poultry = {
   },
   /** 농장의 닭을 세운다. */
   hatch0(this: World, x: number, z: number, day: number, home: number, coat: number, male: boolean, mum?: number): Body {
-    const used = new Set(this.flock().map((b) => b.life!.hen!.name)), names = male ? COCKS : HENS, k = Math.floor(this.dice() * names.length), name = [...names.slice(k), ...names.slice(0, k)].find((n) => !used.has(n)) ?? `${names[k]} ${this.day}`;
+    const used = new Set(this.flock().map((b) => b.life!.hen!.name)), names = male ? COCKS : HENS, k = Math.floor(this.dice() * names.length), name = [...names.slice(k), ...names.slice(0, k)].find((n) => !used.has(n)) ?? ["작은", "큰", "어린", "착한"].flatMap((q) => names.map((n) => `${q} ${n}`)).find((n) => !used.has(n)) ?? names[k];
     const b = this.add("chicken", x, z);
     b.life = { ...born(x, z, -1, 0.4 + this.dice(), this.dice() * 6.28), kept: true, coat, male, hen: { name, day, home, fed: false, out: 0, pet: false, love: 0, lay: 0, ...(mum !== undefined && { mum }) } };
     return this.grow0(b), b;
@@ -188,6 +188,12 @@ export const poultry = {
     rest("", 1);
   },
   /** 하룻밤이 지났다: 미뤄 둔 계란을 낳고, 자라고, 품고, 깨고, 산 닭이 온다. */
+  /** 앉은 채 저장했거나 밤을 넘겨 횃대나 둥지 속에 놓인 닭을 그 앞의 바닥으로 옮긴다. */
+  unstick(this: World, b: Body): void {
+    const s = this.housed(b.x, b.z), [x, z] = this.walls.settle(b.x, b.z, b.r, 0, b.h);
+    if (!s?.nests || Math.hypot(x - b.x, z - b.z) < 0.01) return;
+    [b.x, b.z] = outOf(s, Math.max(-2, Math.min(1.55, intoOf(s, b.x, b.z)[0])), -0.2);
+  },
   henDawn(this: World): void {
     for (const b of this.flock()) {
       const f = b.life!, h = f.hen!, s = this.coopOf(h), home = !!s && (this.housed(b.x, b.z) === s || (!!s.open && !b.by));
@@ -197,7 +203,7 @@ export const poultry = {
       if (h.seat) this.henRise(b, f);
       const ate = h.fed || h.out > FORAGE;
       if (!home && s) { const n = s.nests!.find((q) => q.hen === b.id); if (n) (n.hen = undefined), (n.since = undefined); }
-      Object.assign(h, { lay: 0, fed: false, out: 0, pet: false, goal: "", love: Math.max(0, h.love - (h.pet ? 0 : 0.5)) }), (b.state = calm()), (b.y = 0), (b.vx = b.vz = 0), (f.path = []), this.grow0(b);
+      Object.assign(h, { lay: 0, fed: false, out: 0, pet: false, goal: "", love: Math.max(0, h.love - (h.pet ? 0 : 0.5)) }), (b.state = calm()), (b.y = 0), (b.vx = b.vz = 0), (f.path = []), this.grow0(b), this.unstick(b);
       if (this.ageOf(b) >= YOUNG) h.mum = undefined;
       if (home && ate && !f.male && this.ageOf(b) >= GROWN && this.broodAt(b) < 0 && !this.chicksOf(b).length) h.lay = 400 + this.dice() * 160;
     }
@@ -222,7 +228,8 @@ export const poultry = {
     const came = this.comers.filter((c) => !c.kind);
     this.comers = this.comers.filter((c) => c.kind);
     for (const q of came) {
-      const s = this.spare0(BUY);
+      // 산 것은 새끼가 태어나 좁아졌어도 들어온다
+      const s = this.spare0(CROWD);
       if (!s) { this.comers.push(q); continue; }
       const b = this.hatch0(...outOf(s, -1.4 + this.dice() * 2.6, 0.1 + this.dice() * 0.6), this.day - GROWN - 4, s.id, q.coat, q.male);
       this.events.push({ type: "arrived", target: b.id });
@@ -233,7 +240,7 @@ export const poultry = {
     const h = b.life?.hen ?? b.life?.stock;
     if (!h) return;
     if (!h.pet) (h.pet = true), (h.love = Math.min(20, h.love + 1.5));
-    if (!b.life!.hen?.seat) become(b.life!, "idle", 1.6), (b.life!.path = []);
+    if (!b.life!.hen?.seat && b.life!.mood !== "down") become(b.life!, "idle", 1.6), (b.life!.path = []);
     this.events.push({ type: "petted", who: p.id, target: b.id });
   },
   /** 둥지의 계란을 꺼낸다. */

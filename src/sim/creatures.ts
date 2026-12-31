@@ -80,6 +80,8 @@ export const REST = 30;
 export const born = (x: number, z: number, zone: number, wait: number, yaw: number, cool = 0): Life => ({ mood: "idle", t: 0, wait, yaw, prey: 0, tx: x, tz: z, cx: 0, cz: 0, zone, cool, jolt: 0, soak: null, full: 0, alert: 0 });
 export const become = (f: Life, m: Mood, wait = 0): void => void ((f.mood = m), (f.t = 0), (f.wait = wait));
 
+/** 가장 적은 빛깔. */
+const scarce = (l: number[], n: number): number => Array.from({ length: n }, (_, k) => l.filter((v) => v === k).length).reduce((a, v, k, all) => (v < all[a] ? k : a), 0);
 export const creatures = {
   /** 지역에 정해진 수만큼 채운다. */
   stock(this: World, q: Zone & { t: number }): void {
@@ -103,11 +105,11 @@ export const creatures = {
       Object.assign(b, { gone: 0, hp: make.hp, left: make.hp, x, y: 0, z, vx: 0, vy: 0, vz: 0, by: 0, still: 0, hurled: false, state: calm() });
       b.life = born(x, z, n, 0.6 + this.dice(), this.dice() * 6.28, CREATURES[q.foe].wild ? 1.5 : 0);
       if (q.kept) b.life.kept = true;
-      if (CREATURES[q.foe].coats) b.life.coat = this.solid.filter((o) => o !== b && o.life?.zone === n && o.gone <= 0).length % CREATURES[q.foe].coats!;
-      // 목장의 닭 여섯 가운데 둘은 수탉이다
-      if (q.foe === "chicken") { const k = this.solid.filter((o) => o !== b && o.life?.zone === n && o.gone <= 0).length; b.life.male = k === 2 || k === 3; }
-      // 염소와 양은 무리마다 한 마리가 수컷이다
-      if (q.foe === "goat" || q.foe === "sheep") b.life.male = this.solid.filter((o) => o !== b && o.life?.zone === n && o.gone <= 0).length === 2;
+      // 털빛은 모자란 것부터 채운다
+      const mates = this.solid.filter((o) => o !== b && o.life?.zone === n && o.gone <= 0);
+      if (CREATURES[q.foe].coats) b.life.coat = scarce(mates.map((o) => o.life!.coat ?? 0), CREATURES[q.foe].coats!);
+      // 수탉은 둘, 숫염소와 숫양은 하나다. 팔려 나가면 모자란 쪽으로 다시 온다
+      if (q.foe === "chicken" || q.foe === "goat" || q.foe === "sheep") b.life.male = mates.length >= 2 && mates.filter((o) => o.life!.male).length < (q.foe === "chicken" ? 2 : 1);
       this.events.push({ type: "spawn", target: b.id });
       if (!q.kept) q.t = 0.3;
       return;
@@ -161,6 +163,8 @@ export const creatures = {
     if (f.hen && (this.n + b.id) % 30 === 0) this.henLife(b, f);
     if (f.stock && (this.n + b.id) % 30 === 0) this.stockLife(b, f);
     if (f.hen?.seat) return this.henSeated(b, f);
+    // 젖을 짜거나 털을 깎거나 쓰다듬는 동안은 가만히 서 있는다
+    if (owned(f) && f.mood !== "down" && f.mood !== "run" && this.players.some((p) => p.job?.target === b.id)) return (f.path = []), become(f, "idle", 0.5);
     if (kin.gait === "fly") return this.flying(b, f, c);
     if (kin.gait === "walk") return this.walking(b, f, c);
     this.hopping(b, f, c);

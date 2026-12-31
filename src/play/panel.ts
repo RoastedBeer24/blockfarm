@@ -131,7 +131,7 @@ export function offer(w: World): void {
   $("#focus").hidden = !f;
   mark = null;
   if (f && spotted) {
-    const b = spotted.target, q = spotted.place, fx0 = q?.x ?? b?.x ?? p.x, fz0 = q?.z ?? b?.z ?? p.z, high = q ? (q.kind === "gap" ? 1.1 : q.kind === "seat" || q.kind === "nest" || q.kind === "feeder" || q.kind === "tank" ? 0.9 : q.kind === "furn" ? q.tall! : 2) : b ? Math.min(2.2, b.gone > 0 ? 0.3 : b.h * (b.grown && b.grown < 1 ? b.grown : 1)) : 0.4;
+    const b = spotted.target, q = spotted.place, fx0 = q?.x ?? b?.x ?? p.x, fz0 = q?.z ?? b?.z ?? p.z, high = q ? (q.kind === "gap" ? 1.1 : q.kind === "seat" || q.kind === "nest" || q.kind === "feeder" || q.kind === "tank" ? 0.9 : q.kind === "muck" ? 0.4 : q.kind === "furn" ? q.tall! : 2) : b ? Math.min(2.2, b.gone > 0 ? 0.3 : b.h * (b.grown && b.grown < 1 ? b.grown : 1)) : 0.4;
     put($("#focus"), `<b>${keyOf("act")}</b>${icon(f.deed)}${f.name}${f.note ? `<small>${f.note}</small>` : ""}${b && b === grabs ? `<b class="also">${lift}</b>${icon("lift")}${verb}` : q?.piece && f.deed !== "unset" ? `<b class="also">${lift}</b>${icon("unset")}옮기기` : ""}`);
     $("#focus").classList.toggle("no", !f.ok);
     pin($("#focus"), fx0, (q ? 0 : b?.y ?? 0) + high + 0.35, fz0);

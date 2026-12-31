@@ -72,7 +72,7 @@ const GOODS = item({
   fiber: { name: "섬유", price: 1, fuel: 24, about: "잡초와 부들에서 얻는 질긴 풀잎. 끈과 횃불을 만들고, 퇴비통에 넣는다" },
   compost: { name: "퇴비", price: 6, rich: "compost", about: "밭에 섞으면 자라는 날이 4분의 1쯤, 적어도 하루 줄어든다. 한 칸에 하나를 쓰고, 수확하면 사라진다" },
   ash: { name: "재", price: 1, rich: "ash", about: "풀이 타고 남은 것. 밭에 섞으면 추가 수확이 나올 가능성이 커진다. 수확하면 사라진다" },
-  composter: { name: "퇴비통", price: 20, tile: "composter", about: "섬유, 짚, 남는 작물을 넣으면 3일 뒤 같은 수의 퇴비가 된다. 30개까지 들어간다" },
+  composter: { name: "퇴비통", price: 20, tile: "composter", about: "섬유, 짚, 헌 짚, 남는 작물을 넣으면 3일 뒤 같은 수의 퇴비가 된다. 30개까지 들어간다" },
   stone: { name: "돌", price: 3, about: "바위에서 캔 돌" },
   shard: { name: "항아리 조각", price: 1, about: "깨진 항아리에서 나온 조각. 다시 구우면 항아리가 된다" },
   arrow: { name: "화살", price: 2, about: "활로 쏜다. 박힌 것은 가까이 가면 도로 줍는다. 불길을 지나면 불이 붙는다" },

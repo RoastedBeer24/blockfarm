@@ -39,6 +39,14 @@ export class Walls {
   drop(b: Block): void {
     for (const [k, l] of this.cells) if (l.includes(b)) this.cells.set(k, l.filter((q) => q !== b));
   }
+  /** 걸어 다니는 것의 모양을 옮긴다. 놓인 칸이 그대로면 칸은 건드리지 않는다. */
+  move(b: Block, p: [number, number][]): void {
+    const span = (q: [number, number][]) => { const xs = q.map((v) => v[0]), zs = q.map((v) => v[1]); return [Math.floor(Math.min(...xs) - 0.6), Math.floor(Math.max(...xs) + 0.6), Math.floor(Math.min(...zs) - 0.6), Math.floor(Math.max(...zs) + 0.6)]; };
+    const a = span(b.p), c = span(p);
+    if (a.every((v, i) => v === c[i])) return void (b.p = p);
+    for (let z = a[2]; z <= a[3]; z++) for (let x = a[0]; x <= a[1]; x++) { const k = z * 1000 + x, l = this.cells.get(k); if (l) this.cells.set(k, l.filter((q) => q !== b)); }
+    (b.p = p), this.add(b);
+  }
   /** 나중에 생긴 벽(심은 나무의 줄기)을 더한다. */
   add(b: Block): void {
     {

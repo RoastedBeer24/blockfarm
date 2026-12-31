@@ -247,7 +247,9 @@ export function pose(h: Hero, w: World, dt: number, k: number): void {
   else me.play(big ? "hold" : two ? `idle${two}` : me.stance);
   // 쓰러진 사람은 주저앉아 있고 (누우면 곁의 물건에 파묻힌다), 잠자리에 든 사람은 보이지 않는다
   // 다친 뒤 잠깐은 깜박이며 다치지 않는다
-  me.group.visible = !p.bed && !(p.mercy > 0 && p.act !== "hurt" && Math.floor(p.mercy * 14) % 2);
+  if (p.act === "hurt") hero.sore = true;
+  else if (p.mercy <= 0) hero.sore = false;
+  me.group.visible = !p.bed && !(hero.sore && p.act !== "hurt" && Math.floor(p.mercy * 14) % 2);
   // 젖은 몸에서는 물이 뚝뚝 떨어진다
   if (p.state.wet > 0 && !p.bed && Math.random() < dt * (1.5 + p.speed * 1.2) * Math.min(1, p.state.wet / 4)) fx.drip(x + (Math.random() - 0.5) * 0.35, y + 0.3 + Math.random() * 0.6, z + (Math.random() - 0.5) * 0.35, 1, 0.25, 0.75);
   // 물을 밟으면 물결이 인다

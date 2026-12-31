@@ -256,7 +256,7 @@ export const work = {
       const [x, z] = outOf(den, ...plan.feeder!), food = den.nests ? "feed" as const : "hay" as const, full = (den.feed ?? 0) >= (den.nests ? FEEDER : RACK), wide = den.nests ? 0.3 : 0.9;
       put(near(x, z, wide, 0.8), null, [o("feed", null, !full && p.bag[food] > 0, full ? "가득하다" : `${den.nests ? "모이가" : "건초가"} 없다. 목장에서 판다`)], { kind: "feeder", x, z, r: wide, name: den.nests ? "모이통" : "건초통" });
       if (plan.tank) {
-        const [x, z] = outOf(den, ...plan.tank), full = den.water! >= TANK - 0.5;
+        const [x, z] = outOf(den, ...plan.tank), full = den.water! >= TANK - 0.5 && !den.frozen;
         put(near(x, z, 0.8, 0.8), null, [o("tank", null, !full && p.can > 0, full ? "가득하다" : "물뿌리개가 비었다")], { kind: "tank", x, z, r: 0.8, name: "물통" });
         if (den.dung) { const [u, v] = outOf(den, 0, 0.5); put(near(u, v, 0.5, 1.2) + 0.6, null, [o("muck", null)], { kind: "muck", x: u, z: v, r: 0.5, name: "헌 짚" }); }
       }
@@ -290,7 +290,7 @@ export const work = {
         if (name === "pump") put(near(b.x, b.z, 0.25, 1), b, [o("pump", b, b.state.burn <= 0 && (!this.pond || this.ice <= 0.3), b.state.burn > 0 ? "타고 있다" : "연못이 얼어 있다")]);
         if (name === "composter") {
           const q = this.binOf(b), hot = b.state.burn > 0, some = ROTS.some((k) => p.bag[k] > 0);
-          put(near(b.x, b.z, 0.36, 0.95), b, [q.done > 0 && o("dig", b, !hot, "타고 있다"), o("rot", b, !hot && some && q.all < BIN, hot ? "타고 있다" : q.all >= BIN ? "가득 찼다" : "넣을 섬유나 작물이 없다")]);
+          put(near(b.x, b.z, 0.36, 0.95), b, [q.done > 0 && o("dig", b, !hot, "타고 있다"), o("rot", b, !hot && some && q.all < BIN, hot ? "타고 있다" : q.all >= BIN ? "가득 찼다" : "넣을 섬유나 짚, 작물이 없다")]);
         }
         if (name === "gate" || name === "sluice") put(near(b.x, b.z, 0.2, 0.95), b, [o("swing", b, b.state.burn <= 0, "타고 있다")]);
         continue;
