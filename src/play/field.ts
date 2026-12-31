@@ -21,7 +21,8 @@ import { HUD } from "./ui";
 import { Actor } from "../render/actor";
 import type { Arrow } from "../sim/archery";
 import { hexed, napping } from "../sim/spells";
-import { area, town, props, farm, myself, others, sinkAt, world, plants, POND, works, sky, gels, herd, $, at, camera, scene, fx, beats, lootA, lootOf, modelOf, view, gaze, type Prop, bag, now } from "./core";
+import { landAt } from "../lands";
+import { area, lands, props, farm, myself, others, sinkAt, world, plants, POND, works, sky, gels, herd, $, at, camera, scene, fx, beats, lootA, lootOf, modelOf, view, gaze, type Prop, bag, now } from "./core";
 import { frozen } from "./flow";
 
 export const SPELLS: Record<string, string[]> = { frost: ["#ffffff", "#bfeaff", "#8fd3f0"], volt: ["#fff6c0", "#ffe27a", "#bfeaff"], fire: ["#ffe27a", "#ffb23e", "#f5792a"], dark: ["#8a5cc0", "#5a3a78", "#c9a7ff"], leaf: ["#8cc653", "#63b257", "#c4e08a"], holy: ["#fff3c4", "#ffe08a", "#ffffff"], song: ["#ffd0e0", "#ffe08a", "#c9e8ff"], smoke: ["#8d93a8", "#b7bccd", "#d9dce8"] };
@@ -155,7 +156,7 @@ function menace(b: Body, f: Life, w: World, marks: Parameters<Fx["aim"]>[0]): vo
   put(nose + far + last.reach * 0.45, last.reach * 0.75 + 0.45);
 }
 export function beasts(dt: number, w: World, burning: Fire[], marks: Parameters<Fx["aim"]>[0]): void {
-  const list = w.bodies.filter((b) => b.life && b.gone <= 0 && familyOf(b).gait !== "hop");
+  const list = w.bodies.filter((b) => b.life && b.gone <= 0 && familyOf(b).gait !== "hop" && (!b.life.kept || landAt(b.x)?.id === area));
   for (const [id, g] of herd) if (!list.some((b) => b.id === id)) {
     // 쓰러뜨린 것은 옆으로 넘어가 잠깐 누웠다가 땅으로 꺼진다
     if (g.fell !== undefined && (g.fell += dt) < 1.5) {
@@ -171,7 +172,7 @@ export function beasts(dt: number, w: World, burning: Fire[], marks: Parameters<
     let g = herd.get(b.id);
     // 쓰러져 있던 몸이 새 동물로 다시 나왔다
     if (g?.fell !== undefined) g.actor.dispose(), g.bar?.remove(), herd.delete(b.id), (g = undefined);
-    if (!g) herd.set(b.id, (g = { actor: new Actor(), bar: null })), (g.actor.ghost = true), void g.actor.wear([b.kind]), (g.actor.group.rotation.y = f.yaw), scene.add(g.actor.group);
+    if (!g) herd.set(b.id, (g = { actor: new Actor(), bar: null })), (g.actor.ghost = true), void g.actor.wear([b.kind + (f.coat ? `-${f.coat}` : "")]), (g.actor.group.rotation.y = f.yaw), scene.add(g.actor.group);
     const o = g.actor.group, v = Math.hypot(b.vx, b.vz), held = !!b.by;
     o.position.copy(glide(b.id, b, wade(b), dt));
     if (b.still > 0) o.position.x += Math.sin(performance.now() / 9) * 0.03;
@@ -333,7 +334,7 @@ export function coat(w: World): void {
   (now.dressed = key), (bareNow = s === WINTER), setSeason(s, snow);
   if (snow <= 0) wipe();
   // 잎이 지는 나무는 겨울에 가지만 남는다
-  if (now.stripped !== bareNow) farm.fixed.forEach(({ thing, stand, i }, n) => BARE.has(thing.name) && !scar.has(n) && stand.char(i, 0, bareNow ? 1 : 0)), farm.rim.strip(bareNow), town?.fixed.forEach(({ thing, stand, i }) => BARE.has(thing.name) && stand.char(i, 0, bareNow ? 1 : 0)), town?.rim.strip(bareNow);
+  if (now.stripped !== bareNow) farm.fixed.forEach(({ thing, stand, i }, n) => BARE.has(thing.name) && !scar.has(n) && stand.char(i, 0, bareNow ? 1 : 0)), farm.rim.strip(bareNow), lands.forEach(({ farm: f }) => (f.fixed.forEach(({ thing, stand, i }) => BARE.has(thing.name) && stand.char(i, 0, bareNow ? 1 : 0)), f.rim.strip(bareNow)));
   now.stripped = bareNow;
 }
 /** 붙박이: 그을리고, 사라지고, 흔들리고, 다시 자란다. */

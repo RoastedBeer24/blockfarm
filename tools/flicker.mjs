@@ -123,7 +123,7 @@ const out = await Promise.all(jobs.map(async (job) => {
       res.push([name, a, s]);
     }
     // 생물: 종마다 동작을 하나씩 돌려 본다
-    if (many) for (const kind of ["goat", "gorani", "boar", "bear", "crow"]) {
+    if (many) for (const kind of ["goat", "goat-1", "sheep", "sheep-1", "sheep-2", "chicken", "chicken-1", "chicken-2", "gorani", "boar", "bear", "crow"]) {
       const o = v.slimes[1];
       await o.wear([kind]);
       v.look("slime");

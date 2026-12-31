@@ -348,7 +348,7 @@ export const farm = {
       plots: this.plots.map((b) => [Math.floor(b.x), Math.floor(b.z), b.gone > 0 ? "" : b.fix!.name, Math.round((b.grown ?? 0) * 1e6) / 1e6, (b.moist ? 1 : 0) + (b.dead ? 2 : 0) + (b.giant ? 4 : 0) + (b.kept ? 8 : 0), b.bed, b.rich]),
       made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, ...(b.gone > 0 ? { gone: b.until, x: n3(b.homeX), y: n3(b.homeY), z: n3(b.homeZ), left: 0 } : { ...spot(b), left: b.hp > 1e6 ? 0 : b.left }), fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }), turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }), ...(b.kind === "bit" && b.worn && { worn: agedOf(b.worn) }) })),
       tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0, b.brew?.map((q) => [...q])]), floors: { ...this.floors },
-      herd: this.solid.filter((b) => b.life && !wild(b) && !b.life.raid && b.gone <= 0).map((b) => [b.kind, n3(b.x), n3(b.z), Math.max(1, Math.round(b.left)), b.life!.zone]),
+      herd: this.solid.filter((b) => b.life && !wild(b) && !b.life.raid && !b.life.kept && b.gone <= 0).map((b) => [b.kind, n3(b.x), n3(b.z), Math.max(1, Math.round(b.left)), b.life!.zone]),
       decor: this.pieces.map((q) => [q.k, n3(q.x), n3(q.z), n3(q.turn)]),
       mended: [...this.mended],
       // 아직 있는 손님의 화살도 지금 나간 셈으로 적는다
@@ -452,6 +452,8 @@ export const farm = {
     (this.mended = this.gaps.map((_, k) => q.mended?.[k] ?? 0)), (this.quiver = { ...q.quiver }), (this.called = q.called ?? 0), (this.spoiled = q.spoiled ?? -9), (this.tracks = (q.tracks ?? []).map((o) => ({ ...o })));
     if (q.herd) {
       for (const b of this.solid) if (b.life && !wild(b)) b.gone = 1e9;
+      // 목장의 가축은 적지 않는다. 다음 순간에 제 풀밭에 다시 있다
+      for (const z of this.zones) if (z.kept) z.t = 0;
       for (const [kind, x, z, left, zone] of q.herd) if (isCreature(kind)) { const b = this.add(kind, x, z, this.walls.land(x, z)); (b.life = born(x, z, zone, 1, 0)), (b.left = Math.min(b.hp, left)); }
     }
     // 높은 땅에서 저장했으면 높은 땅에서 깨어난다 (높이를 적지 않던 저장도)

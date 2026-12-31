@@ -10,7 +10,7 @@ import { napping } from "./spells";
 import { aloft } from "./fowl";
 import type { World } from "./world";
 
-export type Family = "slime" | "beast" | "fowl";
+export type Family = "slime" | "beast" | "poultry" | "fowl";
 export interface FamilyDef {
   name: string; about: string;
   /** 움직이는 방법: 통통 뛰거나(slime.ts), 네 발로 걷거나(beast.ts), 난다(fowl.ts). */
@@ -27,9 +27,10 @@ export interface FamilyDef {
 export const FAMILIES: Record<Family, FamilyDef> = {
   slime: { name: "슬라임류", about: "젤리로 된 몸 속에 코어가 떠다닌다. 액체를 빨아들인다", gait: "hop", core: true, soaks: true },
   beast: { name: "짐승류", about: "네 발로 걷고 풀을 뜯는다. 불을 보면 달아난다", gait: "walk", wits: true, skittish: true },
+  poultry: { name: "가금류", about: "두 발로 걸으며 땅을 쫀다. 놀라면 날개를 치며 달아난다", gait: "walk", wits: true, skittish: true },
   fowl: { name: "조류", about: "날개로 난다. 사람이 다가가거나 큰 소리가 나면 날아오른다", gait: "fly", skittish: true },
 };
-export type Creature = "slime" | "goat" | "crow" | "gorani" | "boar" | "bear";
+export type Creature = "slime" | "goat" | "sheep" | "chicken" | "crow" | "gorani" | "boar" | "bear";
 export interface CreatureDef {
   name: string; about: string; family: Family;
   /** 사람을 덮치고, 사람의 무기에 다친다. 아니면 온순하다: 무기에 닿으면 놀라 달아날 뿐이고, 크게 다치면 쓰러져 쉰다. */
@@ -46,10 +47,16 @@ export interface CreatureDef {
   tame?: boolean;
   /** 사람이 손에 들고 있으면 따라오는 먹이. */
   likes?: Item[];
+  /** 털빛의 가짓수. 첫 빛깔의 모델은 종의 이름이고, 다음부터 이름-1, 이름-2다. */
+  coats?: number;
+  /** 같은 종끼리 몰려다닌다. */
+  flock?: boolean;
 }
 export const CREATURES: Record<Creature, CreatureDef> = {
   slime: { name: "초록 슬라임", about: "풀밭에 사는 슬라임. 가까이 가면 웅크렸다가 덮친다", family: "slime", wild: true, sight: [7.5, 11], pace: [2.4, 3.6, 4.6], drops: ["gel", "gel", "core"], learn: 15 },
-  goat: { name: "염소", about: "풀을 뜯으며 돌아다닌다. 당근이나 사과를 들고 있으면 따라온다", family: "beast", wild: false, game: true, tame: true, sight: [6, 6], pace: [1.1, 3.6, 4.2], drops: ["meat", "meat", "hide"], learn: 0, likes: ["carrot", "apple", "cabbage"] },
+  goat: { name: "염소", about: "풀을 뜯으며 돌아다닌다. 당근이나 사과를 들고 있으면 따라온다", family: "beast", wild: false, game: true, tame: true, sight: [6, 6], pace: [1.1, 3.6, 4.2], drops: ["meat", "meat", "hide"], learn: 0, likes: ["hay", "carrot", "apple", "cabbage"], coats: 2 },
+  sheep: { name: "양", about: "여럿이 몰려다니며 풀을 뜯는다. 건초를 들고 있으면 따라온다", family: "beast", wild: false, game: true, tame: true, sight: [6, 6], pace: [0.95, 3.2, 3.8], drops: ["meat", "meat", "hide"], learn: 0, likes: ["hay", "cabbage"], coats: 3, flock: true },
+  chicken: { name: "닭", about: "종종걸음으로 다니며 땅을 쫀다. 모이를 들고 있으면 모여든다", family: "poultry", wild: false, game: true, tame: true, sight: [6, 6], pace: [1, 3, 3.4], drops: ["meat"], learn: 0, likes: ["feed"], coats: 3 },
   // 농장에 들어오는 야생동물 (docs/wildlife.md)
   crow: { name: "까마귀", about: "갓 심은 씨앗과 열매를 쪼아 먹는다. 허수아비 둘레에는 내려앉지 않는다", family: "fowl", wild: false, game: true, sight: [4, 6], pace: [1, 5, 5], drops: ["feather", "feather"], learn: 4 },
   gorani: { name: "고라니", about: "잎을 뜯어 먹는다. 나무 울타리를 뛰어넘고, 등불 곁에는 오지 않는다. 밤에 비명 같은 소리를 지른다", family: "beast", wild: false, game: true, sight: [6, 9], pace: [1.6, 6.2, 6.4], drops: ["meat", "meat", "hide", "fang"], learn: 10 },
@@ -64,7 +71,7 @@ export const wild = (b: Body): boolean => !!b.life && speciesOf(b).wild;
 /** 잡을 수 있는 생물인가: 싸우는 것과 사냥감. 저절로 겨누기와 넓게 미치는 주문은 이것을 본다. */
 /** 길들인 것인가. */
 export const tame = (b: Body): boolean => !!b.life && !!speciesOf(b).tame;
-export const fair = (b: Body): boolean => !!b.life && (speciesOf(b).wild || !!speciesOf(b).game);
+export const fair = (b: Body): boolean => !!b.life && !b.life.kept && (speciesOf(b).wild || !!speciesOf(b).game);
 /** 걸음을 떼기 앞서 길을 찾을 수 있는가. 한 순간에 몇 마리만 찾고 나머지는 다음 순간으로 미룬다. */
 const THINK = 2;
 /** 온순한 생물이 크게 다쳤을 때 누워 쉬는 시간 (초). */
@@ -77,6 +84,11 @@ export const creatures = {
   stock(this: World, q: Zone & { t: number }): void {
     if ((q.t -= TICK) > 0) return;
     q.t = q.every;
+    // 목장의 가축은 한꺼번에 제 풀밭에 있다
+    if (q.kept) for (let k = 1; k < q.max; k++) this.settleOne(q);
+    this.settleOne(q);
+  },
+  settleOne(this: World, q: Zone & { t: number }): void {
     const n = this.zones.indexOf(q), make = KINDS[q.foe];
     if (this.solid.filter((b) => b.life?.zone === n && b.gone <= 0).length >= q.max + (this.dark && CREATURES[q.foe].wild ? 2 : 0)) return;
     for (let k = 0; k < 12; k++) {
@@ -89,8 +101,10 @@ export const creatures = {
       const b = old ?? this.add(q.foe, x, z);
       Object.assign(b, { gone: 0, hp: make.hp, left: make.hp, x, y: 0, z, vx: 0, vy: 0, vz: 0, by: 0, still: 0, hurled: false, state: calm() });
       b.life = born(x, z, n, 0.6 + this.dice(), this.dice() * 6.28, CREATURES[q.foe].wild ? 1.5 : 0);
+      if (q.kept) b.life.kept = true;
+      if (CREATURES[q.foe].coats) b.life.coat = this.solid.filter((o) => o !== b && o.life?.zone === n && o.gone <= 0).length % CREATURES[q.foe].coats!;
       this.events.push({ type: "spawn", target: b.id });
-      q.t = 0.3;
+      if (!q.kept) q.t = 0.3;
       return;
     }
   },

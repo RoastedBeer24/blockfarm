@@ -1,4 +1,5 @@
 // 마을: 오가기, 가게, 진료소, 의자, 분수. 자리는 village.ts의 것을 그대로 쓴다.
+import { RANCH_IN } from "../src/ranch";
 import { describe, expect, it } from "vitest";
 import { ITEM } from "../src/sim/items";
 import { SHOPS } from "../src/sim/market";
@@ -10,7 +11,7 @@ import { EVERYONE, LAST, outsideRoom, roofed, roomPlaces } from "../src/rooms";
 
 const GATE = { x: 54, z: 20.5 };
 const make = () => {
-  const w = new World({ w: 60, h: 52, span: [LAST, 52], roofed, tillable: (x: number) => x < 53, high: (x: number, z: number) => roofed(x) ? outsideRoom(x, z) : x > 80 && VILLAGE.high(x - AT[0], z), blocks: [], gaps: [], edge: { x1: 54, z1: 47 }, places: [{ kind: "door", x: 13, z: 10.5, r: 0.55 }, ...placesOf(GATE), ...roomPlaces(null)], springs: [{ x: AT[0] + FOUNTAIN.x, z: FOUNTAIN.z, r: 1.6, y: 0.45, liquid: "water" }], seasons: true } as never), p = w.join(1, 20, 24);
+  const w = new World({ w: 60, h: 52, span: [LAST, 52], roofed, tillable: (x: number) => x < 53, high: (x: number, z: number) => roofed(x) ? outsideRoom(x, z) : x > 80 && VILLAGE.high(x - AT[0], z), blocks: [], gaps: [], edge: { x1: 54, z1: 47 }, places: [{ kind: "door", x: 13, z: 10.5, r: 0.55 }, ...placesOf(GATE, RANCH_IN), ...roomPlaces(null)], springs: [{ x: AT[0] + FOUNTAIN.x, z: FOUNTAIN.z, r: 1.6, y: 0.45, liquid: "water" }], seasons: true } as never), p = w.join(1, 20, 24);
   (w.flowing = false), (w.forced = "sun"), (w.called = w.day);
   return { w, p };
 };
@@ -63,7 +64,7 @@ describe("가게", () => {
   it("파는 것은 모두 산 값보다 비싸게 되팔 수 없다", () => { for (const s of Object.values(SHOPS)) for (const [k, cost] of s.stock) expect([k, cost > ITEM[k].price]).toEqual([k, true]); });
 });
 describe("의자와 분수", () => {
-  const seat = placesOf(GATE).filter((q) => q.kind === "seat");
+  const seat = placesOf(GATE, RANCH_IN).filter((q) => q.kind === "seat");
   it("앉고, 움직이면 일어난다. 한 자리에 둘이 앉지 못한다", () => {
     const { w, p } = make(), s = seat[0], q = w.join(2, 1, 1); Object.assign(p, { x: s.to![0], z: s.to![1], yaw: s.to![2] + Math.PI });
     T(w, 60, (i) => ({ deed: i ? null : "sit" })), expect([!!p.sit, p.x, p.y > 0.4]).toEqual([true, s.x, true]);

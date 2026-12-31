@@ -4,7 +4,8 @@ import type { Spot } from "./render/place";
 import type { Form, Home } from "./sim/furnish";
 import { ALL, type Item, ITEM } from "./sim/items";
 import type { Place, ShopId } from "./sim/types";
-import { AT, type Folk, FOLKS, HOUSES } from "./village";
+import { LANDS } from "./lands";
+import type { Folk } from "./village";
 
 const E = Math.PI / 2, S = Math.PI;
 /** 첫 방의 자리와 방 사이의 거리. 서로 보이거나 들리지 않을 만큼 멀다. */
@@ -41,6 +42,7 @@ const home = (id: string, name: string, bed: string, rug: string, wall: Room["wa
     notes: [[f(0.36), 4.5, 0.7, "책장", "자주 읽은 책은 모서리가 닳아 있다"]],
   };
 };
+const RANCHER = [chair(6.2, 3.25, 0, [-0.95, 0]), chair(6.2, 5.15, S, [-0.95, 0])];
 /** 방의 차례가 곧 자리의 차례다. 새 방은 맨 뒤에 더한다. */
 export const ROOMS: Room[] = [
   {
@@ -109,7 +111,20 @@ export const ROOMS: Room[] = [
   },
   home("town-home-0", "파란 지붕 집", "in-bed", "in-rug-blue", "white", false, {}),
   home("town-home-1", "붉은 지붕 집", "in-bed-red", "in-rug", "sage", true, { "in-bed-kid": [[6.95, 0, 5.4, 0]], "in-books": [[7.64, 0, 2.9 - 0.02, -E]].slice(1) as Spot[] }),
-  home("town-home-2", "보라 지붕 집", "in-bed-violet", "in-rug", "sand", false, {}),
+  home("town-home-2", "보라 지붕 집", "in-bed-violet", "in-rug", "sand", false, {}),  {
+    id: "ranch-house", name: "목장 주인의 집", w: 9, d: 7, door: 3, floor: "plank", wall: "log",
+    set: { "in-bed": [[1, 0, 1.4, 0]], "in-drawers": [[2.6, 0, 0.4, 0]], "in-hearth": [[4.8, 0, 0.42, 0]], "in-wardrobe": [[7.6, 0, 0.42, 0]], "in-table": [[6.2, 0, 4.2, 0]], "in-chair": RANCHER.map((q) => q.spot), "in-kitchen": [[8.55, 0, 3, -E]], "town-sacks": [[8.2, 0, 6.2, 0.4]], "in-plant": [[0.5, 0, 6.4, 0]], "in-rug-green": [[3.4, 0, 3, 0]], "in-doormat": [[3, 0, 6.55, 0]] },
+    hung: [["in-window", "n", 2.6, 1.75], ["in-picture-0", "n", 6.2, 1.8], ["in-window", "w", 3, 1.6], ["in-lamp", "w", 5.4, 1.7], ["in-window", "e", 5, 1.6], ["in-window", "s", 6.2, 1.6]],
+    fires: [hearth(4.8)], seats: RANCHER.map((q) => q.seat),
+    notes: [[2.6, 0.4, 0.6, "서랍장", "양털로 짠 양말이 가득하다"]],
+  },
+  {
+    id: "ranch-barn", name: "외양간", w: 12, d: 10, door: 6, floor: "plank", wall: "log",
+    set: { "ranch-bales": [[1.5, 0, 1.2, 0], [10.4, 0, 1.2, 0.05]], "ranch-bale": [[3.4, 0, 0.7, 0], [10.9, 0, 9.3, E]], "ranch-heap": [[6, 0, 1.2, 0.3]], "ranch-trough": [[1.1, 0, 4.4, E], [10.9, 0, 4.6, E]], "ranch-cans": [[11.2, 0, 7.4, 0.2]], "ranch-cart": [[2.2, 0, 7.4, 0.15]], barrel: [[8.4, 0, 0.6, 0.3]], "in-doormat": [[6, 0, 9.55, 0]] },
+    hung: [["in-tools", "n", 3.6, 1.9], ["in-window", "n", 8.2, 1.9], ["in-window", "w", 3, 1.7], ["in-window", "w", 7, 1.7], ["in-lamp", "w", 5.2, 1.8], ["in-window", "e", 3, 1.7], ["in-lamp", "e", 5.8, 1.8], ["in-window", "s", 3, 1.7], ["in-window", "s", 9, 1.7]],
+    fires: [],
+    notes: [[6, 1.2, 1, "건초 더미", "여름에 베어 말린 풀 냄새가 난다"], [1.1, 4.4, 0.9, "구유", "건초가 넉넉히 담겨 있다"]],
+  },
 ];
 // 붉은 지붕 집은 아이 침대가 책장 자리에 있다
 { const q = ROOMS.find((r) => r.id === "town-home-1")!; delete q.set["in-books"], delete q.set["in-plant"], (q.notes = [[6.95, 5.4, 0.9, "아이 침대", "베개 밑에 나무 칼이 숨겨져 있다"]]); }
@@ -129,13 +144,13 @@ export const wallsOf = (i: number): { p: [number, number][]; lo: number; hi: num
 };
 /** 방과 바깥을 잇는 문, 안에 있는 사람, 의자, 살펴볼 것. farmDoor는 농장 집의 문 앞이다. */
 export const roomPlaces = (farmDoor: { x: number; z: number } | null): Place[] => ROOMS.flatMap((r, i) => {
-  const [x, z] = originOf(i), h = HOUSES.find((q) => q.model === r.id), out = h ? [AT[0] + h.door[0], AT[1] + h.door[1]] : farmDoor && [farmDoor.x, farmDoor.z];
+  const [x, z] = originOf(i), land = LANDS.find((l) => l.houses.some((q) => q.model === r.id)), h = land?.houses.find((q) => q.model === r.id), out = land && h ? [land.at[0] + h.door[0], land.at[1] + h.door[1]] : farmDoor && [farmDoor.x, farmDoor.z];
   if (!out) return [];
   // 대장간과 목공소는 문이 동쪽을 본다
   const [fx, fz] = h ? [Math.sin(h.spot[3]), Math.cos(h.spot[3])] : [0, 1];
   return [
     { kind: "road", way: "in", x: out[0], z: out[1], r: 0.55, name: r.name, to: [x + r.door, z + r.d - 1, 0] },
-    { kind: "road", way: "out", x: x + r.door, z: z + r.d - 0.1, r: 0.6, name: h ? "마을" : "농장", to: [out[0] + fx * 0.75, out[1] + fz * 0.75, Math.atan2(-fx, -fz)] },
+    { kind: "road", way: "out", x: x + r.door, z: z + r.d - 0.1, r: 0.6, name: land?.name ?? "농장", to: [out[0] + fx * 0.75, out[1] + fz * 0.75, Math.atan2(-fx, -fz)] },
     ...(r.folk ?? []).map((q): Place => ({ kind: "folk", x: x + q.x, z: z + q.z, r: q.shop ? 1.3 : 0.32, name: q.name, id: q.id, ...(q.shop && { shop: q.shop as ShopId }) })),
     ...(r.seats ?? []).map((q): Place => ({ kind: "seat", x: x + q[0], z: z + q[1], r: 0.28, name: "의자", to: [x + q[3], z + q[4], q[2]] })),
     ...(r.notes ?? []).map((q, k): Place => ({ kind: "board", x: x + q[0], z: z + q[1], r: q[2], name: q[3], id: `${r.id}:${k}` })),
@@ -151,5 +166,5 @@ export const homeOf = (forms: Record<string, Form>): Home => {
 };
 /** 가구로 놓을 수 있는 모델들. */
 export const WARES = [...new Set(ALL.flatMap((k) => (ITEM[k].furn ? [ITEM[k].furn!.model] : [])))];
-/** 거리와 건물 안의 사람 모두. where는 있는 지역이다 (마을 -2, 방의 번호). at은 세계의 좌표. */
-export const EVERYONE: { q: Folk; where: number; at: [number, number] }[] = [...FOLKS.map((q) => ({ q, where: -2, at: [AT[0] + q.x, AT[1] + q.z] as [number, number] })), ...ROOMS.flatMap((r, i) => (r.folk ?? []).map((q) => ({ q, where: i, at: [originOf(i)[0] + q.x, originOf(i)[1] + q.z] as [number, number] })))];
+/** 거리와 건물 안의 사람 모두. where는 있는 지역이다 (lands.ts의 번호나 방의 번호). at은 세계의 좌표. */
+export const EVERYONE: { q: Folk; where: number; at: [number, number] }[] = [...LANDS.flatMap((l) => l.folks.map((q) => ({ q, where: l.id, at: [l.at[0] + q.x, l.at[1] + q.z] as [number, number] }))), ...ROOMS.flatMap((r, i) => (r.folk ?? []).map((q) => ({ q, where: i, at: [originOf(i)[0] + q.x, originOf(i)[1] + q.z] as [number, number] })))];

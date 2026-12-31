@@ -26,6 +26,8 @@ import { TOOLS } from "../sim/weapons";
 import { kinOf } from "../sim/species";
 import { SHOPS } from "../sim/market";
 import { NOTES } from "../village";
+import { RANCH_NOTES } from "../ranch";
+import { landAt } from "../lands";
 import { EVERYONE, ROOM_NOTES } from "../rooms";
 import { controls, world, sound, NAMES, kg, keyOf, withEul, withRo, withWa, ray, $, camera, view, plainText, ground, put, at, bag, toWorld, POND, now } from "./core";
 import { say, peruse } from "./panel";
@@ -134,7 +136,7 @@ export function focus(w: World): void {
     see(b.x, b.z, b.y, plot && b.gone > 0 ? 0.05 : tree ? 3.4 : b.h * (plot ? 0.4 + 0.6 * (b.grown ?? 1) : 1), plot ? 0.45 : tree ? 0.8 : b.r + 0.1, b, () => (plot && b.gone > 0 ? [EMPTY[b.bed ?? "soil"], ...(fed(b.bed) ? ["물을 주지 않아도 된다"] : [b.moist ? "젖어 있다" : "말라 있다"]), ...(b.rich ? [RICH[b.rich]] : []), "씨앗을 들고 가리키면 심는다"] : describe(b)));
   }
   for (const l of w.loot) if (l.t < 1e8 && !far(l.x, l.z)) see(l.x, l.z, l.y, 0.4, 0.35, null, () => [ITEM[l.kind].name, ITEM[l.kind].about, "가까이 가면 줍는다"]);
-  for (const q of w.places) if (q.name && q.kind !== "well" && q.kind !== "seat" && !far(q.x, q.z)) see(q.x, q.z, 0, q.kind === "folk" ? 1.6 : 1.8, q.kind === "folk" ? 0.4 : 0.8, null, () => (q.kind === "folk" ? [q.name!, q.shop ? `${SHOPS[q.shop].name} 주인` : "마을 사람"] : q.kind === "road" ? (q.way === "in" ? [q.name!, "문을 열고 들어간다"] : q.way ? ["문", "밖으로 나간다"] : [`${withRo(q.name!)} 가는 길`, "문을 열고 나간다"]) : q.kind === "door" ? ["침대", "누우면 다음 날 아침이 된다"] : [q.name!, ROOM_NOTES[q.id!]?.[1] ?? "살펴볼 수 있다"]));
+  for (const q of w.places) if (q.name && q.kind !== "well" && q.kind !== "seat" && !far(q.x, q.z)) see(q.x, q.z, 0, q.kind === "folk" ? 1.6 : 1.8, q.kind === "folk" ? 0.4 : 0.8, null, () => (q.kind === "folk" ? [q.name!, q.shop ? `${SHOPS[q.shop].name} 주인` : `${landAt(q.x)?.name ?? "마을"} 사람`] : q.kind === "road" ? (q.way === "in" ? [q.name!, "문을 열고 들어간다"] : q.way ? ["문", "밖으로 나간다"] : [`${withRo(q.name!)} 가는 길`, "문을 열고 나간다"]) : q.kind === "door" ? ["침대", "누우면 다음 날 아침이 된다"] : [q.name!, ROOM_NOTES[q.id!]?.[1] ?? "살펴볼 수 있다"]));
   w.gaps.forEach((g, k) => see(g.x + g.dx * 1.3, g.z + g.dz * 1.3, 0, 1, 1, null, () => { const n = w.mendCost(k); return ["농장의 돌담", w.wallLeft(k) <= 0 ? `무너져 있어 야생동물이 넘어온다. 돌 ${n}개로 고친다` : n ? `들이받혀 상했다. 돌 ${n}개로 손본다` : "고쳐서 튼튼하다. 멧돼지와 곰이 들이받으면 상한다"]; }));
   for (const q of w.places) if (q.kind === "well") see(q.x, q.z, 0, 1.6, q.r + 0.1, null, () => [q.name ?? "우물", "물뿌리개를 채우고, 그릇으로 뜨고, 씻을 수 있다"]);
   see(p.x, p.z, p.y, 1.7, 0.4, null, () => [plainText(host.name) || "나", `체력 ${Math.ceil(p.health)}/${maxHealth(p)}`, ...(p.hold >= 0 ? [`${withEul(nameOf(w.bodies[p.hold]))} 들고 있다`] : []), ...(p.state.wet > 0 ? ["젖어 있다"] : []), ...(w.seasons ? [`서 있는 곳은 ${Math.round(p.feels)}도${p.cold >= 0.5 ? ". 몸이 얼어 스태미나가 느리게 찬다" : p.sweat ? ". 더워서 스태미나가 느리게 찬다" : p.snug > 0 ? ". 몸이 따뜻하다" : ""}`] : []), ...((p.state.oil ?? 0) > 0 ? ["기름이 묻었다"] : [])]);
@@ -340,8 +342,8 @@ function meet(q: Place | null, deed: Deed): void {
   if (!q) return;
   if (deed === "shop") return store.show({ id: q.shop!, keeper: q.name! });
   if (deed === "look") {
-    const text = NOTES[q.id!] ?? ROOM_NOTES[q.id!] ?? [q.name!];
-    if (q.id !== "board") return say(text.join(". "), 5);
+    const text = NOTES[q.id!] ?? RANCH_NOTES[q.id!] ?? ROOM_NOTES[q.id!] ?? [q.name!];
+    if (q.id !== "board" && q.id !== "ranch") return say(text.join(". "), 5);
     controls.drop(), ($("#letter .win").innerHTML = `${text.map((t, i) => (i ? `<p>${t}</p>` : `<h2>${t}</h2>`)).join("")}<button>닫기</button>`), ($("#letter").hidden = false);
     return;
   }

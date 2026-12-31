@@ -1,8 +1,8 @@
-// 마을의 가로등: 어두워지면 등이 켜지고, 바닥에 따뜻한 빛이 번진다. 광원을 여럿 두지 않고 빛깔을 더해 그린다.
+// 마을과 목장의 가로등: 어두워지면 등이 켜지고, 바닥에 따뜻한 빛이 번진다. 광원을 여럿 두지 않고 빛깔을 더해 그린다.
 import * as THREE from "three";
-import { AT, VILLAGE } from "../village";
+import type { LandDef } from "../lands";
 
-const SPOTS = VILLAGE.set["town-lamp"], U = 1 / 16;
+const U = 1 / 16;
 const glow = (soft: number, face: boolean) => new THREE.ShaderMaterial({
   uniforms: { uOn: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   // 후광은 카메라를 보고, 바닥의 빛은 땅에 눕는다. 땅과 같은 픽셀 칸으로 끊는다
@@ -15,10 +15,11 @@ export class Streetlamps {
   private halo = glow(1.1, true);
   private lit = new THREE.MeshBasicMaterial({ color: "#ffdf98" });
   private bulbs: THREE.InstancedMesh;
-  constructor() {
+  constructor(readonly land: LandDef) {
+    const { at, map } = land, SPOTS = map.set["town-lamp"];
     const lay = (geo: THREE.BufferGeometry, m: THREE.Material, y: number, order: number) => {
       const q = new THREE.InstancedMesh(geo, m, SPOTS.length), o = new THREE.Matrix4();
-      SPOTS.forEach((s, i) => q.setMatrixAt(i, o.makeTranslation(AT[0] + s[0], y, AT[1] + s[2])));
+      SPOTS.forEach((s, i) => q.setMatrixAt(i, o.makeTranslation(at[0] + s[0], y, at[1] + s[2])));
       (q.frustumCulled = false), (q.renderOrder = order), this.group.add(q);
       return q;
     };

@@ -1,4 +1,5 @@
 // 75판 뒤의 전체 점검에서 찾은 것 (76판).
+import { RANCH_IN } from "../src/ranch";
 import { describe, expect, it } from "vitest";
 import { IDLE, type Input, World } from "../src/sim/world";
 import { merge, pull } from "../src/play/net";
@@ -7,7 +8,7 @@ import { AT, FOUNTAIN, placesOf, VILLAGE } from "../src/village";
 const X = AT[0] + FOUNTAIN.x, Z = AT[1] + FOUNTAIN.z, box = (x0: number, z0: number, x1: number, z1: number, hi: number) => ({ p: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as [number, number][], lo: 0, hi });
 // 가운데에 기둥이 선 분수. 진짜 모델처럼 못의 한가운데가 막혀 있다
 const make = () => {
-  const w = new World({ w: 60, h: 52, span: [AT[0] + 60, 52], high: (x: number, z: number) => x > 80 && VILLAGE.high(x - AT[0], z), blocks: [box(X - 0.3, Z - 0.3, X + 0.3, Z + 0.3, 1.3)], gaps: [], edge: { x1: 54, z1: 47 }, places: [{ kind: "door", x: 8, z: 9, r: 0.55 }, ...placesOf({ x: 54, z: 20.5 })], springs: [{ x: X, z: Z, r: FOUNTAIN.r - 0.15, y: 0.45, liquid: "water" }], seasons: true } as unknown as ConstructorParameters<typeof World>[0]), p = w.join(1, X, Z + 4);
+  const w = new World({ w: 60, h: 52, span: [AT[0] + 60, 52], high: (x: number, z: number) => x > 80 && VILLAGE.high(x - AT[0], z), blocks: [box(X - 0.3, Z - 0.3, X + 0.3, Z + 0.3, 1.3)], gaps: [], edge: { x1: 54, z1: 47 }, places: [{ kind: "door", x: 8, z: 9, r: 0.55 }, ...placesOf({ x: 54, z: 20.5 }, RANCH_IN)], springs: [{ x: X, z: Z, r: FOUNTAIN.r - 0.15, y: 0.45, liquid: "water" }], seasons: true } as unknown as ConstructorParameters<typeof World>[0]), p = w.join(1, X, Z + 4);
   (w.flowing = false), (w.forced = "sun"), (w.called = w.day);
   return { w, p };
 };

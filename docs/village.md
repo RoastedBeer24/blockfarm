@@ -16,6 +16,8 @@
 
 값은 아직 균형을 맞추지 않았다. 씨앗은 잡화점에서만 산다. 출하 상자에서 하던 씨앗 주문은 없앴다 (사용자가 정함). 예전 저장에서 주문해 둔 씨앗은 다음 날 아침에 그대로 도착한다.
 
+- **북서쪽 문** (78판): 목장으로 간다 (`docs/ranch.md`).
+
 ## 만든 방법
 
 | 하는 일 | 파일 |
@@ -24,7 +26,7 @@
 | 오가기, 사고팔기, 치료, 앉기 | `src/sim/market.ts` |
 | 건물과 소품, 물약의 모델 | `src/art/model/town.ts` |
 | 마을 사람, 가게 창, 분수의 물, 가로등 | `src/play/townsfolk.ts`, `store.ts`, `fountain.ts`, `streetlamps.ts` |
-| 지금 보는 지역 | `src/play/core.ts`의 `region`, `src/render/region.ts` |
+| 지금 보는 지역 | `src/lands.ts`(지역의 목록), `src/play/core.ts`의 `region`, `src/render/region.ts` |
 | 시험과 점검 | `tests/town.test.ts`, `tools/town-check.mjs` |
 
 - **마을은 농장과 같은 세상의 먼 좌표(x + 200)에 있다.** 그래서 저장과 함께하기가 그대로 되고, 두 사람이 다른 지역에 있어도 된다. `World.wide`와 `deep`은 농장만의 넓이이고, 땅의 끝은 `World.span`이다.

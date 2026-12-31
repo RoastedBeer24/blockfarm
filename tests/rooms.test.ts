@@ -1,4 +1,5 @@
 // 집과 가게 안: 드나들기, 지붕, 침대, 자리.
+import { RANCH_IN } from "../src/ranch";
 import { describe, expect, it } from "vitest";
 import { EVERYONE, homeOf, LAST, originOf, outsideRoom, roofed, roomAt, ROOMS, roomPlaces, ROOM_NOTES, wallsOf } from "../src/rooms";
 import { ALL, ITEM } from "../src/sim/items";
@@ -8,7 +9,7 @@ import { HOUSES, placesOf, VILLAGE, AT } from "../src/village";
 
 const PORCH = { x: 13, z: 10.5 };
 const make = () => {
-  const w = new World({ w: 60, h: 52, span: [LAST, 52], roofed, home: homeOf({}), seasons: true, high: (x: number, z: number) => (roofed(x) ? outsideRoom(x, z) : x > 80 && VILLAGE.high(x - AT[0], z)), blocks: ROOMS.flatMap((_, i) => wallsOf(i)), gaps: [], edge: { x1: 54, z1: 47 }, places: [...placesOf({ x: 54, z: 20.5 }), ...roomPlaces(PORCH)] } as unknown as ConstructorParameters<typeof World>[0]), p = w.join(1, 13, 11.4);
+  const w = new World({ w: 60, h: 52, span: [LAST, 52], roofed, home: homeOf({}), seasons: true, high: (x: number, z: number) => (roofed(x) ? outsideRoom(x, z) : x > 80 && VILLAGE.high(x - AT[0], z)), blocks: ROOMS.flatMap((_, i) => wallsOf(i)), gaps: [], edge: { x1: 54, z1: 47 }, places: [...placesOf({ x: 54, z: 20.5 }, RANCH_IN), ...roomPlaces(PORCH)] } as unknown as ConstructorParameters<typeof World>[0]), p = w.join(1, 13, 11.4);
   (w.flowing = false), (w.forced = "sun"), (w.called = w.day), (p.yaw = 0);
   return { w, p };
 };

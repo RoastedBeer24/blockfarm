@@ -16,7 +16,7 @@ export const route = {
     const wary = (b.life?.jam ?? 0) > this.n, hot = this.flames.filter((q) => q.id !== b.id).map((q) => ({ ...q, m: Math.min(q.r + b.r + 0.35, Math.hypot(q.x - b.x, q.z - b.z) - 0.04) }));
     const r = b.r + 0.02, block = this.solid.filter((o) => o !== b && this.blocks(o) && (wary || !o.life) && (o.fixed || o.mass > HEAVY) && o.y + o.h > b.y + 0.26 && o.y < b.y + b.h && Math.abs(o.x - b.x) < span && Math.abs(o.z - b.z) < span);
     return (x, z) => {
-      if (x < r || z < r || x > this.wide - r || z > this.deep - r || Math.abs(this.walls.land(x, z) - this.walls.land(b.x, b.z)) > 0.3) return false;
+      if (x < r || z < r || x > (b.x > this.wide + 9 ? this.span[0] : this.wide) - r || z > (b.x > this.wide + 9 ? this.span[1] : this.deep) - r || Math.abs(this.walls.land(x, z) - this.walls.land(b.x, b.z)) > 0.3) return false;
       const [sx, sz] = this.walls.settle(x, z, r, b.y, b.h);
       if (Math.abs(sx - x) + Math.abs(sz - z) > 1e-3) return false;
       if (this.pond && this.pond.edge(x, z) < 0.15 && !this.bears(x, z, b.mass, 0.05)) return false;

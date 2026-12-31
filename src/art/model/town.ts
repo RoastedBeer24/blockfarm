@@ -3,17 +3,17 @@ import { type Ramp, cel, cloth, flat, from, hash, mat, on, type Paint, pick, woo
 import type { ModelDef } from "./types";
 import { C, type Hand, make, rock } from "./things";
 
-const T = {
+export const T = {
   blue: from("#4f7fb8"), green: from("#4f9a6a"), violet: from("#7d62ad"), amber: from("#c98a3c"), slate: from("#6f7590"), white: from("#f3efe6"), sage: from("#cfdcc0"), sand: from("#e6cfa4"), brick: from("#b86a52"), dark: from("#4a3a40"), marble: from("#dcd9e2"), cream: from("#f7ecd4"),
 };
-const plaster = (r: Ramp): Paint => (t) => pick(r, cel(t, { edge: false, low: 0 }) - (hash(Math.floor(t.x / 3 + t.z / 3), Math.floor(t.y / 1.5)) < 0.04 ? 0.25 : 0));
+export const plaster = (r: Ramp): Paint => (t) => pick(r, cel(t, { edge: false, low: 0 }) - (hash(Math.floor(t.x / 3 + t.z / 3), Math.floor(t.y / 1.5)) < 0.04 ? 0.25 : 0));
 /** 벽돌처럼 쌓은 돌. */
-const block = (r: Ramp, w = 5.2, tall = 2.4): Paint => (t) => {
+export const block = (r: Ramp, w = 5.2, tall = 2.4): Paint => (t) => {
   const p = on(t), row = Math.floor(p.v / tall), x = p.u + (row & 1) * (w / 2), id = Math.floor(x / w), m = ((x % w) + w) % w;
   if (p.n === 1) return r[3];
   return pick(r, 0.55 + (hash(id, row, t.nx) - 0.5) * 0.4 + (p.v % tall < 0.5 ? -0.35 : p.v % tall > tall - 0.5 ? 0.15 : 0) - (m < 0.5 ? 0.35 : 0));
 };
-const tiles = (r: Ramp): Paint => (t) => {
+export const tiles = (r: Ramp): Paint => (t) => {
   const p = on(t), row = Math.floor(p.v / 5), x = p.u + (row & 1) * 4;
   if (p.n !== 1) return pick(r, 0.25);
   return pick(r, (t.ny > 0 ? 0.55 : 0.1) + (p.v % 5 < 0.6 ? -0.3 : p.v % 5 < 1.2 ? 0.2 : 0) - (x % 8 < 0.6 ? 0.25 : 0) + (hash(Math.floor(x / 8), row) < 0.16 ? 0.2 : 0));
@@ -22,7 +22,7 @@ const beam = wood(C.wood), pale = wood(C.pale), iron = mat(C.iron, { lift: 0.1 }
 
 interface Shell { w: number; d: number; hi: number; roof: Ramp; wall?: Paint; base?: Paint; /** 드러난 나무 기둥이 있는가. */ timber?: boolean; /** 층을 나누는 높이. */ floor?: number; /** 용마루가 앞뒤로 뻗는가 (박공이 앞을 본다). */ front?: boolean; pitch?: number; chimney?: [number, number] }
 /** 건물의 몸: 돌 바닥, 벽, 기둥, 박공, 기와지붕. 지붕 꼭대기의 높이를 준다. */
-function shell(h: Hand, o: Shell): number {
+export function shell(h: Hand, o: Shell): number {
   const { w, d, hi } = o, wall = o.wall ?? plaster(C.plaster), a = o.pitch ?? 40, k = Math.tan((a * Math.PI) / 180), half = o.front ? w : d, top = hi + half * k, long = (half + 5) / Math.cos((a * Math.PI) / 180), tile = tiles(o.roof), end = o.front ? d : w;
   h.add("root", [-w - 2, 0, -d - 2], [w + 2, 5, d + 2], rock);
   h.add("root", [-w, 5, -d], [w, hi, d], wall);
@@ -48,18 +48,18 @@ function shell(h: Hand, o: Shell): number {
 }
 const glass = (u: number, v: number, lit: boolean) => (lit ? C.gold[Math.abs(u + v) < 1.4 ? 4 : v > 0 ? 3 : 2] : C.glass[u + v > 2 && u + v < 5 ? 4 : v > 0 ? 3 : 2]);
 /** 창. side면 +X 벽에 난다. */
-function pane(h: Hand, u: number, y: number, at: number, w = 5.5, t = 6.5, side = false, lit = false): void {
+export function pane(h: Hand, u: number, y: number, at: number, w = 5.5, t = 6.5, side = false, lit = false): void {
   const box = (a: number, b: number, c: number, e: number, z0: number, z1: number, p: Paint) => h.add("root", side ? [z0, c, a] : [a, c, z0], side ? [z1, e, b] : [b, e, z1], p);
   box(u - w - 1.5, u + w + 1.5, y - t - 1.5, y + t + 1.5, at - 0.4, at + 1.2, beam);
   box(u - w, u + w, y - t, y + t, at + 0.4, at + 1.6, (q) => { const a = (side ? q.z : q.x) - u, b = q.y - y; return Math.abs(a) < 0.6 || Math.abs(b) < 0.6 ? C.pale[3] : glass(a, b, lit); });
 }
 /** 창 밑의 화분. */
-function flowers(h: Hand, x: number, y: number, z: number, w = 7): void {
+export function flowers(h: Hand, x: number, y: number, z: number, w = 7): void {
   h.add("root", [x - w, y, z], [x + w, y + 3.2, z + 3.8], beam);
   for (let i = 0; i < 5; i++) { const s = (w * 2) / 5, a = x - w + i * s; h.add("root", [a + 0.3, y + 3, z + 0.4], [a + s - 0.3, y + 5 + (i % 2), z + 3.3], mat(C.leaf)), h.add("root", [a + 0.8, y + 4.8 + (i % 2), z + 1], [a + s - 0.8, y + 6.4 + (i % 2), z + 2.6], mat([C.blossom, C.gold, C.red][i % 3])); }
 }
 /** 문과 디딤돌. */
-function door(h: Hand, x: number, z: number, r: Ramp = C.wood, w = 7, t = 25): void {
+export function door(h: Hand, x: number, z: number, r: Ramp = C.wood, w = 7, t = 25): void {
   h.add("root", [x - w - 2, 4.1, z - 0.4], [x + w + 2, 4 + t + 2, z + 1.4], beam);
   h.add("root", [x - w, 4.2, z + 0.9], [x + w, 4 + t, z + 2], (q) => (Math.abs(q.x - x) < 3 && q.y > 18 && q.y < 24.5 ? glass(q.x - x, q.y - 21, false) : Math.abs(q.y - 9) < 0.8 || Math.abs(q.y - t) < 0.8 ? C.iron[2] : wood(r)(q)));
   h.add("root", [x + w - 3, 14, z + 1.8], [x + w - 1.6, 16, z + 3], flat(C.gold[3]));
@@ -78,7 +78,7 @@ function board(h: Hand, x: number, y: number, z: number, ground: Ramp, mark: (u:
   h.add("root", [x - 0.8, y - r, z + 1], [x + 0.8, y + r, z + r * 2 + 1], (t) => { const u = (t.z - z - r - 1) * (t.nx < 0 ? -1 : 1), v = t.y - y; return !t.nx ? C.pale[1] : on(t).side < 1 || on(t).low < 1 || on(t).top < 1 ? C.pale[3] : mark(u, v) ?? pick(ground, 0.5); });
 }
 /** 앞벽에 붙인 간판. */
-function plaque(h: Hand, x: number, y: number, z: number, w: number, t: number, ground: Ramp, mark: (u: number, v: number) => ReturnType<typeof pick> | null): void {
+export function plaque(h: Hand, x: number, y: number, z: number, w: number, t: number, ground: Ramp, mark: (u: number, v: number) => ReturnType<typeof pick> | null): void {
   h.add("root", [x - w, y - t, z], [x + w, y + t, z + 1.4], (q) => (q.nz < 0.5 ? C.wood[1] : on(q).side < 1 || on(q).low < 1 || on(q).top < 1 ? C.pale[3] : mark(q.x - x, q.y - y) ?? pick(ground, 0.5)));
 }
 const sprig = (u: number, v: number) => (Math.abs(u) < 0.7 && v > -4 && v < 3 ? C.leaf[1] : Math.hypot(u - 2.2, (v - 1) * 1.4) < 2.1 || Math.hypot(u + 2.2, (v + 0.4) * 1.4) < 2.1 || Math.hypot(u, v - 3.4) < 1.6 ? C.leaf[3] : null);

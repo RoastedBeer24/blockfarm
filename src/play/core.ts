@@ -10,7 +10,9 @@ import { Works } from "./works";
 import { Felling } from "../render/felling";
 import { Pools } from "./pools";
 import { MAP } from "../maps";
-import { AT, inTown, VILLAGE } from "../village";
+import { landAt, landOf, LANDS } from "../lands";
+import { swingsOf } from "../ranch";
+import { Pens } from "./pens";
 import { originOf, roofed, roomAt } from "../rooms";
 import { Inside } from "../render/inside";
 import { FROM } from "../render/region";
@@ -107,23 +109,25 @@ export const $ = (s: string) => document.querySelector(s) as HTMLElement;
 export const { renderer, scene, camera, follow, sun, hemi } = makeStage($("#view") as HTMLCanvasElement);
 export const farm = new Farm(true), plants = new Plants(MAX_PLOTS), works = new Works(), felling = new Felling(), pools = new Pools(0, undefined, MAP.pond?.rounds), above = new Pools(RISE, { w: W, h: H, at: (x, z) => high(x, z) > 0 }), fx = new Fx(), rills = new Rills(), weather = new Weather(), sound = new Sound();
 scene.add(farm.group, plants.group, works.group, felling.group, pools.mesh, above.mesh, fx.group, rills.group, weather.group);
-/** 마을. 농장과 같은 세상의 먼 자리에 있다 (village.ts). 시험장에는 없다. */
-export const town = MAP.id === "farm" ? new Farm(true, VILLAGE, true) : null;
-if (town) town.group.position.set(AT[0], 0, AT[1]), (town.group.visible = false), scene.add(town.group);
+/** 농장 밖의 지역: 마을, 목장. 농장과 같은 세상의 먼 자리에 있다 (lands.ts). 시험장에는 없다. */
+export const lands = MAP.id === "farm" ? LANDS.map((def) => ({ def, farm: new Farm(true, def.map, true) })) : [];
+for (const { def, farm: f } of lands) f.group.position.set(def.at[0], 0, def.at[1]), (f.group.visible = false), scene.add(f.group);
+export const town = lands[0]?.farm ?? null;
 /** 집과 가게의 안. */
 export const inside = town ? new Inside() : null;
 if (inside) scene.add(inside.group);
-/** 보고 있는 지역: 농장(-1), 마을(-2), 방의 번호. 바뀌면 그릴 것과 젖은 자국의 자리를 바꾼다. */
+/** 보고 있는 지역: 농장(-1), 바깥 지역(lands.ts의 번호), 방의 번호. 바뀌면 그릴 것과 젖은 자국의 자리를 바꾼다. */
 export let area = -1;
 export function region(x: number): number {
-  const to = !town ? -1 : roofed(x) ? roomAt(x) : inTown(x) ? -2 : -1;
+  const to = !town ? -1 : roofed(x) ? roomAt(x) : landAt(x)?.id ?? -1;
   if (!town || to === area) return area;
   area = to;
-  if (to === -2) town.soil();
-  town.group.visible = to === -2, (farm.group.visible = plants.group.visible = works.group.visible = felling.group.visible = to === -1), inside!.show(to);
-  const [ox, oz] = to >= 0 ? originOf(to) : to === -2 ? AT : [0, 0];
+  for (const { def, farm: f } of lands) (f.group.visible = def.id === to), def.id === to && f.soil();
+  (farm.group.visible = plants.group.visible = works.group.visible = felling.group.visible = to === -1), inside!.show(to);
+  const [ox, oz] = to >= 0 ? originOf(to) : landOf(to)?.at ?? [0, 0];
   FROM.value.set(ox, oz), pools.clear(), above.clear(), wipe(), rills.clear();
-  above.terrain(to >= 0 ? null : to === -2 ? { w: VILLAGE.w, h: VILLAGE.h, at: VILLAGE.high } : { w: W, h: H, at: (a, b) => high(a, b) > 0 });
+  const there = landOf(to)?.map;
+  above.terrain(to >= 0 ? null : there ? { w: there.w, h: there.h, at: there.high } : { w: W, h: H, at: (a, b) => high(a, b) > 0 });
   return area;
 }
 export const sky = new Sky(scene, sun, hemi), bag = new BagView();
@@ -218,8 +222,10 @@ export function makeHero(id: number, body: Actor): Hero {
 export const myself = makeHero(1, me), others = new Map<number, Hero>();
 export const fountain = town ? new Fountain() : null;
 if (fountain) scene.add(fountain.group);
-export const streetlamps = town ? new Streetlamps() : null;
-if (streetlamps) scene.add(streetlamps.group);
+export const streetlamps = lands.map((l) => new Streetlamps(l.def));
+export const pens = town ? new Pens(swingsOf()) : null;
+if (pens) scene.add(pens.group);
+for (const q of streetlamps) scene.add(q.group);
 export let hero = myself;
 /** 지금 다루는 사람을 바꾼다. acting은 몸은 그대로 두고 사람만 바꾼다. */
 export const enact = (h: Hero): void => void ((hero = h), (me = h.me)), acting = (h: Hero): void => void (hero = h);
@@ -326,7 +332,7 @@ export const look0: Look = copyLook(PRESETS[0].look), doll = new Actor();
 // ---- 설정과 조작을 화면에 옮긴다
 export const keyOf = (a: keyof typeof options.bind) => keyName(options.bind[a].find((k) => !k.startsWith("Mouse")) ?? options.bind[a][0]);
 
-export const NAMES: Record<Kind, string> = { fixture: "", slime: CREATURES.slime.name, goat: CREATURES.goat.name, crow: CREATURES.crow.name, gorani: CREATURES.gorani.name, boar: CREATURES.boar.name, bear: CREATURES.bear.name, dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", bench: "작업대", campfire: "모닥불", crate: "나무 상자", chest: "보관 상자", log: "통나무", saw: "톱질대", branch: "나뭇가지", stone: "돌", rock: "바위", bush: "덤불", sign: "팻말", mailbox: "우편함", bin: "출하 상자", giant: "큰 작물", bit: "", spark: "번개 수정", frost: "서리 수정" };
+export const NAMES: Record<Kind, string> = { fixture: "", slime: CREATURES.slime.name, goat: CREATURES.goat.name, sheep: CREATURES.sheep.name, chicken: CREATURES.chicken.name, crow: CREATURES.crow.name, gorani: CREATURES.gorani.name, boar: CREATURES.boar.name, bear: CREATURES.bear.name, dummy: "허수아비", grass: "풀", barrel: "통", water: "통", oil: "통", pail: "양동이", jar: "항아리", boulder: "바위", torch: "횃불", bench: "작업대", campfire: "모닥불", crate: "나무 상자", chest: "보관 상자", log: "통나무", saw: "톱질대", branch: "나뭇가지", stone: "돌", rock: "바위", bush: "덤불", sign: "팻말", mailbox: "우편함", bin: "출하 상자", giant: "큰 작물", bit: "", spark: "번개 수정", frost: "서리 수정" };
 bag.tell = (t) => tell(t, world.now!);
 controls.onSlot = (i) => bag.pick(i);
 controls.onWheel = (by) => bag.pick(bag.at + by);

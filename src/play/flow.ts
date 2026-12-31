@@ -20,7 +20,9 @@ import { Menu } from "./menu";
 import { Station } from "./station";
 import { Workshop } from "./workshop";
 import { Store } from "./store";
-import { AT, FOLKS, FOUNTAIN, placesOf, VILLAGE } from "../village";
+import { AT, FOUNTAIN, LANE_IN, placesOf } from "../village";
+import { landAt, LANDS } from "../lands";
+import { RANCH_IN, RANCH_ZONES, ranchPlaces, swingsOf } from "../ranch";
 import { homeOf, LAST, outsideRoom, ROOMS, roofed, roomPlaces, wallsOf, originOf } from "../rooms";
 import { post } from "../render/place";
 import { Hint } from "./hint";
@@ -32,7 +34,7 @@ import { options } from "./options";
 import { maxMana } from "../sim/spells";
 import { type Item, ITEM } from "../sim/items";
 import { dateName } from "../sim/season";
-import { controls, homeView, inside, town, $, bag, START, YARD, SPRINGS, farm, plants, felling, props, gels, herd, renderer, world, ZONES, POND, PLACES, stage, works, pools, above, fx, rills, weather, lootA, scene, lootOf, myself, builds, bowls, filled, flames, bowl, look, look0, sound, view, me, now } from "./core";
+import { controls, homeView, inside, town, lands, $, bag, START, YARD, SPRINGS, farm, plants, felling, props, gels, herd, renderer, world, ZONES, POND, PLACES, stage, works, pools, above, fx, rills, weather, lootA, scene, lootOf, myself, builds, bowls, filled, flames, bowl, look, look0, sound, view, me, now } from "./core";
 import { dress, apply, dressDoll, booth, eye } from "./room";
 import { PHOTOS, say } from "./panel";
 import { rippleAt, tick } from "./happen";
@@ -47,7 +49,7 @@ const clear = [{ name: "사람", ...START, r: 0.6, h: 1.8 }, ...[...YARD.campfir
 // 기름통은 물통과 같은 모델이다
 const { oil: tar, ...YARD2 } = YARD;
 const extra = Object.fromEntries(Object.entries({ ...YARD2, water: [...YARD.water, ...tar] }).map(([k, v]) => [k, v.map(([x, z, r]) => [x, 0, z, r] as [number, number, number, number])]));
-export const ready = Promise.all([farm.fill(clear, extra), town?.fill(FOLKS.map((q) => ({ name: q.name, x: q.x, z: q.z, r: 0.5, h: 1.8 }))), inside?.measure(), plants.load(), felling.load(["tree-0", "tree-1", "tree-blossom", "tree-0!", "tree-1!", "tree-blossom!", "tree-1~", "tree-blossom~"]), dress(), ...props.map((d) => d.actor.wear([d.kind === "oil" ? "water" : d.kind])), ...gels.map((g) => g.actor.wear(["slime", "gel-slime"]))]).then(() => {
+export const ready = Promise.all([farm.fill(clear, extra), ...lands.map((l) => l.farm.fill(l.def.folks.map((q) => ({ name: q.name, x: q.x, z: q.z, r: 0.5, h: 1.8 })))), inside?.measure(), plants.load(), felling.load(["tree-0", "tree-1", "tree-blossom", "tree-0!", "tree-1!", "tree-blossom!", "tree-1~", "tree-blossom~"]), dress(), ...props.map((d) => d.actor.wear([d.kind === "oil" ? "water" : d.kind])), ...gels.map((g) => g.actor.wear(["slime", "gel-slime"]))]).then(() => {
   adopt();
   // 물건과 연장의 그림은 모델에서 찍는다. 한꺼번에 준비하고, 못 찍으면 그려 둔 그림을 쓴다
   void shoot(renderer, PHOTOS).then((l) => (usePhotos(l), bag.refresh()), (err) => console.warn("아이콘", err));
@@ -56,20 +58,23 @@ export const ready = Promise.all([farm.fill(clear, extra), town?.fill(FOLKS.map(
   // 나무의 잎은 높아서 밑으로 지나다니고, 뛰어 닿아도 막지 않는다
   const solid = new Map(farm.things.filter((t) => !moving.has(t.name)).map((t) => [t, (t.name.startsWith("tree") ? t.solids.filter((q) => q.lo - t.spot[1] < 1) : t.name in (MAP.rim?.set ?? {}) ? t.solids.map((q) => ({ ...q, lo: 0, hi: 99 })) : t.solids) as Block[]]));
   const soft = new Map(farm.things.filter((t) => t.name in SOFT).map((t) => [t, { x: t.x, z: t.z, r: SOFT[t.name].r * (t.spot[4] ?? 1), slow: SOFT[t.name].slow, h: Math.max(...t.solids.map((q) => q.hi)) }]));
-  // 마을의 것은 부서지지 않는 벽으로만 넣는다. 자리는 세계의 좌표로 옮긴다
-  const shift = (q: Block): Block => ({ ...q, p: q.p.map(([x, z]) => [x + AT[0], z + AT[1]] as [number, number]) }), pass = new Set(["tuft", "flower"]);
-  const streets = town ? [...town.things.filter((t) => !pass.has(t.name) && !(t.name in SOFT)).flatMap((t) => ((t.name.startsWith("tree") ? t.solids.filter((q) => q.lo - t.spot[1] < 1) : ENDS.test(t.name) ? t.solids.map((q) => ({ ...q, lo: 0, hi: 99 })) : t.solids) as Block[]).map(shift)), ...FOLKS.map((q) => shift(post(q.name, q.x, 0, q.z, 0.28, 1.8).solids[0] as Block))] : [];
-  if (town) for (const t of town.things) if (t.name in SOFT) soft.set(t, { x: t.x + AT[0], z: t.z + AT[1], r: SOFT[t.name].r * (t.spot[4] ?? 1), slow: SOFT[t.name].slow, h: Math.max(...t.solids.map((q) => q.hi)) });
+  // 바깥 지역의 것은 부서지지 않는 벽으로만 넣는다. 자리는 세계의 좌표로 옮긴다
+  const pass = new Set(["tuft", "flower"]), swings = town ? swingsOf() : [];
+  const streets = lands.flatMap(({ def: { at: [ax, az], folks }, farm: { things } }) => {
+    const shift = (q: Block): Block => ({ ...q, p: q.p.map(([x, z]) => [x + ax, z + az] as [number, number]) });
+    for (const t of things) if (t.name in SOFT) soft.set(t, { x: t.x + ax, z: t.z + az, r: SOFT[t.name].r * (t.spot[4] ?? 1), slow: SOFT[t.name].slow, h: Math.max(...t.solids.map((q) => q.hi)) });
+    return [...things.filter((t) => !pass.has(t.name) && !(t.name in SOFT)).flatMap((t) => ((t.name.startsWith("tree") ? t.solids.filter((q) => q.lo - t.spot[1] < 1) : ENDS.test(t.name) ? t.solids.map((q) => ({ ...q, lo: 0, hi: 99 })) : t.solids) as Block[]).map(shift)), ...folks.map((q) => shift(post(q.name, q.x, 0, q.z, 0.28, 1.8).solids[0] as Block))];
+  });
   // 방의 벽과 가구, 가게 주인. 바닥에 깐 것은 밟고 다닌다
   const indoors = !inside ? [] : ROOMS.flatMap((q, i) => [...wallsOf(i), ...inside!.things[i].filter((t) => !/^in-(rug|doormat)/.test(t.name)).flatMap((t) => t.solids as Block[]), ...(q.folk ?? []).map((k) => post(k.name, originOf(i)[0] + k.x, 0, originOf(i)[1] + k.z, 0.28, 1.8).solids[0] as Block)]);
   // 집의 문은 들어가는 문이 되고, 잠자리는 집 안의 침대다
-  const gate = MAP.rim?.set.gate?.[0], porch = PLACES.find((q) => q.kind === "door"), places = town && gate ? [...PLACES.filter((q) => q !== porch), ...placesOf({ x: gate[0], z: gate[2] + 1.25 }), ...roomPlaces(porch ?? null)] : PLACES;
-  const blocks = [...[...solid.values()].flat(), ...streets, ...indoors];
+  const gate = MAP.rim?.set.gate?.[0], porch = PLACES.find((q) => q.kind === "door"), places = town && gate ? [...PLACES.filter((q) => q !== porch), ...placesOf({ x: gate[0], z: gate[2] + 1.25 }, RANCH_IN), ...ranchPlaces(LANE_IN), ...roomPlaces(porch ?? null)] : PLACES;
+  const blocks = [...[...solid.values()].flat(), ...streets, ...indoors, ...swings.map((q) => q.block)];
   /** 새 세상을 만든다. 화면에 남아 있던 앞 세상의 자국도 걷어 낸다. */
   build = () => {
     for (const b of blocks) b.off = false;
     for (const t of soft.values() as Iterable<{ off?: boolean }>) t.off = false;
-    const w = (world.now = new World({ w: W, h: H, ...(town && { span: [LAST, Math.max(H, VILLAGE.h)] as [number, number], roofed, home: homeOf(inside!.forms) }), high: (x, z) => (town && roofed(x) ? outsideRoom(x, z) : town && x > W + 20 ? VILLAGE.high(x - AT[0], z - AT[1]) : high(x, z) > 0), blocks, thickets: [...soft.values()], zones: ZONES, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, gaps: MAP.gaps, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places, springs: town ? [...SPRINGS, { x: AT[0] + FOUNTAIN.x, z: AT[1] + FOUNTAIN.z, r: FOUNTAIN.r - 0.15, y: FOUNTAIN.y - 0.05, liquid: "water" as const }] : SPRINGS }));
+    const w = (world.now = new World({ w: W, h: H, ...(town && { span: [LAST, Math.max(H, ...LANDS.map((l) => l.map.h))] as [number, number], roofed, home: homeOf(inside!.forms) }), high: (x, z) => (town && roofed(x) ? outsideRoom(x, z) : town && landAt(x) ? landAt(x)!.map.high(x - landAt(x)!.at[0], z - landAt(x)!.at[1]) : high(x, z) > 0), blocks, thickets: [...soft.values()], zones: town ? [...ZONES, ...RANCH_ZONES] : ZONES, swings, id: MAP.id, seasons: MAP.seasons, kit: MAP.kit, pond: POND, edge: MAP.rim ? MAP.inside : null, gaps: MAP.gaps, moved: farm.moved, tillable: (x, z) => (!MAP.rim || (x < MAP.inside.x1 - 0.7 && z < MAP.inside.z1 - 0.7)) && x > 1 && z > 1 && x < W - 1 && z < H - 1 && !high(x, z) && !onPath(x, z, 1.15) && !ZONES.some((q) => x > q.x0 - 1 && z > q.z0 - 1 && x < q.x1 && z < q.z1), places, springs: town ? [...SPRINGS, { x: AT[0] + FOUNTAIN.x, z: AT[1] + FOUNTAIN.z, r: FOUNTAIN.r - 0.15, y: FOUNTAIN.y - 0.05, liquid: "water" as const }] : SPRINGS }));
     stage.blocks = blocks;
     w.join(1, START.x, START.z);
     for (const k of Object.keys(YARD) as (keyof typeof YARD)[]) for (const [x, z] of YARD[k]) w.add(k, x, z);
@@ -120,8 +125,8 @@ export const ready = Promise.all([farm.fill(clear, extra), town?.fill(FOLKS.map(
   apply();
   $("#wait").remove();
   // 마을의 땅은 메인 화면이 뜬 뒤에 그린다
-  const more = (): void => { if (!town!.paintSome(1)) setTimeout(more, 40); else town!.soil(); };
-  if (town) setTimeout(more, 600);
+  const late = [...lands], more = (): void => { if (!late.length) return; late[0].farm.paintSome(1) && late.shift()!.farm.soil(), setTimeout(more, 40); };
+  setTimeout(more, 600);
 });
 export let build: () => World;
 

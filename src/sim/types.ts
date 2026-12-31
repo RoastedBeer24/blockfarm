@@ -189,7 +189,7 @@ export interface Player {
   /** 앞 순간의 자리. 물을 얼마나 쓸고 가는지 잰다. */
   ox?: number; oz?: number;
 }
-export type Kind = "fixture" | "slime" | "goat" | "crow" | "gorani" | "boar" | "bear" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "chest" | "log" | "saw" | "spark" | "frost"
+export type Kind = "fixture" | "slime" | "goat" | "sheep" | "chicken" | "crow" | "gorani" | "boar" | "bear" | "dummy" | "grass" | "barrel" | "water" | "oil" | "pail" | "jar" | "boulder" | "torch" | "crate" | "campfire" | "bench" | "chest" | "log" | "saw" | "spark" | "frost"
   // 농장에 놓여 있던 것을 든 것과, 손에 쥔 작은 물건
   | "branch" | "stone" | "rock" | "bush" | "sign" | "mailbox" | "bin" | "giant" | "bit";
 interface Make { r: number; h: number; mass: number; mat: Matter; hp: number; fixed?: boolean;
@@ -236,6 +236,8 @@ export const KINDS: Record<Kind, Make> = {
   boar: { r: 0.42, long: 0.3, h: 0.9, mass: 90, mat: "flesh", hp: 90 },
   bear: { r: 0.82, long: 0.65, h: 2, mass: 420, mat: "flesh", hp: 340 },
   goat: { r: 0.34, long: 0.2, h: 1, mass: 35, mat: "flesh", hp: 40 },
+  sheep: { r: 0.38, long: 0.2, h: 0.95, mass: 45, mat: "flesh", hp: 40 },
+  chicken: { r: 0.17, h: 0.45, mass: 2.4, mat: "flesh", hp: 8 },
   dummy: { r: 0.36, h: 1.7, mass: 60, mat: "straw", hp: Infinity, fixed: true },
   grass: { r: 0.2, h: 0.3, mass: 0.1, mat: "grass", hp: 1, fixed: true },
   barrel: { r: 0.36, h: 0.95, mass: 20, mat: "wood", hp: 30, rolls: true },
@@ -345,6 +347,8 @@ export interface Life {
   lit?: number;
   /** 저주에 걸려 있을 때까지, 잠들어 있을 때까지 (셈의 시각). */
   hex?: number; nap?: number;
+  /** 주인이 있는 가축인가 (목장). 털빛은 0부터 센다. */
+  kept?: boolean; coat?: number;
   /** 소리를 듣고 경계하는 시간. */
   alert: number;
   /** 걷는 생물: 앞으로 지날 자리, 놀라 있는 시간, 막혀 있던 시간과 앞 순간의 자리. */
@@ -359,7 +363,7 @@ export interface Life {
   raid?: Raid; leap?: [number, number, number, number]; block?: number; px?: number; pz?: number;
 }
 /** 던전 태그가 달린 지역. 몬스터는 여기서만 나오고 밖으로 쫓아 나오지 않는다. 동물의 풀밭도 같은 틀을 쓴다. */
-export interface Zone { name: string; x0: number; z0: number; x1: number; z1: number; /** 나오는 생물. */ foe: Creature; max: number; every: number }
+export interface Zone { name: string; x0: number; z0: number; x1: number; z1: number; /** 나오는 생물. */ foe: Creature; max: number; every: number; /** 주인이 있는 가축이다. 다치지 않고, 들고 갈 수 없고, 풀밭을 떠나지 않는다. */ kept?: boolean }
 export interface Loot { id: number; kind: Item; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number;
   /** 일부러 떨군 사람. 한 번 물러났다 와야 그 사람에게 도로 끌려온다. */
   shy?: number;
@@ -502,7 +506,9 @@ export type Happening =
 export type Night = "sleep" | "late" | "fell";
 /** 할 일이 있는 자리. road는 다른 지역으로 가는 길(to: 나설 자리와 방향), folk는 마을 사람, house는 닫힌 집, board는 읽을 것이다. */
 export interface Place { kind: "well" | "door" | "soil" | "pool" | "gap" | "road" | "folk" | "house" | "board" | "seat" | "furn"; /** 옮길 수 있는 가구인가와 그 높이. */ piece?: boolean; tall?: number; x: number; z: number; r: number; name?: string; id?: string; shop?: ShopId; /** 건물로 드나드는 문인가. */ way?: "in" | "out"; to?: [number, number, number] }
-export type ShopId = "store" | "clinic";
+export type ShopId = "store" | "clinic" | "ranch";
+/** 저절로 닫히는 문: 가운데 자리, 열리는 쪽(+1이면 남쪽. 다가선 사람의 반대쪽이다), 막는 모양. 사람이 다가서면 열린다. */
+export interface Swing { x: number; z: number; out: number; open: boolean; block: Block }
 /** 그 높이(발이나 바닥)에서 닿는 웅덩이인가. */
 export const level = (q: Puddle, y: number): boolean => Math.abs((q.y ?? 0) - y) < 0.5;
 /** 방향과 각도: 모델은 -Z를 보므로 yaw가 0이면 -Z를 본다. */

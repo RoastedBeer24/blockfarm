@@ -5,7 +5,7 @@ import type { AnimDef, BoneDef, Key, ModelDef, V3 } from "./types";
 /** 네 발 짐승의 치수: 다리가 붙는 높이와 앞뒤, 좌우 벌어짐, 무릎, 목과 머리의 자리, 꼬리. */
 interface Frame { leg: number; fore: number; hind: number; wide: number; knee: number; neck: V3; head: V3; jaw: V3; ear: V3; tail: V3 }
 /** 네 발 뼈대. 다리는 위아래 둘로 접힌다. */
-const frame = (f: Frame): BoneDef[] => [
+export const frame = (f: Frame): BoneDef[] => [
   { name: "root", pivot: [0, 0, 0] },
   { name: "body", parent: "root", pivot: [0, f.leg, (f.fore + f.hind) / 2] },
   { name: "neck", parent: "body", pivot: f.neck },
@@ -19,7 +19,9 @@ const frame = (f: Frame): BoneDef[] => [
   ] as BoneDef[]; }),
 ];
 const bones = frame({ leg: 6.4, fore: -3.2, hind: 4.4, wide: 2.1, knee: 3, neck: [0, 9.6, -4.6], head: [0, 13, -6.6], jaw: [0, 11.6, -7.4], ear: [2, 14, -6.4], tail: [0, 10.4, 6.4] });
-const fleece = from("#efe6d6"), brown = from("#b98a5e"), horn = from("#8d7a68"), hoof = from("#4d3f47"), nose = from("#b08a80"), strap = from("#a8433f"), brass = from("#e6b34a");
+const horn = from("#8d7a68"), hoof = from("#4d3f47"), nose = from("#b08a80"), strap = from("#a8433f"), brass = from("#e6b34a");
+/** 염소의 몸. 털빛 둘을 받는다: 바탕과 얼룩. */
+const goatBoxes = (fleece: Ramp, brown: Ramp) => {
 const b = sculpt();
 /** 털: 옆구리에 밝고 어두운 털 뭉치가 드문드문 섞이고, 등에는 갈색 얼룩이 있다. */
 const fur: Paint = (t) => {
@@ -54,7 +56,8 @@ for (const [top, low, z, z1] of [["foreR", "shinR", -3.2, -3.2], ["hindR", "hock
   b.pair(low, [1.2, 0.9, z1 - 0.9], [3, 3.2, z1 + 0.9], mat(fleece));
   b.pair(low, [1.1, 0, z1 - 1.05], [3.1, 1.1, z1 + 0.95], mat(hoof));
 }
-
+return b.boxes;
+};
 const swing = (a: number, off: number, len: number, lift = 0): Key[] => [0, 0.25, 0.5, 0.75, 1].map((k) => { const s = (k + off) * Math.PI * 2; return [k * len, Math.sin(s) * a - lift, 0, 0]; });
 /** 뒤로 갔다가 앞으로 나올 때 무릎이 접힌다. */
 const fold = (a: number, off: number, len: number): Key[] => [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1].map((k) => { const s = (k + off) * Math.PI * 2; return [k * len, -Math.max(0, Math.cos(s)) * a, 0, 0]; });
@@ -73,7 +76,13 @@ const anims: AnimDef[] = [
   // 다리를 접고 엎드려 쉰다
   { name: "down", length: 3, loop: "loop", tracks: { body: { pos: [[0, 0, -4.2, 0], [3, 0, -4.2, 0]], scale: [[0, 1, 1, 1], [1.5, 1.03, 1.02, 1], [3, 1, 1, 1]] }, neck: { rot: [[0, -34, 14, 0], [1.5, -38, 14, 0], [3, -34, 14, 0]] }, ...Object.fromEntries(["R", "L"].flatMap((s) => [[`fore${s}`, { rot: [[0, 78, 0, 0], [3, 78, 0, 0]] }], [`shin${s}`, { rot: [[0, -150, 0, 0], [3, -150, 0, 0]] }], [`hind${s}`, { rot: [[0, 70, 0, 0], [3, 70, 0, 0]] }], [`hock${s}`, { rot: [[0, -146, 0, 0], [3, -146, 0, 0]] }]])) } },
 ];
-const goat: ModelDef = { name: "goat", bones, boxes: b.boxes, anims, density: 2 };
+const goat: ModelDef = { name: "goat", bones, boxes: goatBoxes(from("#efe6d6"), from("#b98a5e")), anims, density: 2 }, goat1: ModelDef = { ...goat, name: "goat-1", boxes: goatBoxes(from("#8b6c5a"), from("#5a4540")) };
+/** 염소와 같은 동작을 하는 네발짐승. */
+export const grown = (name: string, boxes: ModelDef["boxes"], frame: BoneDef[]): ModelDef => ({ name, bones: frame, boxes, anims, density: 2 });
+/** 염소와 같은 길이의 네 다리. */
+export const legs = (b: ReturnType<typeof sculpt>, top: Paint, low: Paint, foot: Paint, wide: number): void => {
+  for (const [a, c, z, z1] of [["foreR", "shinR", -3.2, -3.2], ["hindR", "hockR", 4.3, 4.6]] as const) b.pair(a, [wide - 1.3, 3.4, z - 1.3], [wide + 1.2, 7.2, z + 1.3], top), b.pair(c, [wide - 0.8, 0.9, z1 - 0.8], [wide + 0.7, 3.8, z1 + 0.8], low), b.pair(c, [wide - 0.9, 0, z1 - 0.95], [wide + 0.8, 1.1, z1 + 0.85], foot);
+};
 
 /** 털가죽: 등은 짙고 배는 옅다. 털 뭉치가 드문드문 섞인다. */
 const pelt = (top: Ramp, low: Ramp, at: number, grain = 0.16): Paint => (t) => {
@@ -219,4 +228,4 @@ const crow: ModelDef = { name: "crow", bones: birdBones, boxes: c.boxes, density
   flap("fly", 0.42, 44, 38), flap("glide", 1.4, 12, -4),
   { name: "down", length: 3, loop: "loop", tracks: { body: { pos: still([0, -1.4, 0]), rot: still([0, 0, 24]) }, wingR: { rot: still([0, 0, -30]) }, wingL: { rot: still([0, 0, 70]) } } },
 ] };
-export const beasts: ModelDef[] = [goat, gorani, boar, bear, crow];
+export const beasts: ModelDef[] = [goat, goat1, gorani, boar, bear, crow];

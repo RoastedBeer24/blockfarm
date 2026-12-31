@@ -8,7 +8,7 @@ import { type Bag, type Crop, emptyBag, type Item } from "./items";
 import { JOBS, timing } from "./jobs";
 import { CAN, DAY, FALL, FLAME_EDGE, type Liquid } from "./stuff";
 import { farm } from "./farm";
-import { away, flung, level, type Body, dirOf, type Falling, type Stream, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, spine, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
+import { away, flung, level, type Body, dirOf, type Falling, type Stream, type Swing, type Fixture, type Happening, IDLE, type Input, type Kind, KINDS, type Loot, nameOf, type Night, type Place, type Player, type Puddle, RULES, type Save, spine, type Thicket, TICK, turnTo, yawOf, type Zone, fold } from "./types";
 import { LONGSWORD, owns, TOOLS } from "./weapons";
 import type { Wood } from "./woods";
 import { type Pond, WADE } from "./pond";
@@ -137,7 +137,9 @@ export class World {
   roofed: (x: number) => boolean = () => false;
   /** 집 앞마당. 갈 수 없는 데 있던 것을 옮겨 둔다. */
   yard: { x: number; z: number } | null = null;
-  constructor(map: { home?: Home; roofed?: (x: number) => boolean; /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {
+  /** 저절로 닫히는 문. 열렸는가는 사람의 자리로만 정해지므로 저장하지 않는다. */
+  swings: Swing[] = [];
+  constructor(map: { home?: Home; roofed?: (x: number) => boolean; /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; swings?: Swing[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {
     this.tillable = map.tillable ?? (() => true);
     (this.map = map.id ?? "yard"), (this.kit = map.kit ?? null), (this.pond = map.pond ?? null), (this.seasons = !!map.seasons), (this.wide = map.w), (this.deep = map.h), (this.span = map.span ?? [map.w, map.h]);
     this.places = this.fixed0 = map.places ?? [];
@@ -150,8 +152,9 @@ export class World {
     this.yard = out ? { x: out[0], z: out[1] } : this.bed;
     for (const q of map.springs ?? []) this.puddles.push({ id: ++this.wells, ...q, t: 1e9, spring: q.r });
     for (const q of this.pond?.rounds ?? []) this.puddles.push({ id: ++this.wells, x: q.x, z: q.z, r: q.r, liquid: "water", t: 1e9, spring: q.r, pond: true });
-    this.zones = (map.zones ?? []).map((q) => ({ ...q, t: 0.5 }));
+    this.zones = (map.zones ?? []).map((q) => ({ ...q, t: q.kept ? 0 : 0.5 }));
     this.walls = new Walls(map.blocks, ...this.span, map.high, !!map.edge);
+    this.swings = map.swings ?? [];
     if (map.home) (this.home = map.home), (this.pieces = map.home.start.map((q) => ({ ...q }))), this.refurnish();
     (this.gaps = map.gaps ?? []), (this.edge = map.edge ?? null), (this.moved = map.moved ?? []);
     for (const t of map.thickets ?? []) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -233,6 +236,7 @@ export class World {
       if (was < DAY.to - 60 && this.clock >= DAY.to - 60) this.events.push({ type: "late" });
       if (this.clock >= DAY.to) this.dawn("late");
     }
+    for (const s of this.swings) this.sway(s);
     for (const p of this.players) this.step(p, inputs.get(p.id) ?? IDLE);
     for (const b of this.solid) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), aloft(b) ? this.hang(b) : this.drift(b);
     for (const q of this.zones) this.stock(q);
@@ -258,6 +262,14 @@ export class World {
     for (const p of this.players) this.skate(p);
   }
 
+  /** 저절로 닫히는 문: 다가선 사람이 있으면 열리고, 문 자리에 아무도 없으면 닫힌다. */
+  sway(s: Swing): void {
+    const by = (o: { x: number; z: number; y: number }, r: number) => o.y < 1 && Math.hypot(Math.max(0, Math.abs(o.x - s.x) - 0.8), o.z - s.z) < r;
+    const who = this.players.find((p) => !p.bed && by(p, 1));
+    if (who && !s.open) s.out = who.z > s.z ? -1 : 1;
+    s.open = !!who || (s.open && this.solid.some((b) => b.gone <= 0 && !b.by && by(b, b.r + 0.2)));
+    s.block.off = s.open;
+  }
   /** 가만히 있어도 흐르는 것: 마나, 보호, 방패의 불. */
   tide(p: Player): void {
     p.mana = Math.min(maxMana(p), (p.mana ?? 0) + MANA.flow * perk(p, "mana") * TICK);

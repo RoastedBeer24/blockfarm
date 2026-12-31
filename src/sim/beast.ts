@@ -1,5 +1,5 @@
 // 짐승류의 움직임: 풀을 뜯고, 돌아다니고, 먹이를 든 사람을 따라가고, 놀라면 달아난다. World에 붙는 함수들이다.
-import { become, type CreatureDef } from "./creatures";
+import { become, type Creature, type CreatureDef, CREATURES } from "./creatures";
 import type { Item } from "./items";
 import { type Body, dirOf, type Life, type Player, RULES, TICK, turnTo, yawOf } from "./types";
 import { NATURE } from "./matter";
@@ -21,11 +21,16 @@ export const beast = {
       const x = Math.max(q.x0 + 1.5, Math.min(q.x1 - 1.5, b.x)), z = Math.max(q.z0 + 1.5, Math.min(q.z1 - 1.5, b.z)), d = Math.hypot(x - b.x, z - b.z), k = Math.min(1, 9 / (d || 1));
       return [b.x + (x - b.x) * k, b.z + (z - b.z) * k];
     }
+    // 몰려다니는 것은 무리 쪽으로 간다
+    const mates = CREATURES[b.kind as Creature].flock ? this.solid.filter((o) => o !== b && o.kind === b.kind && o.gone <= 0 && o.life?.zone === f.zone) : [];
+    if (mates.length && this.dice() < 0.65) return [mates.reduce((a, o) => a + o.x, 0) / mates.length + (this.dice() - 0.5) * 3.4, mates.reduce((a, o) => a + o.z, 0) / mates.length + (this.dice() - 0.5) * 3.4];
     const far = 1.5 + this.dice() * 4, [dx, dz] = dirOf(this.dice() * 6.28);
     return [b.x + dx * far, b.z + dz * far];
   },
   walking(this: World, b: Body, f: Life, c: CreatureDef): void {
     const burning = b.state.burn > 0;
+    // 목장의 가축이 밀려서 울타리를 넘었으면, 보는 사람이 없을 때 풀밭에 돌아와 있다
+    if (f.kept && (this.n + b.id) % 120 === 0 && !b.by && !this.roams(f, b.x, b.z, 1.2) && !this.players.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < 16)) { const q = this.zones[f.zone]; [b.x, b.z] = this.walls.settle((q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2, b.r, 0, b.h), (b.y = b.vx = b.vz = 0), (f.path = []); }
     // 물에는 들어가지 않는다. 밀려 들어갔으면 나온다
     if (this.pond && b.y < 0.05 && f.mood !== "vault" && this.pond.edge(b.x, b.z) < 0 && !this.bears(b.x, b.z, b.mass)) { const [ux, uz] = this.pond.out(b.x, b.z); if (b.vx * ux + b.vz * uz < 2.6) (b.vx += ux * 24 * TICK), (b.vz += uz * 24 * TICK); }
     if (f.raid) return this.raiding(b, f, c);
@@ -48,7 +53,7 @@ export const beast = {
       return (f.cool = 0.5), become(f, "idle", 0.5);
     }
     // 좋아하는 것을 든 사람을 따라간다. 길은 반 초마다 다시 찾는다
-    const holds = (p: Player) => !p.down && !!c.likes?.includes(p.grip as Item), was = this.players.find((p) => p.id === f.prey), [who] = this.notice(b, f, c);
+    const holds = (p: Player) => !p.down && (!f.kept || this.roams(f, p.x, p.z, 1.4)) && !!c.likes?.includes(p.grip as Item), was = this.players.find((p) => p.id === f.prey), [who] = this.notice(b, f, c);
     // 따라가던 사람은 울타리를 돌아가느라 멀어져도 잊지 않는다
     const lure = f.mood === "run" ? null : was && holds(was) && Math.hypot(was.x - b.x, was.z - b.z) < FOLLOW ? was : who && holds(who) ? who : null, near = lure ? Math.hypot(lure.x - b.x, lure.z - b.z) : Infinity;
     f.prey = lure?.id ?? 0;
