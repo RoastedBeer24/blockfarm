@@ -12,6 +12,8 @@ const slats = (r: Ramp, w = 4): Paint => (t) => { const u = on(t).u, i = Math.fl
 const bound = (x: number, w: number): Paint => (t) => (Math.abs(Math.abs(t.x - x) - w * 0.5) < 0.6 ? C.wood[1] : pick(hay, 0.5 + (hash(Math.floor(t.x / 2.4 + t.z / 3), Math.floor(t.y * 1.2)) - 0.5) * 0.5 + (t.ny > 0.5 ? 0.15 : -0.08)));
 const bale = (h: Hand, x: number, y: number, z: number, a = 0, w = 7): void => h.add("root", [x - w, y, z - 4.6], [x + w, y + 8, z + 4.6], bound(x, w), [0, a, 0], [x, y, z]);
 
+/** 계란 하나: 아래가 넓은 둥근 모양. */
+const egg = (h: Hand, x: number, k = 1): void => { const shell = mat(from("#f2dcc0"), { edge: false }); h.add("root", [x - 0.95 * k, 0, -0.95 * k], [x + 0.95 * k, 1.5 * k, 0.95 * k], shell), h.add("root", [x - 1.15 * k, 0.35 * k, -0.75 * k], [x + 1.15 * k, 1.2 * k, 0.75 * k], shell), h.add("root", [x - 0.75 * k, 0.35 * k, -1.15 * k], [x + 0.75 * k, 1.2 * k, 1.15 * k], shell), h.add("root", [x - 0.6 * k, 1.4 * k, -0.6 * k], [x + 0.6 * k, 2.2 * k, 0.6 * k], shell); };
 const places: ModelDef[] = [
   // 큰 외양간: 붉은 널벽에 꺾인 지붕, 흰 테를 두른 큰 문, 위에는 건초 다락
   make("ranch-barn", (h) => {
@@ -132,13 +134,20 @@ const places: ModelDef[] = [
     for (let i = 0; i < 4; i++) h.add("root", [2.4 + i * 10.87, 2.9, -19.2], [3.8 + i * 10.87, 9.6, -12.4], wood(C.pale, -0.08));
     for (let i = 0; i < 3; i++) h.add("root", [4 + i * 10.87, 2.8, -18.8], [13 + i * 10.87, 4.4, -13.2], straw);
     // 횃대: 두 단
-    for (const x of [-35.6, -8.4]) h.bar("root", [x + 0.9, 0.6, -14.2], [x + 0.9, 11, -19.6], 1.8, 1.8, beam);
-    h.add("root", [-36.2, 6.2, -17.9], [-5.8, 7.9, -16.2], pale), h.add("root", [-36.2, 9.9, -19.8], [-5.8, 11.6, -18.1], pale);
+    for (const x of [-35.8, -8]) h.add("root", [x, 0.6, -9.7], [x + 1.6, 6.4, -8.2], beam), h.add("root", [x, 0.6, -14.7], [x + 1.6, 10.1, -13.2], beam), h.add("root", [x + 0.1, 3, -13.4], [x + 1.5, 4.4, -9.5], beam);
+    h.add("root", [-36.2, 6.2, -9.8], [-5.8, 7.9, -8.1], pale), h.add("root", [-36.2, 9.9, -14.8], [-5.8, 11.6, -13.1], pale);
     // 먹이통
     for (const z of [-6.6, 11.4]) h.add("root", [30.4, 0.6, z], [36, 3, z + 1.8], beam);
     h.add("root", [30, 2.4, -7.2], [36.4, 3.6, 13.6], pale), h.add("root", [30, 3.4, -7.2], [31.2, 6.4, 13.6], pale), h.add("root", [35.2, 3.4, -7.2], [36.4, 6.4, 13.6], pale);
     for (const z of [-7.4, 12.6]) h.add("root", [29.8, 2.3, z], [36.6, 6.7, z + 1.2], beam);
-    h.add("root", [31.2, 3.4, -6.2], [35.2, 5.2, 12.6], mat(C.gold, { grain: 0.6 }));
+  }),
+  // 모이통에 담긴 모이: 남은 만큼 올라온다
+  make("bed-coopfeed", (h) => h.add("root", [31.25, 1.7, -6.1], [35.15, 3.5, 12.5], mat(C.gold, { grain: 0.6 }))),
+  make("bed-egg", (h) => egg(h, 0)),
+  make("loot-egg", (h) => { egg(h, 0, 1.7); }),
+  make("loot-friedEgg", (h) => {
+    for (const a of [0, 45]) h.add("root", [-3, 0, -2.4], [3, 0.7 + a / 900, 2.4], (t) => (Math.hypot(t.x, t.z) > 2.6 ? from("#d9b27a")[3] : T.white[t.ny > 0.5 ? 4 : 2]), [0, a, 0], [0, 0, 0]);
+    h.add("root", [-1.3, 0.6, -1.2], [1.1, 1.6, 1.2], mat(from("#f4a52e"), { lift: 0.1 }));
   }),
   ...(["n", "s", "w", "e"] as const).map((k) => make(`bed-coopwall-${k}`, (h) => {
     const skin = slats(from("#cf9a62"), 3.8), white = mat(trim), box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, p: Paint) => h.add("root", [x0, y0, z0], [x1, y1, z1], p);
@@ -197,18 +206,36 @@ const sheep = (name: string, wool: Ramp, face: Ramp): ModelDef => {
   return grown(name, b.boxes, frame({ leg: 6.4, fore: -3.2, hind: 4.4, wide: 2.2, knee: 3, neck: [0, 9.6, -4.6], head: [0, 12, -7], jaw: [0, 10.6, -8.2], ear: [2, 13.2, -7.4], tail: [0, 10.4, 6.6] }));
 };
 // ---- 닭: 두 다리, 볏과 턱볏, 부채꼴 꼬리
-const hen = (name: string, body: Ramp, wing: Ramp, tail: Ramp): ModelDef => {
+const hen = (name: string, body: Ramp, wing: Ramp, tail: Ramp, kind: "hen" | "cock" | "chick" = "hen", hackle = body): ModelDef => {
   const b = sculpt(), red = mat(from("#d8433f")), yolk = mat(from("#e9a63a")), plume = (r: Ramp): Paint => (t) => pick(r, cel(t, { low: 0.6 }) + (Math.floor(t.y * 1.1 + Math.floor(t.z * 0.9 + t.x) * 0.5) % 2 ? -0.12 : 0.04));
-  b.add("body", [-1.9, 2.6, -2], [1.9, 5.9, 2.7], plume(body)), b.add("body", [-2.2, 3.1, -1.4], [2.2, 5.3, 2], plume(body)), b.add("body", [-1.5, 3.2, -2.7], [1.5, 5.5, 3.2], plume(body));
-  b.add("neck", [-1.2, 4.6, -2.7], [1.2, 7.6, -0.7], plume(body), [-6, 0, 0], [0, 5, -1.6]);
-  b.add("head", [-1.15, 6.9, -3], [1.15, 9, -0.9], plume(body)), b.add("head", [-0.5, 7.5, -4.2], [0.5, 8.2, -2.9], yolk), b.add("head", [-0.35, 6.5, -3.4], [0.35, 7.5, -2.8], red);
-  for (const [z, y] of [[-2.8, 9.7], [-2, 10.2], [-1.3, 9.6]]) b.add("head", [-0.3, 8.8, z], [0.3, y, z + 0.65], red);
-  b.pair("head", [1.13, 7.8, -2.6], [1.22, 8.3, -2.1], flat(hex("#241c2c")));
-  b.pair("wingR", [1.95, 3.4, -1.4], [2.6, 5.4, 1.7], plume(wing)), b.pair("wingR", [1.95, 3.6, 1.4], [2.45, 4.9, 2.8], plume(tail));
-  for (const [x, a, y] of [[0, 0, 9.2], [-0.75, 12, 8.6], [0.75, -12, 8.6]]) b.add("tail", [x - 0.45, 4.6, 2.4], [x + 0.45, y, 4], plume(tail), [16, 0, a], [x, 5, 2.8]);
-  b.pair("legR", [0.65, 0.3, -0.05], [1.15, 3, 0.45], yolk), b.pair("legR", [0.35, 0, -1.2], [1.45, 0.4, 0.4], yolk);
+  const legs2 = (): void => { b.pair("legR", [0.65, 0.3, -0.05], [1.15, 3, 0.45], yolk), b.pair("legR", [0.35, 0, -1.2], [1.45, 0.4, 0.4], yolk); }, eye = flat(hex("#241c2c"));
+  if (kind === "chick") {
+    // 병아리: 솜뭉치 두 개. 머리가 크고 볏이 없다. 게임에서 반으로 줄이므로 크게 그린다
+    b.add("body", [-2.1, 1.8, -2], [2.1, 5.4, 2.4], plume(body)), b.add("body", [-1.7, 2.1, -2.5], [1.7, 5, 2.9], plume(body)), b.add("body", [-2.5, 2.4, -1.4], [2.5, 4.6, 1.8], plume(body));
+    b.add("head", [-1.9, 4.8, -3.6], [1.9, 8.4, 0], plume(hackle)), b.add("head", [-1.5, 5.2, -4], [1.5, 7.9, 0.4], plume(hackle)), b.add("head", [-0.7, 6, -5], [0.7, 6.9, -3.8], yolk);
+    b.pair("head", [1.87, 6.5, -3], [1.98, 7.2, -2.3], eye);
+    b.pair("wingR", [2.3, 2.8, -0.9], [2.9, 4.4, 1.3], plume(wing)), b.add("tail", [-0.8, 3.6, 2.4], [0.8, 5, 3.6], plume(tail)), legs2();
+  } else {
+    b.add("body", [-1.9, 2.6, -2], [1.9, 5.9, 2.7], plume(body)), b.add("body", [-2.2, 3.1, -1.4], [2.2, 5.3, 2], plume(body)), b.add("body", [-1.5, 3.2, -2.7], [1.5, 5.5, 3.2], plume(body));
+    b.add("neck", [-1.2, 4.6, -2.7], [1.2, 7.6, -0.7], plume(hackle), [-6, 0, 0], [0, 5, -1.6]);
+    b.add("head", [-1.15, 6.9, -3], [1.15, 9, -0.9], plume(hackle)), b.add("head", [-0.5, 7.5, -4.2], [0.5, 8.2, -2.9], yolk);
+    b.pair("head", [1.13, 7.8, -2.6], [1.22, 8.3, -2.1], eye);
+    b.pair("wingR", [1.95, 3.4, -1.4], [2.6, 5.4, 1.7], plume(wing)), b.pair("wingR", [1.95, 3.6, 1.4], [2.45, 4.9, 2.8], plume(tail)), legs2();
+    if (kind === "cock") {
+      // 수탉: 큰 볏과 턱볏, 목의 깃, 휘어 늘어지는 긴 꽁지깃
+      for (const [z, y, w] of [[-3.1, 10.2, 0.8], [-2.3, 11, 0.8], [-1.5, 10.7, 0.8], [-0.8, 9.9, 0.6]]) b.add("head", [-0.35, 8.7, z], [0.35, y, z + w], red);
+      b.pair("head", [0.1, 5.8, -3.5], [0.65, 7.5, -2.8], red), b.add("neck", [-1.6, 4.4, -2.9], [1.6, 6.2, -0.4], plume(hackle), [-6, 0, 0], [0, 5, -1.6]);
+      for (const [x, a, y, z, k] of [[0, 0, 10.4, 4.6, 18], [-0.7, 9, 9.8, 4.4, 24], [0.7, -9, 9.8, 4.4, 24], [-1.2, 20, 8.4, 4, 36], [1.2, -20, 8.4, 4, 36]]) b.add("tail", [x - 0.42, 4.8, 2.4], [x + 0.42, y, z - 0.9], plume(tail), [k, 0, a], [x, 5, 2.8]);
+      for (const s of [-1, 1]) b.add("tail", [s * 0.7 - 0.35, 7.2, 5.4], [s * 0.7 + 0.35, 9.4, 6.4], plume(tail), [62, 0, 0], [s * 0.7, 8.4, 5.8]);
+    } else {
+      b.add("head", [-0.35, 6.5, -3.4], [0.35, 7.5, -2.8], red);
+      for (const [z, y] of [[-2.8, 9.7], [-2, 10.2], [-1.3, 9.6]]) b.add("head", [-0.3, 8.8, z], [0.3, y, z + 0.65], red);
+      for (const [x, a, y] of [[0, 0, 9.2], [-0.75, 12, 8.6], [0.75, -12, 8.6]]) b.add("tail", [x - 0.45, 4.6, 2.4], [x + 0.45, y, 4], plume(tail), [16, 0, a], [x, 5, 2.8]);
+    }
+  }
   const len = (l: number, a: number, off: number): Key[] => [0, 0.25, 0.5, 0.75, 1].map((k) => [k * l, Math.sin((k + off) * 6.2832) * a, 0, 0]), run = (l: number, a: number, extra: AnimDef["tracks"]): AnimDef["tracks"] => ({ legR: { rot: len(l, a, 0) }, legL: { rot: len(l, a, 0.5) }, ...extra }), hold = (r: V3): Key[] => [[0, ...r], [1, ...r]];
   const flap = (l: number): AnimDef["tracks"] => ({ wingR: { rot: [[0, 0, 0, 78], [l / 2, 0, 0, 20], [l, 0, 0, 78]] }, wingL: { rot: [[0, 0, 0, -78], [l / 2, 0, 0, -20], [l, 0, 0, -78]] } });
+  const hold2 = (r: V3): Key[] => [[0, ...r], [2.4, ...r]], fold: AnimDef["tracks"] = Object.fromEntries(["legR", "legL"].map((k) => [k, { rot: [[0, 84, 0, 0], [0.9, 84, 0, 0]] as Key[], pos: [[0, 0, -2.4, 0], [0.9, 0, -2.4, 0]] as Key[] }]));
   return { name, density: 2, boxes: b.boxes, bones: [
     { name: "root", pivot: [0, 0, 0] }, { name: "body", parent: "root", pivot: [0, 3, 0] }, { name: "neck", parent: "body", pivot: [0, 5, -1.5] }, { name: "head", parent: "neck", pivot: [0, 7.2, -1.9] }, { name: "tail", parent: "body", pivot: [0, 5, 2.6] },
     ...(["R", "L"] as const).flatMap((s) => { const k = s === "R" ? 1 : -1; return [{ name: `wing${s}`, parent: "body", pivot: [2 * k, 5.2, -0.6] as V3 }, { name: `leg${s}`, parent: "root", pivot: [0.9 * k, 3, 0.2] as V3 }]; }),
@@ -220,6 +247,13 @@ const hen = (name: string, body: Ramp, wing: Ramp, tail: Ramp): ModelDef => {
     // 걸을 때마다 고개가 앞으로 나간다
     { name: "walk", length: 0.5, loop: "loop", tracks: run(0.5, 34, { neck: { pos: [[0, 0, 0, 0.4], [0.12, 0, 0, -0.5], [0.25, 0, 0, 0.4], [0.37, 0, 0, -0.5], [0.5, 0, 0, 0.4]] }, body: { rot: [[0, 0, 0, 4], [0.25, 0, 0, -4], [0.5, 0, 0, 4]] } }) },
     { name: "run", length: 0.26, loop: "loop", tracks: run(0.26, 56, { ...flap(0.26), neck: { rot: [[0, -18, 0, 0], [0.26, -18, 0, 0]] }, body: { pos: [[0, 0, 0, 0], [0.065, 0, 0.7, 0], [0.13, 0, 0, 0], [0.195, 0, 0.7, 0], [0.26, 0, 0, 0]] } }) },
+    // 앉기: 다리를 접고 몸을 부풀린다. 자기: 고개를 날개에 묻는다
+    { name: "sit", length: 2.4, loop: "loop", tracks: { ...fold, body: { pos: hold2([0, -2.3, 0]), scale: [[0, 1.08, 0.96, 1.06], [1.2, 1.12, 0.98, 1.08], [2.4, 1.08, 0.96, 1.06]] }, neck: { rot: [[0, 0, 0, 0], [0.9, 0, 0, 0], [1, 0, 26, 0], [1.6, 0, 26, 0], [1.7, 0, -14, 0], [2.2, 0, -14, 0], [2.4, 0, 0, 0]] } } },
+    { name: "sleep", length: 2.4, loop: "loop", tracks: { ...fold, body: { pos: hold2([0, -2.3, 0]), scale: [[0, 1.1, 0.96, 1.08], [1.2, 1.15, 1, 1.1], [2.4, 1.1, 0.96, 1.08]] }, neck: { rot: hold2([18, 118, 0]), pos: hold2([0, -0.9, 0.6]) } } },
+    // 모래 목욕: 옆으로 누워 날개와 다리로 흙을 끼얹는다
+    { name: "bath", length: 0.9, loop: "loop", tracks: { ...fold, body: { pos: [[0, 0, -2.3, 0], [0.9, 0, -2.3, 0]], rot: [[0, 0, 0, 26], [0.22, 0, 10, 40], [0.45, 0, 0, 26], [0.67, 0, -10, 40], [0.9, 0, 0, 26]] }, wingR: { rot: [[0, 0, 0, 20], [0.11, 0, 0, 80], [0.22, 0, 0, 20], [0.33, 0, 0, 80], [0.45, 0, 0, 20], [0.9, 0, 0, 20]] }, wingL: { rot: [[0, 0, 0, -20], [0.45, 0, 0, -20], [0.56, 0, 0, -80], [0.67, 0, 0, -20], [0.78, 0, 0, -80], [0.9, 0, 0, -20]] }, neck: { rot: [[0, -30, 0, 0], [0.45, -46, 20, 0], [0.9, -30, 0, 0]] } } },
+    // 울기: 목을 뽑고 고개를 젖힌다
+    { name: "crow", length: 1.7, loop: "hold", tracks: { body: { rot: [[0, 0, 0, 0], [0.25, 22, 0, 0], [1.35, 22, 0, 0], [1.7, 0, 0, 0]] }, neck: { rot: [[0, 0, 0, 0], [0.25, 24, 0, 0], [1.3, 28, 0, 0], [1.7, 0, 0, 0]], pos: [[0, 0, 0, 0], [0.25, 0, 0.8, 0], [1.3, 0, 0.9, 0], [1.7, 0, 0, 0]] }, head: { rot: [[0, 0, 0, 0], [0.3, 26, 0, 0], [0.6, 18, 0, 0], [0.8, 30, 0, 0], [1.3, 24, 0, 0], [1.7, 0, 0, 0]] }, wingR: { rot: [[0, 0, 0, 0], [0.15, 0, 0, 40], [0.3, 0, 0, 6], [1.7, 0, 0, 0]] }, wingL: { rot: [[0, 0, 0, 0], [0.15, 0, 0, -40], [0.3, 0, 0, -6], [1.7, 0, 0, 0]] } } },
     { name: "down", length: 1, loop: "loop", tracks: { body: { pos: hold([0, -2.4, 0]) }, neck: { rot: hold([-24, 0, 0]) }, legR: { rot: hold([80, 0, 0]), pos: hold([0, -2.4, 0]) }, legL: { rot: hold([80, 0, 0]), pos: hold([0, -2.4, 0]) } } },
   ] };
 };
@@ -228,4 +262,6 @@ export const ranch: ModelDef[] = [
   ...places,
   sheep("sheep", from("#f1eadb"), from("#e3c9ae")), sheep("sheep-1", from("#f1eadb"), soot), sheep("sheep-2", from("#a98b74"), from("#6b5148")),
   hen("chicken", from("#f5efe4"), from("#e9dfcf"), from("#d8cbb8")), hen("chicken-1", from("#b5713f"), from("#94552f"), from("#4a4a48")), hen("chicken-2", from("#55505e"), from("#454152"), from("#38484c")),
+  hen("rooster", from("#f3ece0"), from("#e2d4c0"), from("#d8cdbd"), "cock", from("#f0d9a6")), hen("rooster-1", from("#a8582f"), from("#7a3f2a"), from("#2f5a4c"), "cock", from("#e39a3c")), hen("rooster-2", from("#4b4656"), from("#3a3548"), from("#2c5560"), "cock", from("#c98a34")),
+  hen("chick", from("#f6d25c"), from("#eec04a"), from("#eec04a"), "chick"), hen("chick-1", from("#dba860"), from("#b98246"), from("#a8743c"), "chick"), hen("chick-2", from("#7d6f70"), from("#6a5c60"), from("#5c5056"), "chick", from("#e6cf8a")),
 ];

@@ -138,6 +138,7 @@ export const tiles = {
     b.left = b.hp;
     d.holds ? (b.fill = { liquid: "water", kg: 0, leak: 0 }) : delete b.fill;
     d.rots ? (b.brew = []) : delete b.brew;
+    home && SHEDS[name].nests ? ((b.nests = SHEDS[name].nests!.map(() => ({ eggs: [] }))), (b.feed = 0)) : (delete b.nests, delete b.feed);
     wood ? (b.wood = wood) : delete b.wood;
     this.link(cx, cz);
     return b;

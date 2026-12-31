@@ -10,6 +10,7 @@ import type { Rich } from "./manure";
 import type { Skill, Stat, Stats } from "./growth";
 import { type Change, type Matter, soak, type State } from "./matter";
 import { type Block } from "./shape";
+import type { Hen, Nest } from "./poultry";
 import type { Bed, Crop } from "./crops";
 import type { Bag, Item } from "./items";
 import type { Job } from "./jobs";
@@ -107,7 +108,7 @@ export interface Input {
 }
 export const IDLE: Input = { mx: 0, mz: 0, run: false, use: false, roll: false, jump: false, shove: false, grab: false, heat: false, skill: -1, high: true, deed: null, item: null, mark: null, at: null, pour: false, eat: false, wield: null, trade: null, swap: 0, face: null, aim: null, far: null };
 /** 상호작용 단추로 하는 일. */
-export type Deed = "unset" | "sit" | "travel" | "shop" | "talk" | "look" | "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "rebuild" | "stow" | "uproot" | "lay" | "swing" | "pump" | "rot" | "dig" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
+export type Deed = "adopt" | "pet" | "collect" | "feed" | "unset" | "sit" | "travel" | "shop" | "talk" | "look" | "lift" | "heat" | "harvest" | "plant" | "stoke" | "wash" | "draw" | "cook" | "coat" | "eat" | "chop" | "mine" | "clear" | "shake" | "water" | "fill" | "till" | "raze" | "craft" | "place" | "rebuild" | "stow" | "uproot" | "lay" | "swing" | "pump" | "rot" | "dig" | "light" | "snuff" | "sleep" | "ship" | "open" | "read";
 /** 만드는 자리: 맨손, 톱질대, 작업대, 불가. */
 export type Bench = "hand" | "saw" | "bench" | "fire";
 export interface Offer { deed: Deed; ok: boolean; target: Body | null; note: string }
@@ -273,6 +274,8 @@ export interface Body extends Make {
   still: number; left: number;
   /** 부서지거나 타서 없어진 뒤 돌아올 때까지. 0이면 있다. */
   gone: number;
+  /** 닭장의 둥지와 모이통에 든 모이. */
+  nests?: Nest[]; feed?: number;
   /** 사람이 집어 던져 날아가는 몬스터. 부딪히면 다친다. */
   hurled?: boolean;
   by: number; thrower: number; fly: number; homeX: number; homeY: number; homeZ: number;
@@ -349,6 +352,8 @@ export interface Life {
   hex?: number; nap?: number;
   /** 주인이 있는 가축인가 (목장). 털빛은 0부터 센다. */
   kept?: boolean; coat?: number;
+  /** 수컷인가 (닭), 농장에서 기르는 닭의 한살이 (poultry.ts). */
+  male?: boolean; hen?: Hen;
   /** 소리를 듣고 경계하는 시간. */
   alert: number;
   /** 걷는 생물: 앞으로 지날 자리, 놀라 있는 시간, 막혀 있던 시간과 앞 순간의 자리. */
@@ -417,7 +422,7 @@ export type Happening =
   | { type: "crouch" | "leap" | "splat" | "hop" | "slain" | "spawn"; target: number }
   | { type: "got"; who: number; loot: Loot["kind"]; n?: number }
   | { type: "first"; who: number; crop: Crop }
-  | { type: "dawn"; day: number; why: Night; /** 쓰러진 채 아침을 맞은 사람들. */ fallen?: number[]; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][]; /** 밤사이 다녀간 야생동물. */ guest?: Report | null }
+  | { type: "dawn"; day: number; why: Night; /** 닭장의 소식: 온 닭, 깬 병아리, 품기 시작한 암탉. */ hens?: { came: string[]; hatched: number; broods: string[] }; /** 쓰러진 채 아침을 맞은 사람들. */ fallen?: number[]; sold: [Item, number, number][]; lost: number; /** 무엇이 몇 개, 누구에게 왔는가. */ came: [Item, number, number][]; /** 밤사이 다녀간 야생동물. */ guest?: Report | null }
   | { type: "late" }
   /** 종족의 힘: 쓰기 시작했다, 빛이 붙었다, 회복시켰다, 불을 뿜었다, 불씨가 날아갔다, 버텼다. */
   | { type: "power"; who: number; power: Power; ice: boolean }
@@ -484,6 +489,9 @@ export type Happening =
   | { type: "giant"; x: number; z: number; crop: string }
   | { type: "swap"; who: number }
   | { type: "waiting"; who: number }
+  /** 닭: 데려오기로 했다, 왔다, 낳았다, 품는다, 깼다, 울었다, 쓰다듬었다, 계란을 꺼냈다. */
+  | { type: "adopted" | "petted"; who: number; target: number } | { type: "arrived" | "broods" | "crows"; target: number }
+  | { type: "laid0"; target: number; x: number; z: number } | { type: "hatched"; target: number; n: number } | { type: "collected"; who: number; n: number }
   | { type: "roll" | "jump" | "land" | "spent" | "slam" | "shove" | "throw" | "full"; who: number }
   | { type: "hit"; who: number; target: number; kind: Hurt; precise: boolean; crit: boolean; weak: boolean; amount: number; fire: number; x: number; y: number; z: number; dx: number; dz: number }
   | { type: "cut" | "grow" | "broke" | "ash"; target: number; x: number; y: number; z: number }
@@ -505,7 +513,7 @@ export type Happening =
 /** 하루가 끝난 까닭: 잠, 새벽 2시, 쓰러짐. */
 export type Night = "sleep" | "late" | "fell";
 /** 할 일이 있는 자리. road는 다른 지역으로 가는 길(to: 나설 자리와 방향), folk는 마을 사람, house는 닫힌 집, board는 읽을 것이다. */
-export interface Place { kind: "well" | "door" | "soil" | "pool" | "gap" | "road" | "folk" | "house" | "board" | "seat" | "furn"; /** 옮길 수 있는 가구인가와 그 높이. */ piece?: boolean; tall?: number; x: number; z: number; r: number; name?: string; id?: string; shop?: ShopId; /** 건물로 드나드는 문인가. */ way?: "in" | "out"; to?: [number, number, number] }
+export interface Place { kind: "well" | "door" | "soil" | "pool" | "gap" | "road" | "folk" | "house" | "board" | "seat" | "furn" | "nest" | "feeder"; /** 옮길 수 있는 가구인가와 그 높이. */ piece?: boolean; tall?: number; x: number; z: number; r: number; name?: string; id?: string; shop?: ShopId; /** 건물로 드나드는 문인가. */ way?: "in" | "out"; to?: [number, number, number] }
 export type ShopId = "store" | "clinic" | "ranch";
 /** 저절로 닫히는 문: 가운데 자리, 열리는 쪽(+1이면 남쪽. 다가선 사람의 반대쪽이다), 막는 모양. 사람이 다가서면 열린다. */
 export interface Swing { x: number; z: number; out: number; open: boolean; block: Block }
@@ -525,6 +533,7 @@ export interface Save {
   herd?: [string, number, number, number, number][];
   /** 야생동물이 온 날과 피해를 입은 날, 남은 흔적. */
   /** 집 안의 가구: [물건, 자리, 자리, 각도]. */
+  flock?: { hens: { x: number; z: number; coat: number; male: boolean; left: number; hen: Hen }[]; coops: { x: number; z: number; feed: number; nests: Nest[] }[]; comers: { coat: number; male: boolean }[] };
   decor?: [string, number, number, number][];
   mended?: number[]; quiver?: Record<string, number>;
   called?: number; spoiled?: number; tracks?: Track[];

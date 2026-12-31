@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Sprig } from "../render/plants";
 import { SIDES, TILES } from "../sim/tiles";
 import { faceOf, outOf, SHEDS } from "../sim/shed";
+import { FEEDER } from "../sim/poultry";
 import { BIN } from "../sim/manure";
 import { TROUGH } from "../sim/channel";
 import type { Body } from "../sim/world";
@@ -99,6 +100,9 @@ export class Works {
         const part = (model: string, gone: number) => { if (gone >= 1) return; piece(model, turn), (out[out.length - 1].gone = gone); };
         part(`bed-${name}`, 0), part(`bed-${name}roof`, v.bare);
         for (const [k, a] of [["s", 0], ["e", Math.PI / 2], ["n", Math.PI], ["w", -Math.PI / 2]] as const) part(`bed-${name}wall-${k}`, Math.cos(turn + a - eye.yaw) > 0.15 ? v.bare : 0);
+        // 남은 모이와 둥지의 계란
+        if (b.feed) part(`bed-${name}feed`, 0), (out[out.length - 1].lift = 0.03 + 0.1 * Math.min(1, b.feed / FEEDER));
+        b.nests?.forEach((n, i) => n.eggs.forEach((_, j) => { const [u, w, y] = q0.nests![i], a = j * 1.571 + 0.6 + i, [ex, ez] = outOf(b, u + Math.cos(a) * 0.1, w + Math.sin(a) * 0.08); piece("bed-egg", turn + a, ex, ez, y); }));
         const to = b.open ? 1 : 0, [hx, hz] = outOf(b, q0.door[0] - q0.door[1] + 0.01, q0.d / 2 - 0.15);
         v.swing = v.swing < 0 ? to : v.swing + (to - v.swing) * Math.min(1, dt * 8);
         piece(`bed-${name}leaf`, turn - v.swing * 1.75, hx, hz);

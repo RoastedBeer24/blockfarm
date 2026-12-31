@@ -1,4 +1,5 @@
 // 물건 그리기: 슬라임, 화살, 주문, 떨어진 것, 작물, 붙박이, 계절의 옷.
+import { GROWN, YOUNG } from "../sim/poultry";
 import { isShed, outOf, SHEDS } from "../sim/shed";
 import { PRINT } from "./prints";
 import type { Track } from "../sim/visits";
@@ -162,8 +163,10 @@ function menace(b: Body, f: Life, w: World, marks: Parameters<Fx["aim"]>[0]): vo
   const far = q.lunge && f.act !== "swipe" && f.mood === "warn" && p ? Math.max(0, Math.min((q.lunge.to - q.lunge.from) * q.lunge.pace, w.gapTo(b, p))) : 0;
   put(nose + far + last.reach * 0.45, last.reach * 0.75 + 0.45);
 }
+/** 그 동물의 모델 이름. 닭은 나이와 암수에 따라 다르다. */
+const lookOf = (b: Body, w: World): string => { const f = b.life!, tail = f.coat ? `-${f.coat}` : ""; return b.kind !== "chicken" ? b.kind + tail : f.hen && w.ageOf(b) < YOUNG ? `chick${tail}` : f.male && (!f.hen || w.ageOf(b) >= GROWN) ? `rooster${tail}` : `chicken${tail}`; };
 export function beasts(dt: number, w: World, burning: Fire[], marks: Parameters<Fx["aim"]>[0]): void {
-  const list = w.bodies.filter((b) => b.life && b.gone <= 0 && familyOf(b).gait !== "hop" && (!b.life.kept || landAt(b.x)?.id === area));
+  const list = w.bodies.filter((b) => b.life && b.gone <= 0 && familyOf(b).gait !== "hop" && (!b.life.kept || (landAt(b.x)?.id ?? -1) === area));
   for (const [id, g] of herd) if (!list.some((b) => b.id === id)) {
     // 쓰러뜨린 것은 옆으로 넘어가 잠깐 누웠다가 땅으로 꺼진다
     if (g.fell !== undefined && (g.fell += dt) < 1.5) {
@@ -179,15 +182,20 @@ export function beasts(dt: number, w: World, burning: Fire[], marks: Parameters<
     let g = herd.get(b.id);
     // 쓰러져 있던 몸이 새 동물로 다시 나왔다
     if (g?.fell !== undefined) g.actor.dispose(), g.bar?.remove(), herd.delete(b.id), (g = undefined);
-    if (!g) herd.set(b.id, (g = { actor: new Actor(), bar: null })), (g.actor.ghost = true), void g.actor.wear([b.kind + (f.coat ? `-${f.coat}` : "")]), (g.actor.group.rotation.y = f.yaw), scene.add(g.actor.group);
+    if (!g) herd.set(b.id, (g = { actor: new Actor(), bar: null })), (g.actor.ghost = true), void g.actor.wear([lookOf(b, w)]), (g.look = lookOf(b, w)), (g.actor.group.rotation.y = f.yaw), scene.add(g.actor.group);
+    // 자라면 모습이 바뀐다
+    if (f.hen && g.look !== lookOf(b, w)) (g.look = lookOf(b, w)), void g.actor.wear([g.look]);
+    if (f.hen) g.actor.group.scale.setScalar(b.size ?? 1);
     const o = g.actor.group, v = Math.hypot(b.vx, b.vz), held = !!b.by;
     o.position.copy(glide(b.id, b, wade(b), dt));
     if (b.still > 0) o.position.x += Math.sin(performance.now() / 9) * 0.03;
     o.rotation.y += Math.atan2(Math.sin(f.yaw - o.rotation.y), Math.cos(f.yaw - o.rotation.y)) * Math.min(1, dt * 12);
     // 붙잡히면 버둥거리고, 쉬는 동안은 풀을 뜯다가 가끔 고개를 든다. 사람을 보고 있을 때는 뜯지 않는다
     const r = f.raid, wild0: Partial<Record<Mood, string>> = { down: "down", fly: r?.phase === "circle" && Math.sin(drawnAt() * 1.3 + b.id) > 0.2 ? "glide" : "fly", vault: "run", eat: b.kind === "bear" && r?.goal?.what === "plot" ? "shake" : "graze", stare: "stare", warn: { charge: "warn", gore: "dip", maul: "warn", swipe: "windup", roar: "brace", pounce: "crouch" }[f.act ?? "maul"], charge: { charge: "run", gore: "gore", maul: "maul", swipe: "swipe", roar: "roar", pounce: "pounce" }[f.act ?? "maul"], ...(PATTERNS[b.kind as "bear"] && { stun: "dizzy" }), ram: b.kind === "bear" ? "shake" : "warn" };
-    const go = held ? "run" : r && wild0[f.mood] ? wild0[f.mood]! : f.mood === "down" ? "down" : v > 2 ? "run" : v > 0.25 && f.mood !== "stun" ? "walk" : f.mood === "idle" && !f.prey && (!r || (f.wait > 1.2 && f.t > 0.5)) && (Math.floor(drawnAt() / 4) + b.id) % 3 ? "graze" : "idle";
+    const h = f.hen, night = w.clock > 1110 || w.clock < 380, calm0 = v < 0.25 && f.mood !== "down" && f.mood !== "stun";
+    const go = h && (g.crow ?? 0) > performance.now() && calm0 ? "crow" : h && held ? "idle" : h?.seat ? (h.seat.why === "perch" ? (night ? "sleep" : "idle") : night ? "sleep" : "sit") : h && calm0 && h.goal ? { eating: "graze", bath: "bath", sleep: "sleep" }[h.goal] : held ? "run" : r && wild0[f.mood] ? wild0[f.mood]! : f.mood === "down" ? "down" : v > 2 ? "run" : v > 0.25 && f.mood !== "stun" ? "walk" : f.mood === "idle" && !f.prey && (!r || (f.wait > 1.2 && f.t > 0.5)) && (Math.floor(drawnAt() / 4) + b.id) % 3 ? "graze" : "idle";
     g.actor.play(go, go === "run" ? (held ? 0.8 : f.mood === "vault" ? 0.55 : v / 3.4) : go === "walk" ? v / 1.05 : 1, 0.2);
+    if (go === "bath" && beats(5)) fx.dust(o.position.x + (Math.random() - 0.5) * 0.4, o.position.z + (Math.random() - 0.5) * 0.4, o.position.y);
     g.actor.tint(b.state.ice ? "ice" : null, 1);
     g.actor.update(b.still > 0 || b.state.ice ? 0 : dt);
     if (b.state.burn > 0) for (const k of [-1, 1]) burning.push({ x: o.position.x + Math.sin(f.yaw) * 0.25 * k, y: o.position.y + 0.6, z: o.position.z + Math.cos(f.yaw) * 0.25 * k, s: 0.55, key: `b${b.id}${k}` });

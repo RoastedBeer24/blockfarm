@@ -1,4 +1,5 @@
 // 일어난 일: 한 순간 나아가고, 계산이 알려 준 사건을 소리와 이펙트로 옮긴다.
+import { YOUNG } from "../sim/poultry";
 import { isShed, outOf } from "../sim/shed";
 import { familyOf } from "../sim/creatures";
 import { RISE } from "../sim/shape";
@@ -327,6 +328,11 @@ function advance(w: World, inputs: Map<number, Input>): void {
     else if (e.type === "trashed") e.who === w.self && (sound.bump(4), say(`${ITEM[e.item].name} ${e.n}개를 버렸다. 쓰레기통을 누르면 되찾는다`, 3));
     else if (e.type === "balk") Math.hypot(e.x - p.x, e.z - p.z) < 18 && say("까마귀가 밭에 내려앉지 못한다", 3);
     else if (e.type === "barge") fx.dust(p.x, p.z, p.y), sound.shove(), e.who === w.self && say("고라니가 밀치고 지나갔다", 3);
+    else if (e.type === "adopted") e.who === w.self && (sound.got(1), say("값을 치렀다. 내일 아침 농장의 닭장에 와 있다", 5));
+    else if (e.type === "crows") { const b = body(e.target), g = herd.get(b.id), d = Math.hypot(b.x - p.x, b.z - p.z); if (g) g.crow = performance.now() + 1700; if (area === -1 && d < 40) sound.cry("cock", Math.max(0.12, 1 - d / 34)); }
+    else if (e.type === "laid0") { const b = body(e.target), d = Math.hypot(b.x - p.x, b.z - p.z); if (area === -1 && d < 14) sound.cry("cackle", 1 - d / 16), fx.leaves(e.x, 0.4, e.z, 5, ["#ecc874", "#f3ece0"]), d < 7 && say(`${b.life!.hen!.name}가 계란을 낳았다`, 3); }
+    else if (e.type === "petted") { const b = body(e.target); fx.motes(b.x, b.y + b.h, b.z, 9, ["#f7b3c8", "#e2504d", "#ffd9e4"]), sound.cry(w.ageOf(b) < YOUNG ? "chick" : "cluck", 0.8); }
+    else if (e.type === "collected") e.who === w.self && (sound.got(0), number(p.x, p.z, `계란 +${e.n}`, "heal", 0.2));
     else if (e.type === "faint") { const b = body(e.target); fx.dust(b.x, b.z, b.y), sound.bump(6), Math.hypot(b.x - p.x, b.z - p.z) < 11 && say(`${NAMES[b.kind]}${b.kind === "bear" ? "이" : "가"} 쓰러졌다. 조금 쉬면 일어난다`, 4); }
     else if (e.type === "rise") { const b = body(e.target); fx.motes(b.x, b.y + 0.6, b.z, 8, HOLY); }
     else if (e.type === "spawn" || e.type === "hop" || e.type === "crouch" || e.type === "leap" || e.type === "splat" || e.type === "slain") {

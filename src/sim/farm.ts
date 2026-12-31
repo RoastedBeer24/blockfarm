@@ -295,6 +295,9 @@ export const farm = {
     this.turn();
     this.merge();
     for (const q of this.zones) q.t = 1;
+    const n0 = this.events.length;
+    this.henDawn();
+    const henNews = this.events.slice(n0), called = (t: string) => henNews.flatMap((e) => (e.type === t && "target" in e ? [this.bodies[e.target].life!.hen!.name] : [])), hens = { came: called("arrived"), hatched: henNews.reduce((a, e) => a + (e.type === "hatched" ? e.n : 0), 0), broods: called("broods") };
     (this.streams = []), (this.films = []);
     this.puddles = this.puddles.filter((q) => q.spring);
     for (const q of this.puddles) (q.burn = q.ice = 0), (q.r = q.spring!);
@@ -321,7 +324,7 @@ export const farm = {
       }
     }
     this.orders = [];
-    this.events.push({ type: "dawn", day: this.day, why, fallen, sold, lost, came, guest });
+    this.events.push({ type: "dawn", day: this.day, why, fallen, sold, lost, came, guest, ...((hens.came.length || hens.hatched || hens.broods.length) && { hens }) });
   },
   /** 저장할 것만 뽑는다. */
   save(this: World): Save {
@@ -349,6 +352,10 @@ export const farm = {
       made: this.bodies.filter((b) => b.made && (b.gone <= 0 || (LASTING.has(b.kind) && (b.until ?? 1e9) < 1e8))).map((b) => ({ kind: b.kind, ...(b.gone > 0 ? { gone: b.until, x: n3(b.homeX), y: n3(b.homeY), z: n3(b.homeZ), left: 0 } : { ...spot(b), left: b.hp > 1e6 ? 0 : b.left }), fuel: b.fuel, fill: b.fill && [b.fill.liquid, n3(b.fill.kg)], lying: b.lying, ...(b.lying && b.face !== undefined && { face: n3(b.face) }), turn: b.turn, state: { ...b.state }, ...(b.wood && { wood: b.wood }), ...(b.form && { form: b.form }), ...(b.size && b.size !== 1 && { size: b.size }), ...(b.store && { store: { ...b.store }, worn: agedOf(b.worn) }), ...(b.kind === "bit" && b.worn && { worn: agedOf(b.worn) }) })),
       tiles: this.tiles.filter((b) => b.gone <= 0).map((b) => [b.fix!.name, Math.floor(b.x), Math.floor(b.z), b.left, b.wood ?? 0, b.turn ?? 0, b.open ? 1 : 0, n3(b.fill?.kg ?? 0), b.fill?.liquid === "oil" ? 1 : 0, b.brew?.map((q) => [...q])]), floors: { ...this.floors },
       herd: this.solid.filter((b) => b.life && !wild(b) && !b.life.raid && !b.life.kept && b.gone <= 0).map((b) => [b.kind, n3(b.x), n3(b.z), Math.max(1, Math.round(b.left)), b.life!.zone]),
+      flock: (() => {
+        const all = this.flock(), at = (id?: number) => (id === undefined ? undefined : all.findIndex((b) => b.id === id)), coops = this.sheds.filter((s) => s.gone <= 0 && s.nests);
+        return { hens: all.map((b) => ({ ...spot(b), y: undefined, coat: b.life!.coat ?? 0, male: !!b.life!.male, left: b.left, hen: { ...b.life!.hen!, seat: undefined, goal: undefined, mum: at(b.life!.hen!.mum), home: coops.findIndex((s) => s.id === b.life!.hen!.home) } })), coops: coops.map((s) => ({ x: s.x, z: s.z, feed: s.feed ?? 0, nests: s.nests!.map((n) => ({ eggs: n.eggs.map((e) => [...e] as [number, 0 | 1]), hen: at(n.hen), since: n.since })) })), comers: this.comers.map((c) => ({ ...c })) };
+      })(),
       decor: this.pieces.map((q) => [q.k, n3(q.x), n3(q.z), n3(q.turn)]),
       mended: [...this.mended],
       // 아직 있는 손님의 화살도 지금 나간 셈으로 적는다
@@ -455,6 +462,14 @@ export const farm = {
       // 목장의 가축은 적지 않는다. 다음 순간에 제 풀밭에 다시 있다
       for (const z of this.zones) if (z.kept) z.t = 0;
       for (const [kind, x, z, left, zone] of q.herd) if (isCreature(kind)) { const b = this.add(kind, x, z, this.walls.land(x, z)); (b.life = born(x, z, zone, 1, 0)), (b.left = Math.min(b.hp, left)); }
+    }
+    for (const b of this.solid) if (b.life?.hen) b.gone = 1e9;
+    this.comers = (q.flock?.comers ?? []).map((c) => ({ ...c }));
+    if (q.flock) {
+      const coops = q.flock.coops.map((c) => { const s = this.housed(c.x, c.z); if (s?.nests) (s.feed = c.feed), (s.nests = c.nests.map((n) => ({ ...n, eggs: n.eggs.map((e) => [...e] as [number, 0 | 1]) }))); return s; });
+      const hens = q.flock.hens.map((c) => { const b = this.hatch0(c.x, c.z, c.hen.day, -1, c.coat, c.male); (b.life!.hen = { ...c.hen, home: coops[c.hen.home]?.id ?? -1 }), (b.left = Math.min(b.hp, c.left)); return b; });
+      hens.forEach((b, i) => { const m = q.flock!.hens[i].hen.mum; b.life!.hen!.mum = m === undefined || m < 0 ? undefined : hens[m]?.id; });
+      for (const s of coops) for (const n of s?.nests ?? []) (n.hen = n.hen === undefined || n.hen === null || n.hen < 0 ? undefined : hens[n.hen]?.id), n.hen === undefined && (n.since = undefined);
     }
     // 높은 땅에서 저장했으면 높은 땅에서 깨어난다 (높이를 적지 않던 저장도)
     if (q.who) Object.assign(p, back(q.who)), (p.y = this.walls.floor(p.x, p.z, Math.max(q.who.y ?? 0, this.walls.land(p.x, p.z)))), this.clear(p);

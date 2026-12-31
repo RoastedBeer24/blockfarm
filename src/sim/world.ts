@@ -40,13 +40,14 @@ import { craft, RECIPES } from "./craft";
 import { hoist, STANDS } from "./hoist";
 import { sync } from "./sync";
 import { shed } from "./shed";
+import { poultry } from "./poultry";
 import { furnish, type Home, type Piece } from "./furnish";
 import { BRISK, type Floor, tiles } from "./tiles";
 import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...shed, ...furnish, ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...market, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...poultry, ...shed, ...furnish, ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...market, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -140,6 +141,8 @@ export class World {
   yard: { x: number; z: number } | null = null;
   /** 농장에 지은 건물 (shed.ts). */
   sheds: Body[] = [];
+  /** 사서 내일 아침에 올 닭. */
+  comers: { coat: number; male: boolean }[] = [];
   /** 저절로 닫히는 문. 열렸는가는 사람의 자리로만 정해지므로 저장하지 않는다. */
   swings: Swing[] = [];
   constructor(map: { home?: Home; roofed?: (x: number) => boolean; /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; swings?: Swing[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {
@@ -241,7 +244,7 @@ export class World {
     }
     for (const s of this.swings) this.sway(s);
     for (const p of this.players) this.step(p, inputs.get(p.id) ?? IDLE);
-    for (const b of this.solid) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), aloft(b) ? this.hang(b) : this.drift(b);
+    for (const b of this.solid) b.life && b.gone <= 0 && (b.by ? this.wriggle(b, b.life) : this.mind(b, b.life)), aloft(b) ? this.hang(b) : b.life?.hen?.seat ? 0 : this.drift(b);
     for (const q of this.zones) this.stock(q);
     this.volley();
     if (this.bolts.length) this.bolting();
@@ -609,7 +612,7 @@ export class World {
   }
   /** 몸으로 부딪히는 물건인가. 허수아비는 팔과 방패까지 모델의 모양대로 벽이 막는다. */
   blocks(b: Body): boolean {
-    return b.gone <= 0 && !b.by && !aloft(b) && b.kind !== "dummy" && b.kind !== "bush" && b.kind !== "bit";
+    return b.gone <= 0 && !b.by && !aloft(b) && !b.life?.hen?.seat && b.kind !== "dummy" && b.kind !== "bush" && b.kind !== "bit";
   }
   /** 디딜 곳: 땅, 놓인 물건, 통이나 바위의 위. */
   under(x: number, z: number, y: number, but?: Body): number {

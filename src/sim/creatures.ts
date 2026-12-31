@@ -103,6 +103,8 @@ export const creatures = {
       b.life = born(x, z, n, 0.6 + this.dice(), this.dice() * 6.28, CREATURES[q.foe].wild ? 1.5 : 0);
       if (q.kept) b.life.kept = true;
       if (CREATURES[q.foe].coats) b.life.coat = this.solid.filter((o) => o !== b && o.life?.zone === n && o.gone <= 0).length % CREATURES[q.foe].coats!;
+      // 목장의 닭 여섯 가운데 둘은 수탉이다
+      if (q.foe === "chicken") { const k = this.solid.filter((o) => o !== b && o.life?.zone === n && o.gone <= 0).length; b.life.male = k === 2 || k === 3; }
       this.events.push({ type: "spawn", target: b.id });
       if (!q.kept) q.t = 0.3;
       return;
@@ -152,7 +154,9 @@ export const creatures = {
     f.t += TICK;
     f.cool -= TICK;
     // 머금은 만큼 무겁다
-    b.mass = KINDS[b.kind].mass + 9 * f.full;
+    b.mass = KINDS[b.kind].mass * (f.hen ? (b.size ?? 1) ** 2 : 1) + 9 * f.full;
+    if (f.hen && (this.n + b.id) % 30 === 0) this.henLife(b, f);
+    if (f.hen?.seat) return this.henSeated(b, f);
     if (kin.gait === "fly") return this.flying(b, f, c);
     if (kin.gait === "walk") return this.walking(b, f, c);
     this.hopping(b, f, c);
@@ -193,6 +197,8 @@ export const creatures = {
     const p = this.players.find((q) => q.hold === b.id);
     // 쓰러진 것은 들려 가면서도 쉰다
     if (f.mood === "down") return void ((f.t += TICK) >= f.wait && this.rouse(b, f));
+    // 기르는 닭은 얌전히 안겨 있다
+    if (f.hen) return void ((f.hen.seat = undefined), (f.hen.goal = ""), become(f, "idle", 0.5));
     (f.mood = "stun"), (f.wait = 9), (f.t += TICK * (0.35 + b.mass / ((p?.stats.str ?? 10) * 4)));
     if (!p || f.t < 3.2) return;
     this.free(p, b);

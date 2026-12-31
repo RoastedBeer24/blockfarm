@@ -222,7 +222,7 @@ export class Sound {
   }
   // ---- 야생동물
   /** 우는 소리. 까마귀는 쉰 소리로 두세 번, 고라니는 비명처럼 길게, 멧돼지는 콧김, 곰은 낮은 으르렁. */
-  cry(kind: "crow" | "gorani" | "boar" | "bear", near: number): void {
+  cry(kind: "crow" | "gorani" | "boar" | "bear" | "cock" | "cluck" | "cackle" | "chick", near: number): void {
     const was = this.near;
     this.near = near;
     const later = (s: number, f: () => void) => setTimeout(() => { const w = this.near; (this.near = near), f(), (this.near = w); }, s * 1000);
@@ -230,7 +230,13 @@ export class Sound {
     else if (kind === "gorani") {
       // 찢어지게 올라갔다가 쉬어 내려온다
       for (const [s, a, b, len] of [[0, 620, 1240, 0.22], [0.18, 1240, 1080, 0.42], [0.55, 1080, 520, 0.4]]) later(s, () => (this.tone(len, a, b, 0.17, "sawtooth"), this.tone(len, a * 1.03, b * 0.97, 0.13, "sawtooth"), this.tone(len, a * 0.5, b * 0.5, 0.09, "square"), this.air(len, a * 2.4, b * 2.2, 0.34, 1.6)));
-    } else if (kind === "boar") for (const s of [0, 0.17, 0.42]) later(s, () => (this.tone(0.13, 104, 66, 0.3, "sawtooth"), this.air(0.14, 520, 240, 0.4, 1.4)));
+    } else if (kind === "cock") {
+      // 꼬끼오: 짧게 둘, 높이 하나, 길게 꺾어 내리며 하나
+      for (const [s, a, b2, len] of [[0, 520, 640, 0.13], [0.17, 640, 700, 0.12], [0.33, 760, 1020, 0.26], [0.62, 1000, 560, 0.62]]) later(s, () => (this.tone(len, a, b2, 0.14, "sawtooth"), this.tone(len, a * 2.01, b2 * 1.98, 0.05, "square"), this.air(len, a * 2.4, b2 * 2, 0.14, 2)));
+    } else if (kind === "cluck") for (const s of [0, 0.16, 0.4]) later(s, () => (this.tone(0.07, 430, 300, 0.11, "triangle"), this.air(0.05, 1300, 800, 0.12, 2)));
+    else if (kind === "cackle") for (const [s, k] of [[0, 1], [0.15, 1], [0.3, 1.05], [0.46, 1.7]]) later(s, () => (this.tone(k > 1.5 ? 0.26 : 0.09, 460 * k, (k > 1.5 ? 380 : 340) * k, 0.12, "sawtooth"), this.air(0.08, 1500, 900, 0.14, 2)));
+    else if (kind === "chick") for (const s of [0, 0.14, 0.34]) later(s, () => this.tone(0.07, 2300, 2900, 0.07, "triangle"));
+    else if (kind === "boar") for (const s of [0, 0.17, 0.42]) later(s, () => (this.tone(0.13, 104, 66, 0.3, "sawtooth"), this.air(0.14, 520, 240, 0.4, 1.4)));
     else {
       // 낮게 깔리다 크게 포효한다
       this.tone(1.5, 74, 38, 0.42, "sawtooth"), this.tone(1.5, 79, 36, 0.34, "sawtooth"), this.tone(1.3, 41, 30, 0.4, "square"), this.air(1.4, 420, 120, 0.62, 0.9);
