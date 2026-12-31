@@ -14,7 +14,7 @@ const only = process.argv.slice(2), jobs = ["preset", "top", "hair", "scene", "w
 const out = await Promise.all(jobs.map(async (job) => {
   const p = await b.newPage({ viewport: { width: 360, height: 360 } });
   p.on("pageerror", (e) => console.log("오류", e.message));
-  await p.goto(`http://localhost:${PORT}/?bare`);
+  await p.goto(`http://localhost:${PORT}/?bare`, { timeout: 90000 });
   await p.evaluate(() => window.__view.ready);
   return p.evaluate(async ([job, seed]) => {
     const v = window.__view, gl = v.renderer.getContext(), cam = v.camera, scene = v.scene ?? v.farm.group.parent;

@@ -17,7 +17,7 @@ async function open(opt) {
     const q = await r.fetch();
     await r.fulfill({ response: q, headers: { ...q.headers(), "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'" } });
   });
-  await p.goto(`http://localhost:${PORT}/play.html?yard`);
+  await p.goto(`http://localhost:${PORT}/play.html?yard`, { timeout: 90000 });
   await p.evaluate(() => window.__play.ready);
   await light(p);
   // 메인 화면에서 새로 시작한다

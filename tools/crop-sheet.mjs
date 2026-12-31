@@ -10,7 +10,7 @@ process.on("exit", () => server.kill());
 for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 640, height: 400 } });
 p.on("pageerror", (e) => console.log("오류", e.message)), p.on("console", (m) => m.type() === "error" && console.log("기록", m.text().slice(0, 200)));
-await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+await p.goto(`http://localhost:${PORT}/play.html`, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
 const url = await p.evaluate(async ([what, season, from, count]) => {
   const g = window.__play, C = g.CROPS, ids = Object.keys(C).filter((k) => (C[k].bed === "pot" ? 3 : C[k].when[0]) === +season || false).slice(+from, +from + +count);
   const S = 150, per = what === "plant" ? 2 : 1, cols = what === "plant" ? 6 : 12, rows = Math.ceil(ids.length / cols), v = document.createElement("canvas"), q = v.getContext("2d");

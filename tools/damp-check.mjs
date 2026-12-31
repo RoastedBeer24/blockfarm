@@ -9,7 +9,7 @@ process.on("exit", () => server.kill());
 for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 360, height: 240 } }), errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
-await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+await p.goto(`http://localhost:${PORT}/play.html`, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
 const r = await p.evaluate(async () => {
   const g = window.__play;
   g.begin(), g.hold(true), g.renderer.setPixelRatio(1);

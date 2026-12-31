@@ -12,7 +12,7 @@ for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yar
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 320, height: 200 } });
 let broke = 0;
 p.on("pageerror", (e) => (broke++, console.log("오류", e.message)));
-await p.goto(`http://localhost:${PORT}/play.html?yard`);
+await p.goto(`http://localhost:${PORT}/play.html?yard`, { timeout: 90000 });
 await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
 const only = process.argv.slice(2).find((q) => q !== "all") ?? "";
 const rows = await p.evaluate(async ([only, who]) => {

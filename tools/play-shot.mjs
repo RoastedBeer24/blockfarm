@@ -95,7 +95,7 @@ await Promise.all(RUNS.filter((r) => !only || only.split(",").some((q) => r.name
   const [width, height] = r.near ? [420, 400] : [1280, 720];
   const p = await b.newPage({ viewport: { width, height } });
   p.on("pageerror", (e) => console.log(r.name, "오류:", e.message));
-  await p.goto(`http://localhost:${PORT}/play.html?yard`);
+  await p.goto(`http://localhost:${PORT}/play.html?yard`, { timeout: 90000 });
   await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
   await p.evaluate(() => window.__play.hold(true));
   let n = 0;

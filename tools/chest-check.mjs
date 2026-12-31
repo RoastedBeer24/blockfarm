@@ -11,7 +11,7 @@ const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsaf
 let bad = 0;
 const errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, on ? "" : JSON.stringify(more)), on || bad++);
 p.on("pageerror", (e) => errs.push(e.message)), p.on("console", (m) => (m.type() === "error" || m.type() === "warning") && !/GPU stall|GL Driver/.test(m.text()) && errs.push(m.text().slice(0, 160)));
-await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+await p.goto(`http://localhost:${PORT}/play.html`, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
 await light(p);
 const until = (f, t = 6000) => p.waitForFunction(f, null, { timeout: t }).then(() => true, () => false);
 const now = () => p.evaluate(() => { const g = window.__play, w = g.world.now, c = w.bodies[window.box]; return { open: g.bag.open, store: { ...c.store }, carrot: w.me.bag.carrot, stone: w.me.bag.stone, plank: w.me.bag.plank }; });

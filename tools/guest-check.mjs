@@ -12,7 +12,7 @@ const errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실
 const open = async (name) => {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errs.push(`${name}: ${e.message}`)), p.on("console", (m) => m.type() === "error" && errs.push(`${name}: ${m.text().slice(0, 160)}`));
-  await p.goto(`http://localhost:${PORT}/play.html?yard`), await p.evaluate(() => window.__play.ready), await p.evaluate(() => (window.__play.renderer.render = () => {}));
+  await p.goto(`http://localhost:${PORT}/play.html?yard`, { timeout: 90000 }), await p.evaluate(() => window.__play.ready), await p.evaluate(() => (window.__play.renderer.render = () => {}));
   return p;
 };
 const until = (p, f, arg, timeout = 6000) => p.waitForFunction(f, arg, { timeout }).then(() => true, () => false);

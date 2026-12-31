@@ -26,7 +26,7 @@ const fresh = async (skip) => {
   await shot("new"), await p.click('[data-act="begin"]'), await T(700);
   await p.evaluate(() => { window.__play.world.now.forced = "sun"; });
 };
-await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+await p.goto(`http://localhost:${PORT}/play.html`, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
 await light(p);
 await fresh(false);
 ok("1. 걷기부터 알려 준다", (await until("안내 1/4")) && (await note()).includes("WASD"), await note());

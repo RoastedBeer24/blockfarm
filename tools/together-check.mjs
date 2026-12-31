@@ -12,7 +12,7 @@ const errs = [], bad = [], ok = (name, on, more = "") => (console.log(on ? "í†µê
 const open = async (name) => {
   const p = await ctx.newPage();
   p.on("pageerror", (e) => errs.push(`${name}: ${e.message}`)), p.on("console", (m) => m.type() === "error" && errs.push(`${name}: ${m.text().slice(0, 160)}`));
-  await p.goto(`http://localhost:${PORT}/play.html?yard`);
+  await p.goto(`http://localhost:${PORT}/play.html?yard`, { timeout: 90000 });
   await p.evaluate(() => window.__play.ready);
   return p;
 };

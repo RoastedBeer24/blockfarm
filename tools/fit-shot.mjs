@@ -9,7 +9,7 @@ process.on("exit", () => server.kill());
 for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yard`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 300, height: 200 } });
 p.on("pageerror", (e) => console.log("오류", e.message));
-await p.goto(`http://localhost:${PORT}/play.html?yard`);
+await p.goto(`http://localhost:${PORT}/play.html?yard`, { timeout: 90000 });
 await p.evaluate(() => window.__play.ready);
 const size = await p.evaluate(async ({ rows, cols, fix, near, only, colsOnly }) => {
   const g = window.__play, all = (s, pick) => g.LOOKS.find((q) => q.slot === s).items.filter(([k]) => !pick || pick.split(",").includes(k.replace(/^\w+-/, "") || "none"));

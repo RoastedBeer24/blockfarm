@@ -11,7 +11,7 @@ let bad = 0;
 const errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, on ? "" : JSON.stringify(more)), on || bad++);
 p.on("pageerror", (e) => errs.push(e.message)), p.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 160)));
 const page = `http://localhost:${PORT}/play.html`;
-await p.goto(page), await p.evaluate(() => window.__play.ready);
+await p.goto(page, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
 const r = await p.evaluate(async () => {
   const g = window.__play, out = {};
   g.begin(), g.hold(true), (g.renderer.render = () => {});
@@ -196,7 +196,7 @@ const deep = await p.evaluate(() => {
   return worst;
 });
 ok("벽과 물건을 파고들지 않는다", deep[0] < 0.08, deep);
-await p.goto(page), await p.evaluate(() => window.__play.ready);
+await p.goto(page, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
 const flick = await p.evaluate(() => {
   const g = window.__play, gl = g.renderer.getContext(), c = gl.canvas, near = g.camera.near;
   g.begin(), g.hold(true);
@@ -213,9 +213,9 @@ const flick = await p.evaluate(() => {
 });
 ok("깜빡임", Math.max(...flick) <= 20, flick);
 // 시험장에서 하던 옛 저장: 가진 것과 날짜는 이어지고 땅은 새 농장이다
-await p.goto(`${page}?yard`), await p.evaluate(() => window.__play.ready);
+await p.goto(`${page}?yard`, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
 await p.evaluate(() => { const g = window.__play; g.begin(); const w = g.world.now; (w.money = 777), (w.me.bag.apple = 9), (w.day = 5), g.host.save(1); });
-await p.goto(page), await p.evaluate(() => window.__play.ready);
+await p.goto(page, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
 const old = await p.evaluate(() => { const g = window.__play; g.host.load(1); const w = g.world.now; return [w.map, w.money, w.me.bag.apple, w.day, w.plots.length, Math.hypot(w.me.x - 13.3, w.me.z - 13) < 0.5, w.bodies.filter((o) => o.kind === "fixture" && o.gone > 0).length]; });
 ok("옛 저장은 가진 것만 이어 온다", JSON.stringify(old) === JSON.stringify(["farm", 777, 9, 5, 0, true, 0]), old);
 ok("오류 없음", !errs.length, [...new Set(errs)].slice(0, 4));

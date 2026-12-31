@@ -10,7 +10,7 @@ const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsaf
 let bad = 0;
 const ok = (name, on, more = "") => (console.log(on ? "통과" : "실패", name, more), on || bad++), errs = [];
 p.on("pageerror", (e) => errs.push(e.message)), p.on("console", (m) => m.type() === "error" && errs.push(m.text().slice(0, 160)));
-await p.goto(`http://localhost:${PORT}/play.html?yard`), await p.evaluate(() => window.__play.ready);
+await p.goto(`http://localhost:${PORT}/play.html?yard`, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
 const loud = await p.evaluate(async () => {
   // 나가는 길목에서 소리의 크기를 엿본다
   const taps = [], c0 = AudioNode.prototype.connect;

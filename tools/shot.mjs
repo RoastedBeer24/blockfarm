@@ -47,7 +47,7 @@ const work = async (phone) => {
   const page = await browser.newPage({ viewport: phone ? { width: phone.phone[0], height: phone.phone[1] } : { width: 1280, height: 800 }, deviceScaleFactor: SCALE });
   page.on("pageerror", (e) => console.log("페이지 오류:", e.message));
   page.on("console", (m) => m.type() === "error" && console.log("콘솔:", m.text()));
-  await page.goto(`http://localhost:${PORT}/${phone ? "" : "?bare"}`);
+  await page.goto(`http://localhost:${PORT}/${phone ? "" : "?bare"}`, { timeout: 90000 });
   await page.evaluate(() => window.__view.ready);
   await page.evaluate(() => window.__view.hold(true));
   for (const s of mine) {

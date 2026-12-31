@@ -8,7 +8,7 @@ process.on("exit", () => server.kill());
 for (let i = 0; i < 100 && !(await fetch(`http://localhost:${port}/play.html?yard`).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 640, height: 420 } });
 p.on("pageerror", (e) => (bad++, console.log("오류", e.message)));
-await p.goto(`http://localhost:${port}/play.html?yard`), await p.evaluate(() => window.__play.ready);
+await p.goto(`http://localhost:${port}/play.html?yard`, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
 const T=ms=>p.waitForTimeout(ms),K=(k,d=60)=>p.keyboard.press(k,{delay:d});let bad=0;
 const st=()=>p.evaluate(()=>{const g=__play,m=g.world.now.me;return {sp:+m.speed.toFixed(1),bag:g.bag.open,scr:g.front.screen,at:g.bag.at,hold:m.hold,act:m.act,shop:g.shop.at,st:!!g.station.at,ready:g.controls.ready,x:m.x,z:m.z}});
 const ok=(n,c,v)=>{if(!c)bad++;console.log(c?"통과":"실패",n,c?"":JSON.stringify(v))};

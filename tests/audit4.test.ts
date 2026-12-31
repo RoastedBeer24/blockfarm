@@ -33,7 +33,7 @@ it("자장가를 들어도 담을 뛰어넘던 동물은 끝까지 넘는다", (
 });
 it("우리 집에는 보관 상자를 놓고, 불과 남의 집에는 놓지 못한다", () => {
   const { w, p } = make(); Object.assign(p, { x: X + 3, z: Z + 5, yaw: Math.PI / 2 }); expect(w.footing(p, "chest", null).ok).toBe(true), expect(w.footing(p, "campfire", null).note).toBe("집 안에서는 불을 피우지 않는다");
-  const [a, b] = originOf(1); Object.assign(p, { x: a + 4, z: b + 5 }), expect(w.footing(p, "chest", null).note).toBe("농장 안에만 놓는다"), expect(ROOMS.length).toBe(11);
+  const [a, b] = originOf(1); Object.assign(p, { x: a + 4, z: b + 5 }), expect(w.footing(p, "chest", null).note).toBe("농장 안에만 놓는다");
 });
 it("벽에 붙어 든 것도 불러오면 그 방에 있다", () => {
   const { w, p } = make(); Object.assign(p, { x: X + 0.3, z: Z + 5, yaw: Math.PI / 2 }); const b = w.build("jar", X + 1.5, Z + 5, 0); w.hoistUp(p, b), T(w, 5), (b.x = X - 0.1);

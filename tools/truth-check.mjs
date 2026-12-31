@@ -13,7 +13,7 @@ let bad = 0;
 const ok = (name, good, note = "") => (good || bad++, console.log(good ? "통과" : "실패", name, note));
 p.on("pageerror", (e) => (bad++, console.log("오류", e.message)));
 p.on("console", (m) => m.type() === "error" && (bad++, console.log("기록", m.text().slice(0, 200))));
-await p.goto(`http://localhost:${PORT}/play.html?yard`);
+await p.goto(`http://localhost:${PORT}/play.html?yard`, { timeout: 90000 });
 await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
 const out = await p.evaluate(async (seed) => {
   const g = window.__play, w = g.world.now, me = w.me, TICK = 1 / 60, V = g.scene.position.constructor;

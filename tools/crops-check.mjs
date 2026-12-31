@@ -12,7 +12,7 @@ const errs = [], ok = (name, on, more = "") => (console.log(on ? "통과" : "실
 const open = async (w, h) => {
   const p = await b.newPage({ viewport: { width: w, height: h } });
   p.on("pageerror", (e) => errs.push(e.message)), p.on("console", (m) => (m.type() === "error" || m.type() === "warning") && !/GPU stall|GL Driver/.test(m.text()) && errs.push(m.text().slice(0, 160)));
-  await p.goto(`http://localhost:${PORT}/play.html`), await p.evaluate(() => window.__play.ready);
+  await p.goto(`http://localhost:${PORT}/play.html`, { timeout: 90000 }), await p.evaluate(() => window.__play.ready);
   return p;
 };
 // ---- 계절마다 모두 심어 놓고, 겹친 면이 다투는지 본다

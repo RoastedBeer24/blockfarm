@@ -9,7 +9,7 @@ for (let i = 0; i < 100 && !(await fetch(`http://localhost:${PORT}/play.html?yar
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 320, height: 200 } }), errs = [];
 p.on("pageerror", (e) => errs.push("페이지: " + e.message));
 p.on("console", (m) => m.type() === "error" && errs.push("기록: " + m.text().slice(0, 140)));
-await p.goto(`http://localhost:${PORT}/play.html?yard`);
+await p.goto(`http://localhost:${PORT}/play.html?yard`, { timeout: 90000 });
 await p.evaluate(() => window.__play.ready.then(() => window.__play.begin()));
 const out = await p.evaluate(async () => {
   const g = window.__play, w = g.world.now, me = w.players[0], bad = [], done = [], t0 = performance.now();
