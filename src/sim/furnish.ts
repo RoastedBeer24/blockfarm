@@ -89,10 +89,15 @@ export const furnish = {
     for (const b of this.wares) this.walls.drop(b);
     this.wares = this.pieces.flatMap((q) => (ITEM[q.k].furn!.kind === "stand" ? put(this.form(q.k), q.x, q.z, q.turn).map((b): Block => ({ ...b, off: false })) : []));
     for (const b of this.wares) this.walls.add(b);
+    /** 의자에서 일어나 설 자리: 앞, 옆, 비스듬한 앞, 뒤의 차례로 빈 데를 찾는다. 식탁에 바짝 붙인 의자는 옆으로 일어난다. */
+    const rise = (x: number, z: number, s: number, c: number): [number, number] => {
+      for (const d of [0.72, 0.95, 1.2]) for (const [f, e] of [[1, 0], [0, 1], [0, -1], [0.7, 0.7], [0.7, -0.7], [-0.7, 0.7], [-0.7, -0.7], [-1, 0]]) { const a = x + (s * f + c * e) * d, b = z + (c * f - s * e) * d, g = this.walls.settle(a, b, RULES.radius, 0, RULES.tall, RULES.head); if (Math.hypot(g[0] - a, g[1] - b) < 0.05) return [a, b]; }
+      return [x + s * 0.72, z + c * 0.72];
+    };
     const at = (q: Piece): Place => {
       const d = ITEM[q.k].furn!, s = Math.sin(q.turn), c = Math.cos(q.turn), f = this.form(q.k).flatMap((b) => b.p), r = Math.max(0.2, Math.min(Math.max(...f.map((v) => Math.abs(v[0]))), Math.max(...f.map((v) => Math.abs(v[1]))))), name = ITEM[q.k].name, base = { x: q.x, z: q.z, name, piece: true, tall: Math.min(2, Math.max(...this.form(q.k).map((b) => b.hi))) + (d.kind === "wall" ? HANG : 0) };
       if (d.bed) return { ...base, kind: "door", r: r + 0.1 };
-      if (d.seat) return { ...base, kind: "seat", r: 0.28, to: [q.x + s * 0.72, q.z + c * 0.72, Math.atan2(-s, -c)] };
+      if (d.seat) return { ...base, kind: "seat", r: 0.28, to: [...rise(q.x, q.z, s, c), Math.atan2(-s, -c)] };
       return { ...base, kind: "furn", r: d.kind === "wall" ? 0.5 : r };
     };
     this.places = [...this.fixed0, ...this.pieces.map(at)];

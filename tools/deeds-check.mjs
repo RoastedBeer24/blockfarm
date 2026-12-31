@@ -216,7 +216,7 @@ const out = await p.evaluate(async () => {
     // 앞의 시험에서 떨어진 것을 주워 수가 어긋나지 않게 한다
     w.loot = [];
     const was = me.bag[r.make];
-    for (const k in r.needs) me.bag[k] = r.needs[k];
+    for (const k in r.needs) me.bag[{ "#fiber": "fiber", "#plank": "plank", "#trunk": "trunk" }[k] ?? k] = r.needs[k];
     g.shop.show(r.at), g.draw(0.05, 1);
     document.querySelector(`.two [data-make="${r.make}"]`).click(), g.draw(0.05, 1);
     document.querySelector('.two [data-n="1"]').click();

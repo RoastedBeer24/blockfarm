@@ -90,9 +90,9 @@ function handsFull(p: World["players"][0], w: World, pt: number): void {
   const sawing = j?.deed === "craft" && w.bodies[j.target]?.kind === "saw", sawn = sawing && !j!.done;
   // 두 손으로 드는 것(거둔 작물)과 한 손에 드는 것
   const both: Item | null = crop && crop.form !== "tree" && j!.done && pt < crop.time * 0.97 ? crop.item : null;
-  const one: Item | null = j ? (j.deed === "craft" ? (sawn ? inWood("trunk", ITEM[j.item!].wood) : j.item!) : (j.deed === "place" && !j.done && !ITEM[j.item!].furn) || (j.deed === "light" && !j.done) ? (j.item ?? "flint") : j.deed === "cook" ? (j.done ? cooked(j.item!) : j.item!) : j.deed === "stoke" && !j.done ? j.item! : j.deed === "eat" && pt < 0.62 ? j.item! : null) : idle && p.act !== "shove" && p.act !== "blow" && inHand && !isTool(inHand) ? inHand : null;
-  // 가구는 크니 손에 들지 않는다. 놓을 자리에 비쳐 보인다
-  const what = both ?? (one && ITEM[one].furn ? null : one);
+  const one: Item | null = j ? (j.deed === "craft" ? (sawn ? inWood("trunk", ITEM[j.item!].wood) : j.item!) : (j.deed === "place" && !j.done && !(j.item && ITEM[j.item].furn)) || (j.deed === "light" && !j.done) ? (j.item ?? "flint") : j.deed === "cook" ? (j.done ? cooked(j.item!) : j.item!) : j.deed === "stoke" && !j.done ? j.item! : j.deed === "eat" && pt < 0.62 ? j.item! : null) : idle && p.act !== "shove" && p.act !== "blow" && inHand && !isTool(inHand) ? inHand : null;
+  // 가구는 크니 손에 들지 않는다. 만드는 동안에는 재료를 다듬고, 놓을 때는 놓을 자리에 비쳐 보인다
+  const what: Item | null = both ?? (one && ITEM[one]?.furn ? (j?.deed === "craft" ? (one === "hearth" ? "stone" : "plank") : null) : one);
   for (const [k, a] of hero.prize) a.group.visible = k === what;
   if (what) prizeOf(what).group.visible = true;
   hammer.group.visible = j?.deed === "craft" && w.bodies[j.target]?.kind === "bench";

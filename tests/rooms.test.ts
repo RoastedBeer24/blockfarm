@@ -94,5 +94,9 @@ describe("가구", () => {
     const { w, p } = inn(), c = w.places.find((q) => q.kind === "seat" && q.piece)!, f = w.join(2, X + 5, Z + 5); w.sitDown(f, c.x, c.z), w.takePiece(p, c.x, c.z), expect(p.bag.chair).toBe(0);
     const b = w.pieces.find((q) => q.k === "bed")!; w.takePiece(p, b.x, b.z), w.dawn("late"); for (const q of w.players) expect([q.x > X, q.z > Z, q.z < Z + 7]).toEqual([true, true, true]);
   });
+  it("식탁에 바짝 붙은 의자에서도 빈 데로 일어난다", () => {
+    const { w, p } = inn(), c = w.pieces.find((q) => q.k === "chair")!, s = w.places.find((q) => q.kind === "seat" && q.piece)!, [a, b] = w.walls.settle(s.to![0], s.to![1], 0.26, 0, 1.8, 0.4);
+    expect(Math.hypot(a - s.to![0], b - s.to![1])).toBeLessThan(0.05), w.sitDown(p, c.x, c.z), T(w, 3), T(w, 2, () => ({ mx: 1 })), expect([p.sit, Math.hypot(p.x - c.x, p.z - c.z) < 1.5]).toEqual([null, true]);
+  });
   it("모든 가구에 만드는 법이 있다", () => { for (const k of ALL) if (ITEM[k].furn) expect([k, RECIPES.some((r) => r.make === k)]).toEqual([k, true]); });
 });
