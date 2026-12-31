@@ -25,7 +25,7 @@ export const FOCUS: Partial<Record<BreedId, Stat[]>> = { wand: ["int"], oak: ["w
 export const magic = (p: Player): number => { const l = p.weapon.breed && FOCUS[p.weapon.breed]; return (1 + 0.08 * (l ? Math.max(...l.map((k) => mod(p.stats[k]))) : 0)) * perk(p, "spell"); };
 export const maxMana = (p: Player): number => 100 + 8 * Math.max(0, mod(p.stats.int), mod(p.stats.wis), mod(p.stats.cha));
 /** 1초에 차는 마나와, 촉매로 때렸을 때 차는 마나. */
-export const MANA = { flow: 0.6, hit: 4 };
+export const MANA = { flow: 1.5, hit: 4 };
 /** 저주에 걸렸는가, 잠들었는가. */
 export const hexed = (w: World, b: Body): boolean => (b.life?.hex ?? 0) > w.n * TICK;
 export const napping = (w: World, b: Body): boolean => (b.life?.nap ?? 0) > w.n * TICK;

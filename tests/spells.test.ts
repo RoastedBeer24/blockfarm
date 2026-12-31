@@ -28,7 +28,7 @@ describe("주문", () => {
     const { w, p } = mage("wand", "lightning"); cast(w, 60); expect(p.mana!).toBeLessThan(62), expect(p.mana!).toBeGreaterThan(59);
     p.mana = 5; const ev = cast(w, 20); expect([ev.some((e) => e.type === "lack"), ev.some((e) => e.type === "cast")]).toEqual([true, false]);
     p.mana = 0; foe(w, 13.3), run(w, 40, (i) => ({ use: i === 0 })), expect(p.mana!).toBeGreaterThan(3.9);
-    p.mana = 10; run(w, 600), expect(p.mana!).toBeGreaterThan(15), expect(p.mana!).toBeLessThan(19), expect(p.mana!).toBeLessThanOrEqual(maxMana(p));
+    p.mana = 10; run(w, 600), expect(p.mana!).toBeGreaterThan(23), expect(p.mana!).toBeLessThan(27), expect(p.mana!).toBeLessThanOrEqual(maxMana(p));
   });
   it("서리 화살은 얼리고, 번개창은 물을 타고 번지고, 불꽃 화살은 불을 붙인다", () => {
     const a = mage("wand", "frostbolt"), b = foe(a.w, 15); cast(a.w, 60); expect([b.state.ice! > 0, b.left < 1e4]).toEqual([true, true]);

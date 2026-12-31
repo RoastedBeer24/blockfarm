@@ -47,7 +47,7 @@ describe("돌담 고치기", () => {
   it("안에 갇힌 동물은 열린 데로 나가거나 부수고 나간다", () => { for (const open of [true, false]) { const { w } = make(); w.arrive("boar", 0), run(w, 60); w.mended = [WALL, open ? 0 : WALL]; const b = w.solid.find((o) => o.kind === "boar")!; b.life!.raid!.leave = true; run(w, 60 * 30); expect(b.gone, String(open)).toBeGreaterThan(0), expect(w.wallLeft(0), String(open)).toBe(open ? WALL : 0); } });
 });
 describe("마나와 분류", () => {
-  it("마나가 다 차는 데 2분이 넘게 걸린다", () => expect(100 / MANA.flow).toBeGreaterThan(120));
+  it("마나가 다 차는 데 1분쯤 걸린다", () => { expect(100 / MANA.flow).toBeGreaterThan(45), expect(100 / MANA.flow).toBeLessThan(90); });
   it("모든 물건과 연장에 분류가 있다", () => {
     for (const t of [...ALL, ...(Object.keys(HELD) as (keyof typeof HELD)[])]) { const l = tagsOf(t); expect(l.length, t).toBeGreaterThan(0), expect(l.length, t).toBeLessThan(5), expect(l.every((k) => k && k !== "undefined"), t).toBe(true); }
     expect(tagsOf("carrot")).toEqual(["작물", "뿌리채소", "구울 수 있음", "재료"].filter((k) => tagsOf("carrot").includes(k))), expect(tagsOf("seedCarrot")[0]).toBe("씨앗"), expect(tagsOf("feather")[0]).toBe("전리품"), expect(tagsOf("rail")[0]).toBe("설치물"), expect(tagsOf("sword")).toEqual(["무기", "직검", "한 손"]), expect(tagsOf("wand")[0]).toBe("촉매");
