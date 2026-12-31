@@ -1,4 +1,5 @@
 // 놀이 화면이 시작되는 곳: 조각을 잇고, 장마다 그리고, 시계를 돌린다. 하는 일은 저마다의 파일에 있다 (core, acts, room, panel, flow, happen, folk, field).
+import { faceOf, SHEDS } from "../sim/shed";
 import { isTool } from "./bag";
 import { BREEDS } from "../sim/weapons";
 import { ITEM, type Item, CROPS } from "../sim/items";
@@ -261,8 +262,16 @@ function draw(dt: number, k: number): void {
   // 칸에 맞춰 놓을 자리
   const kit = !paused() && p.hold < 0 && !p.air && !controls.grip && pointAt && bag.now && !isTool(bag.now) && laysOut(bag.now) && (bag.now !== "straw" || now.lining || w.plotAt(...pointAt)) ? bag.now : null;
   let left = kit ? p.bag[kit] : 0;
-  works.preview(kit && (now.lining || Math.hypot(pointAt![0] - p.x, pointAt![1] - p.z) <= HAND) ? w.cellsOf(kit, now.lining ?? pointAt!, pointAt).map(([cx, cz]) => { const ok = left > 0 && !w.canLay(kit, cx, cz); return ok && left--, { x: cx, z: cz, ok }; }) : []);
+  // 건물은 차지할 칸을 모두 비추고, 놓일 모습을 함께 세운다
+  const raise0 = kit && ITEM[kit].tile! in SHEDS ? kit : null, quarter = Math.round(spin / (Math.PI / 2)) % 4;
+  const at0 = now.lining ?? pointAt, spot0 = raise0 && at0 && Math.hypot(at0[0] - p.x, at0[1] - p.z) <= HAND ? w.cellsOf(raise0, at0, null)[0] : null;
+  works.preview(raise0 ? (spot0 ? w.footOf(ITEM[raise0].tile!, ...spot0, quarter).map(([x, z]) => ({ x, z, ok: !w.canLay(raise0, x, z, quarter, true) })) : []) : kit && (now.lining || Math.hypot(pointAt![0] - p.x, pointAt![1] - p.z) <= HAND) ? w.cellsOf(kit, now.lining ?? pointAt!, pointAt).map(([cx, cz]) => { const ok = left > 0 && !w.canLay(kit, cx, cz); return ok && left--, { x: cx, z: cz, ok }; }) : []);
   for (const g of ghosts.values()) g.group.visible = false;
+  if (raise0 && spot0 && p.act === "none") {
+    let g = ghosts.get(raise0);
+    if (!g) ghosts.set(raise0, (g = new Actor())), void g.wear(["", "wall-n", "wall-s", "wall-w", "wall-e", "roof"].map((k) => `bed-${ITEM[raise0].tile}${k}`)), scene.add(g.group);
+    (g.group.visible = true), g.group.position.set(spot0[0], 0, spot0[1]), (g.group.rotation.y = faceOf(quarter)), g.phantom(!w.canLay(raise0, ...spot0, quarter));
+  }
   if (!paused() && p.hold < 0 && p.act === "none" && !p.air && !controls.grip) {
     // 손에 든 것이 닿을 자리. 마우스를 따라온다
     const seed = !!bag.now && !isTool(bag.now) && (!!ITEM[bag.now].seed || !!ITEM[bag.now].bed), set = setting();
@@ -382,7 +391,7 @@ function draw(dt: number, k: number): void {
   // 연못은 저만의 그림이 있다
   const loose = w.puddles.filter((q) => !q.pond && !(q.spring && q.y));
   pondView?.draw(frozen() ? 0 : dt, w.ice, w.holes, w.force("rain", "storm"));
-  weather.draw(w, frozen() ? 0 : dt, view.x, view.z, fx.land);
+  weather.draw(w, frozen() ? 0 : dt, view.x, view.z, w.sheds.length ? (a, b) => (w.housed(a, b, 0.1) ? -50 : fx.land(a, b)) : fx.land);
   WIND.value.y = 1 + Math.max(w.force("wind") * 1.5, w.force("blizzard") * 1.8, w.force("storm") * 0.8);
   setFrost(!room && w.seasons && w.snow < 0.2 && w.pouring <= 0 ? Math.max(0, Math.min(1, (3 - w.air()) / 5)) * Math.max(0, Math.min(1, (620 - w.clock) / 120)) : 0);
   // 추우면 입김이 나오고, 더우면 땀이 흐른다

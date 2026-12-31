@@ -39,13 +39,14 @@ import { chest } from "./chest";
 import { craft, RECIPES } from "./craft";
 import { hoist, STANDS } from "./hoist";
 import { sync } from "./sync";
+import { shed } from "./shed";
 import { furnish, type Home, type Piece } from "./furnish";
 import { BRISK, type Floor, tiles } from "./tiles";
 import { work } from "./work";
 export * from "./types";
 
 /** 갈래마다의 함수를 한 몸으로 모은다. 새 갈래는 파일을 하나 만들어 여기에 더한다. */
-const SYSTEMS = { ...furnish, ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...market, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
+const SYSTEMS = { ...shed, ...furnish, ...archery, ...arts, ...channel, ...chest, ...climate, ...combat, ...craft, ...growth, ...elements, ...farm, ...hoist, ...liquid, ...manure, ...objects, ...season, ...creatures, ...slime, ...beast, ...route, ...fowl, ...raid, ...brawl, ...market, ...mason, ...visits, ...soaking, ...spells, ...callings, ...powers, ...sync, ...tiles, ...work };
 type Systems = typeof SYSTEMS;
 // eslint-disable-next-line
 export interface World extends Systems {}
@@ -137,6 +138,8 @@ export class World {
   roofed: (x: number) => boolean = () => false;
   /** 집 앞마당. 갈 수 없는 데 있던 것을 옮겨 둔다. */
   yard: { x: number; z: number } | null = null;
+  /** 농장에 지은 건물 (shed.ts). */
+  sheds: Body[] = [];
   /** 저절로 닫히는 문. 열렸는가는 사람의 자리로만 정해지므로 저장하지 않는다. */
   swings: Swing[] = [];
   constructor(map: { home?: Home; roofed?: (x: number) => boolean; /** 다른 지역까지 합친 넓이. w와 h는 농장의 것이다. */ span?: [number, number]; gaps?: Gap[]; edge?: { x1: number; z1: number } | null; moved?: number[]; seasons?: boolean; id?: string; kit?: Partial<Bag>; pond?: Pond | null; w: number; h: number; high: (x: number, z: number) => boolean; blocks: Block[]; thickets?: Thicket[]; swings?: Swing[]; zones?: Zone[]; tillable?: (x: number, z: number) => boolean; places?: Place[]; wells?: { x: number; z: number; r: number }[]; springs?: { x: number; z: number; r: number; y?: number; liquid: Liquid }[] }) {

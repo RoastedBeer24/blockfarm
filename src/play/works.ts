@@ -2,12 +2,13 @@
 import * as THREE from "three";
 import type { Sprig } from "../render/plants";
 import { SIDES, TILES } from "../sim/tiles";
+import { faceOf, outOf, SHEDS } from "../sim/shed";
 import { BIN } from "../sim/manure";
 import { TROUGH } from "../sim/channel";
 import type { Body } from "../sim/world";
 import { TINT } from "./water";
 
-interface Look { pop: number; shake: number; sx: number; sz: number; char: number; swing: number; work: number; turn: number }
+interface Look { pop: number; shake: number; sx: number; sz: number; char: number; swing: number; work: number; turn: number; /** 지붕과 앞벽이 걷힌 정도. */ bare: number }
 const grain = (b: Body): string => (b.wood && b.wood !== "oak" ? `-${b.wood}` : "");
 /** 등불의 자리 (기둥에서 옆으로, 높이). */
 export const LANTERN: [number, number] = [0.375, 1.16];
@@ -56,7 +57,7 @@ export class Works {
   }
   look(id: number): Look {
     let v = this.looks.get(id);
-    if (!v) this.looks.set(id, (v = { pop: 1, shake: 0, sx: 0, sz: 0, char: 0, swing: -1, work: 0, turn: 0 }));
+    if (!v) this.looks.set(id, (v = { pop: 1, shake: 0, sx: 0, sz: 0, char: 0, swing: -1, work: 0, turn: 0, bare: 0 }));
     return v;
   }
   clear(): void {
@@ -75,7 +76,7 @@ export class Works {
     this.look(b.id).work = 1;
   }
   /** 이번 장에 그릴 조각들. night는 0..1이고, spin은 물레방아가 도는가다. */
-  sprigs(list: Body[], dt: number, night: number, out: Sprig[], burn: (b: Body) => number, spin: boolean, day: number): void {
+  sprigs(list: Body[], dt: number, night: number, out: Sprig[], burn: (b: Body) => number, spin: boolean, day: number, eye: { inside: Body | undefined; yaw: number }): void {
     const o = new THREE.Object3D();
     let lit = 0, wet = 0;
     (this.water.material as THREE.ShaderMaterial).uniforms.uTime.value += dt;
@@ -91,6 +92,18 @@ export class Works {
       v.char = k > 0 ? Math.min(1, k * 1.6) : Math.max(0, v.char - dt / 14);
       const up = Math.max(0, v.pop), size = up * (1.7 - 0.7 * up), q = Math.sin((1 - v.shake) * 26) * v.shake ** 2 * 0.09;
       const piece = (model: string, turn: number, x = b.x, z = b.z, lift = 0, tx = 0, tz = 0) => out.push({ model: model + tail, x, z, turn, size, tx: v.sx * q + tx, tz: -v.sz * q + tz, lift: lift * size, char: v.char, gone: 0 });
+      if (name in SHEDS) {
+        // 안에 들어선 사람이 보면 지붕과 카메라 쪽 벽이 걷힌다
+        const turn = faceOf(b.turn ?? 0), q0 = SHEDS[name], in0 = eye.inside === b;
+        v.bare += ((in0 ? 1 : 0) - v.bare) * Math.min(1, dt * 7), v.bare < 0.01 && (v.bare = 0), v.bare > 0.99 && (v.bare = 1);
+        const part = (model: string, gone: number) => { if (gone >= 1) return; piece(model, turn), (out[out.length - 1].gone = gone); };
+        part(`bed-${name}`, 0), part(`bed-${name}roof`, v.bare);
+        for (const [k, a] of [["s", 0], ["e", Math.PI / 2], ["n", Math.PI], ["w", -Math.PI / 2]] as const) part(`bed-${name}wall-${k}`, Math.cos(turn + a - eye.yaw) > 0.15 ? v.bare : 0);
+        const to = b.open ? 1 : 0, [hx, hz] = outOf(b, q0.door[0] - q0.door[1] + 0.01, q0.d / 2 - 0.15);
+        v.swing = v.swing < 0 ? to : v.swing + (to - v.swing) * Math.min(1, dt * 8);
+        piece(`bed-${name}leaf`, turn - v.swing * 1.75, hx, hz);
+        continue;
+      }
       if (name === "gate") {
         const side = b.turn === 1, to = b.open ? 1 : 0;
         v.swing = v.swing < 0 ? to : v.swing + (to - v.swing) * Math.min(1, dt * 9);

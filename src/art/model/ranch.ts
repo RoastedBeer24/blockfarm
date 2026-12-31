@@ -121,6 +121,63 @@ const places: ModelDef[] = [
     h.bar("root", [4 * s, 4.4, 0], [14 * s, 11.4, 0], 1.4, 1.7, beam);
     for (const y of [4, 11]) box(1, 5, y, y + 1, 1.1, iron);
   })),
+  // 농장에 짓는 닭장 (다섯 칸에 세 칸). 바닥과 낮은 턱과 안의 것이 한 벌이고, 벽 넷과 지붕과 문짝은 따로라 안에 들어가면 걷힌다. 자리는 sim/shed.ts와 같다
+  make("bed-coop", (h) => {
+    h.add("root", [-37.4, 0, -21.4], [37.4, 0.7, 21.4], (t) => (hash(Math.floor(t.x * 0.6), Math.floor(t.z * 1.4)) < 0.42 ? pick(hay, 0.45 + (hash(Math.floor(t.x * 1.6), Math.floor(t.z * 3)) - 0.5) * 0.5) : pick(C.pale, 0.34 - (((t.z % 6) + 6) % 6 < 0.6 ? 0.3 : 0))));
+    const sill = block(C.stone, 6, 3.4);
+    h.add("root", [-38.7, 0, -22.7], [38.7, 4.6, -20.5], sill), h.add("root", [-38.7, 0, 20.5], [-25, 4.6, 22.7], sill), h.add("root", [-7, 0, 20.5], [38.7, 4.6, 22.7], sill);
+    for (const s of [-1, 1]) h.add("root", [Math.min(s * 38.7, s * 36.5), 0, -20.4], [Math.max(s * 38.7, s * 36.5), 4.5, 20.4], sill);
+    // 알 낳는 둥지 셋: 칸막이 상자에 짚이 깔려 있다
+    h.add("root", [2.4, 0.7, -20.4], [36.4, 3, -11.8], wood(C.wood)), h.add("root", [2.4, 3, -20.4], [36.4, 9.6, -19], wood(C.pale)), h.add("root", [2.4, 3, -13], [36.4, 5.6, -11.8], wood(C.pale));
+    for (let i = 0; i < 4; i++) h.add("root", [2.4 + i * 10.87, 2.9, -19.2], [3.8 + i * 10.87, 9.6, -12.4], wood(C.pale, -0.08));
+    for (let i = 0; i < 3; i++) h.add("root", [4 + i * 10.87, 2.8, -18.8], [13 + i * 10.87, 4.4, -13.2], straw);
+    // 횃대: 두 단
+    for (const x of [-35.6, -8.4]) h.bar("root", [x + 0.9, 0.6, -14.2], [x + 0.9, 11, -19.6], 1.8, 1.8, beam);
+    h.add("root", [-36.2, 6.2, -17.9], [-5.8, 7.9, -16.2], pale), h.add("root", [-36.2, 9.9, -19.8], [-5.8, 11.6, -18.1], pale);
+    // 먹이통
+    for (const z of [-6.6, 11.4]) h.add("root", [30.4, 0.6, z], [36, 3, z + 1.8], beam);
+    h.add("root", [30, 2.4, -7.2], [36.4, 3.6, 13.6], pale), h.add("root", [30, 3.4, -7.2], [31.2, 6.4, 13.6], pale), h.add("root", [35.2, 3.4, -7.2], [36.4, 6.4, 13.6], pale);
+    for (const z of [-7.4, 12.6]) h.add("root", [29.8, 2.3, z], [36.6, 6.7, z + 1.2], beam);
+    h.add("root", [31.2, 3.4, -6.2], [35.2, 5.2, 12.6], mat(C.gold, { grain: 0.6 }));
+  }),
+  ...(["n", "s", "w", "e"] as const).map((k) => make(`bed-coopwall-${k}`, (h) => {
+    const skin = slats(from("#cf9a62"), 3.8), white = mat(trim), box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, p: Paint) => h.add("root", [x0, y0, z0], [x1, y1, z1], p);
+    if (k === "n") box(-38.4, 38.4, 4.6, 32, -22.4, -20.7, skin), box(-39, -35.6, 0.2, 32.4, -23, -20, white), box(35.6, 39, 0.2, 32.4, -23, -20, white);
+    if (k === "s") {
+      box(-38.4, -25, 4.6, 32, 20.7, 22.4, skin), box(-7, 38.4, 4.6, 32, 20.7, 22.4, skin), box(-25.2, -6.8, 28.4, 32, 20.7, 22.4, skin);
+      box(-39, -35.6, 0.2, 32.4, 20, 23, white), box(35.6, 39, 0.2, 32.4, 20, 23, white);
+      box(-26.6, -24.8, 0.4, 30, 20.2, 23.2, white), box(-7.2, -5.4, 0.4, 30, 20.2, 23.2, white), box(-26.8, -5.2, 28.2, 30.2, 20.1, 23.3, white);
+      pane(h, 16, 19, 22.4, 8, 5);
+    }
+    if (k === "w" || k === "e") {
+      const s = k === "e" ? 1 : -1, side = (a: number, b: number): [number, number] => (s > 0 ? [a, b] : [-b, -a]), [x0, x1] = side(36.7, 38.4);
+      h.add("root", [x0, 4.5, -20], [x1, 32, 20], skin);
+      // 박공: 지붕 밑을 계단으로 채운다
+      for (let i = 0; i < 14; i++) h.add("root", [x0, 32 + i * 1.2, -20.6 + i * 1.46], [x1, 33.2 + i * 1.2, 20.6 - i * 1.46], skin);
+      const [a, b] = side(38, 39.2); for (const z of [-7, 0, 7]) h.add("root", [a, 23.4, z - 2.2], [b, 26.8, z + 2.2], (t) => (Math.abs(t.z - z) > 1.4 || t.y < 24 || t.y > 26.2 ? trim[3] : T.dark[0]));
+    }
+  })),
+  make("bed-coopleaf", (h) => {
+    h.add("root", [0.2, 1.2, -0.8], [17.6, 28, 0.8], slats(from("#8f5a3c"), 3.5));
+    for (const y of [3, 14, 24.4]) for (const z of [-1.5, 0.7]) h.add("root", [0.4, y, z], [17.4, y + 2.2, z + 0.8], mat(trim));
+    for (const y of [3.6, 25]) h.add("root", [-0.2, y, 1.4], [6, y + 1.1, 2], iron);
+    h.add("root", [14.4, 15.4, -2.4], [15.6, 19, 2.4], iron);
+  }),
+  make("bed-cooproof", (h) => {
+    const a = 38, k = Math.tan((a * Math.PI) / 180), top = 32 + 24 * k, long = 28 / Math.cos((a * Math.PI) / 180);
+    h.add("root", [-42, top - 1.4, -0.7], [42, top + 1.8, long], tiles(barnred), [a, 0, 0], [0, top, 0]), h.add("root", [-42, top - 1.4, -long], [42, top + 1.8, 0.7], tiles(barnred), [-a, 0, 0], [0, top, 0]);
+    h.add("root", [-42.8, top - 0.2, -2.4], [42.8, top + 3.6, 2.4], mat(barnred, { lift: -0.12 }));
+  }),
+  make("loot-coop", (h) => {
+    h.add("root", [-3.6, 0, -2.4], [3.6, 3.4, 2.4], slats(from("#cf9a62"), 1.2)), h.add("root", [-1.9, 0.1, 2.2], [-0.3, 2.6, 2.7], flat(T.dark[1])), h.add("root", [0.8, 1.3, 2.2], [2.4, 2.5, 2.7], flat(C.glass[3]));
+    for (const s of [-1, 1]) h.add("root", [-4.2, 5.3, s > 0 ? -0.2 : -4], [4.2, 6.1, s > 0 ? 4 : 0.2], tiles(barnred), [s * 40, 0, 0], [0, 5.8, 0]);
+    h.add("root", [-3.5, 3.3, -1.5], [3.5, 4.8, 1.5], slats(from("#cf9a62"), 1.2));
+  }),
+  make("loot-coopPlan", (h) => {
+    const paper = from("#7fa6d6");
+    h.add("root", [-3.4, 0.4, -2.4], [3.4, 0.9, 2.4], (t) => { const x = t.x, z = t.z; return t.ny < 0.5 ? paper[1] : (Math.abs(Math.abs(x) - 1.7) < 0.25 && z > -0.4 && z < 1.4) || (Math.abs(z - 1.4) < 0.25 && Math.abs(x) < 1.9) || (Math.abs(z + 0.4) < 0.25 && Math.abs(x) < 2.2) || (Math.abs(Math.abs(x) * 0.8 + z + 1.9) < 0.3 && z < -0.3) ? T.white[4] : paper[2]; });
+    for (const s of [-1, 1]) h.add("root", [s * 3.7 - 0.7, 0, -2.6], [s * 3.7 + 0.7, 1.4, 2.6], mat(paper, { lift: 0.1 }));
+  }),
   make("loot-hay", (h) => { h.add("root", [-3.4, 0, -2.2], [3.4, 4, 2.2], bound(0, 3.4)); for (const [x, y, z, a] of [[-3.2, 3.2, 1, 20], [2.8, 3.4, -0.8, -24], [0.4, 3.7, 0.6, 8]]) h.add("root", [x - 1, y, z - 0.3], [x + 1, y + 0.7, z + 0.3], straw, [0, a, a]); }),
   make("loot-feed", (h) => { const sack = cloth(from("#d9b988")); h.add("root", [-2.6, 0, -2.1], [2.6, 4.6, 2.1], sack), h.add("root", [-3, 0.6, -1.8], [3, 3.6, 1.8], sack), h.add("root", [-2.2, 4.5, -1.7], [2.2, 5.3, 1.7], mat(C.gold, { grain: 0.6 })), h.add("root", [-1.2, 1.5, 2], [1.2, 3.5, 2.35], (t) => (Math.abs(t.x) < 0.5 || t.y > 2.8 ? C.gold[3] : T.cream[3])); }),
 ];

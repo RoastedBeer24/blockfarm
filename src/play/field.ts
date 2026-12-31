@@ -1,4 +1,5 @@
 // 물건 그리기: 슬라임, 화살, 주문, 떨어진 것, 작물, 붙박이, 계절의 옷.
+import { isShed, outOf, SHEDS } from "../sim/shed";
 import { PRINT } from "./prints";
 import type { Track } from "../sim/visits";
 import type { Mood } from "../sim/types";
@@ -123,9 +124,15 @@ export function crops(dt: number, w: World, burning: Fire[]): void {
     list.push({ model: at.model, x: b.x, z: b.z, turn: (own - 0.5) * (c.trellis || bed === "log" ? 0.12 : woody ? 6 : 1.2), size, tx: v.sx * q, tz: -v.sz * q, lift: v.lift + (bed === "shore" ? -Math.min(id === "waterlily" ? 0.13 : 0.26, POND?.bed(b.x, b.z) ?? 0) : seat), char: b.dead || dry ? -1 : v.char, gone: v.gone > 0 ? v.gone : asleep && woody && !EVER.has(id) ? 1 : at.bare ? -1 : 0 });
     v.lift = 0;
   }
-  works.sprigs(w.tiles, dt, sky.night, list, (b) => (b.state.burn > 0 ? Math.max(0.08, 1 - b.state.burn / lastOf(b)) : 0), w.turning(), w.day);
+  works.sprigs(w.tiles, dt, sky.night, list, (b) => (b.state.burn > 0 ? Math.max(0.08, 1 - b.state.burn / lastOf(b)) : 0), w.turning(), w.day, { inside: w.sheds.length ? w.housed(w.me.x, w.me.z, 0.05) : undefined, yaw: gaze.yaw });
   for (const b of w.tiles) if (b.gone <= 0) {
-    if (b.state.burn > 0) for (let q = 0; q < 2; q++) burning.push({ x: b.x + (q - 0.5) * 0.3, y: b.h * (0.25 + 0.4 * q), z: b.z, s: 0.6, key: `t${b.id}${q}` });
+    // 건물이 타면 지붕과 벽을 따라 불길이 여럿 오른다
+    if (b.state.burn > 0 && isShed(b)) for (let q = 0; q < 12; q++) {
+      // 앞의 여섯은 지붕 위, 나머지는 앞뒤 벽이다
+      const d = SHEDS[b.fix!.name], up = q < 6, side = q % 2 ? 1 : -1, k = ((Math.floor(q / 2) % 3) - 1) * 0.36 + side * 0.07, [fx1, fz1] = outOf(b, k * d.w, side * (up ? 0.55 : d.d / 2 + 0.02));
+      burning.push({ x: fx1, y: up ? d.roof + 0.75 : 0.5 + (q % 3) * 0.35, z: fz1, s: up ? 1.3 : 0.95, key: `t${b.id}${q}` });
+    }
+    else if (b.state.burn > 0) for (let q = 0; q < 2; q++) burning.push({ x: b.x + (q - 0.5) * 0.3, y: b.h * (0.25 + 0.4 * q), z: b.z, s: 0.6, key: `t${b.id}${q}` });
     else if (b.fix!.name === "lamp" && sky.night > 0.12) burning.push({ x: b.x + LANTERN[0], y: LANTERN[1] - 0.08, z: b.z, s: 0.4, key: `t${b.id}`, lamp: true });
   }
   plants.pave(w.floors, w.floorsN);

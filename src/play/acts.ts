@@ -1,4 +1,5 @@
 // 하기: 가리킨 것과 고르는 판, 살피기, 누른 것을 입력으로 옮기기(read).
+import { isShed, SHEDS } from "../sim/shed";
 import { fair, familyOf, speciesOf } from "../sim/creatures";
 import { type Deed, type Place, type Body, type Input, World, isBrush, level, yawOf, IDLE, RULES } from "../sim/world";
 import type { Grip } from "./input";
@@ -100,7 +101,8 @@ function describe(b: Body): string[] {
   if (b.rich) out.push(RICH[b.rich]);
   if (b.brew) { const q = world.now!.binOf(b); out.push(!q.all ? "비어 있다" : [q.done ? `다 된 퇴비 ${q.done}개` : "", q.all > q.done ? `${q.all - q.done}개가 퇴비가 되는 중이다. ${q.next}일 뒤에 나온다` : ""].filter(Boolean).join(". ")); }
   if (isPipe(b)) out.push(b.fill!.kg > 0.05 ? `${LIQUIDS[b.fill!.liquid].name} ${b.fill!.kg.toFixed(1)}kg` : "비어 있다");
-  if (isTile(b)) out.push(`${keyOf("grab")} 키로 뽑아서 가방에 넣는다`);
+  if (isShed(b)) out.push("문으로 걸어 들어간다. 안이 비어 있으면 거두어 옮길 수 있다");
+  else if (isTile(b)) out.push(`${keyOf("grab")} 키로 뽑아서 가방에 넣는다`);
   else if (tool) out.push(`${withEul(tool)} 들면 이어서 ${b.mat === "tree" ? "벨" : b.mat === "stone" ? "캘" : "베어 낼"} 수 있다`);
   if (b.hp < 1e6 && b.left < b.hp * 0.6 && !b.life) out.push("금이 갔다");
   return out;
@@ -402,7 +404,7 @@ export let spin = 0;
 export const setting = (): Item | null => { const t = bag.now; return t && !isTool(t) && (ITEM[t].place || ITEM[t].furn) ? t : null; };
 export const spinTo = (v: number): void => void (spin = v);
 /** 놓을 물건을 들고 있으면 R(세 번째 스킬 키)로 한 번에 45도씩 돌린다. */
-export const rotate = () => ((spin = (spin + Math.PI / 4) % (Math.PI * 2)), sound.lift());
+export const rotate = () => ((spin = (bag.now && !isTool(bag.now) && ITEM[bag.now].tile! in SHEDS ? (Math.round(spin / (Math.PI / 2)) + 1) * (Math.PI / 2) : spin + Math.PI / 4) % (Math.PI * 2)), sound.lift());
 /** 밀려날 길. 셈이 가볍지 않으므로 서 있는 자리가 그대로면 다시 쓴다. */
 const ahead = new Map<number, { key: string; path: [number, number, number][] }>();
 export function foreseen(w: World, b: Body, yaw: number): [number, number, number][] {

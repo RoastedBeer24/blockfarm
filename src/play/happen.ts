@@ -1,10 +1,11 @@
 // 일어난 일: 한 순간 나아가고, 계산이 알려 준 사건을 소리와 이펙트로 옮긴다.
+import { isShed, outOf } from "../sim/shed";
 import { familyOf } from "../sim/creatures";
 import { RISE } from "../sim/shape";
 import { type Input, World, type Body, dirOf, TICK, type Player } from "../sim/world";
 import { type Item, isCrop, ITEM, CROPS } from "../sim/items";
 import { BARE } from "../render/season";
-import { isTile } from "../sim/tiles";
+import { isTile, tileItem } from "../sim/tiles";
 import { SKILLS } from "../sim/growth";
 import { ARTS } from "../sim/arts";
 import { JOBS } from "../sim/jobs";
@@ -87,9 +88,10 @@ function advance(w: World, inputs: Map<number, Input>): void {
     if (soilBody && isTile(soilBody) && "target" in e) {
       const b = soilBody, stone = b.mat === "stone";
       if (e.type === "hit") works.hit(b, p.x, p.z);
-      else if (e.type === "broke") { fx.shards(b.x, 0, b.z, stone ? "stone" : "wood"), fx.dust(b.x, b.z, 0), sound.smash(false), (now.shake = Math.max(now.shake, 0.04)); continue; }
+      else if (e.type === "broke") { stone || !isShed(b) || fx.slam(b.x, 0, b.z), fx.shards(b.x, 0, b.z, stone ? "stone" : "wood"), fx.dust(b.x, b.z, 0), sound.smash(false), (now.shake = Math.max(now.shake, 0.04)); continue; }
+      else if (e.type === "ash" && isShed(b)) { for (let k = -1; k <= 1; k++) { const [x, z] = outOf(b, k * 1.5, 0); fx.scorch(x, 0, z, 1.4), fx.ash(x, 1, z), fx.smoke(x, 1.4, z), fx.shards(x, 1.2, z, "wood"); } sound.smash(false), fx.slam(b.x, 0, b.z), (now.shake = 0.12), say(`${ITEM[tileItem(b)].name}이 다 타서 무너졌다. 재료가 절반쯤 남았다`, 5); continue; }
       else if (e.type === "ash") { fx.scorch(b.x, 0, b.z, 0.5), fx.ash(b.x, 0.3, b.z), fx.smoke(b.x, 0.4, b.z); continue; }
-      else if (e.type === "swung") { sound.work(), fx.dust(b.x, b.z, 0); continue; }
+      else if (e.type === "swung") { sound.work(), fx.dust(e.x, e.z, 0); continue; }
       else if (e.type === "pumped") { works.pumped(b), sound.splash(), fx.drip(b.x, 0.5, b.z, 8, 0.6); continue; }
       else if (e.type === "stowed") { sound.tug(), sound.got(0), fx.dust(b.x, b.z, 0), fx.leaves(b.x, 0.1, b.z, 8, ["#7d5240", "#5e3a2e", "#a9744c"]); continue; }
     }

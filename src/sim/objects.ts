@@ -4,6 +4,7 @@ import { flies, FLOAT, substance } from "./heft";
 import { ache, calm, canLift, dents, flightTime, ICE, impact, jar, NATURE, PAVED, SOIL, THROW, throwFar, WATER } from "./matter";
 import { pushOut } from "./shape";
 import { KEPT, LASTING, LOOSE, ROOT } from "./hoist";
+import { isShed } from "./shed";
 import { LEAVE } from "./stuff";
 import { inWood, WOODS } from "./woods";
 import { type Crop, CROPS, type Item, ITEM, isCrop } from "./items";
@@ -103,6 +104,7 @@ export const objects = {
     if (how === "broke" && nameOf(b) === "rock" && this.dice() < 0.15) this.drop("flint", b.x, b.z, b.y);
     if (how === "cut" && nameOf(b) === "bush") this.drop("stick", b.x, b.z, b.y);
     if (how === "ash") this.cinder(b);
+    if (isShed(b) && how !== "harvest") this.salvage(b);
     if (b.brew?.length && how !== "harvest") how === "ash" ? (b.brew = []) : this.emptyBin(b, null);
     if (b.store && how !== "harvest") this.unload(b);
     // 큰 작물을 부수면 낱개로 쏟아지고, 다 타면 남는 것이 없다
@@ -659,7 +661,7 @@ export const objects = {
   },
   /** 떨어져 있는 것이 불에 닿았는가. 다 타면 재가 되거나 없어진다. */
   toast(this: World, l: Loot): void {
-    const n = NATURE[substance(l.kind)[1]], hot = n.ignite !== undefined && l.kind !== "coal" && l.kind !== "ash" && this.rainAt(l.x) < 0.25 && this.flames.some((q) => q.r > 0.12 && Math.hypot(q.x - l.x, q.z - l.z) < q.r + 0.22 && Math.abs(l.y - this.walls.land(q.x, q.z)) < 0.6 && !this.walls.between(q.x, q.z, l.x, l.z, l.y + 0.95, q.r));
+    const n = NATURE[substance(l.kind)[1]], hot = n.ignite !== undefined && l.kind !== "coal" && l.kind !== "ash" && this.rainAt(l.x, l.z) < 0.25 && this.flames.some((q) => q.r > 0.12 && Math.hypot(q.x - l.x, q.z - l.z) < q.r + 0.22 && Math.abs(l.y - this.walls.land(q.x, q.z)) < 0.6 && !this.walls.between(q.x, q.z, l.x, l.z, l.y + 0.95, q.r));
     if (!hot) return void (l.heat && (l.heat = Math.max(0, l.heat - 0.12)));
     l.heat = (l.heat ?? 0) + 0.25;
     const done = l.heat >= n.ignite! * 6;

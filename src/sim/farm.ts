@@ -38,7 +38,7 @@ export const farm = {
   /** 일굴 수 있는 칸인가. 이미 일군 빈 밭이면 도로 메울 수 있다. */
   canTill(this: World, x: number, z: number): boolean {
     const old = this.plotAt(x, z), cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
-    if (this.shaded(cx, cz)) return false;
+    if (this.shaded(cx, cz) || this.housed(cx, cz, 0.1)) return false;
     if (old) return old.gone > 0;
     if (!this.tillable(cx, cz) || this.floorAt(cx, cz) || this.plots.length >= MAX_PLOTS) return false;
     for (const b of [...this.solid, ...this.around(cx, cz, 2)]) if ((b.gone <= 0 || (b.fix && !b.fix.once && (b.until ?? 0) < 1e8 && !isCrop(b.fix.name) && b.mat !== "tree")) && !b.by && !b.life && b.kind !== "grass" && Math.abs(b.x - cx) < b.r + 0.45 && Math.abs(b.z - cz) < b.r + 0.45) return false;

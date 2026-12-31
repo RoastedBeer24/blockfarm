@@ -5,6 +5,7 @@ import { type Bag, CROPS, FUELS, isCrop, type Item, ITEM, MEALS, RAW } from "./i
 import { fed } from "./crops";
 import { warming } from "./items";
 import { fits, HOE, isItem, type Job, JOBS, supply } from "./jobs";
+import { isShed } from "./shed";
 import { CAN, DASH, type Liquid, POOL, POUR } from "./stuff";
 import { type Body, type Deed, dirOf, type Found, type Input, isBrush, KINDS, nameOf, type Offer, type Place, type Player, type Puddle, yawOf } from "./types";
 import { TOOLS } from "./weapons";
@@ -252,6 +253,13 @@ export const work = {
         continue;
       }
       if (b.gone > 0) continue;
+      if (isShed(b)) {
+        // 문은 안에서도 밖에서도 연다. 거두기는 밖에서만 한다
+        const [x, z] = this.doorOf(b, -0.07), hot = b.state.burn > 0, inside = this.housed(p.x, p.z) === b, clear = this.vacant(b), v = near(x, z, 0.3, inside ? 1.6 : 1.05);
+        put(v, b, [o("swing", b, !hot, "타고 있다"), !inside && o("unset", b, !hot && clear, hot ? "타고 있다" : "안에 있는 것을 먼저 내보낸다")]);
+        if (v < Infinity) { const f = found.at(-1); if (f?.target === b) f.spot = { x, z, r: 0.45 }; }
+        continue;
+      }
       if (isTile(b)) {
         if (name === "pump") put(near(b.x, b.z, 0.25, 1), b, [o("pump", b, b.state.burn <= 0 && (!this.pond || this.ice <= 0.3), b.state.burn > 0 ? "타고 있다" : "연못이 얼어 있다")]);
         if (name === "composter") {
@@ -265,7 +273,7 @@ export const work = {
       const wet = can && (this.vesselAt(b.x, b.z) === b || (b.state.burn > 0 && b.r < 1)) && o("water", b, p.can > 0, p.can > 0 ? "" : "물뿌리개가 비었다");
       if (b.kind === "campfire" || b.kind === "torch") {
         const lit = b.state.burn > 0, v = near(b.x, b.z, b.r, b.kind === "torch" ? 0.9 : 1.4);
-        const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), this.rainAt(b.x) > 0.25 ? "비가 와서 붙지 않는다" : b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), take = lit && grip === "torch" && p.bag.torch > 0 && o("light", b, this.handy(p, "torch")), out = lit && o("snuff", b), pack = !lit && o("stow", b);
+        const strike = !lit && grip === "flint" && o("light", b, this.tinder(b), this.rainAt(b.x, b.z) > 0.25 ? "비가 와서 붙지 않는다" : b.state.wet > 0 ? "젖어 있다" : "땔감이 없다"), take = lit && grip === "torch" && p.bag.torch > 0 && o("light", b, this.handy(p, "torch")), out = lit && o("snuff", b), pack = !lit && o("stow", b);
         if (b.kind === "torch") put(v, b, [strike, take, lit && o("heat", b), out, pack, wet]);
         else put(v, b, [strike, take, lit && food && o("cook", b, true, ITEM[food].name), lit && o("heat", b), wood.length > 0 && o("stoke", b, true, ITEM[wood[0]].name), lit && o("craft", b), out, pack, wet]);
       } else if (b.mat === "tree") put(near(b.x, b.z, b.r, 1.15), b, [o("chop", b), !b.burnt && !b.stump && o("shake", b)]);

@@ -1,5 +1,6 @@
 // 함께하기의 계산 쪽: 들어오고 나가기, 세상을 통째로 옮겨 적기, 서로 같은지 견주기. World에 붙는 함수들이다.
 // 모두가 같은 입력으로 같은 계산을 돌린다. 그래서 오가는 것은 입력뿐이고, 처음 들어올 때와 어긋났을 때만 세상을 통째로 보낸다.
+import { isShed } from "./shed";
 import { CLASSES } from "./calling";
 import type { Arrow } from "./archery";
 import type { Block } from "./shape";
@@ -101,7 +102,7 @@ export const sync = {
     });
     Object.assign(this, q.flat);
     this.plots = q.plots.map((i) => this.bodies[i]);
-    this.tiles = this.bodies.filter(isTile);
+    (this.tiles = this.bodies.filter(isTile)), (this.sheds = this.tiles.filter(isShed));
     this.refurnish();
     this.busy = new Set(q.busy.map((i) => this.bodies[i]));
     this.players = q.players;

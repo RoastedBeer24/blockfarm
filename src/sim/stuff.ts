@@ -19,6 +19,7 @@ export const LEAVE: Record<string, Leave> = {
   "stone-0": { broke: ["stone"] }, "stone-1": { broke: ["stone"] }, branch: { broke: ["stick"], ash: ["coal"] }, mailbox: { broke: ["plank"], ash: ["coal"] },
   rock: { broke: ["stone", "stone", "stone", "stone"], days: 2 }, boulder: { broke: ["stone", "stone"] },
   bin: { broke: ["plank", "plank"], ash: ["coal"] },
+  coop: { ash: ["coal", "coal"] },
   scare: { broke: ["stick", "fiber"], ash: ["coal"] }, rail: { broke: ["stick"], ash: ["coal"] }, gate: { broke: ["plank"], ash: ["coal"] }, mulch: { broke: ["straw"] }, composter: { broke: ["plank", "plank"], ash: ["coal"] }, lamp: { broke: ["plank"], ash: ["coal"] }, dike: { broke: ["stone"] }, trough: { broke: ["stick"], ash: ["coal"] }, sluice: { broke: ["plank"], ash: ["coal"] }, pump: { broke: ["plank", "stone", "stone"], ash: ["coal"] }, wheel: { broke: ["plank", "plank", "plank", "firewood"], ash: ["coal", "coal"] },
 barrel: { broke: ["plank", "plank"], ash: ["coal"] }, water: { broke: ["plank", "plank"], ash: ["coal"] }, oil: { broke: ["plank", "plank"], ash: ["coal"] },
   pail: { broke: ["plank"], ash: ["coal"] }, jar: { broke: ["shard", "shard"] }, torch: { broke: ["stick"], ash: ["coal"] }, bench: { broke: ["plank", "plank", "plank", "plank"], ash: ["coal", "coal"] },

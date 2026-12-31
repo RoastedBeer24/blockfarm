@@ -1,4 +1,5 @@
 // 하늘에서 내리는 것: 빗줄기, 눈송이, 날리는 잎, 번개. 자리는 셰이더가 시간으로 셈하므로 수가 많아도 가볍다.
+import { SHEDS } from "../sim/shed";
 import * as THREE from "three";
 import type { World } from "../sim/world";
 import { seasonOf } from "../sim/season";
@@ -17,8 +18,8 @@ function flock(n: number, size: [number, number, number], vel: [number, number, 
   g.instanceCount = n;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { uTime: { value: 0 }, uAt: { value: new THREE.Vector3() }, uVel: { value: new THREE.Vector3(...vel) }, uOn: { value: 0 }, uTint: TINT },
-    vertexShader: `attribute vec4 aSeed; attribute vec3 aHue; uniform float uTime, uOn; uniform vec3 uAt, uVel; varying vec3 vHue; varying float vFade;
+    uniforms: { uTime: { value: 0 }, uAt: { value: new THREE.Vector3() }, uVel: { value: new THREE.Vector3(...vel) }, uOn: { value: 0 }, uTint: TINT, uDry: { value: new THREE.Vector4(0, 0, 0, 0) } },
+    vertexShader: `attribute vec4 aSeed; attribute vec3 aHue; uniform float uTime, uOn; uniform vec3 uAt, uVel; uniform vec4 uDry; varying vec3 vHue; varying float vFade;
       void main() {
         vec3 box = vec3(${BOX.map((v) => v.toFixed(1)).join(", ")}), run = uVel * uTime * (0.85 + 0.3 * aSeed.w);
         run.x += sin(uTime * 1.3 + aSeed.w * 40.0) * ${wave.toFixed(2)}; run.z += cos(uTime * 1.1 + aSeed.w * 31.0) * ${wave.toFixed(2)};
@@ -27,6 +28,8 @@ function flock(n: number, size: [number, number, number], vel: [number, number, 
         ${spin ? `float a = uTime * ${spin.toFixed(1)} * (0.6 + aSeed.w) + aSeed.x * 6.28; q.xy = mat2(cos(a), -sin(a), sin(a), cos(a)) * q.xy; q.yz = mat2(cos(a * 0.7), -sin(a * 0.7), sin(a * 0.7), cos(a * 0.7)) * q.yz;` : `vec3 d = normalize(uVel); q += vec3(d.x, 0.0, d.z) * (-q.y / max(-d.y, 0.2)) * step(${size[0].toFixed(3)} * 3.0, ${size[1].toFixed(3)});`}
         vec4 w = vec4(at + uAt + vec3(0.0, box.y * 0.5 - 0.2, 0.0) + q, 1.0);
         vHue = aHue; vFade = step(aSeed.w, uOn) * step(0.0, w.y);
+        // 지붕이 걷힌 건물 안에는 내리지 않는다
+        if (w.y < 2.6 && abs(w.x - uDry.x) < uDry.z && abs(w.z - uDry.y) < uDry.w) vFade = 0.0;
         gl_Position = projectionMatrix * viewMatrix * w;
         // 카메라 바로 앞의 것은 커다랗게 보여 가린다
         if (vFade < 0.5 || (projectionMatrix * viewMatrix * vec4(at + uAt + vec3(0.0, box.y * 0.5 - 0.2, 0.0), 1.0)).w < 9.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -81,9 +84,10 @@ export class Weather {
     this.cloud += (Math.max(rain * (w.today().kind === "storm" ? 1 : 0.75), snow * 0.5, wild * 0.8) - this.cloud) * ease;
     this.white += (wild - this.white) * ease;
     this.flash = Math.max(0, this.flash - dt * 2.6);
+    const home = w.sheds.length ? w.housed(w.me.x, w.me.z, 0.05) : undefined, q = home && SHEDS[home.fix!.name], side = home && (home.turn ?? 0) % 2 === 1;
     for (const [m, on] of [[this.rain, rain], [this.snow, snow], [this.storm, wild], [this.leaves, wild ? 0 : fall], [this.gale, wind]] as const) {
       const u = m.material.uniforms;
-      m.visible = on > 0.01, u.uOn.value = on, u.uTime.value += dt, u.uAt.value.set(x, 0, z);
+      m.visible = on > 0.01, u.uOn.value = on, u.uTime.value += dt, u.uAt.value.set(x, 0, z), home ? u.uDry.value.set(home.x, home.z, (side ? q!.d : q!.w) / 2 + 0.1, (side ? q!.w : q!.d) / 2 + 0.1) : u.uDry.value.set(0, 0, 0, 0);
     }
     // 땅에 튀는 빗방울
     const o = new THREE.Object3D();

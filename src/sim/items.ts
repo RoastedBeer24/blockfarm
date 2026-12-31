@@ -57,6 +57,8 @@ const GOODS = item({
   firewood: { name: "장작", price: 5, fuel: 160, about: "통나무를 도끼로 쪼갠 것. 땔감으로 쓴다" },
   skewer: { name: "꼬치", price: 2, about: "나뭇가지를 깎아 만들었다. 모닥불에서 재료를 꿰어 굽는다" },
   straw: { name: "짚", price: 2, fuel: 30, tile: "mulch", about: "밀이나 벼 같은 곡식의 마른 줄기. 밭에 깔면 물이 이틀 가고 무더위에도 마르지 않는다. 대신 불이 쉽게 번진다" },
+  coop: { name: "닭장", price: 60, tile: "coop", about: "문으로 걸어 들어가는 닭의 집. 다섯 칸에 세 칸을 차지한다. 비어 있으면 거두어 다른 데로 옮긴다" },
+  coopPlan: { name: "닭장 설계도", price: 40, about: "작업대에서 닭장 하나를 만들 때 쓴다" },
   hay: { name: "건초", price: 3, fuel: 30, about: "말린 풀. 염소와 양이 좋아한다. 손에 들고 있으면 따라온다" },
   feed: { name: "모이", price: 2, about: "곡식 낟알을 섞은 닭의 먹이. 손에 들고 있으면 닭이 모여든다" },
   fiber: { name: "섬유", price: 1, fuel: 24, about: "잡초와 부들에서 얻는 질긴 풀잎. 끈과 횃불을 만들고, 퇴비통에 넣는다" },

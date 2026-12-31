@@ -3,6 +3,7 @@ import { perk } from "./calling";
 import { maxHealth, mod } from "./growth";
 import { KEPT } from "./hoist";
 import { calm, type Change, chill, NATURE, pass, smear, soak, warm } from "./matter";
+import { isShed } from "./shed";
 import { BREEZE, BURN, DAMP, GEM, LEAVE, type Liquid, LIQUIDS, POOL, POUR } from "./stuff";
 import { type Item, isCrop } from "./items";
 import { SCORCH } from "./climate";
@@ -190,7 +191,7 @@ export const elements = {
   },
   feed(this: World, b: Body, t: number): boolean {
     // 비가 오면 새 불이 붙지 않고, 무더위에는 쉽게 붙는다
-    if (this.rainAt(b.x) > 0.25 && b.state.burn <= 0) return false;
+    if (this.rainAt(b.x, isShed(b) ? undefined : b.z) > 0.25 && b.state.burn <= 0) return false;
     // 막 비가 그쳤으면 땅에 박힌 것들은 젖어 있어 더디게 붙는다
     if (this.damp > 0 && b.state.burn <= 0 && (b.fix || b.kind === "grass")) t *= 0.12;
     if (this.seasons && this.air() >= SCORCH - 2) t *= 1.6;
@@ -239,9 +240,9 @@ export const elements = {
       for (const b of this.around(f.x, f.z, f.r > 1 ? 3 : 2)) {
         if (b === me || b.gone > 0 || f.y > b.y + b.h + (b.kind === "grass" ? 0.35 : 0.75) || b.y > f.y + 1.6 || (b.kind === "grass" && !f.low)) continue;
         // 풀의 불은 바람을 타고 간다. 바람이 부는 쪽으로는 빨리, 거스르는 쪽으로는 더디게
-        const dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), blow = b.kind === "grass" ? 1 + (0.4 * (dx * BREEZE[0] + dz * BREEZE[1])) / (d || 1) : 1;
+        const dx = b.x - f.x, dz = b.z - f.z, d = isShed(b) ? this.shedGap(b, f.x, f.z) + b.r : Math.hypot(dx, dz), blow = b.kind === "grass" ? 1 + (0.4 * (dx * BREEZE[0] + dz * BREEZE[1])) / (d || 1) : 1;
         const k = heat(d - b.r - f.r, f.far * blow * windy) * blow;
-        if (k && !shut(f, b.x, b.z, b.y, b.r)) this.feed(b, (b.kind === "grass" ? dt : t) * k);
+        if (k && (isShed(b) || !shut(f, b.x, b.z, b.y, b.r))) this.feed(b, (b.kind === "grass" ? dt : t) * k);
       }
       for (const q of this.puddles) if (q.liquid === "oil" && !(q.burn! > 0) && q.r > 0.25 && f.low && f.y > (q.y ?? 0) - 0.3 && f.y < (q.y ?? 0) + 0.6 && Math.hypot(q.x - f.x, q.z - f.z) < q.r + f.r + 0.05 && !shut(f, q.x, q.z, q.y ?? 0, q.r)) this.flare(q);
       if (f.low) for (const q of this.puddles) if (q.liquid !== "oil" && !q.spring && !(q.ice! > 0) && level(q, f.y) && Math.hypot(q.x - f.x, q.z - f.z) < q.r * 0.6 + f.r + 0.35) q.r = spread(Math.max(0, weigh(q.r) - dt * 0.4));
@@ -262,7 +263,7 @@ export const elements = {
           continue;
         }
         if (f.me === p || me.by === p.id || safe(p) || p.y > f.y + 0.6 || f.y > p.y + 1.2) continue;
-        const k = heat(Math.hypot(p.x - f.x, p.z - f.z) - (me.fix ? me.r : f.r), 0.26), c = k && !shut(f, p.x, p.z, p.y, 0.1) ? warm(p.state, "flesh", dt * k) : null;
+        const home = !!me.fix && isShed(me), k = heat(home ? this.shedGap(me, p.x, p.z) : Math.hypot(p.x - f.x, p.z - f.z) - (me.fix ? me.r : f.r), 0.26), c = k && !shut(f, p.x, p.z, p.y, 0.1) ? warm(p.state, "flesh", dt * k) : null;
         if (c) this.events.push({ type: "change", what: "player", id: p.id, change: c });
       }
     }

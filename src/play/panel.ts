@@ -1,4 +1,5 @@
 // 화면 위의 알림: 막대, 숫자, 할 수 있는 일, 스킬 칸, 우편함의 말풍선과 글.
+import { SHEDS } from "../sim/shed";
 import { CROPS, type Crop, ITEM, type Item, ALL } from "../sim/items";
 import { photoLater, usePhotos, HUD, icon, type Icon } from "./ui";
 import { shoot, type Pose } from "../render/icons";
@@ -148,7 +149,7 @@ export function offer(w: World): void {
   }
   const put1 = held ? null : setting();
   const laying = !held && bag.now && !isTool(bag.now) && laysOut(bag.now) && (bag.now !== "straw" || (!!pointAt && !!w.plotAt(...pointAt))) ? bag.now : null;
-  if (laying && !html && p.act === "none") put($("#offer"), `<b>${keyName(options.bind.use[0])}</b>${icon("lay")}누른 채 끌면 ${ITEM[laying].floor || spreads(laying) ? "넓게" : "한 줄로"} 놓인다 <small>${p.bag[laying]}개 남음</small>${ITEM[laying].tile === "gate" ? `<b>${keyOf("skill3")}</b>돌리기` : ""}`), ($("#offer").hidden = !ring.hidden);
+  if (laying && !html && p.act === "none") put($("#offer"), ITEM[laying].tile! in SHEDS ? `<b>${keyName(options.bind.use[0])}</b>${icon("lay")}${ITEM[laying].name} 세우기 <b>${keyOf("skill3")}</b>돌리기` : `<b>${keyName(options.bind.use[0])}</b>${icon("lay")}누른 채 끌면 ${ITEM[laying].floor || spreads(laying) ? "넓게" : "한 줄로"} 놓인다 <small>${p.bag[laying]}개 남음</small>${ITEM[laying].tile === "gate" ? `<b>${keyOf("skill3")}</b>돌리기` : ""}`), ($("#offer").hidden = !ring.hidden);
   const small = !held && !put1 && !able && !laying ? palm(w) : null;
   if (small && !html && p.act === "none" && !ITEM[small].seed) put($("#offer"), `<b>${lift}</b>${icon("lift")}${ITEM[small].name} 쥐기`), ($("#offer").hidden = !ring.hidden);
   if (put1 && !html && p.act === "none") put($("#offer"), `${able || !w.handy(p, put1) ? "" : `<b>${lift}</b>${icon("lift")}꺼내 들기`}${ITEM[put1].furn ? `<b>${keyName(options.bind.use[0])}</b>${icon("place")}놓기` : ""}${ITEM[put1].furn?.kind === "wall" ? "" : `<b>${keyOf("skill3")}</b>돌리기`}`), ($("#offer").hidden = !ring.hidden);

@@ -21,12 +21,12 @@ const U = {
   uHue: { value: 0 }, uSnow: { value: 0 }, uFrost: { value: 0 }, uBloom: { value: 1 }, uPad: { value: 1 }, uTrack: { value: track }, uLand: { value: new THREE.Vector2(MAP.w, MAP.h) }, uFrom: FROM,
   uGrass: { value: [new THREE.Color(), new THREE.Color()] }, uEver: { value: [new THREE.Color(), new THREE.Color()] }, uBrush: { value: [new THREE.Color(), new THREE.Color()] }, uLeaf: { value: Array.from({ length: 6 }, () => new THREE.Color()) },
 };
-/** 무엇을 어떻게 바꾸는가: 땅, 풀, 늘 푸른 나무, 잎이 지는 나무, 덤불, 꽃, 눈만 쌓이는 것. */
-export type Coat = "ground" | "grass" | "ever" | "leaf" | "blossom" | "brush" | "flower" | "lily" | "plain";
+/** inner는 지붕 밑이라 눈이 쌓이지 않는 것. 무엇을 어떻게 바꾸는가: 땅, 풀, 늘 푸른 나무, 잎이 지는 나무, 덤불, 꽃, 눈만 쌓이는 것. */
+export type Coat = "ground" | "grass" | "ever" | "leaf" | "blossom" | "brush" | "flower" | "lily" | "plain" | "inner";
 /** 잎이 지지 않는 나무와 덤불. */
 export const EVER = new Set<string>(["olive", "juniper", "holly", "orange", "lemon", "kumquat", "tea", "coffee", "cacao"]);
 const cropCoat = (id: string): Coat => (isCrop(id) && (CROPS[id].form === "tree" || CROPS[id].form === "shrub") && !EVER.has(id) ? "leaf" : "plain");
-export const coatOf = (name: string): Coat => name.startsWith("crop-") ? cropCoat(name.slice(5).replace(/-mid$/, "")) : name === "tree-0" ? "ever" : name === "tree-1" ? "leaf" : name === "tree-blossom" ? "blossom" : name === "tuft" || name === "reed" ? "grass" : name === "flower" || name === "lily" ? name : name === "bush" || name === "branch" || name.startsWith("weed") ? "brush" : "plain";
+export const coatOf = (name: string): Coat => name === "bed-coop" || name.startsWith("bed-coopwall") || name === "bed-coopleaf" ? "inner" : name.startsWith("crop-") ? cropCoat(name.slice(5).replace(/-mid$/, "")) : name === "tree-0" ? "ever" : name === "tree-1" ? "leaf" : name === "tree-blossom" ? "blossom" : name === "tuft" || name === "reed" ? "grass" : name === "flower" || name === "lily" ? name : name === "bush" || name === "branch" || name.startsWith("weed") ? "brush" : "plain";
 /** 겨울이면 잎이 지는 나무인가. */
 export const BARE = new Set(["tree-1", "tree-blossom"]);
 /** 철이 지나면 사라지는 것(꽃, 물 위의 잎)을 그림자와 테두리에서도 줄인다. */
@@ -63,7 +63,7 @@ export function seasonal<T extends THREE.Material>(mat: T, coat: Coat, inst = tr
         vAtS = (${m} * vec4(transformed, 1.0)).xyz;
         vUpS = normalize(mat3(${m}) * normal).y;
         ${inst ? "vec3 rootS = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vOwnS = fract(sin(dot(floor(rootS.xz * 4.0), vec2(12.99, 78.23))) * 43758.55);" : "vOwnS = 0.0;"}`);
-    const tint = { ground: "uGrass", grass: "uGrass", flower: "uGrass", lily: "uGrass", ever: "uEver", brush: "uBrush", leaf: "", blossom: "", plain: "" }[coat];
+    const tint = { ground: "uGrass", grass: "uGrass", flower: "uGrass", lily: "uGrass", ever: "uEver", brush: "uBrush", leaf: "", blossom: "", plain: "", inner: "" }[coat];
     const pick = coat === "leaf" || coat === "blossom" ? "vec3 loS = vOwnS < 0.34 ? uLeaf[0] : vOwnS < 0.7 ? uLeaf[2] : uLeaf[4], hiS = vOwnS < 0.34 ? uLeaf[1] : vOwnS < 0.7 ? uLeaf[3] : uLeaf[5];" : tint ? `vec3 loS = ${tint}[0], hiS = ${tint}[1];` : "";
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
       varying vec3 vAtS; varying float vUpS; varying float vOwnS;
@@ -84,7 +84,7 @@ export function seasonal<T extends THREE.Material>(mat: T, coat: Coat, inst = tr
           float whiteS = step(1.0 - uFrost * 0.6, softS(iceS * 1.3) * 0.6 + grainS(iceS * 16.0) * 0.5) * step(diffuseColor.r, diffuseColor.g * 1.15);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.64, 0.72), whiteS * (0.22 + 0.26 * uFrost));
         }` : ""}
-        if (uSnow > 0.0 && vUpS > ${coat === "ground" ? "0.8" : "0.55"} && vAtS.y > ${coat === "ground" ? "-0.06" : "0.1"}) {
+        ${coat === "inner" ? "if (false)" : ""} if (uSnow > 0.0 && vUpS > ${coat === "ground" ? "0.8" : "0.55"} && vAtS.y > ${coat === "ground" ? "-0.06" : "0.1"}) {
           vec2 cellS = floor(vAtS.xz * 16.0) / 16.0;
           float nS = softS(cellS * 0.9) * 0.55 + softS(cellS * 3.1) * 0.25 + grainS(cellS * 16.0) * 0.2, trodS = ${coat === "ground" ? "texture2D(uTrack, (vAtS.xz - uFrom) / uLand).r" : "0.0"};
           // 흙길 위는 눈이 얇아 길이 어렴풋이 보인다

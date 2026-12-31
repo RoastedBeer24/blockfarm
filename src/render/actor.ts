@@ -568,7 +568,7 @@ export class Stand extends THREE.Group {
 }
 /** 화면을 돌려 볼 때 나무가 사람을 가리지 않게 뚫는 자리. xyz는 카메라에서 본 사람의 자리, w는 뚫는 정도(처음 각도에서는 0). */
 export const PEEK = { value: new THREE.Vector4(0, 0, -17, 0) };
-const TALL = (name: string): boolean => name.startsWith("tree-") || name === "bush" || (name.startsWith("crop-") && isCrop(name.slice(5).replace(/-mid$/, "")) && CROPS[name.slice(5).replace(/-mid$/, "") as keyof typeof CROPS].form === "tree");
+const TALL = (name: string): boolean => name.startsWith("tree-") || name === "bush" || name === "bed-cooproof" || name.startsWith("bed-coopwall") || (name.startsWith("crop-") && isCrop(name.slice(5).replace(/-mid$/, "")) && CROPS[name.slice(5).replace(/-mid$/, "") as keyof typeof CROPS].form === "tree");
 /** 셰이더 조각: 카메라와 사람 사이에 든 점을 사람 둘레로 둥글게 뺀다. 가장자리는 잔 점으로 흐린다. */
 const peeked = <T extends THREE.Material>(mat: T): T => {
   const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();

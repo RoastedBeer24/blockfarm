@@ -6,6 +6,7 @@ import { mod } from "./growth";
 import { anyOf, type Crop, CROPS, type Item, ITEM, type Tag } from "./items";
 import { inWood, WOOD_KEYS, type Wood, woodOf, WOODS } from "./woods";
 import type { Job } from "./jobs";
+import { isShed } from "./shed";
 import { calm, canLift, NATURE } from "./matter";
 import { lowOf, type Bench, type Body, dirOf, type Kind, KINDS, type Player, RULES } from "./types";
 import type { World } from "./world";
@@ -47,6 +48,7 @@ export const RECIPES: Recipe[] = [
   { make: "scare", needs: { "#plank": 2, "#fiber": 5, rope: 1 }, at: "bench", time: 1.6 },
   { make: "lamp", needs: { "#plank": 2, torch: 1, stone: 1 }, at: "bench", time: 1.4 },
   { make: "composter", needs: { "#plank": 4, rope: 1 }, at: "bench", time: 1.4 },
+  { make: "coop", needs: { coopPlan: 1, "#plank": 24, straw: 10, stone: 8 }, at: "bench", time: 2 },
   { make: "trough", n: 3, needs: { "#plank": 2 }, at: "bench", time: 1.1 },
   { make: "sluice", needs: { "#plank": 2, rope: 1 }, at: "bench", time: 1.2 },
   { make: "pump", needs: { "#plank": 4, stone: 4, rope: 1 }, at: "bench", time: 1.8 },
@@ -151,7 +153,7 @@ export const craft = {
     if (this.solid.some((o) => o !== base && o.gone <= 0 && !o.by && o.y < y + q.h && o.y + o.h > y - 0.05 && Math.hypot(o.x - x, o.z - z) < o.r + (base ? q.r : wide))) return out("다른 물건이 있다");
     if (!base && this.shaded(x, z, q.r * 0.7)) return out("큰 작물이 자리를 차지하고 있다");
     if (!base && this.plots.some((o) => Math.abs(o.x - x) < 0.5 + q.r * 0.7 && Math.abs(o.z - z) < 0.5 + q.r * 0.7)) return out("밭 위에는 놓지 않는다");
-    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + wide && (o.gone <= 0 || (o.gone > 1e8 && o.mat !== "tree" && (o.until ?? 0) < 1e8))) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "구조물에 막힌다");
+    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && !isShed(o) && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + wide && (o.gone <= 0 || (o.gone > 1e8 && o.mat !== "tree" && (o.until ?? 0) < 1e8))) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "구조물에 막힌다");
     if (this.puddles.some((o) => o.spring && Math.hypot(o.x - x, o.z - z) < o.spring + q.r)) return out("물 위에는 놓을 수 없다");
     if (this.places.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("여기는 비워 둔다");
     if (this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return out("놓은 것이 너무 많다");
@@ -230,7 +232,7 @@ export const craft = {
   // ------------------------------------------------------------------ 불 붙이기와 끄기
   /** 부싯돌로 바로 붙는 것인가. 굵은 나무에는 불똥만으로 붙지 않는다. */
   tinder(this: World, b: Body): boolean {
-    return this.rainAt(b.x) <= 0.25 && b.gone <= 0 && !b.by && b.state.burn <= 0 && b.state.wet <= 0 && !(this.damp > 0 && b.fix) && b.fuel !== 0 && NATURE[b.mat].ignite !== undefined && (!!b.fire || b.mat === "straw" || b.mat === "leaf" || (b.state.oil ?? 0) > 0);
+    return this.rainAt(b.x, b.z) <= 0.25 && b.gone <= 0 && !b.by && b.state.burn <= 0 && b.state.wet <= 0 && !(this.damp > 0 && b.fix) && b.fuel !== 0 && NATURE[b.mat].ignite !== undefined && (!!b.fire || b.mat === "straw" || b.mat === "leaf" || (b.state.oil ?? 0) > 0);
   },
   /** 불똥을 튀긴다. 그 자리의 불쏘시개와 기름에 붙는다. */
   strikeFire(this: World, x: number, z: number, only: Body | null): boolean {
