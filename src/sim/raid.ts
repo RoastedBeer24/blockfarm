@@ -88,6 +88,7 @@ export const raid = {
     if (f.mood === "idle" && f.t >= f.wait && this.thinks()) this.scheme(b, f, kind);
     if (f.mood === "walk" || f.mood === "run") {
       // 돌아가던 길에 틈에 닿았으면 달리던 채로 넘는다
+      if (r.leave && gap && this.wayOut(r.gap) !== r.gap) return (f.path = []), become(f, "idle", 0);
       if (r.leave && gap && Math.hypot(b.x - gap.x, b.z - gap.z) < 1.1) return kind !== "gorani" && this.wallLeft(r.gap) > 0 && this.batter(kind, r.gap, true), this.vault(b, f, gap.x + gap.dx * 3.4, gap.z + gap.dz * 3.4, 0.9);
       // 앞을 막은 울타리: 고라니는 뛰어넘고, 멧돼지와 곰은 들이받는다
       const to = f.path?.[0], wall = to && this.fenceAhead(b, to[0], to[1]);

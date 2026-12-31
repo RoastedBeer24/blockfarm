@@ -119,6 +119,7 @@ export class Controls {
     // 오른쪽 단추는 게임이 쓴다. 글을 적는 칸에서만 브라우저의 메뉴를 띄운다
     addEventListener("contextmenu", (e) => (e.target as HTMLElement).closest?.("input, textarea") || e.preventDefault());
     addEventListener("pointermove", (e) => {
+      if (this.idle()) this.spun = null;
       if (this.spun && this.mouse) {
         const dx = e.clientX - this.mouse.x, dy = e.clientY - this.mouse.y;
         this.spun.far += Math.abs(dx) + Math.abs(dy);

@@ -281,7 +281,7 @@ export class Menu {
       h.dress(), this.draw();
     } else if (a === "season") h.world()?.leap(i), this.draw();
     else if (a === "ripen" || a === "seeds") h.world()?.[a === "ripen" ? "ripen" : "gift"](), this.tell(a === "ripen" ? "심은 작물이 모두 자랐다" : "가방에 씨앗을 넣었다");
-    else if (a === "guest") { const w = h.world(), k = d.k as Guest; if (w) w.gaps.length || k === "crow" ? (w.summon(k), this.tell(`${CREATURES[k].name}${k === "bear" ? "이" : "가"} 곧 온다. 창을 닫고 기다린다`)) : this.tell("담의 틈이 있는 농장에서만 부를 수 있다"); }
+    else if (a === "guest") { const w = h.world(), k = d.k as Guest; if (w) if (k === "gorani" && w.gaps.length && !w.openGaps().length) this.tell("돌담을 모두 고쳐서 고라니가 들어올 틈이 없다"); else w.gaps.length || k === "crow" ? (w.summon(k), this.tell(`${CREATURES[k].name}${k === "bear" ? "이" : "가"} 곧 온다. 창을 닫고 기다린다`)) : this.tell("담의 틈이 있는 농장에서만 부를 수 있다"); }
     else if (a === "arms") h.world()?.giveArms(), this.tell("무기를 모두 받았다. 가방과 장비 탭에 있다");
     else if (a === "arts") h.world()?.teachAll(), this.tell("무기 스킬을 모두 배웠다. 가방 창의 장비 탭에서 끼운다");
     else if (a === "sort") {

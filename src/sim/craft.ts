@@ -121,8 +121,9 @@ export const craft = {
     return this.spotFor(p, KINDS[ITEM[item].place!], at);
   },
   /** 그만한 것을 내려놓을 자리. */
-  spotFor(this: World, p: Player, q: { r: number; h: number }, at: [number, number] | null): { x: number; y: number; z: number; r: number; ok: boolean; note: string } {
-    const near = RULES.radius + q.r + 0.12, [fx, fz] = dirOf(p.yaw);
+  spotFor(this: World, p: Player, q: { r: number; h: number; long?: number }, at: [number, number] | null): { x: number; y: number; z: number; r: number; ok: boolean; note: string } {
+    // 누운 통나무는 길이만큼 옆으로 뻗는다
+    const wide = q.r + (q.long ?? 0), near = RULES.radius + wide + 0.12, [fx, fz] = dirOf(p.yaw);
     let dx = at ? at[0] - p.x : fx, dz = at ? at[1] - p.z : fz;
     const l = Math.hypot(dx, dz) || 1, far = Math.min(1.9, Math.max(near, at ? l : near + 0.1));
     if (l < 0.05) (dx = fx), (dz = fz);
@@ -132,13 +133,13 @@ export const craft = {
     const base = this.solid.filter((o) => this.shelf(o) && Math.hypot(o.x - (at?.[0] ?? x), o.z - (at?.[1] ?? z)) < o.r * 0.9 && Math.hypot(o.x - p.x, o.z - p.z) < 2.4).sort((a, b) => b.y - a.y)[0];
     if (base) (x = base.x), (z = base.z), (y = base.y + base.h);
     const out = (note: string) => ({ x, y, z, r: q.r, ok: !note, note });
-    const [sx, sz] = this.walls.settle(x, z, q.r, y, q.h);
+    const [sx, sz] = this.walls.settle(x, z, base ? q.r : wide, y, q.h);
     if (Math.hypot(sx - x, sz - z) > 0.02 || !this.within(p, x, z, q.r, y) || (!base && Math.abs(y - p.y) > 0.6)) return out("벽이나 구조물에 막힌다");
     if (base && (q.r > base.r + (base.mat === "stone" ? 0.1 : 0.02) || y + q.h > p.y + 2.3)) return out(q.r > base.r + (base.mat === "stone" ? 0.1 : 0.02) ? "올려놓기에는 너무 크다" : "손이 닿지 않는다");
-    if (this.solid.some((o) => o !== base && o.gone <= 0 && !o.by && o.y < y + q.h && o.y + o.h > y - 0.05 && Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("다른 물건이 있다");
+    if (this.solid.some((o) => o !== base && o.gone <= 0 && !o.by && o.y < y + q.h && o.y + o.h > y - 0.05 && Math.hypot(o.x - x, o.z - z) < o.r + (base ? q.r : wide))) return out("다른 물건이 있다");
     if (!base && this.shaded(x, z, q.r * 0.7)) return out("큰 작물이 자리를 차지하고 있다");
     if (!base && this.plots.some((o) => Math.abs(o.x - x) < 0.5 + q.r * 0.7 && Math.abs(o.z - z) < 0.5 + q.r * 0.7)) return out("밭 위에는 놓지 않는다");
-    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + q.r && (o.gone <= 0 || (o.gone > 1e8 && o.mat !== "tree" && (o.until ?? 0) < 1e8))) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "구조물에 막힌다");
+    if (!base) for (const o of this.around(x, z, 2)) if (o.fix && Math.hypot(o.x - x, o.z - z) < o.r * (o.mat === "tree" ? 0.6 : 0.9) + wide && (o.gone <= 0 || (o.gone > 1e8 && o.mat !== "tree" && (o.until ?? 0) < 1e8))) return out(o.gone > 0 ? "곧 다시 자랄 자리다" : "구조물에 막힌다");
     if (this.puddles.some((o) => o.spring && Math.hypot(o.x - x, o.z - z) < o.spring + q.r)) return out("물 위에는 놓을 수 없다");
     if (this.places.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + q.r)) return out("여기는 비워 둔다");
     if (this.bodies.filter((b) => b.made && b.gone <= 0).length >= MOST) return out("놓은 것이 너무 많다");

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { tagsOf } from "../src/play/hint";
 import { TOOLS as HELD } from "../src/play/bag";
-import { CREATURES } from "../src/sim/creatures";
+import { born, CREATURES } from "../src/sim/creatures";
 import { ALL } from "../src/sim/items";
 import { STONES, WALL } from "../src/sim/mason";
 import { MANA } from "../src/sim/spells";
@@ -75,5 +75,37 @@ describe("맴도는 까마귀", () => {
     }
     expect(n).toBeGreaterThan(10);
     expect(hit / n, `${hit}/${n}`).toBeGreaterThan(least);
+  });
+});
+
+describe("73판 재검토에서 고친 것", () => {
+  const field = (high = (_x: number, _z: number) => false) => { const w = new World({ w: 40, h: 40, high, blocks: [], gaps: [], seasons: true } as never); (w.flowing = false), (w.forced = "sun"); return w; };
+  const T = (w: World, n: number) => { for (let i = 0; i < n; i++) w.tick(new Map(w.players.map((p) => [p.id, { ...IDLE }]))); };
+  const crow = (w: World, x: number, z: number, y: number) => { w.arrive("crow", 0); const [b, ...rest] = w.solid.filter((o) => o.kind === "crow"); rest.forEach((o) => (o.gone = 1e9)); Object.assign(b, { x, z, y }); return b; };
+  it("언덕에서 쏜 주문도 새를 향해 오른다", () => {
+    const w = field((_x, z) => z > 20), p = w.join(1, 20, 22), b = crow(w, 20, 16.5, 3.6);
+    (p.y = 1.5), (p.yaw = 0), (p.far = 5.5), (p.foe = b.id), w.hurl(p, "frost", { power: 12, reach: 8.5 } as never);
+    expect(w.bolts[0].vy).toBeGreaterThan(0), expect(w.bolts[0].dip).toBeFalsy();
+  });
+  it("하늘에서 맞힌 번개와 서리는 아래 사람에게 내려오지 않는다", () => {
+    for (const kind of ["volt", "frost"] as const) {
+      const w = field(), p = w.join(1, 20, 24), q = w.join(2, 20, 20), b = crow(w, 20, 20, 3.2), hp = q.health;
+      w.strikeAt({ id: 1, who: 1, kind, x: 20, y: 3.3, z: 20, vx: 0, vz: -9, vy: 2, left: 1, power: 10 } as never, b, false), T(w, 30);
+      expect([kind, q.health >= hp, b.left < b.hp]).toEqual([kind, true, true]), expect(p.health).toBeGreaterThan(0);
+    }
+  });
+  it("염소는 바로 맞은 화염구에 다치고, 저절로 고르는 기술에는 잡히지 않는다", () => {
+    const w = field(), p = w.join(1, 20, 24), g = w.add("goat", 20, 20); g.life = born(20, 20, -1, 1e9, 0);
+    T(w, 2), (p.yaw = 0), (p.foe = null), w.pickRound(p, 6), expect(p.round).toBeUndefined();
+    const was = g.left; w.strikeAt({ id: 1, who: 1, kind: "ball", x: 20, y: 0.7, z: 20.3, vx: 0, vz: -9, left: 1, power: 20 } as never, g, false), expect(was - g.left).toBeGreaterThan(10);
+  });
+  it("오는 사이에 고친 틈은 두고 열린 틈으로 온다", () => {
+    const { w } = make(); w.mended = [WALL, 0], w.arrive("boar", 0);
+    const b = w.solid.find((o) => o.kind === "boar" && o.gone <= 0)!;
+    expect(w.mended).toEqual([WALL, 0]), expect(b.life!.raid!.gap).toBe(1);
+  });
+  it("통나무는 옆으로 뻗은 만큼 떨어져 놓인다", () => {
+    const w = field(), p = w.join(1, 20, 24); w.add("crate", 20.7, 22.8);
+    expect(w.spotFor(p, KINDS.log, [20, 22.8]).ok).toBe(false);
   });
 });

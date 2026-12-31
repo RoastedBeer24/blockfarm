@@ -4,7 +4,7 @@ import { type Perk, perk } from "./calling";
 import { maxHealth } from "./growth";
 import { NATURE } from "./matter";
 import { away, type Body, dirOf, type Input, level, type Player, TICK, turnTo, yawOf } from "./types";
-import { fair } from "./creatures";
+import { fair, tame } from "./creatures";
 import type { World } from "./world";
 
 export type Power = "faerie" | "spark" | "heal" | "breath";
@@ -64,7 +64,7 @@ export const powers = {
   /** 앞에 보이는 몬스터. */
   glimpse(this: World, p: Player, yaw: number): Body[] {
     const { reach, arc } = POWERS.faerie;
-    return this.solid.filter((b) => fair(b) && b.gone <= 0 && !b.by && away(b, p.x, p.z) < reach + b.r && Math.abs(turnTo(yaw, yawOf(b.x - p.x, b.z - p.z))) < arc / 2 && !this.walls.between(p.x, p.z, b.x, b.z, p.y + 0.9, 0, b.r));
+    return this.solid.filter((b) => fair(b) && !tame(b) && b.gone <= 0 && !b.by && away(b, p.x, p.z) < reach + b.r && Math.abs(turnTo(yaw, yawOf(b.x - p.x, b.z - p.z))) < arc / 2 && !this.walls.between(p.x, p.z, b.x, b.z, p.y + 0.9, 0, b.r));
   },
   /** 손이 닿는 사람 가운데 가장 급한 사람. 모두 멀쩡하면 없다. */
   patient(this: World, p: Player): Player | null {

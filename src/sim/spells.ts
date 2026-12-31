@@ -157,7 +157,7 @@ export const spells = {
     // 가리킨 생물이 있으면 그 몸을 향해 난다. 하늘의 까마귀도 맞힌다
     const q = foe && Math.hypot(foe.x - p.x, foe.z - p.z) <= m.reach + 0.5 && Math.abs(foe.y + foe.h * 0.55 - p.y - high) > 0.5 ? this.ahead0(p, foe, v, 0.3) : null, aim = q && { vx: (q.x - p.x - fx * 0.3) / q.t, vz: (q.z - p.z - fz * 0.3) / q.t, vy: (q.y - p.y - high) / q.t };
     const d = Math.min(m.reach, p.far), dip = this.walls.land(p.x + fx * d, p.z + fz * d) < p.y - 0.3;
-    this.bolts.push({ ...(dip && { dip }), id: ++this.drops, who: p.id, kind, x: p.x + fx * 0.3, y: p.y + 0.72, z: p.z + fz * 0.3, vx: fx * v, vz: fz * v, ...aim, left: aim ? Math.min(m.reach + 1, Math.hypot(aim.vx, aim.vz) * q!.t + 0.6) : far, power: m.power * (kind === "knife" ? 1 + 0.06 * mod(p.stats.dex) : magic(p) * (kind === "fire" || kind === "ball" ? perk(p, "fire") : 1)) });
+    this.bolts.push({ ...(dip && !aim && { dip }), id: ++this.drops, who: p.id, kind, x: p.x + fx * 0.3, y: p.y + 0.72, z: p.z + fz * 0.3, vx: fx * v, vz: fz * v, ...aim, left: aim ? Math.min(m.reach + 1, Math.hypot(aim.vx, aim.vz) * q!.t + 0.6) : far, power: m.power * (kind === "knife" ? 1 + 0.06 * mod(p.stats.dex) : magic(p) * (kind === "fire" || kind === "ball" ? perk(p, "fire") : 1)) });
   },
   bolting(this: World): void {
     for (const o of this.bolts) {
@@ -185,17 +185,20 @@ export const spells = {
     this.events.push({ type: "fizzle", x, y: o.y, z, kind: o.kind });
     this.noise(x, z);
     if (b?.gem) return this.burst(b, o.who);
+    // 하늘에서 맞힌 번개와 서리는 아래의 밭과 사람에게 내려가지 않는다
+    const above = !!o.vy && y - this.walls.land(x, z) > 1.3;
     if (o.kind === "ball") {
       this.events.push({ type: "flare", x, z, r: 1.7 });
       // 벽 너머와 높이가 다른 데까지는 미치지 않는다
       const open = (q: { x: number; y: number; z: number }, w: number): boolean => Math.abs(q.y - y) < 1.3 && !this.walls.between(x, z, q.x, q.z, y + 0.9, 0, w);
-      for (const q of this.foesNear(x, z, 1.7)) if (open(q, q.r)) this.smite(p, q, o.power * this.guardOf(q).fire), q.gone <= 0 && (this.stagger(q, 0.7, p), this.kick(q, q.x - x, q.z - z, 3, o.who));
+      // 가축은 곁에서 터진 것에는 다치지 않고, 바로 맞았을 때만 다친다
+      for (const q of [...this.foesNear(x, z, 1.7), ...(b?.life && tame(b) ? [b] : [])]) if (open(q, q.r)) this.smite(p, q, o.power * this.guardOf(q).fire), q.gone <= 0 && (this.stagger(q, 0.7, p), this.kick(q, q.x - x, q.z - z, 3, o.who));
       for (const q of this.solid) if (!q.life && q.gone <= 0 && !q.by && !q.fixed && Math.hypot(q.x - x, q.z - z) < 1.7 + q.r && open(q, q.r)) this.kick(q, q.x - x || 0.01, q.z - z, Math.min(4, 60 / q.mass), o.who);
       for (const q of this.players) if (Math.hypot(q.x - x, q.z - z) < 1.3 && open(q, 0)) this.wound(q, 10, x, z);
       return this.scald(x, z, 1.7, y);
     }
-    if (o.kind === "volt") { if (b?.life) this.smite(p, b, o.power); return this.zap(x, z, o.who); }
-    if (o.kind === "frost") { this.frost(x, z, 0.75, o.who); if (b?.life && b.gone <= 0) this.smite(p, b, o.power), b.gone <= 0 && this.stagger(b, 0.4, p); return; }
+    if (o.kind === "volt") { if (b?.life) this.smite(p, b, o.power); return above ? void 0 : this.zap(x, z, o.who); }
+    if (o.kind === "frost") { above || this.frost(x, z, 0.75, o.who); if (b?.life && b.gone <= 0) this.smite(p, b, o.power), b.gone <= 0 && this.stagger(b, 0.4, p); return; }
     if (o.kind === "fire") { if (b?.life) this.smite(p, b, o.power * this.guardOf(b).fire), b.gone <= 0 && this.feed(b, 1.1); return this.scald(x, z, 0.35, y); }
     if (!b || wall) return;
     if (o.kind === "dark") return b.life ? (this.smite(p, b, o.power), void (b.gone <= 0 && this.stagger(b, 0.25, p))) : this.damage(b, 6);

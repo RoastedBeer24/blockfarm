@@ -10,7 +10,7 @@ import { away, spine, type Body, dirOf, type Input, level, type Player, RULES, T
 import { shielded } from "./arts";
 import { anyOf } from "./items";
 import { type Blow, SHIELD } from "./weapons";
-import { familyOf, fair } from "./creatures";
+import { familyOf, fair, tame } from "./creatures";
 import type { World } from "./world";
 
 export interface Arrow {
@@ -231,7 +231,7 @@ export const archery = {
   },
   /** 뒤로 돌아갈 몬스터를 고른다. 도는 쪽은 겨눈 데서 가까운 쪽이다. */
   pickRound(this: World, p: Player, reach: number): void {
-    const near = this.solid.filter((b) => fair(b) && b.gone <= 0 && !b.by && Math.abs(b.y - p.y) < 1 && away(b, p.x, p.z) < reach + b.r && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) < 1.1).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    const near = this.solid.filter((b) => fair(b) && (!tame(b) || b.id === p.foe) && b.gone <= 0 && !b.by && Math.abs(b.y - p.y) < 1 && away(b, p.x, p.z) < reach + b.r && Math.abs(turnTo(p.yaw, yawOf(b.x - p.x, b.z - p.z))) < 1.1).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     if (!near) return void (p.round = undefined);
     const side = turnTo(p.yaw, yawOf(near.x - p.x, near.z - p.z)) > 0 ? 1 : -1;
     p.round = { id: near.id, a: Math.atan2(p.z - near.z, p.x - near.x) + side * 2.9 };

@@ -108,7 +108,7 @@ export const sync = {
       const n = Math.round(v * 1e5) | 0;
       h = Math.imul(h ^ (n & 0xffff), 16777619), (h = Math.imul(h ^ (n >>> 16), 16777619));
     };
-    [this.n, this.seed, this.clock, this.money, this.puddles.length, this.loot.length, this.arrows.length, this.bolts.length, this.fields.length, Object.keys(this.floors).length].forEach(put);
+    [this.n, this.seed, this.clock, this.money, this.puddles.length, this.loot.length, this.arrows.length, this.bolts.length, this.fields.length, Object.keys(this.floors).length, ...this.mended].forEach(put);
     for (const p of this.players) [p.id, p.x, p.y, p.z, p.health, p.hold, p.stamina, p.mana ?? 0, p.board ?? 0].forEach(put);
     for (const b of this.bodies) if (b.kind !== "grass" || b.gone > 0 || b.state.burn > 0) [b.id, b.x, b.y, b.z, b.left === Infinity ? 0 : b.left, b.gone > 1e8 ? 1 : b.gone, b.state.burn].forEach(put), b.store && Object.values(b.store).forEach(put);
     for (const q of this.puddles) [q.x, q.z, q.r].forEach(put);

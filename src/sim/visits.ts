@@ -98,6 +98,8 @@ export const visits = {
   arrive(this: World, kind: Guest, gap: number): void {
     const n = kind === "crow" ? 2 + Math.floor(this.dice() * 2) : kind === "gorani" ? 1 + Math.floor(this.dice() * 1.6) : 1, g = this.gaps[gap], make = KINDS[kind];
     if (!g && kind !== "crow") return;
+    // 오는 사이에 그 틈을 고쳤으면 열린 틈으로 온다
+    if (kind !== "crow" && this.wallLeft(gap) > 0 && this.openGaps().length) return this.arrive(kind, this.way(kind, gap));
     // 고친 담은 들이받아 보고, 버티면 돌아간다
     if (kind !== "crow" && this.wallLeft(gap) > 0 && (kind === "gorani" || !this.batter(kind, gap))) return;
     // 먼저 가 볼 데: 밭이 있으면 밭, 없으면 사람이 있는 쪽
